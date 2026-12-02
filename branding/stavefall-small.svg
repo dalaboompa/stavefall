@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Simplified mark for 16-32 px: three heavier staff lines, larger note, no motion trail. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B2A4A"/><stop offset="1" stop-color="#0B1426"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#bg)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="14" stroke-linecap="round">
+    <line x1="30" y1="130" x2="226" y2="130"/><line x1="30" y1="170" x2="226" y2="170"/><line x1="30" y1="210" x2="226" y2="210"/>
+  </g>
+  <ellipse cx="118" cy="178" rx="44" ry="32" transform="rotate(-22 118 178)" fill="#4FD1C5"/>
+  <rect x="146" y="40" width="20" height="140" rx="10" fill="#4FD1C5"/>
+  <path d="M162 42 C 196 56, 220 84, 204 124 C 200 100, 184 88, 162 84 Z" fill="#4FD1C5"/>
+</svg>

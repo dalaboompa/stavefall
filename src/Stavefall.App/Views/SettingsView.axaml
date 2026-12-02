@@ -115,7 +115,7 @@
       </Grid>
       <Border Name="SettingsAboutCard" Classes="fluent-card" Padding="12,8">
         <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconAppPiano}" /><TextBlock Grid.Column="1" Text="About Stavefall" Classes="body-strong" VerticalAlignment="Center" /></Grid>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><Image Grid.Column="0" Source="avares://Stavefall.App/Assets/stavefall-256.png" Width="16" Height="16" RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="About Stavefall" Classes="body-strong" VerticalAlignment="Center" /></Grid>
           <Border Classes="fluent-divider-h" />
           <TextBlock Name="AboutVersionTextBlock" Classes="body" />
           <TextBlock Text="Stavefall works offline. It collects no personal data and sends nothing over the internet; your songs, settings, practice history and logs stay on this PC." Classes="secondary" TextWrapping="Wrap" />

@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Stavefall.App.ViewModels" xmlns:views="using:Stavefall.App.Views"
-        x:Class="Stavefall.App.MainWindow" x:DataType="vm:MainViewModel" Title="{Binding Title}" Width="1280" Height="720" MinWidth="600" MinHeight="520"
+        x:Class="Stavefall.App.MainWindow" x:DataType="vm:MainViewModel" Title="{Binding Title}" Icon="avares://Stavefall.App/Assets/stavefall.ico" Width="1280" Height="720" MinWidth="600" MinHeight="520"
         TransparencyLevelHint="None" TransparencyBackgroundFallback="{DynamicResource FluentBaseBackgroundBrush}" Focusable="True">
   <Window.Styles>
     <Style Selector="Border#NavigationPane"><Setter Property="Background" Value="{DynamicResource FluentNavPaneBackgroundBrush}" /><Setter Property="Padding" Value="8,12" /></Style>
@@ -25,9 +25,7 @@
       <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="3" Name="NavigationPane">
         <Grid RowDefinitions="Auto,Auto,*,Auto">
           <StackPanel Grid.Row="0" Classes="nav-brand-container" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Border Width="32" Height="32" CornerRadius="{StaticResource FluentCardRadius}" Background="{DynamicResource FluentAccentBrush}">
-              <PathIcon Data="{StaticResource IconAppPiano}" Width="16" Height="16" Foreground="{DynamicResource FluentTextOnAccentBrush}" />
-            </Border>
+            <Image Source="avares://Stavefall.App/Assets/stavefall-256.png" Width="32" Height="32" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.AccessibilityView="Raw" />
             <StackPanel Classes="nav-brand" VerticalAlignment="Center" Spacing="0">
               <TextBlock Text="Stavefall" FontFamily="{StaticResource FluentDisplayFontFamily}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextPrimaryBrush}" />
               <TextBlock Text="Piano Studio" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" />
