@@ -162,6 +162,25 @@ GitHub Actions runs on `windows-latest` for pushes and pull requests to `main`:
 
 ---
 
+## 3a. Packaging for the Microsoft Store (MSIX)
+
+Stavefall ships to the Store as an unsigned `.msixbundle` (x64 + ARM64); Microsoft signs it after certification.
+
+1. In Partner Center, reserve the name **Stavefall** (Apps and games > New product > MSIX or PWA app).
+2. Open **Product management > Product identity** and copy `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName` into `packaging/msix/identity.json`; set `isPlaceholder` to `false`.
+3. From an elevated PowerShell with the Windows 10/11 SDK installed, run `.\scripts\build-msix.ps1 -ForStore -RunWack`. It publishes each runtime as a folder (not single-file), lays out `AppxManifest.xml` and `packaging/msix/Images`, indexes resources with MakePri, packs and bundles with MakeAppx, then runs the Windows App Certification Kit.
+4. Upload `dist\msix\Stavefall_<version>.msixbundle` in the submission's **Packages** step.
+
+To try the package before submitting, run `.\scripts\build-msix.ps1 -SignForLocalTest`, trust the exported `dist\msix\Stavefall-local-test.cer` once under *Local Machine > Trusted People*, and double-click the bundle.
+
+Notes:
+- The package version is `<Version>` from `Directory.Build.props` plus `.0`; the Store reserves the fourth field.
+- Packaged apps write `%LOCALAPPDATA%\Stavefall` into the package's private `LocalCache`; uninstalling removes it (stated in `docs/privacy.md`).
+- Icons and tiles are generated from `branding/*.svg` by `python branding/generate-assets.py` (needs `rsvg-convert` and Pillow); the outputs are committed.
+- CI builds an unsigned bundle with the placeholder identity on every push (`msix` job) so packaging breaks are caught early.
+
+---
+
 ## 4. Project Layout
 
 ```text

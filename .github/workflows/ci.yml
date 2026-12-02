@@ -110,3 +110,31 @@ jobs:
           name: Stavefall-win-arm64
           path: dist/Stavefall-win-arm64.zip
           if-no-files-found: error
+
+  msix:
+    name: MSIX bundle (windows-latest)
+    runs-on: windows-latest
+    needs: build-test-package
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK (from global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+
+      - name: Build MSIX packages and bundle (unsigned)
+        shell: pwsh
+        run: ./scripts/build-msix.ps1
+
+      - name: Upload MSIX bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stavefall-msixbundle
+          path: dist/msix/*.msixbundle
+          if-no-files-found: error
