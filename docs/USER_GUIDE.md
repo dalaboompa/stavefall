@@ -41,7 +41,7 @@ Use the **Out:** dropdown in the top bar (or in **Settings**) to choose where St
 
 ### Computer-Keyboard Fallback (`PC Piano`)
 When no physical MIDI keyboard is connected, Stavefall automatically switches **PC Piano: ON** in the top bar so you can play notes on your QWERTY keyboard:
-- **Two-octave layout** (default `C3–E5`):
+- **Two-octave layout** (default `C3–E5`). Keys are matched by **position**, shown here with US (QWERTY) labels, so the piano keeps the same shape on AZERTY, QWERTZ and other layouts:
   - Lower row (`C3–E4`): `Z S X D C V G B H N J M , L . ; /`
   - Upper row (`C4–E5`): `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P`
 - **Octave shift:** Press **`PageUp`** (+1 octave) or **`PageDown`** (−1 octave). The current range is shown in the bottom status bar.
@@ -222,6 +222,7 @@ Press **`?`** (`Shift+/`) or **`F1`** anywhere in Stavefall to open the built-in
 | `Space` or `Enter` | Tap beat (Calibration dialog open) | Recorded with repeat suppression |
 
 ### Computer-Keyboard Piano (`PC Piano: ON`)
+Keys are listed by their position on a US keyboard; on other layouts press the key in the same place.
 
 | Key(s) | Function | Default Mapping (`BaseOctave = 3`) |
 |---|---|---|

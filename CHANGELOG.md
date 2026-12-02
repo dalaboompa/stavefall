@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Settings > About**: version, links to the privacy policy and support page (GitHub Pages, `docs/privacy.md`, `docs/support.md`), "Open log folder", and the third-party licence notices (embedded in the app and shipped beside the executable with `LICENSE.txt`).
 - Practice toolbar **Options** toggle: the toolbar shows only Play/Restart/Stop, Mode, Hand, Tempo and View until the learner opens Options (loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed, sheet grid). The choice is remembered.
 
+### Fixed
+- PC Piano maps keys by physical position, so AZERTY, QWERTZ and other layouts play the same notes as QWERTY (previously letters moved, and on AZERTY some note keys changed the tempo instead).
+
 ### Changed
 - New users start in **Wait** mode; the last practice mode is remembered (`practiceMode` in `settings.json`).
 - Any class-compliant USB MIDI keyboard connects automatically on first launch (previously only devices named FP-10 or Roland). The user's saved device now takes priority over Roland name matches.

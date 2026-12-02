@@ -530,14 +530,14 @@ public partial class MainWindow : Window
 
     private void StopMinimizedLookaheadTimer() { if (_minimizedLookaheadTimer is { IsEnabled: true }) { _minimizedLookaheadTimer.Stop(); } }
     private void OnMinimizedLookaheadTick(object? sender, EventArgs e) { if (_isClosed || _boundVm is null || WindowState != WindowState.Minimized) { StopMinimizedLookaheadTimer(); return; } _boundVm.StepFrame(_boundVm.Clock.NowTicks); SyncMinimizedLookaheadTimer(); }
-    private void OnWindowKeyDown(object? sender, KeyEventArgs e) { IdleAwareRenderTimer.PulseIfBound(); if (_boundVm is not null && _boundVm.HandleKeyDown(e.Key, e.KeyModifiers, KeyboardInputRouter.IsTextInputFocused(FocusManager?.GetFocusedElement()))) { e.Handled = true; } }
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e) { IdleAwareRenderTimer.PulseIfBound(); if (_boundVm is not null && _boundVm.HandleKeyDown(e.Key, e.KeyModifiers, KeyboardInputRouter.IsTextInputFocused(FocusManager?.GetFocusedElement()), e.PhysicalKey)) { e.Handled = true; } }
 
     private void OnWindowKeyUp(object? sender, KeyEventArgs e)
     {
         IdleAwareRenderTimer.PulseIfBound();
         if (_boundVm is null) { return; }
         IInputElement? focused = FocusManager?.GetFocusedElement();
-        if (_boundVm.HandleKeyUp(e.Key, KeyboardInputRouter.IsTextInputFocused(focused))
+        if (_boundVm.HandleKeyUp(e.Key, KeyboardInputRouter.IsTextInputFocused(focused), e.PhysicalKey)
             || (_boundVm.IsCalibrationOpen && _boundVm.Calibration.IsActive && e.Key is Key.Space or Key.Enter && focused is not Button { IsPressed: true })) { e.Handled = true; }
     }
 

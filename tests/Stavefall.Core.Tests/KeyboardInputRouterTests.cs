@@ -205,4 +205,56 @@ public class KeyboardInputRouterTests
             hostWindow.Close();
         }
     }
+
+    [Theory]
+    // AZERTY: the US "Z" position types "W", "Q" types "A", "6" types "-", "M" types ",".
+    [InlineData(Key.W, PhysicalKey.Z, MidiKeyboardKey.Z)]
+    [InlineData(Key.A, PhysicalKey.Q, MidiKeyboardKey.Q)]
+    [InlineData(Key.OemMinus, PhysicalKey.Digit6, MidiKeyboardKey.D6)]
+    [InlineData(Key.OemComma, PhysicalKey.M, MidiKeyboardKey.M)]
+    // QWERTZ: the US "Y" position types "Z" and the US "Z" position types "Y".
+    [InlineData(Key.Z, PhysicalKey.Y, MidiKeyboardKey.Y)]
+    [InlineData(Key.Y, PhysicalKey.Z, MidiKeyboardKey.Z)]
+    // QWERTY: physical and logical agree.
+    [InlineData(Key.Z, PhysicalKey.Z, MidiKeyboardKey.Z)]
+    [InlineData(Key.OemQuestion, PhysicalKey.Slash, MidiKeyboardKey.Slash)]
+    public void PcPiano_MapsByPhysicalPosition_OnAnyLayout(Key logical, PhysicalKey physical, MidiKeyboardKey expected)
+    {
+        KeyboardRouteResult down = KeyboardInputRouter.RouteKeyDown(
+            logical, KeyModifiers.None, isHelpOverlayOpen: false, isTextInputFocused: false, isKeyboardPianoEnabled: true,
+            isPracticeActive: true, isCalibrationOpen: false, isPostRunSummaryOpen: false, physicalKey: physical);
+        Assert.Equal(KeyboardShortcutAction.PianoKey, down.Action);
+        Assert.Equal(expected, down.PianoKey);
+
+        KeyboardRouteResult up = KeyboardInputRouter.RouteKeyUp(logical, isTextInputFocused: false, isKeyboardPianoEnabled: true, physicalKey: physical);
+        Assert.Equal(KeyboardShortcutAction.PianoKey, up.Action);
+        Assert.Equal(expected, up.PianoKey);
+    }
+
+    [Fact]
+    public void PcPiano_PhysicalMapping_KeepsShortcutsForNonPianoKeys()
+    {
+        // AZERTY "=" sits on the physical Equal key, which is not a piano key: it still raises the tempo.
+        KeyboardRouteResult tempo = KeyboardInputRouter.RouteKeyDown(
+            Key.OemPlus, KeyModifiers.None, false, false, isKeyboardPianoEnabled: true, isPracticeActive: true,
+            isCalibrationOpen: false, isPostRunSummaryOpen: false, physicalKey: PhysicalKey.Equal);
+        Assert.Equal(KeyboardShortcutAction.TempoUp, tempo.Action);
+
+        KeyboardRouteResult space = KeyboardInputRouter.RouteKeyDown(
+            Key.Space, KeyModifiers.None, false, false, isKeyboardPianoEnabled: true, isPracticeActive: true,
+            isCalibrationOpen: false, isPostRunSummaryOpen: false, physicalKey: PhysicalKey.Space);
+        Assert.Equal(KeyboardShortcutAction.PlayPause, space.Action);
+
+        // ISO keyboards: the key left of Z (IntlBackslash) also holds the virtual sustain pedal.
+        KeyboardRouteResult sustain = KeyboardInputRouter.RouteKeyDown(
+            Key.OemBackslash, KeyModifiers.None, false, false, isKeyboardPianoEnabled: true, isPracticeActive: true,
+            isCalibrationOpen: false, isPostRunSummaryOpen: false, physicalKey: PhysicalKey.IntlBackslash);
+        Assert.Equal(KeyboardShortcutAction.SustainHold, sustain.Action);
+
+        // With PC Piano off, logical W still toggles Wait mode wherever it is on the keyboard.
+        KeyboardRouteResult wait = KeyboardInputRouter.RouteKeyDown(
+            Key.W, KeyModifiers.None, false, false, isKeyboardPianoEnabled: false, isPracticeActive: true,
+            isCalibrationOpen: false, isPostRunSummaryOpen: false, physicalKey: PhysicalKey.Z);
+        Assert.Equal(KeyboardShortcutAction.ToggleWaitMode, wait.Action);
+    }
 }

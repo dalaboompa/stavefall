@@ -309,11 +309,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void ReleaseKeyboardNotes() { _keyboardMapper.ReleaseAll(); RequestWake(); }
 
     /// <summary>Handles an Avalonia key-down event via <see cref="KeyboardInputRouter"/>.</summary>
-    public bool HandleKeyDown(Key key, KeyModifiers modifiers, bool isTextInputFocused)
+    public bool HandleKeyDown(Key key, KeyModifiers modifiers, bool isTextInputFocused, PhysicalKey physicalKey = PhysicalKey.None)
     {
         if (isTextInputFocused) { _keyboardMapper.ReleaseAll(); return false; }
         KeyboardRouteResult route = KeyboardInputRouter.RouteKeyDown(
-            key, modifiers, IsHelpOverlayOpen, false, IsKeyboardPianoEnabled, IsPracticeActive, IsCalibrationOpen, IsPostRunSummaryOpen);
+            key, modifiers, IsHelpOverlayOpen, false, IsKeyboardPianoEnabled, IsPracticeActive, IsCalibrationOpen, IsPostRunSummaryOpen, physicalKey);
         if (!route.Handled) { return false; }
         switch (route.Action)
         {
@@ -337,21 +337,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Handles an Avalonia key-up event via <see cref="KeyboardInputRouter"/>.</summary>
-    public bool HandleKeyUp(Key key, bool isTextInputFocused)
+    public bool HandleKeyUp(Key key, bool isTextInputFocused, PhysicalKey physicalKey = PhysicalKey.None)
     {
-        if (IsCalibrationOpen) { ReleaseHeldMapperKey(key); Calibration.HandleTapKeyUp(key); return false; }
-        if (!IsPracticeActive || IsHelpOverlayOpen || IsPostRunSummaryOpen) { ReleaseHeldMapperKey(key); return false; }
-        KeyboardRouteResult route = KeyboardInputRouter.RouteKeyUp(key, isTextInputFocused, IsKeyboardPianoEnabled);
+        if (IsCalibrationOpen) { ReleaseHeldMapperKey(key, physicalKey); Calibration.HandleTapKeyUp(key); return false; }
+        if (!IsPracticeActive || IsHelpOverlayOpen || IsPostRunSummaryOpen) { ReleaseHeldMapperKey(key, physicalKey); return false; }
+        KeyboardRouteResult route = KeyboardInputRouter.RouteKeyUp(key, isTextInputFocused, IsKeyboardPianoEnabled, physicalKey);
         if (ApplyMapperKeyUp(route)) { return route.Handled; }
-        if (!IsKeyboardPianoEnabled) { ReleaseHeldMapperKey(key); }
+        if (!IsKeyboardPianoEnabled) { ReleaseHeldMapperKey(key, physicalKey); }
         return false;
     }
 
-    private void ReleaseHeldMapperKey(Key key)
+    private void ReleaseHeldMapperKey(Key key, PhysicalKey physicalKey)
     {
         if (_keyboardMapper.HeldNoteCount > 0 || _keyboardMapper.IsSustainPressed)
         {
-            ApplyMapperKeyUp(KeyboardInputRouter.RouteKeyUp(key, false, true));
+            ApplyMapperKeyUp(KeyboardInputRouter.RouteKeyUp(key, false, true, physicalKey));
         }
     }
 
