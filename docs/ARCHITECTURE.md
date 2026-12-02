@@ -1,12 +1,12 @@
-# HandsFree Architecture
+# Stavefall Architecture
 
-HandsFree separates UI-free, P/Invoke-free music, timing, grading, and storage logic (`HandsFree.Core`) from Windows MIDI and multimedia timer interop (`HandsFree.Midi`) and the Avalonia/Skia desktop shell (`HandsFree.App`). Every timing decision is driven by a monotonic `Stopwatch` clock rather than UI frame timers, and real-time Skia controls read pre-allocated buffers so active practice runs without per-frame heap allocations.
+Stavefall separates UI-free, P/Invoke-free music, timing, grading, and storage logic (`Stavefall.Core`) from Windows MIDI and multimedia timer interop (`Stavefall.Midi`) and the Avalonia/Skia desktop shell (`Stavefall.App`). Every timing decision is driven by a monotonic `Stopwatch` clock rather than UI frame timers, and real-time Skia controls read pre-allocated buffers so active practice runs without per-frame heap allocations.
 
 ---
 
 ## 1. Use Case Overview
 
-Users interact with HandsFree using either a class-compliant USB MIDI digital piano (such as the Roland FP-10) or the built-in QWERTY computer-keyboard fallback. From the main window, they can import MIDI files into a local library, calibrate input latency, practice with multiple feedback modes and visualizations, review saved scores over time, and customize appearance or grading windows.
+Users interact with Stavefall using either a class-compliant USB MIDI digital piano (such as the Roland FP-10) or the built-in QWERTY computer-keyboard fallback. From the main window, they can import MIDI files into a local library, calibrate input latency, practice with multiple feedback modes and visualizations, review saved scores over time, and customize appearance or grading windows.
 
 ```mermaid
 flowchart LR
@@ -37,13 +37,13 @@ flowchart LR
 
 ## 2. Component Dependencies
 
-`HandsFree.Core` is a pure UI-free, P/Invoke-free .NET 10 library whose only external dependency is the managed `Melanchall.DryWetMidi.Nativeless` package for parsing `.mid`/`.midi` files. It defines the `AppLog` / `ILogSink` diagnostic facade (`HandsFree.Core.Diagnostics`) and the `ITimerResolutionProvider` / `NullTimerResolutionProvider` timing contract (`HandsFree.Core.Practice`). `HandsFree.Midi` implements `IMidiInput`, `IMidiOutput`, and `WinMmTimerResolutionProvider` directly over Windows `winmm.dll` P/Invoke (synchronized with zero-kernel-handle `ReentrantSpinGate`), while `HandsFree.App` wires Avalonia Fluent UI, `CommunityToolkit.Mvvm`, SkiaSharp rendering, `Bravura.otf`, and production observability (`AppDiagnostics`, `RollingFileLogSink`, `CrashReporter`) on top of both libraries.
+`Stavefall.Core` is a pure UI-free, P/Invoke-free .NET 10 library whose only external dependency is the managed `Melanchall.DryWetMidi.Nativeless` package for parsing `.mid`/`.midi` files. It defines the `AppLog` / `ILogSink` diagnostic facade (`Stavefall.Core.Diagnostics`) and the `ITimerResolutionProvider` / `NullTimerResolutionProvider` timing contract (`Stavefall.Core.Practice`). `Stavefall.Midi` implements `IMidiInput`, `IMidiOutput`, and `WinMmTimerResolutionProvider` directly over Windows `winmm.dll` P/Invoke (synchronized with zero-kernel-handle `ReentrantSpinGate`), while `Stavefall.App` wires Avalonia Fluent UI, `CommunityToolkit.Mvvm`, SkiaSharp rendering, `Bravura.otf`, and production observability (`AppDiagnostics`, `RollingFileLogSink`, `CrashReporter`) on top of both libraries.
 
 ```mermaid
 flowchart TB
-    App["HandsFree.App (Views, ViewModels, Controls, Input, Audio, Diagnostics)"]
-    Midi["HandsFree.Midi (WinMmInterop, ReentrantSpinGate, WinMmMidiInput, WinMmMidiOutput, WinMmTimerResolutionProvider, MidiDeviceManager, KeyboardMidiMapper)"]
-    Core["HandsFree.Core (Models, Midi, MidiImportLimits, Timing, Practice, Engine, Notation, Storage, Diagnostics)"]
+    App["Stavefall.App (Views, ViewModels, Controls, Input, Audio, Diagnostics)"]
+    Midi["Stavefall.Midi (WinMmInterop, ReentrantSpinGate, WinMmMidiInput, WinMmMidiOutput, WinMmTimerResolutionProvider, MidiDeviceManager, KeyboardMidiMapper)"]
+    Core["Stavefall.Core (Models, Midi, MidiImportLimits, Timing, Practice, Engine, Notation, Storage, Diagnostics)"]
 
     Avalonia["Avalonia.Desktop and Avalonia.Themes.Fluent"]
     Skia["Avalonia.Skia, SkiaSharp, and HarfBuzzSharp"]
@@ -275,8 +275,8 @@ stateDiagram-v2
 ## 7. Production Reliability, Resource Bounds & Observability
 
 ### Layered Timer Resolution (`ITimerResolutionProvider` / `WinMmTimerResolutionProvider`)
-- `HandsFree.Core` contains zero direct native P/Invoke declarations. `StopwatchOutputScheduler` and `PracticeEngine` depend only on `HandsFree.Core.Practice.ITimerResolutionProvider` (defaulting to `NullTimerResolutionProvider.Instance`).
-- On Windows, `HandsFree.App` injects `HandsFree.Midi.WinMmTimerResolutionProvider`, which wraps `winmm.dll` `timeBeginPeriod` / `timeEndPeriod` with checked `MMRESULT` returns, `AppLog.Warn` reporting, and idempotent scope disposal.
+- `Stavefall.Core` contains zero direct native P/Invoke declarations. `StopwatchOutputScheduler` and `PracticeEngine` depend only on `Stavefall.Core.Practice.ITimerResolutionProvider` (defaulting to `NullTimerResolutionProvider.Instance`).
+- On Windows, `Stavefall.App` injects `Stavefall.Midi.WinMmTimerResolutionProvider`, which wraps `winmm.dll` `timeBeginPeriod` / `timeEndPeriod` with checked `MMRESULT` returns, `AppLog.Warn` reporting, and idempotent scope disposal.
 - `StopwatchOutputScheduler.WorkerLoop` logs clock/dispatch faults with throttling and bounded backoff (preventing CPU spins on faulted clocks), and coordinates thread-safe `_wakeSignal` lifetime so disposal never throws `ObjectDisposedException` while a slow callback is completing.
 
 ### MIDI Import Limits & Managed Heap Guard Rail (`MidiImportLimits`)
@@ -289,9 +289,9 @@ stateDiagram-v2
 - `MainViewModel.Dispose()` synchronously flushes pending writes via bounded `Flush()` calls and disposes `PracticeEngine` before exit.
 
 ### Offline Diagnostics & Global Crash Reporting (`AppLog`, `RollingFileLogSink`, `CrashReporter`)
-- `HandsFree.Core.Diagnostics.AppLog` provides a zero-dependency, thread-safe, fail-safe static logging facade (`Info`, `Warn`, `Error`) backed by an `ILogSink` (no-op default in tests).
+- `Stavefall.Core.Diagnostics.AppLog` provides a zero-dependency, thread-safe, fail-safe static logging facade (`Info`, `Warn`, `Error`) backed by an `ILogSink` (no-op default in tests).
 - At startup (`Program.cs`), `AppDiagnostics.Initialize()` activates:
-  - **`RollingFileLogSink`:** Appends structured UTC log entries to `<dataDir>\logs\handsfree-YYYYMMDD[.N].log` (`%LOCALAPPDATA%\HandsFree\logs\` by default, honoring `HANDSFREE_DATA_DIR`), flushing each entry, rotating at `2 MiB`, and retaining the 5 newest files.
+  - **`RollingFileLogSink`:** Appends structured UTC log entries to `<dataDir>\logs\stavefall-YYYYMMDD[.N].log` (`%LOCALAPPDATA%\Stavefall\logs\` by default, honoring `STAVEFALL_DATA_DIR`), flushing each entry, rotating at `2 MiB`, and retaining the 5 newest files.
   - **`AppLogTraceListener`:** Bridges `System.Diagnostics.Trace.Listeners` into `RollingFileLogSink` so Avalonia `.LogToTrace()` messages are preserved in `WinExe` builds.
   - **`CrashReporter`:** Registers `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, and `Dispatcher.UIThread.UnhandledException` (attached in `App.axaml.cs`). On an unhandled error, it writes a self-contained report (`<dataDir>\logs\crash-YYYYMMDD-HHmmss-fff-<pid>.log`, retaining the 10 newest) with app version (`AppVersionInfo`), OS/architecture, memory state, and full exception chain, then performs a bounded flush of persisted user state and log buffers.
-- **Release Binary Hygiene:** `BenchmarkHook.cs` is compiled only when `-p:EnableBenchmarkHook=true` (`HANDSFREE_BENCHMARK_HOOK`), keeping production release archives completely free of environment-variable execution overrides.
+- **Release Binary Hygiene:** `BenchmarkHook.cs` is compiled only when `-p:EnableBenchmarkHook=true` (`STAVEFALL_BENCHMARK_HOOK`), keeping production release archives completely free of environment-variable execution overrides.

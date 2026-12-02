@@ -1,23 +1,23 @@
 <#
 .SYNOPSIS
-    Runs a genuine win-arm64 startup smoke test of HandsFree inside a Windows 11
+    Runs a genuine win-arm64 startup smoke test of Stavefall inside a Windows 11
     ARM64 QEMU VM and writes verified telemetry JSON.
 
 .DESCRIPTION
     The guest smoke agent measures startup via the opt-in BenchmarkHook
-    (HANDSFREE_BENCHMARK_STARTUP_EXIT=1). User-facing release archives
-    (dist/HandsFree-win-arm64.zip) are built with EnableBenchmarkHook=false and
-    therefore ignore HANDSFREE_BENCHMARK_* variables. When -ExePath is not given,
+    (STAVEFALL_BENCHMARK_STARTUP_EXIT=1). User-facing release archives
+    (dist/Stavefall-win-arm64.zip) are built with EnableBenchmarkHook=false and
+    therefore ignore STAVEFALL_BENCHMARK_* variables. When -ExePath is not given,
     this script publishes a dedicated win-arm64 smoke build of the same sources
     with -p:EnableBenchmarkHook=true into a temporary directory and verifies that.
 
     Prerequisites (checked before any build work starts):
       - qemu-system-aarch64.exe on PATH, in %LOCALAPPDATA%\Programs\qemu, or C:\Program Files\qemu
-      - VM directory (%HANDSFREE_ARM64_VM_DIR% or %LOCALAPPDATA%\HandsFree\arm64-vm) containing
+      - VM directory (%STAVEFALL_ARM64_VM_DIR% or %LOCALAPPDATA%\Stavefall\arm64-vm) containing
         win11-arm64.qcow2, vars.qcow2 and edk2-aarch64-code.fd (or QEMU share\edk2-aarch64-code.fd)
 
 .PARAMETER ExePath
-    Path to a win-arm64 HandsFree.App.exe built with -p:EnableBenchmarkHook=true.
+    Path to a win-arm64 Stavefall.App.exe built with -p:EnableBenchmarkHook=true.
     When omitted, a smoke build is published automatically.
 
 .PARAMETER TelemetryPath
@@ -56,7 +56,7 @@ function Publish-Arm64SmokeBuild {
     param([string]$OutputDir)
 
     $dotnetExe = Resolve-DotNetForSmokeBuild
-    $appProject = Join-Path $repoRoot "src\HandsFree.App\HandsFree.App.csproj"
+    $appProject = Join-Path $repoRoot "src\Stavefall.App\Stavefall.App.csproj"
     Write-Host "[verify-arm64] Publishing win-arm64 smoke build (EnableBenchmarkHook=true) to '$OutputDir'..."
     & $dotnetExe publish $appProject `
         -c Release `
@@ -78,7 +78,7 @@ function Publish-Arm64SmokeBuild {
         throw "dotnet publish of the win-arm64 smoke build failed with exit code $LASTEXITCODE."
     }
 
-    $exe = Join-Path $OutputDir "publish\HandsFree.App.exe"
+    $exe = Join-Path $OutputDir "publish\Stavefall.App.exe"
     if (-not (Test-Path $exe)) {
         throw "Smoke build did not produce '$exe'."
     }
@@ -108,10 +108,10 @@ function Resolve-QemuExecutable {
 function Resolve-Arm64VmPaths {
     param([string]$QemuExe)
 
-    $vmDir = if (-not [string]::IsNullOrWhiteSpace($env:HANDSFREE_ARM64_VM_DIR)) {
-        $env:HANDSFREE_ARM64_VM_DIR
+    $vmDir = if (-not [string]::IsNullOrWhiteSpace($env:STAVEFALL_ARM64_VM_DIR)) {
+        $env:STAVEFALL_ARM64_VM_DIR
     } else {
-        Join-Path $env:LOCALAPPDATA "HandsFree\arm64-vm"
+        Join-Path $env:LOCALAPPDATA "Stavefall\arm64-vm"
     }
 
     if (-not (Test-Path $vmDir)) {
@@ -159,7 +159,7 @@ try {
 
     $smokeBuildKind = "provided"
     if ([string]::IsNullOrWhiteSpace($ExePath)) {
-        $smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("handsfree-arm64-smoke-" + [Guid]::NewGuid().ToString("N"))
+        $smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("stavefall-arm64-smoke-" + [Guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
         $cleanupDirs.Add($smokeDir)
         $ExePath = Publish-Arm64SmokeBuild -OutputDir $smokeDir
@@ -234,7 +234,7 @@ try {
         $jobPayload = ([pscustomobject]@{
             run_id     = $runId
             exe_sha256 = $expectedSha256
-            exe_url    = "http://10.0.2.2:$port/HandsFree.App.exe"
+            exe_url    = "http://10.0.2.2:$port/Stavefall.App.exe"
         } | ConvertTo-Json -Compress)
 
         $receivedTelemetry = $null
@@ -274,13 +274,13 @@ try {
                     $resp.OutputStream.Close()
                     Write-Host "[verify-arm64] Served /job to ARM64 guest."
                 }
-                elseif ($req.HttpMethod -eq "GET" -and $path -eq "/HandsFree.App.exe") {
+                elseif ($req.HttpMethod -eq "GET" -and $path -eq "/Stavefall.App.exe") {
                     $resp.StatusCode = 200
                     $resp.ContentType = "application/octet-stream"
                     $resp.ContentLength64 = $exeBytes.Length
                     $resp.OutputStream.Write($exeBytes, 0, $exeBytes.Length)
                     $resp.OutputStream.Close()
-                    Write-Host "[verify-arm64] Streamed HandsFree.App.exe ($($exeBytes.Length) bytes) to ARM64 guest."
+                    Write-Host "[verify-arm64] Streamed Stavefall.App.exe ($($exeBytes.Length) bytes) to ARM64 guest."
                 }
                 elseif ($req.HttpMethod -eq "POST" -and $path -eq "/log") {
                     $reader = [System.IO.StreamReader]::new($req.InputStream, [System.Text.Encoding]::UTF8)

@@ -42,14 +42,14 @@ jobs:
         run: dotnet --info
 
       - name: Restore (locked mode)
-        run: dotnet restore HandsFree.sln --locked-mode
+        run: dotnet restore Stavefall.sln --locked-mode
 
       - name: Verify formatting
-        run: dotnet format HandsFree.sln --verify-no-changes --no-restore --verbosity minimal
+        run: dotnet format Stavefall.sln --verify-no-changes --no-restore --verbosity minimal
 
       - name: Build (Release, warnings as errors, AnalysisMode=Recommended)
         run: >-
-          dotnet build HandsFree.sln -c ${{ env.CONFIGURATION }} --no-restore
+          dotnet build Stavefall.sln -c ${{ env.CONFIGURATION }} --no-restore
           -p:TreatWarningsAsErrors=true
           -p:AnalysisMode=Recommended
           -p:EnforceCodeStyleInBuild=true
@@ -58,7 +58,7 @@ jobs:
       - name: Vulnerable package audit
         shell: pwsh
         run: |
-          $output = dotnet list HandsFree.sln package --vulnerable --include-transitive 2>&1 | Out-String
+          $output = dotnet list Stavefall.sln package --vulnerable --include-transitive 2>&1 | Out-String
           Write-Host $output
           if ($LASTEXITCODE -ne 0) { throw "dotnet list package --vulnerable failed with exit code $LASTEXITCODE." }
           if ($output -match 'has the following vulnerable packages') {
@@ -67,11 +67,11 @@ jobs:
 
       - name: Deprecated package report (informational)
         shell: pwsh
-        run: dotnet list HandsFree.sln package --deprecated --include-transitive
+        run: dotnet list Stavefall.sln package --deprecated --include-transitive
 
-      - name: Unit tests (HandsFree.Core.Tests)
+      - name: Unit tests (Stavefall.Core.Tests)
         run: >-
-          dotnet test tests/HandsFree.Core.Tests/HandsFree.Core.Tests.csproj
+          dotnet test tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj
           -c ${{ env.CONFIGURATION }} --no-build
           --logger "trx;LogFileName=core-tests.trx"
           --results-directory TestResults/core
@@ -80,10 +80,10 @@ jobs:
         shell: pwsh
         run: ./build.ps1 -SkipTests -SkipFormat
 
-      - name: E2E tests (HandsFree.E2E.Tests, host-runnable)
+      - name: E2E tests (Stavefall.E2E.Tests, host-runnable)
         shell: pwsh
         run: >-
-          dotnet test tests/HandsFree.E2E.Tests/HandsFree.E2E.Tests.csproj
+          dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj
           -c ${{ env.CONFIGURATION }} --no-build
           --filter "Category!=Arm64Vm"
           --logger "trx;LogFileName=e2e-tests.trx"
@@ -100,13 +100,13 @@ jobs:
       - name: Upload win-x64 release archive
         uses: actions/upload-artifact@v4
         with:
-          name: HandsFree-win-x64
-          path: dist/HandsFree-win-x64.zip
+          name: Stavefall-win-x64
+          path: dist/Stavefall-win-x64.zip
           if-no-files-found: error
 
       - name: Upload win-arm64 release archive
         uses: actions/upload-artifact@v4
         with:
-          name: HandsFree-win-arm64
-          path: dist/HandsFree-win-arm64.zip
+          name: Stavefall-win-arm64
+          path: dist/Stavefall-win-arm64.zip
           if-no-files-found: error

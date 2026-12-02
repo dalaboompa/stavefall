@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **HandsFree** are documented in this file.
+All notable changes to **Stavefall** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -8,27 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - 2026-11-29
 
 ### Added
-- **Core Piano Practice Platform (`HandsFree.Core`, `HandsFree.Midi`, `HandsFree.App`):**
+- **Core Piano Practice Platform (`Stavefall.Core`, `Stavefall.Midi`, `Stavefall.App`):**
   - Offline Windows desktop application (`win-x64` and `win-arm64`) supporting class-compliant USB MIDI digital pianos (auto-prioritizing Roland FP-10 / Roland devices) and built-in QWERTY **PC Piano** fallback.
   - Standard MIDI File (SMF Type 0 / Type 1) importer via pure-managed `Melanchall.DryWetMidi.Nativeless` (`8.0.3`), automatic track-to-hand assignment, customizable single-track pitch split, and channel-10 drum exclusion.
   - Practice engine with `Listen`, `PlayAlong`, and `Wait` modes, section looping, Speed Trainer, count-in, metronome (MIDI + low-latency WinMM PCM click), and latency calibration.
   - Zero-allocation Skia rendering for Falling Notes, Bravura SMuFL grand-staff Sheet Music, Split View, Top Timeline, and Progress accuracy charts.
 - **Production Observability & Crash Diagnostics:**
-  - Lightweight, fail-safe `AppLog` / `ILogSink` facade in `HandsFree.Core.Diagnostics`.
-  - `RollingFileLogSink` (`%LOCALAPPDATA%\HandsFree\logs\handsfree-YYYYMMDD[.N].log`, 2 MiB rotation, 5-file retention, respecting `HANDSFREE_DATA_DIR`) and `AppLogTraceListener` capturing Avalonia `.LogToTrace()` output in `WinExe`.
+  - Lightweight, fail-safe `AppLog` / `ILogSink` facade in `Stavefall.Core.Diagnostics`.
+  - `RollingFileLogSink` (`%LOCALAPPDATA%\Stavefall\logs\stavefall-YYYYMMDD[.N].log`, 2 MiB rotation, 5-file retention, respecting `STAVEFALL_DATA_DIR`) and `AppLogTraceListener` capturing Avalonia `.LogToTrace()` output in `WinExe`.
   - `CrashReporter` wired to `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, and `Dispatcher.UIThread.UnhandledException`, writing structured crash reports (`crash-*.log`) and flushing persisted state before termination.
 - **MIDI Import Resource Bounds:**
   - `MidiImportLimits` (default `2 MiB` max file size, `250,000` max track events, `100,000` max playable notes, `256` max tracks) and allocation-free `MidiStructurePrescanner` rejecting pathological MIDI inputs cleanly before unbounded heap allocation.
 - **Layered Timer Resolution Abstraction:**
-  - `ITimerResolutionProvider` and `NullTimerResolutionProvider` in `HandsFree.Core.Practice`, implemented by `WinMmTimerResolutionProvider` in `HandsFree.Midi` so `HandsFree.Core` contains zero native P/Invoke calls.
+  - `ITimerResolutionProvider` and `NullTimerResolutionProvider` in `Stavefall.Core.Practice`, implemented by `WinMmTimerResolutionProvider` in `Stavefall.Midi` so `Stavefall.Core` contains zero native P/Invoke calls.
 - **Reproducibility, CI/CD & Release Metadata:**
   - `global.json` pinning `.NET 10 SDK` (`10.0.404`, `rollForward: latestFeature`), deterministic NuGet `packages.lock.json` lockfiles (`RestorePackagesWithLockFile=true`), `.gitignore`, `.gitattributes`, `.editorconfig`, `.github/workflows/ci.yml` (`windows-latest`), root `LICENSE` (MIT), and assembly/product version metadata (`1.0.0`).
-  - Added `tests/HandsFree.E2E.Tests` to `HandsFree.sln` and tagged environment-dependent E2E tests with `Category=Arm64Vm` and `Category=PublishedArtifacts`.
+  - Added `tests/Stavefall.E2E.Tests` to `Stavefall.sln` and tagged environment-dependent E2E tests with `Category=Arm64Vm` and `Category=PublishedArtifacts`.
 
 ### Changed
-- **Release Binary Hygiene (`EnableBenchmarkHook`):** Gated `BenchmarkHook.cs` behind opt-in `-p:EnableBenchmarkHook=true` (`HANDSFREE_BENCHMARK_HOOK`). User-facing `dist/HandsFree-win-{x64,arm64}.zip` releases compile out `BenchmarkHook.cs` completely and ignore `HANDSFREE_BENCHMARK_*` environment variables, verified automatically by `build.ps1`.
+- **Release Binary Hygiene (`EnableBenchmarkHook`):** Gated `BenchmarkHook.cs` behind opt-in `-p:EnableBenchmarkHook=true` (`STAVEFALL_BENCHMARK_HOOK`). User-facing `dist/Stavefall-win-{x64,arm64}.zip` releases compile out `BenchmarkHook.cs` completely and ignore `STAVEFALL_BENCHMARK_*` environment variables, verified automatically by `build.ps1`.
 - **Memory & Concurrency Hardening:** Raised `System.GC.HeapHardLimit` from 48 MiB to 128 MiB (`134217728` bytes, `ConserveMemory=9`), bounded `LibraryService.ImportFiles` concurrency to prevent batch import OOMs, and removed repeated blocking UI-thread Gen-2 GC compactions on modal close in `MainWindow`.
-- **Static Quality Gates:** Enabled `<AnalysisMode>Recommended</AnalysisMode>` and `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>` across `HandsFree.sln` with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` and `dotnet format HandsFree.sln --verify-no-changes`.
+- **Static Quality Gates:** Enabled `<AnalysisMode>Recommended</AnalysisMode>` and `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>` across `Stavefall.sln` with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` and `dotnet format Stavefall.sln --verify-no-changes`.
 - **Canonical Build Script (`build.ps1`):** Added automatic `.NET 10 SDK` discovery (`PATH`, `DOTNET_ROOT`, `%LOCALAPPDATA%\Microsoft\dotnet`), locked-mode NuGet restore, formatting check, `Core.Tests` + `E2E.Tests` execution, opt-in `-EnableBenchmarkHook`, `Assert-NoBenchmarkHook`, and assembly version verification.
 
 ### Fixed

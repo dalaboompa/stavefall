@@ -1,20 +1,20 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Canonical HandsFree build, quality-gate, test and packaging script.
+    Canonical Stavefall build, quality-gate, test and packaging script.
 
 .DESCRIPTION
     Runs the same gates as CI (.github/workflows/ci.yml):
       1. Resolves a .NET 10 SDK compatible with global.json (PATH first, then
          %LOCALAPPDATA%\Microsoft\dotnet, Program Files, %USERPROFILE%\.dotnet).
-      2. Restores HandsFree.sln (locked mode when packages.lock.json files exist).
+      2. Restores Stavefall.sln (locked mode when packages.lock.json files exist).
       3. Verifies project.assets.json native-asset/RID hygiene (Verify-ProjectAssets).
       4. Verifies formatting with `dotnet format --verify-no-changes`.
-      5. Builds HandsFree.sln in Release (TreatWarningsAsErrors, AnalysisMode=Recommended).
-      6. Runs HandsFree.Core.Tests.
+      5. Builds Stavefall.sln in Release (TreatWarningsAsErrors, AnalysisMode=Recommended).
+      6. Runs Stavefall.Core.Tests.
       7. Publishes self-contained single-file win-x64 / win-arm64 release zips into
          dist/ (BenchmarkHook is NOT compiled into user-facing release binaries).
-      8. Runs HandsFree.E2E.Tests (ARM64-VM tests are excluded automatically when
+      8. Runs Stavefall.E2E.Tests (ARM64-VM tests are excluded automatically when
          no ARM64 host / QEMU is available, unless -IncludeArm64VmTests is given).
       9. Optionally (-VerifyArm64) runs scripts/verify-arm64.ps1 inside an ARM64 VM.
 
@@ -23,10 +23,10 @@
     release archives are excluded automatically).
 
 .PARAMETER SkipTests
-    Skip both HandsFree.Core.Tests and HandsFree.E2E.Tests.
+    Skip both Stavefall.Core.Tests and Stavefall.E2E.Tests.
 
 .PARAMETER SkipE2E
-    Skip HandsFree.E2E.Tests only.
+    Skip Stavefall.E2E.Tests only.
 
 .PARAMETER SkipFormat
     Skip the `dotnet format --verify-no-changes` gate (not recommended).
@@ -41,8 +41,8 @@
 .PARAMETER EnableBenchmarkHook
     Opt-in switch that compiles BenchmarkHook (-p:EnableBenchmarkHook=true) into
     published binaries for benchmark or ARM64 smoke verification. Defaults to
-    $false so user-facing dist/HandsFree-win-*.zip archives contain zero
-    BenchmarkHook code and ignore HANDSFREE_BENCHMARK_* environment variables.
+    $false so user-facing dist/Stavefall-win-*.zip archives contain zero
+    BenchmarkHook code and ignore STAVEFALL_BENCHMARK_* environment variables.
 
 .EXAMPLE
     .\build.ps1
@@ -62,9 +62,9 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 3.0
 
-# Trait used by HandsFree.E2E.Tests for tests that need an ARM64 host or QEMU VM.
+# Trait used by Stavefall.E2E.Tests for tests that need an ARM64 host or QEMU VM.
 $Arm64VmTestCategory = "Arm64Vm"
-# Trait used by HandsFree.E2E.Tests for tests that need freshly published dist/*.zip archives.
+# Trait used by Stavefall.E2E.Tests for tests that need freshly published dist/*.zip archives.
 $PublishedArtifactsTestCategory = "PublishedArtifacts"
 
 function Get-RequiredSdkVersion {
@@ -172,9 +172,9 @@ function Invoke-DotNet {
 
 function Verify-ProjectAssets {
     param(
-        [string]$AppAssetsPath = "src/HandsFree.App/obj/project.assets.json",
-        [string]$CoreAssetsPath = "src/HandsFree.Core/obj/project.assets.json",
-        [string]$MidiAssetsPath = "src/HandsFree.Midi/obj/project.assets.json"
+        [string]$AppAssetsPath = "src/Stavefall.App/obj/project.assets.json",
+        [string]$CoreAssetsPath = "src/Stavefall.Core/obj/project.assets.json",
+        [string]$MidiAssetsPath = "src/Stavefall.Midi/obj/project.assets.json"
     )
 
     foreach ($path in @($AppAssetsPath, $CoreAssetsPath, $MidiAssetsPath)) {
@@ -262,11 +262,11 @@ function Assert-NoBenchmarkHook {
     if ($latin1.Contains("BenchmarkHook")) {
         throw "[$Rid] Release hygiene violation: type 'BenchmarkHook' is compiled into '$AssemblyPath'. User-facing releases must be built with EnableBenchmarkHook=false."
     }
-    if ($utf16.Contains("HANDSFREE_BENCHMARK_") -or $utf16Shifted.Contains("HANDSFREE_BENCHMARK_")) {
-        throw "[$Rid] Release hygiene violation: HANDSFREE_BENCHMARK_* environment hooks are compiled into '$AssemblyPath'."
+    if ($utf16.Contains("STAVEFALL_BENCHMARK_") -or $utf16Shifted.Contains("STAVEFALL_BENCHMARK_")) {
+        throw "[$Rid] Release hygiene violation: STAVEFALL_BENCHMARK_* environment hooks are compiled into '$AssemblyPath'."
     }
 
-    Write-Host "[$Rid] Verified release assembly contains no BenchmarkHook code or HANDSFREE_BENCHMARK_* hooks."
+    Write-Host "[$Rid] Verified release assembly contains no BenchmarkHook code or STAVEFALL_BENCHMARK_* hooks."
 }
 
 function Test-Arm64VmAvailable {
@@ -288,10 +288,10 @@ function Test-Arm64VmAvailable {
         return $false
     }
 
-    $vmDir = if (-not [string]::IsNullOrWhiteSpace($env:HANDSFREE_ARM64_VM_DIR)) {
-        $env:HANDSFREE_ARM64_VM_DIR
+    $vmDir = if (-not [string]::IsNullOrWhiteSpace($env:STAVEFALL_ARM64_VM_DIR)) {
+        $env:STAVEFALL_ARM64_VM_DIR
     } elseif (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        Join-Path $env:LOCALAPPDATA "HandsFree\arm64-vm"
+        Join-Path $env:LOCALAPPDATA "Stavefall\arm64-vm"
     } else {
         $null
     }
@@ -365,7 +365,7 @@ try {
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
     # --- Restore -------------------------------------------------------------
-    $restoreArgs = @("restore", "HandsFree.sln", "-m:1", "--disable-build-servers")
+    $restoreArgs = @("restore", "Stavefall.sln", "-m:1", "--disable-build-servers")
     $projectFiles = @(Get-ChildItem -Path (Join-Path $repoRoot "src"), (Join-Path $repoRoot "tests"), (Join-Path $repoRoot "benchmarks") -Recurse -Filter "*.csproj" -File -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
     $allProjectsHaveLockFiles = ($projectFiles.Count -gt 0) -and
@@ -373,7 +373,7 @@ try {
     if ($allProjectsHaveLockFiles) {
         $restoreArgs += "--locked-mode"
     }
-    Invoke-DotNet -Description "Restoring HandsFree.sln$(if ($allProjectsHaveLockFiles) { ' (locked mode)' })" -Arguments $restoreArgs
+    Invoke-DotNet -Description "Restoring Stavefall.sln$(if ($allProjectsHaveLockFiles) { ' (locked mode)' })" -Arguments $restoreArgs
 
     Write-Host ""
     Write-Host "=== Verifying project.assets.json (win-x64 & win-arm64) ===" -ForegroundColor Cyan
@@ -382,17 +382,17 @@ try {
     # --- Static quality gates ----------------------------------------------------
     if (-not $SkipFormat) {
         Invoke-DotNet -Description "Verifying formatting (dotnet format --verify-no-changes)" -Arguments @(
-            "format", "HandsFree.sln", "--verify-no-changes", "--no-restore", "--verbosity", "minimal")
+            "format", "Stavefall.sln", "--verify-no-changes", "--no-restore", "--verbosity", "minimal")
     }
 
-    Invoke-DotNet -Description "Building HandsFree.sln (Release, warnings as errors, AnalysisMode=Recommended)" -Arguments @(
-        "build", "HandsFree.sln", "-c", "Release", "--no-restore", "-m:1", "--disable-build-servers",
+    Invoke-DotNet -Description "Building Stavefall.sln (Release, warnings as errors, AnalysisMode=Recommended)" -Arguments @(
+        "build", "Stavefall.sln", "-c", "Release", "--no-restore", "-m:1", "--disable-build-servers",
         "-p:TreatWarningsAsErrors=true", "-p:AnalysisMode=Recommended", "-p:EnforceCodeStyleInBuild=true")
 
     # --- Unit tests --------------------------------------------------------------
     if (-not $SkipTests) {
-        Invoke-DotNet -Description "Running HandsFree.Core.Tests (Release)" -Arguments @(
-            "test", "tests/HandsFree.Core.Tests/HandsFree.Core.Tests.csproj", "-c", "Release", "--no-build",
+        Invoke-DotNet -Description "Running Stavefall.Core.Tests (Release)" -Arguments @(
+            "test", "tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj", "-c", "Release", "--no-build",
             "-m:1", "--disable-build-servers", "--verbosity", "normal")
     }
 
@@ -415,7 +415,7 @@ try {
                 }
 
                 Invoke-DotNet -Description "Publishing $rid (self-contained single-file, $benchmarkHookLabel)" -Arguments @(
-                    "publish", "src/HandsFree.App/HandsFree.App.csproj",
+                    "publish", "src/Stavefall.App/Stavefall.App.csproj",
                     "-c", "Release",
                     "-r", $rid,
                     "--self-contained", "true",
@@ -434,13 +434,13 @@ try {
                     "-o", $pubDir)
 
                 if (-not $EnableBenchmarkHook) {
-                    Assert-NoBenchmarkHook -Rid $rid -AssemblyPath (Join-Path $repoRoot "src/HandsFree.App/obj/Release/net10.0/$rid/HandsFree.App.dll")
+                    Assert-NoBenchmarkHook -Rid $rid -AssemblyPath (Join-Path $repoRoot "src/Stavefall.App/obj/Release/net10.0/$rid/Stavefall.App.dll")
                 }
 
                 # Remove any stray debug or XML documentation files from staging before archiving
                 Get-ChildItem -Path $pubDir -Include *.pdb, *.xml -Recurse -File | Remove-Item -Force
 
-                $exePath = Join-Path $pubDir "HandsFree.App.exe"
+                $exePath = Join-Path $pubDir "Stavefall.App.exe"
                 if (-not (Test-Path $exePath)) {
                     throw "Expected published executable not found at '$exePath'."
                 }
@@ -448,7 +448,7 @@ try {
                 $exeInfo = Get-Item $exePath
                 $exeSizeBytes = $exeInfo.Length
                 $exeSizeMB = [math]::Round($exeSizeBytes / 1MB, 2)
-                Write-Host "[$rid] HandsFree.App.exe: $exeSizeBytes bytes ($exeSizeMB MB), FileVersion=$($exeInfo.VersionInfo.FileVersion), ProductVersion=$($exeInfo.VersionInfo.ProductVersion)"
+                Write-Host "[$rid] Stavefall.App.exe: $exeSizeBytes bytes ($exeSizeMB MB), FileVersion=$($exeInfo.VersionInfo.FileVersion), ProductVersion=$($exeInfo.VersionInfo.ProductVersion)"
                 if ($exeSizeBytes -ge $maxSizeBytes) {
                     throw "Published executable '$exePath' is $exeSizeBytes bytes ($exeSizeMB MB), exceeding the 80 MB ($maxSizeBytes bytes) limit."
                 }
@@ -456,13 +456,13 @@ try {
                     throw "Published executable '$exePath' has no file version metadata (expected Directory.Build.props <FileVersion>)."
                 }
 
-                $zipPath = Join-Path $distDir "HandsFree-$rid.zip"
+                $zipPath = Join-Path $distDir "Stavefall-$rid.zip"
                 if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
                 Compress-Archive -Path (Join-Path $pubDir "*") -DestinationPath $zipPath
 
                 $zipSizeBytes = (Get-Item $zipPath).Length
                 $zipSizeMB = [math]::Round($zipSizeBytes / 1MB, 2)
-                Write-Host "[$rid] HandsFree-$rid.zip: $zipSizeBytes bytes ($zipSizeMB MB)"
+                Write-Host "[$rid] Stavefall-$rid.zip: $zipSizeBytes bytes ($zipSizeMB MB)"
                 if ($zipSizeBytes -ge $maxSizeBytes) {
                     throw "Published archive '$zipPath' is $zipSizeBytes bytes ($zipSizeMB MB), exceeding the 80 MB ($maxSizeBytes bytes) limit."
                 }
@@ -495,14 +495,14 @@ try {
     # --- End-to-end tests --------------------------------------------------------
     if (-not $SkipTests -and -not $SkipE2E) {
         $e2eArgs = @(
-            "test", "tests/HandsFree.E2E.Tests/HandsFree.E2E.Tests.csproj", "-c", "Release", "--no-build",
+            "test", "tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj", "-c", "Release", "--no-build",
             "-m:1", "--disable-build-servers", "--verbosity", "normal")
         $filter = Get-E2ETestFilter -PublishedArtifactsAvailable (-not $SkipPublish) -RepoRoot $repoRoot
         if (-not [string]::IsNullOrWhiteSpace($filter)) {
             $e2eArgs += @("--filter", $filter)
         }
 
-        Invoke-DotNet -Description "Running HandsFree.E2E.Tests (Release)" -Arguments $e2eArgs
+        Invoke-DotNet -Description "Running Stavefall.E2E.Tests (Release)" -Arguments $e2eArgs
     }
 
     $stopwatch.Stop()

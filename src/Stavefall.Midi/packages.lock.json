@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Melanchall.DryWetMidi.Nativeless": {
+        "type": "Transitive",
+        "resolved": "8.0.3",
+        "contentHash": "AA/c4WJVptScYfvD0BlHTNzvD9n46MtyOVEASTzt56bbNyLLmTWEJblLZGvnQpLJR4Xxldu9WKzc6DC0uxK1yw=="
+      },
+      "stavefall.core": {
+        "type": "Project",
+        "dependencies": {
+          "Melanchall.DryWetMidi.Nativeless": "[8.0.3, )"
+        }
+      }
+    }
+  }
+}

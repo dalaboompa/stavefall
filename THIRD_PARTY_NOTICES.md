@@ -1,12 +1,12 @@
 # Third-Party Notices
 
-HandsFree includes or depends on the following third-party open-source packages and font assets. All runtime dependencies have been verified for `win-x64` and `win-arm64` compatibility and permissive open-source licensing.
+Stavefall includes or depends on the following third-party open-source packages and font assets. All runtime dependencies have been verified for `win-x64` and `win-arm64` compatibility and permissive open-source licensing.
 
 ---
 
-## 1. Runtime NuGet Dependencies (`HandsFree.App`, `HandsFree.Core`, `HandsFree.Midi`)
+## 1. Runtime NuGet Dependencies (`Stavefall.App`, `Stavefall.Core`, `Stavefall.Midi`)
 
-The following 21 packages appear in `src/HandsFree.App/obj/project.assets.json` (`net10.0/win-x64` and `net10.0/win-arm64`). Only the `Win32` native assets matching the target architecture (`av_libglesv2.dll`, `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`) are included in Windows builds; `HandsFree.Core` and `HandsFree.Midi` contain zero native dependencies (`Melanchall.DryWetMidi.Nativeless` is pure managed IL).
+The following 21 packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0/win-x64` and `net10.0/win-arm64`). Only the `Win32` native assets matching the target architecture (`av_libglesv2.dll`, `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`) are included in Windows builds; `Stavefall.Core` and `Stavefall.Midi` contain zero native dependencies (`Melanchall.DryWetMidi.Nativeless` is pure managed IL).
 
 | Package | Version | License | Copyright / Author | Project URL |
 |---|---|---|---|---|
@@ -38,14 +38,14 @@ The following 21 packages appear in `src/HandsFree.App/obj/project.assets.json` 
 
 | Asset | Version | License | Copyright / Reserved Font Name |
 |---|---|---|---|
-| `src/HandsFree.App/Assets/Fonts/Bravura.otf` | 1.482 | SIL Open Font License, Version 1.1 (OFL-1.1) | Copyright 2026, Steinberg Media Technologies GmbH (`http://www.steinberg.net/`), with Reserved Font Name `"Bravura"` |
+| `src/Stavefall.App/Assets/Fonts/Bravura.otf` | 1.482 | SIL Open Font License, Version 1.1 (OFL-1.1) | Copyright 2026, Steinberg Media Technologies GmbH (`http://www.steinberg.net/`), with Reserved Font Name `"Bravura"` |
 | Inter font (bundled via `Avalonia.Fonts.Inter`) | — | SIL Open Font License, Version 1.1 (OFL-1.1) | The Inter Project Authors |
 
 ---
 
 ## 3. Development & Test Dependencies (Not Shipped in Published Binaries)
 
-The following packages are referenced solely by `tests/HandsFree.Core.Tests` and `tests/HandsFree.E2E.Tests` and are not included in published `HandsFree.App` binaries:
+The following packages are referenced solely by `tests/Stavefall.Core.Tests` and `tests/Stavefall.E2E.Tests` and are not included in published `Stavefall.App` binaries:
 
 | Package | Version | License | Copyright / Author | Project URL |
 |---|---|---|---|---|

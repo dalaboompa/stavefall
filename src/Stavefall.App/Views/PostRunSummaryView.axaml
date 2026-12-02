@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Stavefall.App.ViewModels"
+             x:Class="Stavefall.App.Views.PostRunSummaryView" x:DataType="vm:PostRunSummaryViewModel" Background="{DynamicResource FluentSmokeOverlayBrush}">
+  <UserControl.Styles>
+    <Style Selector="Border#SummaryTrophyBadgeBorder.high, Border#SummaryAccuracyCardBorder.high"><Setter Property="Background" Value="{DynamicResource FluentSuccessFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource FluentSuccessBorderBrush}" /></Style>
+    <Style Selector="Border#SummaryTrophyBadgeBorder.high PathIcon#SummaryTrophyIcon"><Setter Property="Foreground" Value="{DynamicResource FluentSuccessTextBrush}" /></Style>
+    <Style Selector="Border#SummaryAccuracyCardBorder.high TextBlock#SummaryAccuracyTextBlock"><Setter Property="Foreground" Value="{DynamicResource FluentSuccessTextBrush}" /></Style>
+    <Style Selector="Border#SummaryTrophyBadgeBorder.mid, Border#SummaryAccuracyCardBorder.mid"><Setter Property="Background" Value="{DynamicResource FluentWarningFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource FluentWarningBorderBrush}" /></Style>
+    <Style Selector="Border#SummaryTrophyBadgeBorder.mid PathIcon#SummaryTrophyIcon"><Setter Property="Foreground" Value="{DynamicResource FluentWarningTextBrush}" /></Style>
+    <Style Selector="Border#SummaryAccuracyCardBorder.mid TextBlock#SummaryAccuracyTextBlock"><Setter Property="Foreground" Value="{DynamicResource FluentWarningTextBrush}" /></Style>
+    <Style Selector="Border#SummaryTrophyBadgeBorder.low, Border#SummaryAccuracyCardBorder.low"><Setter Property="Background" Value="{DynamicResource FluentDangerFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource FluentDangerBorderBrush}" /></Style>
+    <Style Selector="Border#SummaryTrophyBadgeBorder.low PathIcon#SummaryTrophyIcon"><Setter Property="Foreground" Value="{DynamicResource FluentDangerTextBrush}" /></Style>
+    <Style Selector="Border#SummaryAccuracyCardBorder.low TextBlock#SummaryAccuracyTextBlock"><Setter Property="Foreground" Value="{DynamicResource FluentDangerTextBrush}" /></Style>
+  </UserControl.Styles>
+  <Grid HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="16">
+    <Border Name="PostRunSummaryCard" Classes="fluent-dialog" HorizontalAlignment="Stretch" MaxWidth="600" MaxHeight="580" KeyboardNavigation.TabNavigation="Cycle" Padding="0" ClipToBounds="True">
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" IsScrollInertiaEnabled="True" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="16" Margin="24,20">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Grid.Column="0" Name="SummaryTrophyBadgeBorder" Width="40" Height="40" CornerRadius="{StaticResource FluentCardRadius}" VerticalAlignment="Top" Classes.high="{Binding IsHighAccuracy}" Classes.mid="{Binding IsMidAccuracy}" Classes.low="{Binding IsLowAccuracy}" BorderThickness="1">
+                <PathIcon Name="SummaryTrophyIcon" Data="{StaticResource IconTrophy}" Width="20" Height="20" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="PRACTICE RUN COMPLETE" Classes="caption-strong" />
+                <TextBlock Name="SummarySongTitleTextBlock" Text="{Binding SongTitle}" Classes="title" TextTrimming="CharacterEllipsis" />
+                <TextBlock Name="SummarySubtitleTextBlock" Text="{Binding SubtitleText}" Classes="secondary" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2" Name="SummaryDismissButton" Classes="fluent-subtle" Content="Close (Esc)" Command="{Binding DismissCommand}" Padding="12,8" VerticalAlignment="Top" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <Border Grid.Column="0" Name="SummaryAccuracyCardBorder" Padding="16,12" CornerRadius="{StaticResource FluentCardRadius}" BorderThickness="1" Classes.high="{Binding IsHighAccuracy}" Classes.mid="{Binding IsMidAccuracy}" Classes.low="{Binding IsLowAccuracy}">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="ACCURACY" Classes="caption-strong" />
+                  <TextBlock Name="SummaryAccuracyTextBlock" Text="{Binding AccuracyText}" FontFamily="{StaticResource FluentDisplayFontFamily}" FontSize="28" LineHeight="36" FontWeight="SemiBold" />
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Padding="16,12" CornerRadius="{StaticResource FluentCardRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentAccentSubtleBorderBrush}" Background="{DynamicResource FluentAccentSubtleFillBrush}">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="MAX COMBO" Classes="caption-strong" />
+                  <TextBlock Name="SummaryMaxComboTextBlock" Text="{Binding MaxComboText}" FontFamily="{StaticResource FluentDisplayFontFamily}" FontSize="28" LineHeight="36" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
+              <Border Grid.Column="0" Classes="fluent-card-secondary" Padding="12,8"><StackPanel Spacing="2" HorizontalAlignment="Center"><TextBlock Text="Perfect" Classes="caption" HorizontalAlignment="Center" /><TextBlock Name="SummaryPerfectTextBlock" Text="{Binding PerfectCount}" FontSize="18" LineHeight="24" FontWeight="SemiBold" HorizontalAlignment="Center" /></StackPanel></Border>
+              <Border Grid.Column="1" Classes="fluent-card-secondary" Padding="12,8"><StackPanel Spacing="2" HorizontalAlignment="Center"><TextBlock Text="Good" Classes="caption" HorizontalAlignment="Center" /><TextBlock Name="SummaryGoodTextBlock" Text="{Binding GoodCount}" FontSize="18" LineHeight="24" FontWeight="SemiBold" HorizontalAlignment="Center" /></StackPanel></Border>
+              <Border Grid.Column="2" Classes="fluent-card-secondary" Padding="12,8"><StackPanel Spacing="2" HorizontalAlignment="Center"><TextBlock Text="OK" Classes="caption" HorizontalAlignment="Center" /><TextBlock Name="SummaryOkTextBlock" Text="{Binding OkCount}" FontSize="18" LineHeight="24" FontWeight="SemiBold" HorizontalAlignment="Center" /></StackPanel></Border>
+              <Border Grid.Column="3" Classes="fluent-card-secondary" Padding="12,8"><StackPanel Spacing="2" HorizontalAlignment="Center"><TextBlock Text="Miss" Classes="caption" HorizontalAlignment="Center" /><TextBlock Name="SummaryMissTextBlock" Text="{Binding MissCount}" FontSize="18" LineHeight="24" FontWeight="SemiBold" Foreground="{DynamicResource FluentDangerTextBrush}" HorizontalAlignment="Center" /></StackPanel></Border>
+              <Border Grid.Column="4" Padding="12,8" CornerRadius="{StaticResource FluentControlRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentWarningBorderBrush}" Background="{DynamicResource FluentWarningFillBrush}"><StackPanel Spacing="2" HorizontalAlignment="Center"><TextBlock Text="Wrong" Classes="caption" HorizontalAlignment="Center" /><TextBlock Name="SummaryWrongTextBlock" Text="{Binding WrongNoteCount}" FontSize="18" LineHeight="24" FontWeight="SemiBold" Foreground="{DynamicResource FluentWarningTextBrush}" HorizontalAlignment="Center" /></StackPanel></Border>
+            </Grid>
+            <Border Classes="fluent-card-secondary" Padding="16,12">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Bars With Most Mistakes" Classes="body-strong" />
+                <TextBlock Text="Clean run — no bar mistakes recorded!" Classes="secondary" Foreground="{DynamicResource FluentSuccessTextBrush}" IsVisible="{Binding !HasMistakeBars}" />
+                <ItemsControl ItemsSource="{Binding TopMistakeBars}" IsVisible="{Binding HasMistakeBars}">
+                  <ItemsControl.ItemTemplate><DataTemplate DataType="vm:BarMistakeItemViewModel"><Grid ColumnDefinitions="*,Auto" Margin="0,2"><TextBlock Grid.Column="0" Text="{Binding BarLabel}" Classes="body" FontWeight="Medium" /><TextBlock Grid.Column="1" Text="{Binding MistakeCountText}" Classes="secondary" /></Grid></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Classes="fluent-dialog-footer">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Name="SummaryBackToLibraryButton" Content="Back to Library" Command="{Binding BackToLibraryCommand}" Padding="16,8" />
+            <Button Name="SummaryViewProgressButton" Content="View Progress" Command="{Binding ViewProgressCommand}" Padding="16,8" />
+            <Button Name="SummaryPracticeAgainButton" Content="Practice Again" Command="{Binding PracticeAgainCommand}" Classes="accent" Padding="20,8" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

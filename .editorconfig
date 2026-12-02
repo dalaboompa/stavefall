@@ -1,4 +1,4 @@
-# HandsFree .editorconfig
+# Stavefall .editorconfig
 # Top-most EditorConfig file for the repository.
 root = true
 
@@ -195,7 +195,7 @@ dotnet_naming_style.underscore_camel_style.capitalization = camel_case
 # below are deliberate design decisions, not suppressions of defects:
 
 # CA1515: Consider making public types internal. Library projects expose a
-# deliberate public API consumed by HandsFree.App and the test projects.
+# deliberate public API consumed by Stavefall.App and the test projects.
 dotnet_diagnostic.CA1515.severity = none
 
 # CA1848 / CA1873: LoggerMessage delegates. The app uses its own lightweight

@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:Stavefall.App.ViewModels"
+             x:Class="Stavefall.App.Views.SettingsView" x:DataType="vm:SettingsViewModel">
+  <ScrollViewer Name="SettingsScrollViewer" IsScrollInertiaEnabled="True" VerticalScrollBarVisibility="Auto">
+    <StackPanel Name="SettingsRootStack" Spacing="12" Margin="12,12,12,12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Text="Settings" Classes="title-large" />
+          <TextBlock Text="Configure MIDI devices, latency calibration, timing windows, hand colors, and practice defaults." Classes="secondary" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Name="ResetDefaultsButton" Command="{Binding ResetToDefaultsCommand}" Padding="12,8" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IconReset}" Width="16" Height="16" Foreground="{DynamicResource FluentTextSecondaryBrush}" /><TextBlock Text="Reset to Defaults" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+      </Grid>
+      <Grid Name="SettingsCardsGrid" ColumnDefinitions="*,*" ColumnSpacing="12">
+        <StackPanel Name="SettingsLeftColumn" Grid.Column="0" Grid.Row="0" Spacing="8">
+          <Border Name="SettingsDevicesCard" Classes="fluent-card" Padding="12,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconUsbMidi}" /><TextBlock Grid.Column="1" Text="MIDI Devices &amp; Audio Output" Classes="body-strong" VerticalAlignment="Center" TextWrapping="Wrap" /></Grid>
+              <Border Classes="fluent-divider-h" />
+              <Grid Name="SettingsDevicesGrid" Background="Transparent" ColumnDefinitions="116,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="MIDI Input" Classes="body" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="0" Grid.Column="1" Name="SettingsInputDeviceComboBox" AutomationProperties.Name="MIDI Input Device" HorizontalAlignment="Stretch" ItemsSource="{Binding InputDeviceOptions}" SelectedItem="{Binding SelectedInputDevice}">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:MidiDeviceOption"><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Output Mode" Classes="body" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" Name="SettingsOutputModeComboBox" AutomationProperties.Name="Output Mode" HorizontalAlignment="Stretch" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode}" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Name="SettingsOutputDeviceLabel" Text="MIDI Output" Classes="body" ToolTip.Tip="{Binding OutputDeviceSelectionToolTip}" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="2" Grid.Column="1" Name="SettingsOutputDeviceComboBox" AutomationProperties.Name="MIDI Output Device" HorizontalAlignment="Stretch" IsEnabled="{Binding IsOutputDeviceSelectionEnabled}" ToolTip.Tip="{Binding OutputDeviceSelectionToolTip}" ItemsSource="{Binding OutputDeviceOptions}" SelectedItem="{Binding SelectedOutputDevice}">
+                  <FlyoutBase.AttachedFlyout><Flyout Placement="Bottom" OverlayDismissEventPassThrough="True"><TextBlock Text="{Binding OutputDeviceSelectionToolTip}" TextWrapping="Wrap" MaxWidth="320" /></Flyout></FlyoutBase.AttachedFlyout>
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:MidiDeviceOption"><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <Border Classes="fluent-card-secondary" Padding="12,8">
+                <StackPanel Spacing="2"><TextBlock Text="{Binding InputStatusText}" Classes="caption" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding OutputStatusText}" Classes="caption" TextTrimming="CharacterEllipsis" /></StackPanel>
+              </Border>
+              <WrapPanel Orientation="Horizontal">
+                <Button Name="SettingsRefreshDevicesButton" Content="Refresh Devices" Command="{Binding RefreshDevicesCommand}" Margin="0,2,8,2" Padding="12,4" FontSize="12" />
+                <Button Name="SettingsRetryMidiButton" Content="Retry Connection" Command="{Binding RetryConnectionCommand}" Margin="0,2,0,2" Padding="12,4" FontSize="12" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Name="SettingsLatencyCard" Classes="fluent-card" Padding="12,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconTimer}" /><TextBlock Grid.Column="1" Text="Latency &amp; Grading Timing Windows" Classes="body-strong" VerticalAlignment="Center" TextWrapping="Wrap" /></Grid>
+              <Border Classes="fluent-divider-h" />
+              <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Latency (ms)" Classes="body" VerticalAlignment="Center" Margin="0,2,8,2" />
+                <NumericUpDown Name="LatencyOffsetInput" AutomationProperties.Name="Latency Offset (ms)" Minimum="-500" Maximum="500" Increment="1" FormatString="0.0" Width="152" Margin="0,2,6,2" Value="{Binding LatencyOffsetMs}" />
+                <Button Name="ResetLatencyButton" Content="Reset 0 ms" Command="{Binding ResetLatencyCommand}" Margin="0,2,6,2" Padding="12,4" FontSize="12" />
+                <Button Name="LaunchCalibrationButton" Content="Calibrate..." ToolTip.Tip="Launch guided tap-along latency calibration" Command="{Binding OpenCalibrationCommand}" Classes="accent" Margin="0,2,0,2" Padding="12,4" FontSize="12" />
+              </WrapPanel>
+              <Grid Name="SettingsTimingWindowsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="3" RowSpacing="4">
+                <StackPanel Name="SettingsPerfectStack" Grid.Column="0" Grid.Row="0" Spacing="2"><TextBlock Text="Perfect (± ms)" Classes="caption-strong" /><NumericUpDown Name="PerfectMsInput" AutomationProperties.Name="Perfect Timing Window (ms)" Minimum="1" Maximum="500" Increment="5" FormatString="0" Value="{Binding PerfectMs}" /></StackPanel>
+                <StackPanel Name="SettingsGoodStack" Grid.Column="1" Grid.Row="0" Spacing="2"><TextBlock Text="Good (± ms)" Classes="caption-strong" /><NumericUpDown Name="GoodMsInput" AutomationProperties.Name="Good Timing Window (ms)" Minimum="1" Maximum="1000" Increment="5" FormatString="0" Value="{Binding GoodMs}" /></StackPanel>
+                <StackPanel Name="SettingsOkStack" Grid.Column="2" Grid.Row="0" Spacing="2"><TextBlock Text="OK (± ms)" Classes="caption-strong" /><NumericUpDown Name="OkMsInput" AutomationProperties.Name="OK Timing Window (ms)" Minimum="1" Maximum="2000" Increment="5" FormatString="0" Value="{Binding OkMs}" /></StackPanel>
+              </Grid>
+              <TextBlock Text="Windows stay ordered automatically (Perfect ≤ Good ≤ OK)." Classes="caption" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <StackPanel Name="SettingsRightColumn" Grid.Column="1" Grid.Row="0" Spacing="8">
+          <Border Name="SettingsAppearanceCard" Classes="fluent-card" Padding="12,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconSliders}" /><TextBlock Grid.Column="1" Text="Appearance &amp; Practice Defaults" Classes="body-strong" VerticalAlignment="Center" TextWrapping="Wrap" /></Grid>
+              <Border Classes="fluent-divider-h" />
+              <Grid Name="SettingsAppearanceGrid" ColumnDefinitions="116,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Theme" Classes="body" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="0" Grid.Column="1" Name="SettingsThemeComboBox" AutomationProperties.Name="Application Theme" HorizontalAlignment="Left" Width="156" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Fall Speed" Classes="body" VerticalAlignment="Center" />
+                <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,48" ColumnSpacing="8">
+                  <Slider Grid.Column="0" Name="SettingsFallSpeedSlider" Minimum="0.25" Maximum="4.0" Value="{Binding FallSpeed}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding FallSpeedText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Note Names" Classes="body" VerticalAlignment="Center" />
+                <CheckBox Grid.Row="2" Grid.Column="1" Name="SettingsNoteNamesCheckBox" FontSize="12" AutomationProperties.Name="Show pitch names on keys and falling blocks" IsChecked="{Binding ShowNoteNames}"><TextBlock Text="Show pitch names on keys and falling blocks" TextWrapping="Wrap" /></CheckBox>
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Default Split" Classes="body" VerticalAlignment="Center" />
+                <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,88" ColumnSpacing="8">
+                  <Slider Grid.Column="0" Name="SettingsSplitPointSlider" Minimum="21" Maximum="108" Value="{Binding DefaultSplitPoint}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding DefaultSplitPointLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" VerticalAlignment="Center" />
+                </Grid>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Name="SettingsColorsCard" Classes="fluent-card" Padding="12,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconPalette}" /><TextBlock Grid.Column="1" Text="Hand Colors" Classes="body-strong" VerticalAlignment="Center" TextWrapping="Wrap" /></Grid>
+              <Border Classes="fluent-divider-h" />
+              <StackPanel Spacing="4">
+                <Grid Name="SettingsRightHandGrid" ColumnDefinitions="84,24,116,*" ColumnSpacing="8">
+                  <TextBlock Grid.Column="0" Text="Right Hand" Classes="body" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Width="24" Height="24" CornerRadius="{StaticResource FluentPillRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentControlStrokeBrush}" Background="{Binding RightHandPreviewBrush}" />
+                  <TextBox Grid.Column="2" Name="RightHandColorTextBox" AutomationProperties.Name="Right Hand Color" Text="{Binding RightHandColor}" MaxLength="9" />
+                  <TextBlock Grid.Column="3" Text="Use #RRGGBB" FontSize="12" Foreground="{DynamicResource FluentDangerTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding !IsRightHandColorValid}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding RightHandPresetChips}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HandColorPresetItem"><Button Classes="swatch-chip" Classes.active="{Binding IsActive}" Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).SelectRightHandPresetCommand}" CommandParameter="{Binding HexColor}" Margin="0,2,4,2"><StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="8" Height="8" Fill="{Binding SwatchBrush}" VerticalAlignment="Center" /><TextBlock Text="{Binding Name}" VerticalAlignment="Center" /></StackPanel></Button></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <Grid Name="SettingsLeftHandGrid" ColumnDefinitions="84,24,116,*" ColumnSpacing="8">
+                  <TextBlock Grid.Column="0" Text="Left Hand" Classes="body" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Width="24" Height="24" CornerRadius="{StaticResource FluentPillRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentControlStrokeBrush}" Background="{Binding LeftHandPreviewBrush}" />
+                  <TextBox Grid.Column="2" Name="LeftHandColorTextBox" AutomationProperties.Name="Left Hand Color" Text="{Binding LeftHandColor}" MaxLength="9" />
+                  <TextBlock Grid.Column="3" Text="Use #RRGGBB" FontSize="12" Foreground="{DynamicResource FluentDangerTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding !IsLeftHandColorValid}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding LeftHandPresetChips}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HandColorPresetItem"><Button Classes="swatch-chip" Classes.active="{Binding IsActive}" Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).SelectLeftHandPresetCommand}" CommandParameter="{Binding HexColor}" Margin="0,2,4,2"><StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="8" Height="8" Fill="{Binding SwatchBrush}" VerticalAlignment="Center" /><TextBlock Text="{Binding Name}" VerticalAlignment="Center" /></StackPanel></Button></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

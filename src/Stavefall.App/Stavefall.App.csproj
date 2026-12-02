@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <!--
+    BenchmarkHook (startup/scenario telemetry driven by STAVEFALL_BENCHMARK_* environment variables) is a
+    benchmark/E2E harness facility and is NEVER compiled into user-facing builds. It is opt-in only:
+      dotnet publish src/Stavefall.App -c Release -r win-x64 -p:EnableBenchmarkHook=true -o <scratch-dir>
+    Default builds (including dist/Stavefall-win-*.zip) contain zero BenchmarkHook code and ignore the env vars.
+  -->
+  <PropertyGroup>
+    <EnableBenchmarkHook Condition="'$(EnableBenchmarkHook)' == ''">false</EnableBenchmarkHook>
+    <DefineConstants Condition="'$(EnableBenchmarkHook)' == 'true'">$(DefineConstants);STAVEFALL_BENCHMARK_HOOK</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(EnableBenchmarkHook)' != 'true'">
+    <Compile Remove="BenchmarkHook.cs" />
+    <None Include="BenchmarkHook.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Managed-heap guard rail. 48 MiB caused OutOfMemoryException crashes on legitimate/batch MIDI imports; 128 MiB
+      leaves ample headroom over the importer's file-size/note caps while live working set stays under the 200 MB
+      budget (ConserveMemory=9 keeps the heap compact).
+    -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="134217728" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Win32" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.12" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Stavefall.Core\Stavefall.Core.csproj" />
+    <ProjectReference Include="..\Stavefall.Midi\Stavefall.Midi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <!--
+    Test-only members (e.g. SheetMusicControl.*ForTest diagnostics counters) are internal and only reachable from the
+    unit-test and benchmark assemblies below; they expose read-only state and change no production behavior.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Stavefall.Core.Tests" />
+    <InternalsVisibleTo Include="Stavefall.Benchmarks" />
+  </ItemGroup>
+</Project>

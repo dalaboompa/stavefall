@@ -1,17 +1,17 @@
-# HandsFree User Guide
+# Stavefall User Guide
 
-HandsFree helps you learn and practice piano pieces using a USB MIDI keyboard (such as the Roland FP-10) or your computer keyboard. All song files, settings, and practice history stay locally on your Windows PC.
+Stavefall helps you learn and practice piano pieces using a USB MIDI keyboard (such as the Roland FP-10) or your computer keyboard. All song files, settings, and practice history stay locally on your Windows PC.
 
 ---
 
 ## 1. Connecting Your Piano (Roland FP-10 & USB MIDI)
 
 ### Automatic Connection & Device Selection
-HandsFree uses Windows MIDI (`winmm.dll`) to detect class-compliant USB MIDI pianos with no extra drivers required:
+Stavefall uses Windows MIDI (`winmm.dll`) to detect class-compliant USB MIDI pianos with no extra drivers required:
 
 1. Connect your Roland FP-10 to your PC using a USB-B to USB-A/USB-C cable and turn the piano on.
-2. Launch HandsFree (or plug the piano in while HandsFree is already running).
-3. HandsFree automatically chooses the best MIDI device in this order:
+2. Launch Stavefall (or plug the piano in while Stavefall is already running).
+3. Stavefall automatically chooses the best MIDI device in this order:
    1. Any device whose name contains **`FP-10`**
    2. Any device whose name contains **`Roland`**
    3. The last MIDI device you used (saved in settings)
@@ -27,19 +27,19 @@ You can also switch devices manually using the **In:** dropdown in the top bar o
 - Pressing your sustain pedal (MIDI CC 64) displays the **`CC64 Sustain`** badge on the right side of the Practice toolbar.
 
 ### Hotplug Support
-If you plug in or unplug your USB cable while HandsFree is open, Windows notifies the app (`WM_DEVICECHANGE`), refreshes the device list, and automatically reconnects your piano when it reappears.
+If you plug in or unplug your USB cable while Stavefall is open, Windows notifies the app (`WM_DEVICECHANGE`), refreshes the device list, and automatically reconnects your piano when it reappears.
 
 ### Playback Output Modes (`Out:`)
-Use the **Out:** dropdown in the top bar (or in **Settings**) to choose where HandsFree plays accompaniment and count-in/metronome audio:
+Use the **Out:** dropdown in the top bar (or in **Settings**) to choose where Stavefall plays accompaniment and count-in/metronome audio:
 
 | Output Mode | What It Does |
 |---|---|
 | **`PianoMidiOut`** | Sends accompaniment and metronome notes back to your digital piano so you hear them through your piano's speakers or headphones. |
-| **`GsWavetableSynth`** | Plays audio through Windows' built-in **Microsoft GS Wavetable Synth** (PC speakers/headphones). If unavailable on your PC, a **`!`** warning badge appears and HandsFree continues safely without MIDI audio. |
+| **`GsWavetableSynth`** | Plays audio through Windows' built-in **Microsoft GS Wavetable Synth** (PC speakers/headphones). If unavailable on your PC, a **`!`** warning badge appears and Stavefall continues safely without MIDI audio. |
 | **`None`** | Disables MIDI output. Visual practice continues normally, and the metronome uses a built-in low-latency PC click sound. |
 
 ### Computer-Keyboard Fallback (`PC Piano`)
-When no physical MIDI keyboard is connected, HandsFree automatically switches **PC Piano: ON** in the top bar so you can play notes on your QWERTY keyboard:
+When no physical MIDI keyboard is connected, Stavefall automatically switches **PC Piano: ON** in the top bar so you can play notes on your QWERTY keyboard:
 - **Two-octave layout** (default `C3–E5`):
   - Lower row (`C3–E4`): `Z S X D C V G B H N J M , L . ; /`
   - Upper row (`C4–E5`): `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P`
@@ -57,11 +57,11 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 - Confirm you are using a **data-capable** USB cable (not a charge-only cable).
 - Open **Settings** → **MIDI Devices & Audio Output** and click **Refresh Devices**.
 - Check Windows **Device Manager** under *Sound, video and game controllers* to confirm Windows sees your piano.
-- Note: HandsFree supports USB MIDI only; Bluetooth MIDI is not supported.
+- Note: Stavefall supports USB MIDI only; Bluetooth MIDI is not supported.
 
 ### (b) Port Busy (`Port Busy (Retry)`)
 - On Windows, standard WinMM MIDI ports often allow only one application to open a device at a time (`MMSYSERR_ALLOCATED`).
-- If another program (such as a DAW, browser WebMIDI tab, notation editor, or synth utility) already has your piano open, HandsFree shows **`Port Busy (Retry)`** in the top bar and a **`Retry`** button.
+- If another program (such as a DAW, browser WebMIDI tab, notation editor, or synth utility) already has your piano open, Stavefall shows **`Port Busy (Retry)`** in the top bar and a **`Retry`** button.
 - Close the other program using the MIDI device, then click **Retry** (or **Retry Connection** in **Settings**).
 
 ### (c) No Sound
@@ -70,22 +70,22 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
   - If a **`!`** warning icon appears next to **Out:**, hover over it to read the message (for example, if Microsoft GS Wavetable Synth is not present on your system).
 - When using **`PianoMidiOut`**, check your digital piano's physical volume knob and ensure MIDI input playback is enabled on the piano.
 - When using **`GsWavetableSynth`**, verify your Windows volume mixer is not muted.
-- Note that in **`PlayAlong`** or **`Wait`** mode with **Auto-Play Other** turned off, HandsFree expects *you* to play the active hand(s) and will not play those notes for you unless you switch **Mode** to **`Listen`**.
+- Note that in **`PlayAlong`** or **`Wait`** mode with **Auto-Play Other** turned off, Stavefall expects *you* to play the active hand(s) and will not play those notes for you unless you switch **Mode** to **`Listen`**.
 
 ### (d) Latency / Timing Offset
 - Wireless headphones, Bluetooth speakers, or PC audio drivers can delay sound slightly, making on-beat notes register as early or late.
 - **Fix:** Go to **Settings** → **Latency & Grading Timing Windows** and click **Launch Calibration...**.
   1. Press **Start Calibration** (default 100 BPM: 4 lead-in beats + 8 target beats).
   2. Listen to the 4 lead-in beats, then tap any piano key (or **`Space`** / **`Tap Beat (Space)`**) cleanly on each of the 8 target beats.
-  3. HandsFree filters out accidental bounce/outliers and shows your **Measured Offset** in milliseconds (e.g. `+18.0 ms`).
+  3. Stavefall filters out accidental bounce/outliers and shows your **Measured Offset** in milliseconds (e.g. `+18.0 ms`).
   4. Click **Save & Apply**.
 - You can also fine-tune **Latency (ms)** manually (`-500.0` to `+500.0 ms`) or click **Reset 0 ms** to clear it.
 - Prefer wired headphones plugged directly into your piano (with **`PianoMidiOut`**) for the lowest possible latency.
 
 ### (e) Diagnostic Logs & Crash Reports
-- HandsFree is 100% offline and never uploads telemetry. If you encounter an unexpected issue, local diagnostic logs are stored in:
-  - `%LOCALAPPDATA%\HandsFree\logs\handsfree-YYYYMMDD.log` (rolling log, automatically capped and pruned)
-  - `%LOCALAPPDATA%\HandsFree\logs\crash-*.log` (written automatically if an unhandled error occurs)
+- Stavefall is 100% offline and never uploads telemetry. If you encounter an unexpected issue, local diagnostic logs are stored in:
+  - `%LOCALAPPDATA%\Stavefall\logs\stavefall-YYYYMMDD.log` (rolling log, automatically capped and pruned)
+  - `%LOCALAPPDATA%\Stavefall\logs\crash-*.log` (written automatically if an unhandled error occurs)
 
 ---
 
@@ -93,8 +93,8 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 
 1. Open the **Library** tab.
 2. Click **Import MIDI...** and select one or more `.mid` or `.midi` files, **or** drag and drop MIDI files directly onto the Library window.
-3. HandsFree validates each file (Standard MIDI File Type 0 or Type 1), parses tempo changes, time signatures, and key signatures, and copies valid files into:
-   - `%LOCALAPPDATA%\HandsFree\Library` (with metadata saved in `library.json`).
+3. Stavefall validates each file (Standard MIDI File Type 0 or Type 1), parses tempo changes, time signatures, and key signatures, and copies valid files into:
+   - `%LOCALAPPDATA%\Stavefall\Library` (with metadata saved in `library.json`).
 4. Each song displays its **Title**, **Duration**, **Tracks**, **Last Practiced** date, and **Best Score**.
 
 ### Drum Exclusion, Size Limits & Error Handling
@@ -115,9 +115,9 @@ Select a song in the **Library** and click **Practice Song** (or **Practice**) t
 
 ### Hands, Track Assignment & Pitch Split
 - **Hand (`Both`, `Right`, `Left`):** Choose whether to practice both hands or focus on one hand.
-- **Auto-Play Other:** When practicing `Right` or `Left` alone, check **Auto-Play Other** so HandsFree plays the inactive hand's notes for you.
+- **Auto-Play Other:** When practicing `Right` or `Left` alone, check **Auto-Play Other** so Stavefall plays the inactive hand's notes for you.
 - **Configuring Tracks or Split Point (in Library → *Song Setup & Hands*):**
-  - **Multi-track songs:** HandsFree assigns tracks automatically (higher median pitch = Right, lower = Left), and you can change any track to **`Right`**, **`Left`**, or **`Ignored`** under **Track-to-Hand Assignment**.
+  - **Multi-track songs:** Stavefall assigns tracks automatically (higher median pitch = Right, lower = Left), and you can change any track to **`Right`**, **`Left`**, or **`Ignored`** under **Track-to-Hand Assignment**.
   - **Single-track songs:** Adjust the **Single-Track Pitch Split** slider (MIDI `21`–`108`, default **`C4 (MIDI 60)`** / click **Reset C4**). Notes at or above the split point go to the Right hand; notes below go to the Left hand.
 
 ### Transport, Tempo, Count-In & Metronome
@@ -137,7 +137,7 @@ Select a song in the **Library** and click **Practice Song** (or **Practice**) t
 ### Speed Trainer
 Enable **Speed Trainer** to build speed automatically over a looped section:
 1. Set **Start** (`25%`–`100%`, 5% steps) and **Goal** accuracy (`1%`–`100%`, default **`90%`**).
-2. Each time you finish a loop pass at or above your Goal accuracy, HandsFree increases the tempo by **`+5%`** automatically until you reach **`100%`**.
+2. Each time you finish a loop pass at or above your Goal accuracy, Stavefall increases the tempo by **`+5%`** automatically until you reach **`100%`**.
 
 ---
 
@@ -157,7 +157,7 @@ While practicing in `PlayAlong` or `Wait` mode:
 ### Post-Run Summary & Progress Page
 - Finishing a graded run opens the **Practice Run Complete** overlay showing **Accuracy**, **Max Combo**, counts for **Perfect / Good / OK / Miss / Wrong**, and **Bars With Most Mistakes** (up to top 5 bars), with buttons for **Back to Library**, **View Progress**, and **Practice Again**.
 - Every graded run is saved automatically as JSON in:
-  - `%LOCALAPPDATA%\HandsFree\History\runs.json`
+  - `%LOCALAPPDATA%\Stavefall\History\runs.json`
 - Open the **Progress** tab anytime to filter by song, view KPI cards (**Total Runs**, **Best Score**, **Latest Score**, **Average Accuracy**, **Best Combo**), inspect the **Accuracy Over Time** chart, and browse your **Run History (Newest First)**.
 
 ---
@@ -175,7 +175,7 @@ Use the **Grid** dropdown (**`1/4`**, **`1/8`**, **`1/16`** default, **`1/32`**)
 
 ## 8. Settings
 
-Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\HandsFree\settings.json`) to configure:
+Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\Stavefall\settings.json`) to configure:
 
 | Section | Setting | Default & Range |
 |---|---|---|
@@ -199,7 +199,7 @@ Click **Reset to Defaults** at the top-right of Settings to restore all factory 
 
 ## 9. Keyboard Shortcuts
 
-Press **`?`** (`Shift+/`) or **`F1`** anywhere in HandsFree to open the built-in Shortcuts Help overlay.
+Press **`?`** (`Shift+/`) or **`F1`** anywhere in Stavefall to open the built-in Shortcuts Help overlay.
 
 ### Practice Shortcuts
 
