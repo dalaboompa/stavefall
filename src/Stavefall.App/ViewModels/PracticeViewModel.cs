@@ -64,6 +64,8 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _leftHandColor = _settings.LeftHandColor;
         _selectedViewMode = FindViewModeOption(_settings.ViewMode);
         _selectedQuantization = FindQuantizationOption(_settings.QuantizationGrid);
+        _showAllPracticeControls = _settings.ShowAllPracticeControls;
+        _engine.SetMode(_settings.PracticeMode);
         SyncFromSnapshot(force: true);
     }
 
@@ -110,7 +112,9 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Gets a value indicating whether a song is currently loaded for practice.</summary>
     [ObservableProperty] private bool _hasLoadedSong;
     /// <summary>Gets or sets the active practice mode.</summary>
-    [ObservableProperty] private PracticeMode _selectedMode = PracticeMode.PlayAlong;
+    [ObservableProperty] private PracticeMode _selectedMode = AppSettings.DefaultPracticeMode;
+    /// <summary>Gets or sets a value indicating whether the toolbar's secondary options row is visible.</summary>
+    [ObservableProperty] private bool _showAllPracticeControls;
     /// <summary>Gets or sets the active hand filter.</summary>
     [ObservableProperty] private PracticeHand _selectedHand = PracticeHand.Both;
     /// <summary>Gets or sets the active workspace view mode option.</summary>
@@ -354,7 +358,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Sets the engine tempo percentage (clamped 25–150 in 5% steps).</summary>
     public void SetTempo(int percent) { _engine.SetTempoPercent(percent); CommitEngineState(); }
     /// <summary>Toggles between <see cref="PracticeMode.Wait"/> and <see cref="PracticeMode.PlayAlong"/>.</summary>
-    [RelayCommand] public void ToggleWaitMode() { _engine.SetMode(_engine.Mode == PracticeMode.Wait ? PracticeMode.PlayAlong : PracticeMode.Wait); CommitEngineState(); }
+    [RelayCommand] public void ToggleWaitMode() { PracticeMode next = _engine.Mode == PracticeMode.Wait ? PracticeMode.PlayAlong : PracticeMode.Wait; _engine.SetMode(next); CommitEngineState(); SaveSetting(s => s with { PracticeMode = next }); }
     /// <summary>Cycles the active practice hand: Both -&gt; Right -&gt; Left -&gt; Both.</summary>
     [RelayCommand]
     public void CycleHand()
@@ -405,7 +409,8 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
 
     private void CommitEngineState() { SyncFromSnapshot(force: false); _requestWake(); }
 
-    partial void OnSelectedModeChanged(PracticeMode value) { if (!_suppressEngineSync) { _engine.SetMode(value); CommitEngineState(); } }
+    partial void OnSelectedModeChanged(PracticeMode value) { if (!_suppressEngineSync) { _engine.SetMode(value); CommitEngineState(); SaveSetting(s => s with { PracticeMode = value }); } }
+    partial void OnShowAllPracticeControlsChanged(bool value) => SaveSetting(s => s with { ShowAllPracticeControls = value });
     partial void OnSelectedHandChanged(PracticeHand value) { if (!_suppressEngineSync) { _engine.SetHand(value); CommitEngineState(); } }
     partial void OnTempoPercentChanged(int value) { if (!_suppressEngineSync) { _engine.SetTempoPercent(value); CommitEngineState(); } }
     partial void OnIsLoopEnabledChanged(bool value) { if (!_suppressEngineSync) { if (value) { ApplyLoop(); } else { ClearLoop(); } } }

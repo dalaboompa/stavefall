@@ -1,4 +1,6 @@
 using Stavefall.Core.Midi;
+using Stavefall.Core.Models;
+using Stavefall.Core.Storage;
 using Stavefall.Core.Timing;
 
 namespace Stavefall.Core.Tests;
@@ -188,4 +190,15 @@ internal sealed class FakeMidiOutput : IMidiOutput
         Close();
         IsDisposed = true;
     }
+}
+
+/// <summary>Settings helpers shared by UI tests.</summary>
+internal static class TestSettings
+{
+    /// <summary>
+    /// Seeds PlayAlong mode with every Practice toolbar option visible. UI tests that check layout, hit-testing and
+    /// automation of all controls use this; fresh-user defaults (Wait mode, options collapsed) have their own tests.
+    /// </summary>
+    public static void UseFullToolbarPlayAlong(SettingsStore store)
+        => store.Save(store.Load() with { PracticeMode = PracticeMode.PlayAlong, ShowAllPracticeControls = true });
 }

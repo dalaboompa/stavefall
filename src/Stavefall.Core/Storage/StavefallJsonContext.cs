@@ -37,6 +37,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         bool showNames = d.ShowNoteNames;
         QuantizationGrid grid = d.QuantizationGrid;
         PracticeViewMode viewMode = d.ViewMode;
+        PracticeMode practiceMode = d.PracticeMode;
+        bool showAllPracticeControls = d.ShowAllPracticeControls;
 
         while (reader.Read())
         {
@@ -58,7 +60,9 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                     RightHandColor = rightColor,
                     LeftHandColor = leftColor,
                     QuantizationGrid = grid,
-                    ViewMode = viewMode
+                    ViewMode = viewMode,
+                    PracticeMode = practiceMode,
+                    ShowAllPracticeControls = showAllPracticeControls
                 };
             }
 
@@ -78,6 +82,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
             else if (reader.ValueTextEquals("leftHandColor"u8)) { ReadNext(ref reader); leftColor = ReadNullableString(ref reader) ?? d.LeftHandColor; }
             else if (reader.ValueTextEquals("quantizationGrid"u8)) { ReadNext(ref reader); grid = ReadEnum<QuantizationGrid>(ref reader); }
             else if (reader.ValueTextEquals("viewMode"u8)) { ReadNext(ref reader); viewMode = ReadEnum<PracticeViewMode>(ref reader); }
+            else if (reader.ValueTextEquals("practiceMode"u8)) { ReadNext(ref reader); practiceMode = ReadEnum<PracticeMode>(ref reader); }
+            else if (reader.ValueTextEquals("showAllPracticeControls"u8)) { ReadNext(ref reader); showAllPracticeControls = ReadBoolean(ref reader); }
             else { ReadNext(ref reader); reader.Skip(); }
         }
 
@@ -102,6 +108,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         writer.WriteString("leftHandColor"u8, value.LeftHandColor);
         WriteEnum(writer, "quantizationGrid"u8, value.QuantizationGrid);
         WriteEnum(writer, "viewMode"u8, value.ViewMode);
+        WriteEnum(writer, "practiceMode"u8, value.PracticeMode);
+        writer.WriteBoolean("showAllPracticeControls"u8, value.ShowAllPracticeControls);
         writer.WriteEndObject();
     }
 

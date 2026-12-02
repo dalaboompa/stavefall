@@ -60,6 +60,7 @@ public sealed class M2ConcurrencyAndPerfTests : IDisposable
         using var fakeOutput = new FakeMidiOutput();
         using var deviceManager = new MidiDeviceManager(fakeInput, fakeOutput, settingsStore, debounceDelay: TimeSpan.FromMilliseconds(10), enableBackgroundPolling: false, ownsDevices: false);
         var clickPlayer = new RecordingClickPlayer();
+        TestSettings.UseFullToolbarPlayAlong(settingsStore);
         using var vm = new MainViewModel(libraryService, settingsStore, runHistoryStore, deviceManager, engine: null, clock, keyboardMapper: null, clickPlayer);
 
         SongModel song = CreateSimpleSong(12);
@@ -156,7 +157,7 @@ public sealed class M2ConcurrencyAndPerfTests : IDisposable
     public async Task MainViewModel_P08_StopwatchOutputScheduler_SingleClickPerBeat_AndWaitStopsSpinning()
     {
         var settingsStore = new SettingsStore(_settingsDir);
-        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.None });
+        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.None, PracticeMode = PracticeMode.PlayAlong });
         var libraryService = new LibraryService(_libraryDir);
         var runHistoryStore = new RunHistoryStore(_historyDir, libraryService);
         using var fakeInput = new FakeMidiInput();

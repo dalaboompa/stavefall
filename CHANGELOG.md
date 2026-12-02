@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Practice toolbar **Options** toggle: the toolbar shows only Play/Restart/Stop, Mode, Hand, Tempo and View until the learner opens Options (loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed, sheet grid). The choice is remembered.
+
 ### Changed
+- New users start in **Wait** mode; the last practice mode is remembered (`practiceMode` in `settings.json`).
+- Any class-compliant USB MIDI keyboard connects automatically on first launch (previously only devices named FP-10 or Roland). The user's saved device now takes priority over Roland name matches.
+- Wider fall-speed slider (120 px), clearer labels ("Loop bars", "Speed Trainer from / goal", "Sheet grid"), combo and accuracy stacked in one compact card, and the sustain badge moved into the timeline header so it never reflows the toolbar.
 - Renamed the product from HandsFree to **Stavefall** (solution, projects, namespaces, data folder `%LOCALAPPDATA%\Stavefall`, `STAVEFALL_*` environment variables).
 - Removed the `System.GC.HeapHardLimit` cap (128 MiB); `ConserveMemory = 9` remains. A hard cap turned allocation spikes into session-ending crashes.
 

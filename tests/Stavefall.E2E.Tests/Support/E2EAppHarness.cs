@@ -11,6 +11,9 @@ namespace Stavefall.E2E.Tests.Support;
 
 internal sealed class E2EAppHarness : IDisposable
 {
+    /// <summary>Settings used when a test passes none: PlayAlong mode with every Practice toolbar option visible.</summary>
+    public static AppSettings FullToolbarPlayAlongSettings { get; } = new() { PracticeMode = PracticeMode.PlayAlong, ShowAllPracticeControls = true };
+
     private bool _ownsTempDir;
     private bool _disposed;
 
@@ -26,7 +29,10 @@ internal sealed class E2EAppHarness : IDisposable
             withStandardDevices: withStandardDevices,
             portBusyInitially: portBusyInitially,
             includeGsSynth: includeGsSynth,
-            initialSettings: initialSettings)
+            // Unless a test supplies its own settings, exercise the full Practice toolbar in PlayAlong mode: most E2E
+            // tests check layout, hit-testing and automation of every control. Fresh-user defaults (Wait mode,
+            // options collapsed) are covered by tests that pass `new AppSettings()` explicitly.
+            initialSettings: initialSettings ?? FullToolbarPlayAlongSettings)
     {
     }
 

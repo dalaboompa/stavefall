@@ -486,7 +486,7 @@ public sealed class R2TouchGesturesOskAndCanvasTests
             "t2_r2_03_p23",
             withStandardDevices: false,
             includeGsSynth: false,
-            initialSettings: new AppSettings { OutputMode = MidiOutputMode.GsWavetableSynth });
+            initialSettings: E2EAppHarness.FullToolbarPlayAlongSettings with { OutputMode = MidiOutputMode.GsWavetableSynth });
 
         const string rolandName = "Roland FP-10 Digital Piano USB-MIDI";
         harness.MockInput.SetDevices(rolandName);

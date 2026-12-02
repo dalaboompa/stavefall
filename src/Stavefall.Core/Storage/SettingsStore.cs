@@ -19,6 +19,8 @@ public sealed record AppSettings
     public const QuantizationGrid DefaultQuantizationGrid = QuantizationGrid.Sixteenth;
     /// <summary>Default practice workspace view mode.</summary>
     public const PracticeViewMode DefaultViewMode = PracticeViewMode.FallingNotes;
+    /// <summary>Default practice mode for new users: Wait pauses until the right keys are pressed.</summary>
+    public const PracticeMode DefaultPracticeMode = PracticeMode.Wait;
 
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
     public string? LastInputDeviceName { get; init; }
@@ -50,6 +52,10 @@ public sealed record AppSettings
     public QuantizationGrid QuantizationGrid { get; init; } = DefaultQuantizationGrid;
     /// <summary>Gets the active practice workspace view mode.</summary>
     public PracticeViewMode ViewMode { get; init; } = DefaultViewMode;
+    /// <summary>Gets the practice mode restored on launch; new users start in <see cref="PracticeMode.Wait"/>.</summary>
+    public PracticeMode PracticeMode { get; init; } = DefaultPracticeMode;
+    /// <summary>Gets a value indicating whether the Practice toolbar shows its secondary options row.</summary>
+    public bool ShowAllPracticeControls { get; init; }
 
     /// <summary>Returns a copy of these settings with all fields validated, clamped, and normalized.</summary>
     public AppSettings Normalize()
@@ -70,7 +76,8 @@ public sealed record AppSettings
             RightHandColor = NormalizeHexColor(RightHandColor, DefaultRightHandColor),
             LeftHandColor = NormalizeHexColor(LeftHandColor, DefaultLeftHandColor),
             QuantizationGrid = Enum.IsDefined(QuantizationGrid) ? QuantizationGrid : DefaultQuantizationGrid,
-            ViewMode = Enum.IsDefined(ViewMode) ? ViewMode : DefaultViewMode
+            ViewMode = Enum.IsDefined(ViewMode) ? ViewMode : DefaultViewMode,
+            PracticeMode = Enum.IsDefined(PracticeMode) ? PracticeMode : DefaultPracticeMode
         };
     }
 

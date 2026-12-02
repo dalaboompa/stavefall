@@ -652,6 +652,7 @@ public sealed class M4TouchUiaOskTests : IDisposable
             enableBackgroundPolling: false,
             ownsDevices: true);
 
+        TestSettings.UseFullToolbarPlayAlong(settingsStore);
         var engine = new PracticeEngine(
             clock: clock,
             inputQueue: deviceManager.InputQueue,

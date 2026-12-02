@@ -109,14 +109,17 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 
 Select a song in the **Library** and click **Practice Song** (or **Practice**) to open the **Practice** workspace.
 
+The toolbar shows the essentials: **Play / Restart / Stop**, **Mode**, **Hand**, **Tempo** and **View**. Select **Options** (on the right) to show loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed and sheet-grid controls. Stavefall remembers whether Options is open, and remembers your last practice mode.
+
 ### Practice Modes (`Mode`)
+New users start in **`Wait`**, the easiest way to learn a new piece.
 - **`Listen`:** Plays the song through your selected MIDI output while you watch the falling notes or sheet music. Notes are not graded.
 - **`PlayAlong`:** Plays continuously at your chosen tempo and grades every note you play on the active hand(s). Wrong or extra keys are counted without stopping playback.
 - **`Wait`:** Pauses the playhead at each upcoming active-hand note or chord until you press all required keys (in any order). Only **new** key presses count—holding a key down before the chord arrives does not trigger it.
 
 ### Hands, Track Assignment & Pitch Split
 - **Hand (`Both`, `Right`, `Left`):** Choose whether to practice both hands or focus on one hand.
-- **Auto-Play Other:** When practicing `Right` or `Left` alone, check **Auto-Play Other** so Stavefall plays the inactive hand's notes for you.
+- **Auto-play other hand** (under **Options**): When practicing `Right` or `Left` alone, check it so Stavefall plays the inactive hand's notes for you.
 - **Configuring Tracks or Split Point (in Library → *Song Setup & Hands*):**
   - **Multi-track songs:** Stavefall assigns tracks automatically (higher median pitch = Right, lower = Left), and you can change any track to **`Right`**, **`Left`**, or **`Ignored`** under **Track-to-Hand Assignment**.
   - **Single-track songs:** Adjust the **Single-Track Pitch Split** slider (MIDI `21`–`108`, default **`C4 (MIDI 60)`** / click **Reset C4**). Notes at or above the split point go to the Right hand; notes below go to the Left hand.
@@ -124,8 +127,8 @@ Select a song in the **Library** and click **Practice Song** (or **Practice**) t
 ### Transport, Tempo, Count-In & Metronome
 - **Play / Pause / Restart / Stop:** Start, pause, restart from bar 1 (or loop start), or stop and silence all notes.
 - **Tempo (`-` / `+`):** Adjust speed from **`25%`** to **`150%`** in **`5%`** steps without interrupting playback.
-- **Count-In:** Plays a one-bar count-in at the starting bar's time signature and current tempo before playback begins.
-- **Metronome:** Displays a flashing beat indicator next to the checkbox and plays an audible click (via MIDI channel 9 when `PianoMidiOut` or `GsWavetableSynth` is connected, or a built-in PC click when `Out:` is `None` or disconnected).
+- **Count-in** (under **Options**): Plays a one-bar count-in at the starting bar's time signature and current tempo before playback begins.
+- **Metronome** (under **Options**): Displays a flashing beat indicator next to the checkbox and plays an audible click (via MIDI channel 9 when `PianoMidiOut` or `GsWavetableSynth` is connected, or a built-in PC click when `Out:` is `None` or disconnected).
 
 ---
 
@@ -133,11 +136,11 @@ Select a song in the **Library** and click **Practice Song** (or **Practice**) t
 
 ### Selecting a Loop Section
 - **On the top timeline (`TopTimelineControl`):** Hold **`Shift+Drag`** (or **right-drag**) across the timeline to select a bar range. Left-click or drag to seek anywhere in the piece.
-- **In the toolbar:** Check **Loop**, type start and end bar numbers, and click **Set** (or press **`[`** and **`]`** while playing to mark the loop start and end at the current bar). Click **Clear** to exit the loop while keeping your current position.
+- **In the toolbar:** Select **Options**, check **Loop bars**, type start and end bar numbers, and click **Set** (or press **`[`** and **`]`** while playing to mark the loop start and end at the current bar). Click **Clear** to exit the loop while keeping your current position.
 
 ### Speed Trainer
-Enable **Speed Trainer** to build speed automatically over a looped section:
-1. Set **Start** (`25%`–`100%`, 5% steps) and **Goal** accuracy (`1%`–`100%`, default **`90%`**).
+Enable **Speed Trainer** (under **Options**) to build speed automatically over a looped section:
+1. Set **from** (start tempo, `25%`–`100%`, 5% steps) and **goal** accuracy (`1%`–`100%`, default **`90%`**).
 2. Each time you finish a loop pass at or above your Goal accuracy, Stavefall increases the tempo by **`+5%`** automatically until you reach **`100%`**.
 
 ---

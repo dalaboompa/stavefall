@@ -65,7 +65,7 @@ To build and test without creating release zips, run:
 2. **Import a MIDI song:**  
    On the **Library** tab, click **Import MIDI...** or drag and drop `.mid` / `.midi` files onto the window. (Three non-copyrighted sample files are included in the `samples\` folder: `c_major_scale.mid`, `simple_two_hands.mid`, and `tempo_and_meter_changes.mid`.)
 3. **Choose your hand, mode, and view:**  
-   Select your song and click **Practice Song**. Pick a **Mode** (`Listen`, `PlayAlong`, or `Wait`), choose **Hand** (`Both`, `Right`, or `Left`), and switch **View** between `Falling Notes`, `Sheet Music`, and `Split View`.
+   Select your song and click **Practice Song**. New users start in **Wait** mode, which pauses until you play the right keys; you can switch **Mode** to `PlayAlong` or `Listen`. Choose **Hand** (`Both`, `Right`, or `Left`), and switch **View** between `Falling Notes`, `Sheet Music`, and `Split View`.
 4. **Calibrate timing offset (recommended once):**  
    Open **Settings** → **Launch Calibration...**, press **Start Calibration**, and tap along with the beat on your piano (or `Space` on your keyboard). Click **Save & Apply** so Stavefall compensates for your audio/USB latency.
 5. **Practice and review your progress:**  

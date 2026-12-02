@@ -26,7 +26,7 @@ public sealed class Workflow_R2TabletTouchAndUiaSessionTests
             "t4_r2_01",
             withStandardDevices: false,
             includeGsSynth: false,
-            initialSettings: new AppSettings
+            initialSettings: E2EAppHarness.FullToolbarPlayAlongSettings with
             {
                 OutputMode = MidiOutputMode.GsWavetableSynth,
                 ViewMode = PracticeViewMode.SplitView

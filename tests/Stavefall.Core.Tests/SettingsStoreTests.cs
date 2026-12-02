@@ -65,7 +65,9 @@ public sealed class SettingsStoreTests : IDisposable
             FallSpeed = 1.75,
             ShowNoteNames = false,
             RightHandColor = "#1d4ed8",
-            LeftHandColor = "#15803d"
+            LeftHandColor = "#15803d",
+            PracticeMode = PracticeMode.Listen,
+            ShowAllPracticeControls = true
         };
 
         AppSettings saved = store.Save(custom);
@@ -77,6 +79,8 @@ public sealed class SettingsStoreTests : IDisposable
 
         AppSettings reset = store.Reset();
         Assert.Equal(new AppSettings(), reset);
+        Assert.Equal(PracticeMode.Wait, reset.PracticeMode);
+        Assert.False(reset.ShowAllPracticeControls);
         Assert.Equal(reset, store.Load());
     }
 

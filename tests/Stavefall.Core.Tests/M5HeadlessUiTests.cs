@@ -1082,6 +1082,7 @@ public sealed class M5HeadlessUiTests : IDisposable
             enableBackgroundPolling: false,
             ownsDevices: true);
 
+        TestSettings.UseFullToolbarPlayAlong(settingsStore);
         var engine = new PracticeEngine(
             clock: clock,
             inputQueue: deviceManager.InputQueue,

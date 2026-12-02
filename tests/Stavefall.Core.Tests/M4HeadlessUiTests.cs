@@ -920,6 +920,7 @@ public sealed class M4HeadlessUiTests : IDisposable
             enableBackgroundPolling: false,
             ownsDevices: true);
 
+        TestSettings.UseFullToolbarPlayAlong(settingsStore);
         var engine = new PracticeEngine(
             clock: clock,
             inputQueue: deviceManager.InputQueue,
