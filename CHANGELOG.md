@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Practice toolbar **Options** toggle: the toolbar shows only Play/Restart/Stop, Mode, Hand, Tempo and View until the learner opens Options (loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed, sheet grid). The choice is remembered.
 
 ### Fixed
+- Grading feedback no longer relies on colour alone (WCAG 1.4.1): missed falling blocks and wrong keys show a cross, keys to play in Wait mode show a ring and held chord keys a dot, and missed noteheads on the staff show a slashed ring. Helps players with red-green colour vision deficiency.
 - PC Piano maps keys by physical position, so AZERTY, QWERTZ and other layouts play the same notes as QWERTY (previously letters moved, and on AZERTY some note keys changed the tempo instead).
 
 ### Changed

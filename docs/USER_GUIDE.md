@@ -151,7 +151,14 @@ Enable **Speed Trainer** (under **Options**) to build speed automatically over a
 ### Live Feedback & Timing Windows
 While practicing in `PlayAlong` or `Wait` mode:
 - The live HUD displays your current **`Combo`** streak and running **`Acc`** (accuracy %).
-- Keys and note lanes flash on hits and misses.
+- Keys and note lanes flash on hits and misses. Every colour cue also has a shape, so you can read the feedback without telling red from green:
+
+  | What you see | Falling notes and keyboard | Sheet music |
+  |---|---|---|
+  | Note to play now (`Wait`) | Ring on the key (amber) | Ring around the notehead (amber) |
+  | Note held or hit | Dot on the key while you hold it in `Wait`; outlined block (green or gold) | Glow behind the notehead (green) |
+  | Missed note | Cross at the bottom of the block (red) | Slashed ring around the notehead (red) |
+  | Wrong key | Cross on the key and above it (red) | Cross on the staff (red) |
 - Timing is evaluated in real milliseconds after subtracting your saved **Latency** offset. Default grading windows are:
   - **Perfect:** within **±50 ms** (weight 1.0)
   - **Good:** within **±100 ms** (weight 0.75)

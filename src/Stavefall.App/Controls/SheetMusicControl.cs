@@ -934,8 +934,8 @@ public sealed class SheetMusicControl : Control, IDisposable
                 bool isWaitTarget = isWaitWindow && (uint)rn.MidiNoteNumber < (uint)waitTargets.Length && waitTargets[rn.MidiNoteNumber];
                 bool isWaitSat = isWaitWindow && (uint)rn.MidiNoteNumber < (uint)waitSatisfied.Length && waitSatisfied[rn.MidiNoteNumber];
 
-                SKColor noteColor = ResolveNoteheadColor(rn.Hand, grade, HandSplitter.IsHandActive(rn.Hand, activeHand), isGraded, isWaitTarget, isWaitSat, out bool drawHalo, out SKColor haloColor);
-                if (drawHalo) { _uiPaints!.FillAa.Color = haloColor; canvas.DrawCircle(hx + headW * 0.5f, hy, Math.Max(headW * 0.72f, 0.85f * s), _uiPaints.FillAa); hasGlyphColor = false; }
+                SKColor noteColor = ResolveNoteheadColor(rn.Hand, grade, HandSplitter.IsHandActive(rn.Hand, activeHand), isGraded, isWaitTarget, isWaitSat, out NoteheadHalo halo, out SKColor haloColor);
+                if (halo != NoteheadHalo.None) { DrawNoteheadHalo(canvas, halo, hx + headW * 0.5f, hy, Math.Max(headW * 0.72f, 0.85f * s), s, haloColor, noteColor); hasGlyphColor = false; }
                 if (!hasGlyphColor || noteColor != lastGlyphColor) { _uiPaints!.FillAa.Color = noteColor; lastGlyphColor = noteColor; hasGlyphColor = true; }
 
                 if (rn.Accidental != AccidentalKind.None)
@@ -1065,33 +1065,58 @@ public sealed class SheetMusicControl : Control, IDisposable
         _uiPaints.FillAa.Color = fg; canvas.DrawText(blob.Blob, rect.MidX - blob.MidX, rect.MidY - blob.MidY, _uiPaints.FillAa);
     }
 
-    private SKColor ResolveNoteheadColor(HandAssignment hand, NoteGrade grade, bool isActiveHand, bool isGraded, bool isWaitTarget, bool isWaitSatisfied, out bool drawHalo, out SKColor haloColor)
+    /// <summary>
+    /// Halo shapes behind a notehead. Shape repeats the colour meaning so it reads without colour vision:
+    /// a plain glow for a played note, a ring for the note to play now, and a slashed ring for a missed note.
+    /// </summary>
+    private enum NoteheadHalo { None, Glow, Ring, SlashedRing }
+
+    private void DrawNoteheadHalo(SKCanvas canvas, NoteheadHalo halo, float cx, float cy, float radius, float s, SKColor glowColor, SKColor markColor)
+    {
+        _uiPaints!.FillAa.Color = glowColor;
+        canvas.DrawCircle(cx, cy, radius, _uiPaints.FillAa);
+        if (halo == NoteheadHalo.Glow) { return; }
+
+        SKPaint stroke = _uiPaints.StrokeAa;
+        SKStrokeCap previousCap = stroke.StrokeCap;
+        stroke.Color = markColor; stroke.StrokeWidth = Math.Max(1.4f, 0.14f * s); stroke.StrokeCap = SKStrokeCap.Round;
+        canvas.DrawCircle(cx, cy, radius, stroke);
+        if (halo == NoteheadHalo.SlashedRing)
+        {
+            float d = radius * 0.7071f;
+            canvas.DrawLine(cx - d, cy + d, cx + d, cy - d, stroke);
+        }
+
+        stroke.StrokeCap = previousCap;
+    }
+
+    private SKColor ResolveNoteheadColor(HandAssignment hand, NoteGrade grade, bool isActiveHand, bool isGraded, bool isWaitTarget, bool isWaitSatisfied, out NoteheadHalo halo, out SKColor haloColor)
     {
         if (isGraded && grade == NoteGrade.Miss)
         {
-            drawHalo = true; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C);
+            halo = NoteheadHalo.SlashedRing; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C);
             haloColor = SkiaRenderCache.WithAlpha(c, _isDarkTheme ? (byte)55 : (byte)50); return c;
         }
 
         if (isGraded && grade == NoteGrade.Perfect)
         {
-            drawHalo = true; haloColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0x4BFCE100, 0x419D5D00);
+            halo = NoteheadHalo.Glow; haloColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0x4BFCE100, 0x419D5D00);
             return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
         }
 
         if ((isGraded && grade is NoteGrade.Good or NoteGrade.OK) || isWaitSatisfied)
         {
-            drawHalo = true; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+            halo = NoteheadHalo.Glow; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
             haloColor = SkiaRenderCache.WithAlpha(c, isWaitSatisfied ? (byte)(_isDarkTheme ? 70 : 65) : (byte)(_isDarkTheme ? 55 : 48)); return c;
         }
 
         if (isWaitTarget)
         {
-            drawHalo = true; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00);
+            halo = NoteheadHalo.Ring; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00);
             haloColor = SkiaRenderCache.WithAlpha(c, _isDarkTheme ? (byte)70 : (byte)65); return c;
         }
 
-        drawHalo = false; haloColor = default;
+        halo = NoteheadHalo.None; haloColor = default;
         return SkiaRenderCache.WithAlpha(hand == HandAssignment.Left ? _leftHandColor : _rightHandColor, isActiveHand ? (byte)245 : (byte)95);
     }
 

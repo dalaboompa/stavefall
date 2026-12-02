@@ -587,6 +587,16 @@ public sealed class FallingNotesControl : Control, IDisposable
             p.StrokeAa.StrokeWidth = grade is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK ? 1.8f : 1.0f;
             canvas.DrawRoundRect(rect, 4f, 4f, p.StrokeAa);
 
+            // A cross marks missed blocks so a miss never depends on telling red from green.
+            // A note is graded a miss after its start has passed the hit line, so the mark sits at the bottom of the visible part.
+            float visibleBottomY = Math.Min(bottomY, hitLineY), visibleH = visibleBottomY - topY;
+            bool showMissMark = isGradedMode && grade == NoteGrade.Miss && !isOutOfRange && blockW >= 6f && visibleH >= 8f;
+            float missMarkSide = Math.Min(blockW, Math.Min(visibleH, 18f));
+            if (showMissMark)
+            {
+                DrawCrossMark(canvas, blockX + blockW * 0.5f, visibleBottomY - missMarkSide * 0.5f, missMarkSide * 0.28f, SkiaRenderCache.SelectContrastingInk(fillColor, canvasBg, isActiveHand ? (byte)255 : (byte)210), 1.6f);
+            }
+
             if (isOutOfRange)
             {
                 SKColor ink = SkiaRenderCache.SelectContrastingInk(fillColor, canvasBg, isActiveHand ? (byte)255 : (byte)210);
@@ -602,7 +612,7 @@ public sealed class FallingNotesControl : Control, IDisposable
                     }
                 }
             }
-            else if (_showNoteNames && blockH >= 12f && blockW >= 8f)
+            else if (_showNoteNames && blockH >= 12f && blockW >= 8f && (!showMissMark || blockH >= missMarkSide * 2f + 12f))
             {
                 SkiaRenderCache.CachedTextBlob blob = SelectBlockLabelBlob(note.NoteNumber, blockW, blockH);
                 if (blob.Blob is not null)
@@ -629,6 +639,11 @@ public sealed class FallingNotesControl : Control, IDisposable
             _paints!.FillAa.Color = SkiaRenderCache.WithAlpha(baseC, (byte)((grade == NoteGrade.Perfect ? 165 : 155) * intensity));
             float glowH = 18f * intensity + 4f;
             canvas.DrawRect(_keys[pitch].X, hitLineY - glowH, _keys[pitch].Width, glowH, _paints.FillAa);
+            if (grade == NoteGrade.Miss)
+            {
+                float half = Math.Clamp(_keys[pitch].Width * 0.3f, 2.5f, 5f);
+                DrawCrossMark(canvas, _keys[pitch].X + _keys[pitch].Width * 0.5f, hitLineY - 26f - half, half, SkiaRenderCache.WithAlpha(baseC, (byte)Math.Clamp((int)(255 * intensity), 0, 255)), 1.8f);
+            }
         }
     }
 
@@ -693,6 +708,8 @@ public sealed class FallingNotesControl : Control, IDisposable
                 DrawBlackKeyCell(canvas, k, p, hitLineY, blackBorder, hasFlash, snapshot);
             }
         }
+
+        if (snapshot is not null) { DrawKeyStateMarkers(canvas, snapshot, hitLineY, kbH); }
 
         if (_showNoteNames && kbH >= 20f)
         {
@@ -778,6 +795,75 @@ public sealed class FallingNotesControl : Control, IDisposable
         if (blob.Blob is null) { return; }
         _paints!.FillAa.Color = color;
         canvas.DrawText(blob.Blob, k.X + k.Width * 0.5f - blob.MidX, hitLineY + kbH - 8f, _paints.FillAa);
+    }
+
+    /// <summary>
+    /// Draws shape cues that repeat what the key colours say, so the feedback also reads without colour vision:
+    /// a ring on a key to play next, a dot on a key already held for the chord, and a cross on a wrong key.
+    /// </summary>
+    private void DrawKeyStateMarkers(SKCanvas canvas, PracticeRenderSnapshot snapshot, float hitLineY, float kbH)
+    {
+        bool isGraded = snapshot.Mode != PracticeMode.Listen;
+        ReadOnlySpan<bool> pressed = snapshot.ActiveInputKeys, targets = snapshot.WaitTargetKeys, satisfied = snapshot.WaitSatisfiedKeys;
+        ReadOnlySpan<NoteGrade> grades = snapshot.KeyLastGrade;
+        for (int p = MinPianoPitch; p <= MaxPianoPitch; p++)
+        {
+            bool isWrong = isGraded && pressed[p] && grades[p] == NoteGrade.Miss, isTarget = targets[p] && !satisfied[p], isSatisfied = satisfied[p];
+            if (!isWrong && !isTarget && !isSatisfied) { continue; }
+            if (!TryGetKeyMarkerGeometry(p, hitLineY, kbH, out float cx, out float cy, out float r)) { continue; }
+            SKColor keyFill = ResolveKeyFillColor(p, _keys[p].IsBlack, snapshot);
+            SKColor ink = SkiaRenderCache.SelectContrastingInk(keyFill, keyFill);
+            if (isWrong)
+            {
+                DrawCrossMark(canvas, cx, cy, r * 0.85f, ink, 1.8f);
+            }
+            else if (isTarget)
+            {
+                _paints!.StrokeAa.Color = ink; _paints.StrokeAa.StrokeWidth = 1.6f;
+                canvas.DrawCircle(cx, cy, r, _paints.StrokeAa);
+            }
+            else
+            {
+                _paints!.FillAa.Color = ink;
+                canvas.DrawCircle(cx, cy, r * 0.8f, _paints.FillAa);
+            }
+        }
+    }
+
+    /// <summary>Places a key-state marker below the black keys on a white key, or near the tip of a black key.</summary>
+    private bool TryGetKeyMarkerGeometry(int pitch, float hitLineY, float kbH, out float cx, out float cy, out float r)
+    {
+        KeyGeometry k = _keys[pitch];
+        float zoneTop = hitLineY + kbH * 0.62f + 2f, zoneH = hitLineY + kbH - (_showNoteNames && kbH >= 20f ? 20f : 4f) - zoneTop;
+        if (!k.IsValid || (!k.IsBlack && zoneH < 6f)) { cx = cy = r = 0f; return false; }
+        r = k.IsBlack ? Math.Clamp(k.Width * 0.28f, 2f, 5f) : Math.Clamp(Math.Min(k.Width * 0.26f, zoneH * 0.4f), 2.5f, 6f);
+        cx = k.X + k.Width * 0.5f;
+        cy = k.IsBlack ? hitLineY + k.Height - r - 4f : zoneTop + zoneH * 0.5f;
+        return true;
+    }
+
+    internal bool TryGetKeyMarkerCenterForTest(int pitch, out float cx, out float cy, out float r)
+    {
+        lock (_drawSync)
+        {
+            if ((uint)pitch >= 128u || _cachedHeight <= 0f) { cx = cy = r = 0f; return false; }
+            float kbH = Math.Max(1f, _cachedHeight - _cachedHitLineY);
+            return TryGetKeyMarkerGeometry(pitch, _cachedHitLineY, kbH, out cx, out cy, out r);
+        }
+    }
+
+    internal (float X, float Width, float HitLineY) GetKeyColumnForTest(int pitch)
+    {
+        lock (_drawSync) { KeyGeometry k = _keys[pitch]; return (k.X, k.Width, _cachedHitLineY); }
+    }
+
+    private void DrawCrossMark(SKCanvas canvas, float cx, float cy, float half, SKColor color, float strokeWidth)
+    {
+        SKPaint stroke = _paints!.StrokeAa;
+        stroke.Color = color; stroke.StrokeWidth = strokeWidth; stroke.StrokeCap = SKStrokeCap.Round;
+        canvas.DrawLine(cx - half, cy - half, cx + half, cy + half, stroke);
+        canvas.DrawLine(cx - half, cy + half, cx + half, cy - half, stroke);
+        stroke.StrokeCap = SKStrokeCap.Butt;
     }
 
     private bool IsPitchActive(int pitch, PracticeRenderSnapshot? snapshot)
