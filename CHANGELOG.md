@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PC Piano maps keys by physical position, so AZERTY, QWERTZ and other layouts play the same notes as QWERTY (previously letters moved, and on AZERTY some note keys changed the tempo instead).
 
 ### Changed
+- Canvas text follows the Fluent type ramp: key labels, bar numbers and timeline labels at 12 px; note names on narrow keys and short blocks fall back to 10 px (Caption 2), and sheet-music note names grow from 8.5 to 10 px. Every key or block of the same width now shows the same label size.
 - Latency calibration is presented as optional: the Quick Start no longer tells everyone to calibrate, and Settings and the calibration dialog explain when it helps (the tap-along offset also absorbs the player's own timing, which misleads beginners).
 - New users start in **Wait** mode; the last practice mode is remembered (`practiceMode` in `settings.json`).
 - Any class-compliant USB MIDI keyboard connects automatically on first launch (previously only devices named FP-10 or Roland). The user's saved device now takes priority over Roland name matches.

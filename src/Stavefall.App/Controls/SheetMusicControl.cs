@@ -1197,7 +1197,7 @@ public sealed class SheetMusicControl : Control, IDisposable
     {
         if (_resourcesReady) { return; }
         SKTypeface ui = FluentSkiaTypography.SharedUiTypeface;
-        _noteNameFont = new SKFont(ui, 8.5f); _bannerFont = new SKFont(ui, 12.5f);
+        _noteNameFont = new SKFont(ui, 10f); _bannerFont = new SKFont(ui, 12.5f);
         _tiePath = new SKPath(); _uiPaints = new SkiaRenderCache.SkiaPaintBundle();
         _glyphs = new SheetGlyphSet(CanonicalStaffSpace);
         _noSongBlob = SkiaRenderCache.CreateTextBlob("Select a song from the Library to view sheet music", _bannerFont);

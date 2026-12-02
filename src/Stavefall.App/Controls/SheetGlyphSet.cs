@@ -19,7 +19,7 @@ internal sealed class SheetGlyphSet : IDisposable
     {
         StaffSpace = staffSpace;
         SmuflFont = new SKFont(FluentSkiaTypography.SharedBravuraTypeface, staffSpace * 4f);
-        BarNumFont = new SKFont(FluentSkiaTypography.SharedUiTypeface, 11f);
+        BarNumFont = new SKFont(FluentSkiaTypography.SharedUiTypeface, 12f);
         Brace = SkiaRenderCache.CreateTextBlob("\uE000", SmuflFont, 16);
         GClef = SkiaRenderCache.CreateTextBlob("\uE050", SmuflFont, 16);
         FClef = SkiaRenderCache.CreateTextBlob("\uE062", SmuflFont, 16);

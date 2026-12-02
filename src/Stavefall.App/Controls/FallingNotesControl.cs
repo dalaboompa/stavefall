@@ -69,7 +69,9 @@ public sealed class FallingNotesControl : Control, IDisposable
     private double _maxNoteDurationMs = 500.0, _fallSpeed = 1.0;
     private SKColor _rightHandColor = new(0x25, 0x63, 0xEB), _leftHandColor = new(0x16, 0xA3, 0x4A);
     private float _cachedWidth = -1f, _cachedHeight = -1f, _cachedHitLineY, _cachedWhiteKeyWidth;
+    internal const float LabelFontSize = 12f, CompactLabelFontSize = 10f;
     private SKFont? _keyFont, _compactFont, _blockFont, _barFont, _bannerFont;
+    private LabelTierWidths _labelTiers = new(float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue);
     private SkiaRenderCache.SkiaPaintBundle? _paints;
     private SKPath? _edgeArrowPath;
 
@@ -1027,27 +1029,52 @@ public sealed class FallingNotesControl : Control, IDisposable
         return entry;
     }
 
+    // The tier (full 12 px name, compact 10 px name, or pitch class alone) is chosen from the widest label of its kind,
+    // so every key or block of the same width shows the same size instead of a mix that depends on each name's glyphs.
     private SkiaRenderCache.CachedTextBlob SelectWhiteKeyLabelBlob(int pitch, float keyWidth)
     {
-        if (keyWidth >= 18f) { return GetOrCreateNoteBlob(_whiteKeyBlobs, pitch, _keyFont); }
-        SkiaRenderCache.CachedTextBlob compact = GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont);
-        if (compact.Blob is not null && compact.Width <= keyWidth - 2f) { return compact; }
-        SkiaRenderCache.CachedTextBlob pc = GetOrCreatePitchClassBlob(pitch % 12);
-        return pc.Blob is not null && pc.Width <= keyWidth - 1.5f ? pc : default;
+        if (_labelTiers.FullNatural <= keyWidth - 3f) { return GetOrCreateNoteBlob(_whiteKeyBlobs, pitch, _keyFont); }
+        if (_labelTiers.CompactNatural <= keyWidth - 2f) { return GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont); }
+        return _labelTiers.PitchClassNatural <= keyWidth - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12) : default;
     }
 
     private SkiaRenderCache.CachedTextBlob SelectBlockLabelBlob(int pitch, float blockW, float blockH)
     {
-        if (blockH >= 16f)
+        bool isSharp = SkiaRenderCache.IsBlackKeyTable[pitch];
+        if (blockH >= 18f && (isSharp ? _labelTiers.FullSharp : _labelTiers.FullNatural) <= blockW - 2f) { return GetOrCreateNoteBlob(_blockNoteBlobs, pitch, _blockFont); }
+        if (blockH < 13f) { return default; }
+        if ((isSharp ? _labelTiers.CompactSharp : _labelTiers.CompactNatural) <= blockW - 2f) { return GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont); }
+        return (isSharp ? _labelTiers.PitchClassSharp : _labelTiers.PitchClassNatural) <= blockW - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12) : default;
+    }
+
+    private readonly record struct LabelTierWidths(float FullNatural, float FullSharp, float CompactNatural, float CompactSharp, float PitchClassNatural, float PitchClassSharp)
+    {
+        public static LabelTierWidths Measure(SKFont full, SKFont compact)
         {
-            SkiaRenderCache.CachedTextBlob full = GetOrCreateNoteBlob(_blockNoteBlobs, pitch, _blockFont);
-            if (full.Blob is not null && full.Width <= blockW - 2f) { return full; }
+            float fn = 0f, fs = 0f, cn = 0f, cs = 0f, pn = 0f, ps = 0f;
+            for (int p = MinPianoPitch; p <= MaxPianoPitch; p++)
+            {
+                string name = SkiaRenderCache.NoteNames[p], pitchClass = SkiaRenderCache.PitchClassNames[p % 12];
+                if (SkiaRenderCache.IsBlackKeyTable[p])
+                {
+                    fs = Math.Max(fs, Width(name, full)); cs = Math.Max(cs, Width(name, compact)); ps = Math.Max(ps, Width(pitchClass, compact));
+                }
+                else
+                {
+                    fn = Math.Max(fn, Width(name, full)); cn = Math.Max(cn, Width(name, compact)); pn = Math.Max(pn, Width(pitchClass, compact));
+                }
+            }
+
+            return new LabelTierWidths(fn, fs, cn, cs, pn, ps);
         }
 
-        SkiaRenderCache.CachedTextBlob compact = GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont);
-        if (compact.Blob is not null && compact.Width <= blockW - 2f) { return compact; }
-        SkiaRenderCache.CachedTextBlob pc = GetOrCreatePitchClassBlob(pitch % 12);
-        return pc.Blob is not null && pc.Width <= blockW - 1.5f ? pc : default;
+        // Same measure as the cached blobs the labels are drawn from (tight bounds).
+        private static float Width(string text, SKFont font)
+        {
+            SkiaRenderCache.CachedTextBlob blob = SkiaRenderCache.CreateTextBlob(text, font);
+            blob.Blob?.Dispose();
+            return blob.Width;
+        }
     }
 
     private SKColor ResolveKeyFillColor(int pitch, bool isBlack, PracticeRenderSnapshot? snapshot)
@@ -1162,8 +1189,11 @@ public sealed class FallingNotesControl : Control, IDisposable
     {
         if (_resourcesReady) { return; }
         SKTypeface tf = FluentSkiaTypography.SharedUiTypeface;
-        _keyFont = new SKFont(tf, 9.5f); _compactFont = new SKFont(tf, 7.5f); _blockFont = new SKFont(tf, 9f);
-        _barFont = new SKFont(tf, 11f); _bannerFont = new SKFont(tf, 13f);
+        // Labels use the Fluent caption size (12 px). Narrow keys and short blocks fall back to Caption 2 (10 px),
+        // the smallest size in the Fluent type ramp; nothing on the canvases is drawn smaller.
+        _keyFont = new SKFont(tf, LabelFontSize); _compactFont = new SKFont(tf, CompactLabelFontSize); _blockFont = new SKFont(tf, LabelFontSize);
+        _barFont = new SKFont(tf, LabelFontSize); _bannerFont = new SKFont(tf, 13f);
+        _labelTiers = LabelTierWidths.Measure(_keyFont, _compactFont);
         _paints = new SkiaRenderCache.SkiaPaintBundle();
         _edgeArrowPath = new SKPath();
         _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord...", _bannerFont);

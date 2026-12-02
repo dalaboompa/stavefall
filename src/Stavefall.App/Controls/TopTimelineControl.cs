@@ -379,7 +379,7 @@ public sealed class TopTimelineControl : Control, IDisposable
     private void EnsureResources()
     {
         if (_resourcesReady) { return; }
-        _labelFont = new SKFont(FluentSkiaTypography.SharedUiTypeface, 11f);
+        _labelFont = new SKFont(FluentSkiaTypography.SharedUiTypeface, 12f);
         _paints = new SkiaRenderCache.SkiaPaintBundle();
         _cursorPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = 2f };
         _resourcesReady = true;
