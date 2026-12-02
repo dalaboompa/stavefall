@@ -30,7 +30,7 @@ public sealed class Workflow_RealWorldRepertoireStressTests
 
         foreach (string fileName in optionalRootFiles)
         {
-            string fullPath = E2ERepoPaths.GetRootVerificationFilePath(fileName);
+            string fullPath = E2ERepoPaths.GetLocalVerificationFilePath(fileName);
             if (!File.Exists(fullPath))
             {
                 continue;

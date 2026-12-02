@@ -249,7 +249,7 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
             await VerifySheetMusic1PxResizeThrashAsync(dense240, "Dense-240-Bar");
         }
 
-        string aliciaPath = E2ERepoPaths.GetRootVerificationFilePath(E2ERepoPaths.AliciaFileName);
+        string aliciaPath = E2ERepoPaths.GetLocalVerificationFilePath(E2ERepoPaths.AliciaFileName);
         if (File.Exists(aliciaPath))
         {
             SongImportResult aliciaResult = importer.Import(aliciaPath);
@@ -257,7 +257,7 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
             await VerifySheetMusic1PxResizeThrashAsync(Assert.IsType<SongModel>(aliciaResult.Song), "Alicia.mid");
         }
 
-        string dearlyBelovedPath = E2ERepoPaths.GetRootVerificationFilePath(E2ERepoPaths.DearlyBelovedFileName);
+        string dearlyBelovedPath = E2ERepoPaths.GetLocalVerificationFilePath(E2ERepoPaths.DearlyBelovedFileName);
         if (File.Exists(dearlyBelovedPath))
         {
             SongImportResult dbResult = importer.Import(dearlyBelovedPath);

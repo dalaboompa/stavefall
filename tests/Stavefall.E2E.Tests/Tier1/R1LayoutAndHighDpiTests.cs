@@ -365,7 +365,7 @@ public sealed class R1LayoutAndHighDpiTests
 
         if (includeAliciaIfPresent)
         {
-            string aliciaPath = E2ERepoPaths.GetRootVerificationFilePath(E2ERepoPaths.AliciaFileName);
+            string aliciaPath = E2ERepoPaths.GetLocalVerificationFilePath(E2ERepoPaths.AliciaFileName);
             if (File.Exists(aliciaPath))
             {
                 AssertSplitViewC6ForMidi(width, height, aliciaPath, midiBytes: null, isExternalPath: true);

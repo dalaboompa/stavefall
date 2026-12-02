@@ -336,7 +336,7 @@ public sealed class R3MulticoreAndTimingBudgetTests
             $"Parallel Type-1 4-track 3,840-note import p95={stats.P95Us / 1000.0:F2} ms exceeded 150 ms.");
 
         // Optional local Alicia.mid deterministic parity check when present on host.
-        string aliciaPath = E2ERepoPaths.GetRootVerificationFilePath(E2ERepoPaths.AliciaFileName);
+        string aliciaPath = E2ERepoPaths.GetLocalVerificationFilePath(E2ERepoPaths.AliciaFileName);
         if (File.Exists(aliciaPath))
         {
             SongImportResult a1 = importer.Import(aliciaPath);

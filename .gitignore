@@ -96,5 +96,3 @@ $RECYCLE.BIN/
 
 # Third-party MIDI files kept only for local verification (never commit; not redistributable)
 /local-fixtures/
-/Composed by_*.mid
-/Lorien Testard_*.mid

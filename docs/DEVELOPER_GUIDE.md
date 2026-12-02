@@ -155,8 +155,9 @@ GitHub Actions runs on `windows-latest` for pushes and pull requests to `main`:
 - `T3_R5_04` (`Category=Arm64Vm`) verifies genuine `win-arm64` execution either natively on an ARM64 Windows machine (launching the hook-free release exe via `LiveProcessProbe`) or on an x64 host via QEMU (`qemu-system-aarch64.exe` + a prepared Windows 11 ARM64 VM in `%STAVEFALL_ARM64_VM_DIR%` or `%LOCALAPPDATA%\Stavefall\arm64-vm` containing `win11-arm64.qcow2`, `vars.qcow2`, and `edk2-aarch64-code.fd`).
 - Run `.\build.ps1 -VerifyArm64` (or `.\scripts\verify-arm64.ps1`) on hosts with QEMU + VM image prepared to produce `dist\arm64_smoke_telemetry.json`. On standard x64 hosts without QEMU, `build.ps1` and CI automatically exclude `Category=Arm64Vm` and log the reason.
 
-### Local-Only Developer MIDI Files (`/*.mid`)
-- Root `/*.mid` and `/*.midi` files are excluded via `.gitignore` and are **never** committed to version control or packaged into `dist/*.zip`. They exist solely for optional local repertoire verification on a developer's machine.
+### Local-Only Developer MIDI Files (`local-fixtures/`)
+- Third-party MIDI files used for optional repertoire verification go in `local-fixtures/` (git-ignored, as are root `/*.mid` and `/*.midi` files). They are **never** committed or packaged, because they are not redistributable.
+- Tests that use them (`E2ERepoPaths.GetLocalVerificationFilePath`, `MidiFileImporterTests`) skip that part silently when the files are absent, so CI and fresh clones need nothing extra.
 - All tracked MIDI fixtures live in `samples/` (3 original, non-copyrighted files: `c_major_scale.mid`, `simple_two_hands.mid`, `tempo_and_meter_changes.mid`) and `benchmarks/generated/`.
 
 ---

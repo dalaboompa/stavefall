@@ -158,7 +158,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
         string appCsprojPath = Path.Combine(repoRoot, "src", "Stavefall.App", "Stavefall.App.csproj");
         string slnPath = Path.Combine(repoRoot, "Stavefall.sln");
         string buildPs1Path = Path.Combine(repoRoot, "build.ps1");
-        string noticesPath = E2ERepoPaths.GetRootVerificationFilePath("THIRD_PARTY_NOTICES.md");
+        string noticesPath = E2ERepoPaths.GetRepoRootFilePath("THIRD_PARTY_NOTICES.md");
 
         // 1. Project & solution configuration checks.
         XDocument appCsproj = XDocument.Load(appCsprojPath);

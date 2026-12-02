@@ -321,6 +321,7 @@ public sealed class MidiFileImporterTests : IDisposable
 
         string path = Path.Combine(
             TestRepoPaths.GetRepoRoot(),
+            "local-fixtures",
             "Composed by_ Yoko Shimonura_Arranged by_ Daniel Major - Dearly Beloved.mid");
         if (File.Exists(path))
         {
@@ -358,6 +359,7 @@ public sealed class MidiFileImporterTests : IDisposable
 
         string path = Path.Combine(
             TestRepoPaths.GetRepoRoot(),
+            "local-fixtures",
             "Lorien Testard_Alice Duport-Percier_arr. Caliko - Alicia.mid");
         if (File.Exists(path))
         {

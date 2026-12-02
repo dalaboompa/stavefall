@@ -275,8 +275,8 @@ public sealed class AreaAMidiImportAndLibraryTests
 
         string[] optionalRootFiles =
         [
-            E2ERepoPaths.GetRootVerificationFilePath(E2ERepoPaths.DearlyBelovedFileName),
-            E2ERepoPaths.GetRootVerificationFilePath(E2ERepoPaths.AliciaFileName)
+            E2ERepoPaths.GetLocalVerificationFilePath(E2ERepoPaths.DearlyBelovedFileName),
+            E2ERepoPaths.GetLocalVerificationFilePath(E2ERepoPaths.AliciaFileName)
         ];
 
         using var temp = new IsolatedTempDir("m1_14_root");

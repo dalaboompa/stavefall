@@ -12,7 +12,7 @@ public sealed class AreaHPackagingArm64AndHygieneTests
     {
         PackagingProbe.VerifySamplesDirectoryHygiene(E2ERepoPaths.SamplesDirectory);
 
-        string noticesPath = E2ERepoPaths.GetRootVerificationFilePath("THIRD_PARTY_NOTICES.md");
+        string noticesPath = E2ERepoPaths.GetRepoRootFilePath("THIRD_PARTY_NOTICES.md");
         Assert.True(File.Exists(noticesPath), $"Missing '{noticesPath}'.");
         string noticesText = File.ReadAllText(noticesPath);
 

@@ -15,8 +15,17 @@ internal static class E2ERepoPaths
     public static string GetSamplePath(string fileName)
         => Path.Combine(SamplesDirectory, fileName);
 
-    public static string GetRootVerificationFilePath(string fileName)
+    /// <summary>
+    /// Folder for optional third-party MIDI files used only for local verification. It is git-ignored because
+    /// those files are not redistributable; tests that use them are skipped silently when they are absent.
+    /// </summary>
+    public static string LocalFixturesDirectory => Path.Combine(RepoRoot, "local-fixtures");
+
+    public static string GetRepoRootFilePath(string fileName)
         => Path.Combine(RepoRoot, fileName);
+
+    public static string GetLocalVerificationFilePath(string fileName)
+        => Path.Combine(LocalFixturesDirectory, fileName);
 
     private static string FindRepoRoot()
     {
