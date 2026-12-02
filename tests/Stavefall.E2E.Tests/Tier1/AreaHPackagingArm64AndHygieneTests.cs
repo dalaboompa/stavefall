@@ -103,6 +103,8 @@ public sealed class AreaHPackagingArm64AndHygieneTests
         Assert.Equal(3, arm64.KeyManagedAssemblies.Count);
         Assert.Equal(1, x64.ZipFileEntryCount);
         Assert.Empty(x64.LooseUnexpectedEntries);
+        Assert.Equal(PackagingProbe.LicenceCompanionFiles.Order(), x64.LicenceCompanionEntries.Order());
+        Assert.Equal(PackagingProbe.LicenceCompanionFiles.Order(), arm64.LicenceCompanionEntries.Order());
         Assert.Empty(x64.BenchmarkPackagesInDeps);
         Assert.Equal(1, arm64.ZipFileEntryCount);
         Assert.Empty(arm64.LooseUnexpectedEntries);

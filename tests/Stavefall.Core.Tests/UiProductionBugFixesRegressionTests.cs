@@ -999,6 +999,12 @@ public sealed class UiProductionBugFixesRegressionTests : IDisposable
                 continue;
             }
 
+            // Expander headers are left-aligned disclosure rows (Fluent 2 Expander pattern), not centered buttons.
+            if (btn.TemplatedParent is Expander)
+            {
+                continue;
+            }
+
             string id = string.IsNullOrWhiteSpace(btn.Name) ? btn.Content?.ToString() ?? "Button" : btn.Name!;
             Assert.True(
                 btn.HorizontalContentAlignment == HorizontalAlignment.Center,

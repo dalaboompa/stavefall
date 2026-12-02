@@ -67,7 +67,7 @@ To build and test without creating release zips, run:
 3. **Choose your hand, mode, and view:**  
    Select your song and click **Practice Song**. New users start in **Wait** mode, which pauses until you play the right keys; you can switch **Mode** to `PlayAlong` or `Listen`. Choose **Hand** (`Both`, `Right`, or `Left`), and switch **View** between `Falling Notes`, `Sheet Music`, and `Split View`.
 4. **Calibrate timing offset (recommended once):**  
-   Open **Settings** → **Launch Calibration...**, press **Start Calibration**, and tap along with the beat on your piano (or `Space` on your keyboard). Click **Save & Apply** so Stavefall compensates for your audio/USB latency.
+   Open **Settings** → **Calibrate...**, press **Start Calibration**, and tap along with the beat on your piano (or `Space` on your keyboard). Click **Save & Apply** so Stavefall compensates for your audio/USB latency.
 5. **Practice and review your progress:**  
    Press `Space` to start playing, use `Shift+Drag` on the top timeline to loop a hard section, and check your post-run breakdown or the **Progress** tab to see your personal bests and accuracy chart over time.
 

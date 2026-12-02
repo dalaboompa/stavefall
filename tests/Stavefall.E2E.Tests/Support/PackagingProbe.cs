@@ -27,6 +27,7 @@ internal sealed record PublishedArchiveInspection(
     long ExeSizeBytes,
     int ZipFileEntryCount,
     IReadOnlyList<string> LooseUnexpectedEntries,
+    IReadOnlyList<string> LicenceCompanionEntries,
     Machine HostMachine,
     Subsystem HostSubsystem,
     bool HostHasCorHeader,
@@ -46,6 +47,9 @@ internal sealed record ProjectAssetPackage(
 
 internal static class PackagingProbe
 {
+    /// <summary>Licence files expected beside the executable in every release archive.</summary>
+    public static readonly string[] LicenceCompanionFiles = ["THIRD_PARTY_NOTICES.md", "LICENSE.txt"];
+
     public const long MaxSingleFileBytes = 83_886_080L; // 80 MiB = 80 * 1024 * 1024
 
     public static readonly string[] ExpectedSamples =
@@ -108,12 +112,20 @@ internal static class PackagingProbe
 
         int zipFileEntryCount = 0;
         var looseUnexpectedEntries = new List<string>();
+        var licenceCompanionEntries = new List<string>();
         ZipArchiveEntry? exeEntry = null;
 
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
             if (string.IsNullOrEmpty(entry.Name))
             {
+                continue;
+            }
+
+            if (LicenceCompanionFiles.Contains(entry.FullName, StringComparer.OrdinalIgnoreCase))
+            {
+                // Licence texts must ship beside the executable (MIT / OFL notice requirements); they are not code.
+                licenceCompanionEntries.Add(entry.FullName);
                 continue;
             }
 
@@ -258,6 +270,7 @@ internal static class PackagingProbe
             ExeSizeBytes: exeSizeBytes,
             ZipFileEntryCount: zipFileEntryCount,
             LooseUnexpectedEntries: looseUnexpectedEntries,
+            LicenceCompanionEntries: licenceCompanionEntries,
             HostMachine: hostMachine,
             HostSubsystem: hostSubsystem,
             HostHasCorHeader: hostHasCorHeader,

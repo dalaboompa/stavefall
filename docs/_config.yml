@@ -1,0 +1,8 @@
+# GitHub Pages site for Stavefall (Settings > Pages > Deploy from branch: main, folder /docs).
+title: Stavefall
+description: Offline piano practice for Windows
+exclude:
+  - ARCHITECTURE.md
+  - DEVELOPER_GUIDE.md
+  - USER_GUIDE.md
+  - images

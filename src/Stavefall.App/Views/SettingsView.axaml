@@ -113,6 +113,24 @@
           </Border>
         </StackPanel>
       </Grid>
+      <Border Name="SettingsAboutCard" Classes="fluent-card" Padding="12,8">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconAppPiano}" /><TextBlock Grid.Column="1" Text="About Stavefall" Classes="body-strong" VerticalAlignment="Center" /></Grid>
+          <Border Classes="fluent-divider-h" />
+          <TextBlock Name="AboutVersionTextBlock" Classes="body" />
+          <TextBlock Text="Stavefall works offline. It collects no personal data and sends nothing over the internet; your songs, settings, practice history and logs stay on this PC." Classes="secondary" TextWrapping="Wrap" />
+          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+            <Button Name="AboutPrivacyButton" Content="Privacy policy" Click="OnPrivacyPolicyClick" Padding="12,6" AutomationProperties.Name="Open privacy policy in browser" />
+            <Button Name="AboutSupportButton" Content="Help and support" Click="OnSupportClick" Padding="12,6" AutomationProperties.Name="Open help and support page in browser" />
+            <Button Name="AboutLogFolderButton" Content="Open log folder" Click="OnOpenLogFolderClick" Padding="12,6" ToolTip.Tip="Logs and crash reports to attach when you report a problem" AutomationProperties.Name="Open log folder" />
+          </WrapPanel>
+          <Expander Name="AboutNoticesExpander" Header="Open-source licences" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Expanding="OnNoticesExpanding">
+            <ScrollViewer MaxHeight="320" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <SelectableTextBlock Name="AboutNoticesTextBlock" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </Expander>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

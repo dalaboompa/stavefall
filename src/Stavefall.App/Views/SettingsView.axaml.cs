@@ -2,7 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Stavefall.App.Diagnostics;
 using Stavefall.App.Input;
+using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.App.Views;
 
@@ -21,6 +25,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        AboutVersionTextBlock.Text = $"Stavefall {AppVersionInfo.InformationalVersion}";
         _occlusion = new InputPaneOcclusionController(this, SettingsScrollViewer, default, useParentBounds: false);
         AttachHandlers();
     }
@@ -109,5 +114,34 @@ public partial class SettingsView : UserControl
         SettingsRightHandGrid.ColumnDefinitions = new ColumnDefinitions(handSpec);
         SettingsLeftHandGrid.ColumnDefinitions = new ColumnDefinitions(handSpec);
         foreach (Grid g in new[] { SettingsDevicesGrid, SettingsAppearanceGrid, SettingsRightHandGrid, SettingsLeftHandGrid }) { g.ColumnSpacing = spacing; }
+    }
+
+    private void OnPrivacyPolicyClick(object? sender, RoutedEventArgs e) => LaunchUri(AppLinks.PrivacyPolicy);
+    private void OnSupportClick(object? sender, RoutedEventArgs e) => LaunchUri(AppLinks.Support);
+
+    private void OnNoticesExpanding(object? sender, CancelRoutedEventArgs e)
+    {
+        // Loaded on first expand: the notices are ~15 KB of text that most users never open.
+        if (string.IsNullOrEmpty(AboutNoticesTextBlock.Text)) { AboutNoticesTextBlock.Text = AppLinks.ReadThirdPartyNotices(); }
+    }
+
+    private void OnOpenLogFolderClick(object? sender, RoutedEventArgs e)
+    {
+        string? directory = AppDiagnostics.Sink?.LogDirectory;
+        if (string.IsNullOrWhiteSpace(directory)) { return; }
+        try
+        {
+            Directory.CreateDirectory(directory);
+            _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(directory));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn("Settings", $"Could not open log folder '{directory}'.", ex);
+        }
+    }
+
+    private void LaunchUri(Uri uri)
+    {
+        if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher) { _ = launcher.LaunchUriAsync(uri); }
     }
 }

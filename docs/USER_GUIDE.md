@@ -75,7 +75,7 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 
 ### (d) Latency / Timing Offset
 - Wireless headphones, Bluetooth speakers, or PC audio drivers can delay sound slightly, making on-beat notes register as early or late.
-- **Fix:** Go to **Settings** → **Latency & Grading Timing Windows** and click **Launch Calibration...**.
+- **Fix:** Go to **Settings** → **Latency & Grading Timing Windows** and click **Calibrate...**.
   1. Press **Start Calibration** (default 100 BPM: 4 lead-in beats + 8 target beats).
   2. Listen to the 4 lead-in beats, then tap any piano key (or **`Space`** / **`Tap Beat (Space)`**) cleanly on each of the 8 target beats.
   3. Stavefall filters out accidental bounce/outliers and shows your **Measured Offset** in milliseconds (e.g. `+18.0 ms`).
@@ -186,7 +186,7 @@ Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\Stavefall\sett
 | **MIDI Devices & Audio Output** | **MIDI Input Device** | Last used, then `FP-10` / `Roland`, then the first connected keyboard |
 | | **Output Mode** | `PianoMidiOut` (`PianoMidiOut`, `GsWavetableSynth`, `None`) |
 | | **MIDI Output Device** | Last used, then `FP-10` / `Roland`, then the first connected keyboard |
-| **Latency & Grading Timing Windows** | **Latency (ms)** | `0.0 ms` (`-500.0` to `+500.0 ms`) + **Launch Calibration...** / **Reset 0 ms** |
+| **Latency & Grading Timing Windows** | **Latency (ms)** | `0.0 ms` (`-500.0` to `+500.0 ms`) + **Calibrate...** / **Reset 0 ms** |
 | | **Perfect (± ms)** | `50 ms` (`1`–`500 ms`) |
 | | **Good (± ms)** | `100 ms` (`Perfect`–`1000 ms`) |
 | | **OK (± ms)** | `150 ms` (`Good`–`2000 ms`) |
