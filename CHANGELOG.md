@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Settings > Display > Text size**: follows the Windows text size setting by default, or 100 %, 125 % or 150 %. The whole window scales, canvases included, capped so the layout never drops below the window's minimum size (`textScalePercent` in `settings.json`).
 - MSIX packaging for the Microsoft Store: `packaging/msix/AppxManifest.xml` (full trust, no other capabilities), `identity.json` for the Partner Center identity, and `scripts/build-msix.ps1` (folder publish, MakePri, MakeAppx bundle, optional local-test signing and WACK). CI builds the bundle on every push.
 - Stavefall app icon (note dropping onto a staff): exe and window icon, navigation brand, and the full MSIX tile/logo set, generated from `branding/*.svg` by `branding/generate-assets.py`.
 - **Settings > About**: version, links to the privacy policy and support page (GitHub Pages, `docs/privacy.md`, `docs/support.md`), "Open log folder", and the third-party licence notices (embedded in the app and shipped beside the executable with `LICENSE.txt`).

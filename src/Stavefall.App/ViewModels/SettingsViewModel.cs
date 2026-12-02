@@ -26,6 +26,13 @@ public sealed partial class HandColorPresetItem : ObservableObject
 }
 
 /// <summary>View model for the Settings page covering all 13 <see cref="AppSettings"/> properties and MIDI devices.</summary>
+/// <summary>A text size choice in Settings; <see cref="Percent"/> 0 follows the Windows text size.</summary>
+public sealed record TextSizeOption(int Percent, string Label)
+{
+    /// <inheritdoc />
+    public override string ToString() => Label;
+}
+
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private static readonly AppSettings DefaultSettings = new AppSettings().Normalize();
@@ -54,9 +61,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         _openCalibration = openCalibration ?? throw new ArgumentNullException(nameof(openCalibration));
         RightHandPresetChips = PresetDefs.Select(static p => new HandColorPresetItem(p.Name, p.Hex)).ToList();
         LeftHandPresetChips = PresetDefs.Select(static p => new HandColorPresetItem(p.Name, p.Hex)).ToList();
+        TextSizeOptions =
+        [
+            new TextSizeOption(0, $"Windows setting ({Math.Round(SystemTextScale.Current * 100).ToString(CultureInfo.InvariantCulture)}%)"),
+            .. AppSettings.TextScalePercentOptions.Select(static p => new TextSizeOption(p, $"{p.ToString(CultureInfo.InvariantCulture)}%")),
+        ];
         SyncFromSettings(initialSettings);
         SyncFromDevices();
     }
+
+    /// <summary>Gets the interface text size choices: follow Windows, then fixed sizes.</summary>
+    public IReadOnlyList<TextSizeOption> TextSizeOptions { get; }
+    /// <summary>Gets or sets the selected interface text size.</summary>
+    [ObservableProperty] private TextSizeOption? _selectedTextSize;
 
     /// <summary>Gets the available theme options.</summary>
     public IReadOnlyList<string> ThemeOptions { get; } = ["System", "Light", "Dark"];
@@ -142,6 +159,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             GoodMs = n.GoodMs;
             OkMs = n.OkMs;
             SelectedTheme = n.Theme;
+            SelectedTextSize = TextSizeOptions.FirstOrDefault(o => o.Percent == n.TextScalePercent) ?? TextSizeOptions[0];
             FallSpeed = n.FallSpeed;
             FallSpeedText = $"{n.FallSpeed.ToString("F2", CultureInfo.InvariantCulture)}x";
             ShowNoteNames = n.ShowNoteNames;
@@ -221,6 +239,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSelectedInputDeviceChanged(MidiDeviceOption? value) { if (!_suppressSync && value is { IsPlaceholder: false }) { _deviceManager.SelectInputDevice(value.DeviceIndex, out _); } }
     partial void OnSelectedOutputDeviceChanged(MidiDeviceOption? value) { if (!_suppressSync && value is { IsPlaceholder: false }) { _deviceManager.SelectOutputDevice(value.DeviceIndex, out _); } }
     partial void OnSelectedOutputModeChanged(MidiOutputMode value) { if (!_suppressSync) { _deviceManager.SetOutputMode(value); } }
+    partial void OnSelectedTextSizeChanged(TextSizeOption? value) { if (!_suppressSync && value is not null) { _applyAndPersistSettings(s => s with { TextScalePercent = value.Percent }); } }
     partial void OnShowNoteNamesChanged(bool value) { if (!_suppressSync) { _applyAndPersistSettings(s => s with { ShowNoteNames = value }); } }
 
     partial void OnLatencyOffsetMsChanged(decimal? value)

@@ -111,6 +111,17 @@
               </StackPanel>
             </StackPanel>
           </Border>
+          <Border Name="SettingsDisplayCard" Classes="fluent-card" Padding="12,8">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><PathIcon Grid.Column="0" Classes="section-icon" Data="{StaticResource IconSliders}" /><TextBlock Grid.Column="1" Text="Display" Classes="body-strong" VerticalAlignment="Center" /></Grid>
+              <Border Classes="fluent-divider-h" />
+              <Grid ColumnDefinitions="116,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Text="Text size" Classes="body" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" Name="SettingsTextSizeComboBox" AutomationProperties.Name="Text size" HorizontalAlignment="Left" Width="196" ItemsSource="{Binding TextSizeOptions}" SelectedItem="{Binding SelectedTextSize}" />
+              </Grid>
+              <TextBlock Text="Scales the whole window. &quot;Windows setting&quot; follows Settings &gt; Accessibility &gt; Text size. On a small screen Stavefall uses the largest size that still fits." Classes="secondary" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
         </StackPanel>
       </Grid>
       <Border Name="SettingsAboutCard" Classes="fluent-card" Padding="12,8">

@@ -56,6 +56,14 @@ public sealed record AppSettings
     public PracticeMode PracticeMode { get; init; } = DefaultPracticeMode;
     /// <summary>Gets a value indicating whether the Practice toolbar shows its secondary options row.</summary>
     public bool ShowAllPracticeControls { get; init; }
+    /// <summary>
+    /// Gets the interface text size in percent: <c>0</c> follows the Windows text size setting; otherwise one of
+    /// <see cref="TextScalePercentOptions"/>.
+    /// </summary>
+    public int TextScalePercent { get; init; }
+
+    /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
+    public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];
 
     /// <summary>Returns a copy of these settings with all fields validated, clamped, and normalized.</summary>
     public AppSettings Normalize()
@@ -77,7 +85,8 @@ public sealed record AppSettings
             LeftHandColor = NormalizeHexColor(LeftHandColor, DefaultLeftHandColor),
             QuantizationGrid = Enum.IsDefined(QuantizationGrid) ? QuantizationGrid : DefaultQuantizationGrid,
             ViewMode = Enum.IsDefined(ViewMode) ? ViewMode : DefaultViewMode,
-            PracticeMode = Enum.IsDefined(PracticeMode) ? PracticeMode : DefaultPracticeMode
+            PracticeMode = Enum.IsDefined(PracticeMode) ? PracticeMode : DefaultPracticeMode,
+            TextScalePercent = TextScalePercentOptions.Contains(TextScalePercent) ? TextScalePercent : 0
         };
     }
 

@@ -112,6 +112,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedTheme = _settings.Theme;
         _suppressThemeSync = false;
         ApplyThemeVariant(_settings.Theme);
+        UiScale = SystemTextScale.Resolve(_settings.TextScalePercent);
         _isKeyboardPianoEnabled = _deviceManager.InputState != MidiConnectionState.Connected;
         UpdateKeyboardPianoLabels();
 
@@ -210,6 +211,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets or sets the primary window title.</summary>
     [ObservableProperty] private string _title = "Stavefall — Piano Practice";
+    /// <summary>Gets the requested interface scale from the text size setting (1.0 = 100 %); the window may lower it to fit.</summary>
+    [ObservableProperty] private double _uiScale = 1.0;
     /// <summary>Gets or sets the bottom status bar text.</summary>
     [ObservableProperty] private string _statusText = $"MIDI Backend: {MidiBackendInfo.BackendName}";
     /// <summary>Gets or sets whether the Library workspace is active.</summary>
@@ -680,6 +683,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _suppressThemeSync = true;
         try { SelectedTheme = _settings.Theme; } finally { _suppressThemeSync = false; }
         ApplyThemeVariant(_settings.Theme);
+        UiScale = SystemTextScale.Resolve(_settings.TextScalePercent);
         Settings.SyncFromSettings(_settings);
         RequestWake();
     }

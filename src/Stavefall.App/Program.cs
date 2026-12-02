@@ -24,6 +24,7 @@ public static class Program
         BenchmarkHook.RecordMainEntry(Stopwatch.GetTimestamp());
 #endif
         AppDiagnostics.Initialize();
+        SystemTextScale.Current = SystemTextScale.ReadWindowsFactor();
         int exitCode = 1;
         try { return exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
         catch (Exception ex) { AppDiagnostics.ReportFatal("Program.Main", ex); throw; }

@@ -7,6 +7,7 @@ using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -81,7 +82,7 @@ public partial class MainWindow : Window
             if (_boundVm.ShouldContinueRendering()) { ScheduleRenderFrame(); }
         }
         if (!_hasAppliedClamp && OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is IntPtr hwnd && hwnd != IntPtr.Zero) { _hasAppliedClamp = true; Win32WindowHelper.ClampInitialFrameToWorkingArea(this, hwnd); }
-        UpdateCompactNavLayout(Bounds.Width > 0 ? Bounds.Width : Width);
+        ApplyUiScale(Bounds.Width > 0 ? Bounds.Width : Width, Bounds.Height > 0 ? Bounds.Height : Height);
         ApplyNativeWindowChrome();
         SyncModalFocusState();
         if (FocusManager?.GetFocusedElement() is null) { Activate(); Focus(); }
@@ -222,6 +223,7 @@ public partial class MainWindow : Window
             case nameof(MainViewModel.IsCalibrationOpen): HandleOverlayPropertyChanged(CalibrationOverlay, _boundVm.IsCalibrationOpen, static () => new CalibrationDialog()); break;
             case nameof(MainViewModel.IsPostRunSummaryOpen): HandleOverlayPropertyChanged(PostRunSummaryOverlay, _boundVm.IsPostRunSummaryOpen, static () => new PostRunSummaryView()); break;
             case nameof(MainViewModel.IsAnyModalOpen): SyncModalFocusState(); break;
+            case nameof(MainViewModel.UiScale): ApplyUiScale(Bounds.Width, Bounds.Height); break;
             case nameof(MainViewModel.IsLibraryActive): SyncWorkspaceLifecycle(ref _libraryWorkspace, _boundVm.IsLibraryActive, _boundVm.Library, "LibraryWorkspace", 0); break;
             case nameof(MainViewModel.IsProgressActive): SyncWorkspaceLifecycle(ref _progressWorkspace, _boundVm.IsProgressActive, _boundVm.Progress, "ProgressWorkspace", -1); break;
             case nameof(MainViewModel.IsSettingsActive): SyncWorkspaceLifecycle(ref _settingsWorkspace, _boundVm.IsSettingsActive, _boundVm.Settings, "SettingsWorkspace", -1); break;
@@ -358,7 +360,7 @@ public partial class MainWindow : Window
         var scope = new NameScope();
         Control[] named =
         [
-            MainShellGrid, NavigationPane, NavLibraryButton, NavPracticeButton, NavProgressButton, NavSettingsButton,
+            AppZoomHost, MainShellGrid, NavigationPane, NavLibraryButton, NavPracticeButton, NavProgressButton, NavSettingsButton,
             HelpButton, HeaderBar, InputDeviceComboBox, InputBadgeBorder, InputBadgeTextBlock, RetryMidiButton,
             OutputModeComboBox, OutputWarningBorder, PcPianoToggleButton, ThemeComboBox, WorkspaceHostGrid,
             PracticeWorkspace, PostRunSummaryOverlay, CalibrationOverlay, HelpOverlay
@@ -568,7 +570,29 @@ public partial class MainWindow : Window
     }
 
     private void OnTouchFlyoutPointerReleased(object? sender, PointerReleasedEventArgs e) { if (e.Pointer.Type == PointerType.Touch && sender is Control target) { FlyoutBase.ShowAttachedFlyout(target); e.Handled = true; } }
-    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) { if (!_isClosed) { IdleAwareRenderTimer.PulseIfBound(); UpdateCompactNavLayout(e.NewSize.Width); } }
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) { if (!_isClosed) { IdleAwareRenderTimer.PulseIfBound(); ApplyUiScale(e.NewSize.Width, e.NewSize.Height); } }
+
+    /// <summary>Gets the interface scale in effect: the Text size setting, lowered when the window is too small for it.</summary>
+    internal double EffectiveUiScale { get; private set; } = 1.0;
+
+    /// <summary>
+    /// Applies the Text size setting by scaling the whole interface. The scale never shrinks the logical layout below the
+    /// window's own minimum size, so every page keeps the space it was designed for; at 100 % no transform is set.
+    /// </summary>
+    private void ApplyUiScale(double width, double height)
+    {
+        if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0) { return; }
+        double requested = _boundVm?.UiScale ?? 1.0;
+        double effective = Math.Max(1.0, Math.Min(requested, Math.Min(width / MinWidth, height / MinHeight)));
+        effective = Math.Round(effective, 2);
+        if (Math.Abs(effective - EffectiveUiScale) >= 0.01 || (AppZoomHost.LayoutTransform is null) != (effective == 1.0))
+        {
+            EffectiveUiScale = effective;
+            AppZoomHost.LayoutTransform = effective == 1.0 ? null : new ScaleTransform(effective, effective);
+        }
+
+        UpdateCompactNavLayout(width / EffectiveUiScale);
+    }
 
     private void UpdateCompactNavLayout(double width)
     {

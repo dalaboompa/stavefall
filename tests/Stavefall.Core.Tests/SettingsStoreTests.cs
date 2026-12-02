@@ -67,7 +67,8 @@ public sealed class SettingsStoreTests : IDisposable
             RightHandColor = "#1d4ed8",
             LeftHandColor = "#15803d",
             PracticeMode = PracticeMode.Listen,
-            ShowAllPracticeControls = true
+            ShowAllPracticeControls = true,
+            TextScalePercent = 125
         };
 
         AppSettings saved = store.Save(custom);
@@ -81,7 +82,23 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new AppSettings(), reset);
         Assert.Equal(PracticeMode.Wait, reset.PracticeMode);
         Assert.False(reset.ShowAllPracticeControls);
+        Assert.Equal(0, reset.TextScalePercent);
         Assert.Equal(reset, store.Load());
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(100, 100)]
+    [InlineData(125, 125)]
+    [InlineData(150, 150)]
+    [InlineData(37, 0)]
+    [InlineData(400, 0)]
+    [InlineData(-125, 0)]
+    public void TextScalePercent_KeepsOfferedSizes_AndFallsBackToWindowsSetting(int stored, int expected)
+    {
+        var store = new SettingsStore(_tempDir);
+        Assert.Equal(expected, store.Save(new AppSettings { TextScalePercent = stored }).TextScalePercent);
+        Assert.Equal(expected, store.Load().TextScalePercent);
     }
 
     [Theory]

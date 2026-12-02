@@ -20,6 +20,8 @@
     <Style Selector="Window.mica"><Setter Property="Background" Value="Transparent" /></Style>
     <Style Selector="Window.mica Border#NavigationPane, Window.mica Border#HeaderBar"><Setter Property="Background" Value="Transparent" /></Style>
   </Window.Styles>
+  <!-- Scales the whole interface for the Text size setting; no transform at 100 %. -->
+  <LayoutTransformControl Name="AppZoomHost">
   <Grid>
     <Grid Name="MainShellGrid" ColumnDefinitions="176,*" RowDefinitions="Auto,*,Auto" IsEnabled="{Binding !IsAnyModalOpen}">
       <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="3" Name="NavigationPane">
@@ -133,4 +135,5 @@
     <UserControl Name="CalibrationOverlay" DataContext="{Binding Calibration}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsCalibrationOpen}" IsEnabled="{Binding !$parent[Window].((vm:MainViewModel)DataContext).IsHelpOverlayOpen}" KeyboardNavigation.TabNavigation="Cycle" />
     <UserControl Name="HelpOverlay" IsVisible="{Binding IsHelpOverlayOpen}" KeyboardNavigation.TabNavigation="Cycle" />
   </Grid>
+  </LayoutTransformControl>
 </Window>

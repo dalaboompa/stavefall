@@ -204,6 +204,7 @@ Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\Stavefall\sett
 | | **Default Split Point** | `C4 (MIDI 60)` (`21` A0 – `108` C8) |
 | **Hand Colors** | **Right Hand** | `#2563EB` (hex `#RRGGBB` / `#AARRGGBB` + presets) |
 | | **Left Hand** | `#16A34A` (hex `#RRGGBB` / `#AARRGGBB` + presets) |
+| **Display** | **Text size** | `Windows setting` (follows Settings > Accessibility > Text size), `100%`, `125%`, `150%`. Scales the whole window at once; on a small window Stavefall uses the largest size that still fits. |
 
 Click **Reset to Defaults** at the top-right of Settings to restore all factory defaults.
 
