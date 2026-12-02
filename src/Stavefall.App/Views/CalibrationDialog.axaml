@@ -11,7 +11,7 @@
               </Border>
               <StackPanel Grid.Column="1" Spacing="2">
                 <TextBlock Text="Latency Calibration" Classes="title" />
-                <TextBlock Text="Measure your average audio/MIDI timing offset by tapping along to the beat." Classes="secondary" TextWrapping="Wrap" />
+                <TextBlock Text="Optional: most USB setups need no calibration. Use this if notes you play on time are graded late, for example with Bluetooth headphones. Tap along to the beat to measure the delay." Classes="secondary" TextWrapping="Wrap" />
               </StackPanel>
               <Button Grid.Column="2" Name="CancelCalibrationButton" Classes="fluent-subtle" Content="Cancel (Esc)" Command="{Binding CancelCommand}" Padding="12,8" VerticalAlignment="Top" />
             </Grid>

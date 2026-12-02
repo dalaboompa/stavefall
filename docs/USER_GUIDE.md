@@ -75,7 +75,8 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 
 ### (d) Latency / Timing Offset
 - Wireless headphones, Bluetooth speakers, or PC audio drivers can delay sound slightly, making on-beat notes register as early or late.
-- **Fix:** Go to **Settings** → **Latency & Grading Timing Windows** and click **Calibrate...**.
+- Most setups need no calibration: with a USB cable and the keyboard's speakers or wired headphones, keep the default `0 ms`.
+- **Fix (only if on-time notes are graded late or early):** Go to **Settings** → **Latency & Grading Timing Windows** and click **Calibrate...**.
   1. Press **Start Calibration** (default 100 BPM: 4 lead-in beats + 8 target beats).
   2. Listen to the 4 lead-in beats, then tap any piano key (or **`Space`** / **`Tap Beat (Space)`**) cleanly on each of the 8 target beats.
   3. Stavefall filters out accidental bounce/outliers and shows your **Measured Offset** in milliseconds (e.g. `+18.0 ms`).

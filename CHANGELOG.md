@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PC Piano maps keys by physical position, so AZERTY, QWERTZ and other layouts play the same notes as QWERTY (previously letters moved, and on AZERTY some note keys changed the tempo instead).
 
 ### Changed
+- Latency calibration is presented as optional: the Quick Start no longer tells everyone to calibrate, and Settings and the calibration dialog explain when it helps (the tap-along offset also absorbs the player's own timing, which misleads beginners).
 - New users start in **Wait** mode; the last practice mode is remembered (`practiceMode` in `settings.json`).
 - Any class-compliant USB MIDI keyboard connects automatically on first launch (previously only devices named FP-10 or Roland). The user's saved device now takes priority over Roland name matches.
 - Wider fall-speed slider (120 px), clearer labels ("Loop bars", "Speed Trainer from / goal", "Sheet grid"), combo and accuracy stacked in one compact card, and the sustain badge moved into the timeline header so it never reflows the toolbar.

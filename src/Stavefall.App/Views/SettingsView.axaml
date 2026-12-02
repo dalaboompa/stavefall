@@ -45,9 +45,9 @@
               <Border Classes="fluent-divider-h" />
               <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Latency (ms)" Classes="body" VerticalAlignment="Center" Margin="0,2,8,2" />
-                <NumericUpDown Name="LatencyOffsetInput" AutomationProperties.Name="Latency Offset (ms)" Minimum="-500" Maximum="500" Increment="1" FormatString="0.0" Width="152" Margin="0,2,6,2" Value="{Binding LatencyOffsetMs}" />
+                <NumericUpDown Name="LatencyOffsetInput" AutomationProperties.Name="Latency Offset (ms)" AutomationProperties.HelpText="Leave at 0 for a USB cable with the keyboard speakers or wired headphones." ToolTip.Tip="Leave at 0 for a USB cable with the keyboard speakers or wired headphones." Minimum="-500" Maximum="500" Increment="1" FormatString="0.0" Width="152" Margin="0,2,6,2" Value="{Binding LatencyOffsetMs}" />
                 <Button Name="ResetLatencyButton" Content="Reset 0 ms" Command="{Binding ResetLatencyCommand}" Margin="0,2,6,2" Padding="12,4" FontSize="12" />
-                <Button Name="LaunchCalibrationButton" Content="Calibrate..." ToolTip.Tip="Launch guided tap-along latency calibration" Command="{Binding OpenCalibrationCommand}" Classes="accent" Margin="0,2,0,2" Padding="12,4" FontSize="12" />
+                <Button Name="LaunchCalibrationButton" Content="Calibrate..." ToolTip.Tip="Optional. Only needed if notes you play on time are graded late, for example with Bluetooth headphones." Command="{Binding OpenCalibrationCommand}" Classes="accent" Margin="0,2,0,2" Padding="12,4" FontSize="12" />
               </WrapPanel>
               <Grid Name="SettingsTimingWindowsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="3" RowSpacing="4">
                 <StackPanel Name="SettingsPerfectStack" Grid.Column="0" Grid.Row="0" Spacing="2"><TextBlock Text="Perfect (± ms)" Classes="caption-strong" /><NumericUpDown Name="PerfectMsInput" AutomationProperties.Name="Perfect Timing Window (ms)" Minimum="1" Maximum="500" Increment="5" FormatString="0" Value="{Binding PerfectMs}" /></StackPanel>
