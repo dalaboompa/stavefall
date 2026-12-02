@@ -281,7 +281,7 @@ stateDiagram-v2
 
 ### MIDI Import Limits & Managed Heap Guard Rail (`MidiImportLimits`)
 - `MidiFileImporter.Import` enforces explicit, upfront limits via `MidiImportLimits` (defaults: **2 MiB** max file size, **256** max `MTrk` chunks, **250,000** max track events counted by the allocation-free `MidiStructurePrescanner`, and **100,000** max playable notes) before DryWetMidi materializes large object graphs. Oversized or pathological `.mid` files return a clean user-facing failure instead of exhausting the managed heap.
-- `LibraryService.ImportFiles` bounds batch import concurrency so multi-file imports stay safely within the `128 MiB` managed heap guard rail (`System.GC.HeapHardLimit = 134217728`, `System.GC.ConserveMemory = 9`).
+- `LibraryService.ImportFiles` bounds batch import concurrency so multi-file imports keep peak managed allocations low. The app sets `System.GC.ConserveMemory = 9` and deliberately has **no** `HeapHardLimit`: a hard cap converts allocation spikes into session-ending `OutOfMemoryException`s.
 
 ### Durable Local Storage (`AtomicFileHelper`, `StoragePathCoordinator`)
 - All persisted state (`settings.json`, `library.json`, `runs.json`) is serialized per path through `StoragePathCoordinator` and written atomically via `AtomicFileHelper` with transient file-lock retry backoff.

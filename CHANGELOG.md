@@ -5,6 +5,12 @@ All notable changes to **Stavefall** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Renamed the product from HandsFree to **Stavefall** (solution, projects, namespaces, data folder `%LOCALAPPDATA%\Stavefall`, `STAVEFALL_*` environment variables).
+- Removed the `System.GC.HeapHardLimit` cap (128 MiB); `ConserveMemory = 9` remains. A hard cap turned allocation spikes into session-ending crashes.
+
 ## [1.0.0] - 2026-11-29
 
 ### Added

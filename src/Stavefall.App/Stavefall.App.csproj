@@ -28,11 +28,10 @@
 
   <ItemGroup>
     <!--
-      Managed-heap guard rail. 48 MiB caused OutOfMemoryException crashes on legitimate/batch MIDI imports; 128 MiB
-      leaves ample headroom over the importer's file-size/note caps while live working set stays under the 200 MB
-      budget (ConserveMemory=9 keeps the heap compact).
+      Keep the managed heap compact without a hard cap. A HeapHardLimit turns any unexpected allocation spike into an
+      OutOfMemoryException that ends the user's session (48 MiB and 128 MiB caps both did this); the importer's own
+      MidiImportLimits already bound the large allocations, so ConserveMemory alone is enough.
     -->
-    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="134217728" />
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
   </ItemGroup>
 
