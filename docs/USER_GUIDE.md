@@ -4,20 +4,21 @@ Stavefall helps you learn and practice piano pieces using a USB MIDI keyboard (s
 
 ---
 
-## 1. Connecting Your Piano (Roland FP-10 & USB MIDI)
+## 1. Connecting Your Piano (USB MIDI)
 
 ### Automatic Connection & Device Selection
-Stavefall uses Windows MIDI (`winmm.dll`) to detect class-compliant USB MIDI pianos with no extra drivers required:
+Stavefall uses Windows MIDI (`winmm.dll`) to detect class-compliant USB MIDI keyboards and digital pianos (Yamaha, Casio, Kawai, Roland, Korg and others) with no extra drivers required:
 
-1. Connect your Roland FP-10 to your PC using a USB-B to USB-A/USB-C cable and turn the piano on.
-2. Launch Stavefall (or plug the piano in while Stavefall is already running).
-3. Stavefall automatically chooses the best MIDI device in this order:
-   1. Any device whose name contains **`FP-10`**
-   2. Any device whose name contains **`Roland`**
-   3. The last MIDI device you used (saved in settings)
+1. Connect your keyboard to your PC using a USB cable and turn it on.
+2. Launch Stavefall (or plug the keyboard in while Stavefall is already running).
+3. Stavefall automatically chooses a MIDI device in this order:
+   1. The device you chose last time (saved in settings)
+   2. A device whose name contains **`FP-10`**, then any device whose name contains **`Roland`**
+   3. On first launch, the first connected keyboard. If your saved device is unplugged, Stavefall uses another keyboard only when exactly one is connected, and keeps your saved choice for next time.
 4. Check the status badge next to **In:** in the top bar:
    - **`Connected: <name>`** — Ready to play.
-   - **`No Piano Connected`** — No MIDI input device is currently open.
+   - **`Choose Your Piano`** — Keyboards are connected but none was picked automatically; choose one in the **In:** list.
+   - **`No Piano Connected`** — No MIDI input device is available.
    - **`Port Busy (Retry)`** — Another program is holding the MIDI port (click **Retry** after closing the other app).
 
 You can also switch devices manually using the **In:** dropdown in the top bar or in **Settings** → **MIDI Devices & Audio Output**.
@@ -179,9 +180,9 @@ Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\Stavefall\sett
 
 | Section | Setting | Default & Range |
 |---|---|---|
-| **MIDI Devices & Audio Output** | **MIDI Input Device** | Auto-selects `FP-10` / `Roland` / last used |
+| **MIDI Devices & Audio Output** | **MIDI Input Device** | Last used, then `FP-10` / `Roland`, then the first connected keyboard |
 | | **Output Mode** | `PianoMidiOut` (`PianoMidiOut`, `GsWavetableSynth`, `None`) |
-| | **MIDI Output Device** | Auto-selects `FP-10` / `Roland` / last used |
+| | **MIDI Output Device** | Last used, then `FP-10` / `Roland`, then the first connected keyboard |
 | **Latency & Grading Timing Windows** | **Latency (ms)** | `0.0 ms` (`-500.0` to `+500.0 ms`) + **Launch Calibration...** / **Reset 0 ms** |
 | | **Perfect (± ms)** | `50 ms` (`1`–`500 ms`) |
 | | **Good (± ms)** | `100 ms` (`Perfect`–`1000 ms`) |

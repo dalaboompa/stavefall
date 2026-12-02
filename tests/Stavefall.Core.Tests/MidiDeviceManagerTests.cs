@@ -23,7 +23,7 @@ public class MidiDeviceManagerTests : IDisposable
     }
 
     [Fact]
-    public void SelectPreferredDevice_PrioritizesFp10ThenRolandThenSavedDevice()
+    public void SelectPreferredDevice_PrioritizesSavedThenFp10ThenRolandThenGenericFallback()
     {
         var devices = new List<MidiDeviceInfo>
         {
@@ -32,25 +32,78 @@ public class MidiDeviceManagerTests : IDisposable
             new(2, "Roland FP-10", true)
         };
 
-        MidiDeviceInfo? fp10 = MidiDeviceManager.SelectPreferredDevice(devices, "Yamaha USB MIDI");
-        Assert.NotNull(fp10);
-        Assert.Equal("Roland FP-10", fp10.Name);
+        // The user's saved choice always wins when it is plugged in.
+        MidiDeviceInfo? saved = MidiDeviceManager.SelectPreferredDevice(devices, "yamaha usb midi");
+        Assert.Equal("Yamaha USB MIDI", saved?.Name);
 
+        // Without a saved device (or with an unplugged one): FP-10, then any Roland.
+        Assert.Equal("Roland FP-10", MidiDeviceManager.SelectPreferredDevice(devices, savedDeviceName: null)?.Name);
+        Assert.Equal("Roland FP-10", MidiDeviceManager.SelectPreferredDevice(devices, "Unplugged Piano")?.Name);
         var withoutFp10 = devices.Take(2).ToList();
-        MidiDeviceInfo? roland = MidiDeviceManager.SelectPreferredDevice(withoutFp10, "Yamaha USB MIDI");
-        Assert.NotNull(roland);
-        Assert.Equal("Roland Digital Piano", roland.Name);
+        Assert.Equal("Roland Digital Piano", MidiDeviceManager.SelectPreferredDevice(withoutFp10, "Unplugged Piano")?.Name);
 
-        var onlyYamaha = new List<MidiDeviceInfo>
+        // First launch with non-Roland keyboards: the first eligible device connects.
+        var genericOnly = new List<MidiDeviceInfo>
         {
-            new(0, "Generic MIDI", false),
-            new(1, "Yamaha USB MIDI", false)
+            new(0, "Digital Piano-1", false),
+            new(1, "Digital Piano-2", false)
         };
-        MidiDeviceInfo? saved = MidiDeviceManager.SelectPreferredDevice(onlyYamaha, "yamaha usb midi");
-        Assert.NotNull(saved);
-        Assert.Equal("Yamaha USB MIDI", saved.Name);
+        Assert.Equal("Digital Piano-1", MidiDeviceManager.SelectPreferredDevice(genericOnly, savedDeviceName: null)?.Name);
 
-        Assert.Null(MidiDeviceManager.SelectPreferredDevice(onlyYamaha, "Unplugged Piano"));
+        // Saved device unplugged and several candidates: never switch silently.
+        Assert.Null(MidiDeviceManager.SelectPreferredDevice(genericOnly, "Unplugged Piano"));
+
+        // Saved device unplugged and exactly one candidate: use it.
+        var singleYamaha = new List<MidiDeviceInfo> { new(0, "Yamaha USB MIDI", false) };
+        Assert.Equal("Yamaha USB MIDI", MidiDeviceManager.SelectPreferredDevice(singleYamaha, "Unplugged Piano")?.Name);
+    }
+
+    [Fact]
+    public void SelectPreferredDevice_GenericFallback_SkipsSoftwareSynthAndLoopbackPorts()
+    {
+        var outputs = new List<MidiDeviceInfo>
+        {
+            new(0, "Microsoft GS Wavetable Synth", false),
+            new(1, "Default App Loopback (A)", false),
+            new(2, "CASIO USB-MIDI", false)
+        };
+
+        Assert.Equal("CASIO USB-MIDI", MidiDeviceManager.SelectPreferredDevice(outputs, savedDeviceName: null, excludeGsWavetable: true)?.Name);
+        Assert.Equal("CASIO USB-MIDI", MidiDeviceManager.SelectPreferredDevice(outputs, "Unplugged Piano", excludeGsWavetable: true)?.Name);
+        Assert.Null(MidiDeviceManager.SelectPreferredDevice([outputs[0], outputs[1]], savedDeviceName: null));
+    }
+
+    [Fact]
+    public void Constructor_FirstLaunchWithNonRolandKeyboard_AutoConnectsAndPersistsIt()
+    {
+        var input = new FakeMidiInput();
+        input.Devices.Add(new MidiDeviceInfo(0, "Yamaha P-125", false));
+
+        var output = new FakeMidiOutput();
+        output.Devices.Add(new MidiDeviceInfo(0, "Microsoft GS Wavetable Synth", false));
+        output.Devices.Add(new MidiDeviceInfo(1, "Yamaha P-125", false));
+
+        var store = new SettingsStore(_tempDir);
+        using var manager = new MidiDeviceManager(input, output, store);
+
+        Assert.Equal(MidiConnectionState.Connected, manager.InputState);
+        Assert.Equal("Yamaha P-125", manager.CurrentInputDevice?.Name);
+        Assert.Equal("Yamaha P-125", manager.CurrentOutputDevice?.Name);
+        Assert.Equal("Yamaha P-125", store.Load().LastInputDeviceName);
+    }
+
+    [Fact]
+    public void Constructor_SavedDeviceUnplugged_UsesStandInWithoutOverwritingSavedChoice()
+    {
+        var store = new SettingsStore(_tempDir);
+        store.Save(store.Load() with { LastInputDeviceName = "Kawai ES120" });
+
+        var input = new FakeMidiInput();
+        input.Devices.Add(new MidiDeviceInfo(0, "Yamaha P-125", false));
+        using var manager = new MidiDeviceManager(input, new FakeMidiOutput(), store);
+
+        Assert.Equal("Yamaha P-125", manager.CurrentInputDevice?.Name);
+        Assert.Equal("Kawai ES120", store.Load().LastInputDeviceName);
     }
 
     [Fact]

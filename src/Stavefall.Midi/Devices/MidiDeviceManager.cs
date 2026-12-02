@@ -115,23 +115,51 @@ public sealed class MidiDeviceManager : IDisposable
     /// <summary>Gets a value indicating whether the initial device scan has completed.</summary>
     public bool HasPerformedInitialRefresh => CurrentSnapshot.HasPerformedInitialRefresh;
 
-    /// <summary>Selects the highest-priority MIDI device (<c>"FP-10"</c> &gt; <c>"Roland"</c> &gt; <paramref name="savedDeviceName"/>).</summary>
+    /// <summary>
+    /// Selects the MIDI device to open automatically, in this order:
+    /// the device the user last chose (<paramref name="savedDeviceName"/>), a Roland FP-10, any other Roland device,
+    /// then a generic fallback. With no saved device (first run) the fallback is the first eligible device, so any
+    /// class-compliant keyboard connects on first launch. When a saved device exists but is unplugged, the fallback is
+    /// used only if exactly one eligible device remains, so a multi-device setup is never switched silently.
+    /// </summary>
     public static MidiDeviceInfo? SelectPreferredDevice(IReadOnlyList<MidiDeviceInfo> devices, string? savedDeviceName, bool excludeGsWavetable = false)
+        => SelectPreferredDeviceCore(devices, savedDeviceName, excludeGsWavetable, allowGenericFallback: true);
+
+    /// <summary>
+    /// Core of <see cref="SelectPreferredDevice"/>. <paramref name="allowGenericFallback"/> is false while a previously
+    /// connected device is missing (hot-unplug), so a look-alike device is never picked up in its place.
+    /// </summary>
+    private static MidiDeviceInfo? SelectPreferredDeviceCore(IReadOnlyList<MidiDeviceInfo> devices, string? savedDeviceName, bool excludeGsWavetable, bool allowGenericFallback)
     {
         ArgumentNullException.ThrowIfNull(devices);
         string? trimmedSaved = string.IsNullOrWhiteSpace(savedDeviceName) ? null : savedDeviceName.Trim();
-        MidiDeviceInfo? rolandMatch = null, savedMatch = null;
+        MidiDeviceInfo? fp10Match = null, rolandMatch = null, firstGeneric = null;
+        int genericCount = 0;
         for (int i = 0; i < devices.Count; i++)
         {
             MidiDeviceInfo d = devices[i];
             if (excludeGsWavetable && IsGsWavetableDevice(d.Name)) { continue; }
-            if (MidiDeviceInfo.MatchesFp10(d.Name)) { return d; }
+            if (trimmedSaved is not null && string.Equals(d.Name, trimmedSaved, StringComparison.OrdinalIgnoreCase)) { return d; }
+            if (fp10Match is null && MidiDeviceInfo.MatchesFp10(d.Name)) { fp10Match = d; }
             if (rolandMatch is null && MidiDeviceInfo.MatchesRolandOrFp10(d.Name)) { rolandMatch = d; }
-            if (savedMatch is null && trimmedSaved is not null && string.Equals(d.Name, trimmedSaved, StringComparison.OrdinalIgnoreCase)) { savedMatch = d; }
+            if (IsAutoSelectableGenericDevice(d.Name))
+            {
+                firstGeneric ??= d;
+                genericCount++;
+            }
         }
 
-        return rolandMatch ?? savedMatch;
+        if (fp10Match is not null) { return fp10Match; }
+        if (rolandMatch is not null) { return rolandMatch; }
+        if (!allowGenericFallback) { return null; }
+        return trimmedSaved is null || genericCount == 1 ? firstGeneric : null;
     }
+
+    /// <summary>Excludes software synths and loopback endpoints from the generic auto-select fallback.</summary>
+    private static bool IsAutoSelectableGenericDevice(string? name)
+        => !string.IsNullOrWhiteSpace(name)
+            && !IsGsWavetableDevice(name)
+            && !name.Contains("loopback", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Schedules a debounced device rescan in response to an OS device-change notification.</summary>
     public void NotifyDeviceChanged()
@@ -501,7 +529,10 @@ public sealed class MidiDeviceManager : IDisposable
             if (OpenDevice(isInput, preferred.DeviceIndex, out string? errorMessage))
             {
                 ((isInput ? (object)_input : _output) as IMidiDeviceIndexUpdatable)?.UpdateCurrentDeviceInfo(preferred);
-                if (!skipReloadBeforePersist || !string.Equals(savedName, preferred.Name, StringComparison.Ordinal))
+
+                // An automatic stand-in for an unplugged saved device must not overwrite the user's choice.
+                bool isStandInForSavedDevice = !string.IsNullOrWhiteSpace(savedName) && !string.Equals(savedName.Trim(), preferred.Name, StringComparison.OrdinalIgnoreCase);
+                if (!isStandInForSavedDevice && (!skipReloadBeforePersist || !string.Equals(savedName, preferred.Name, StringComparison.Ordinal)))
                 {
                     UpdateSettings(s => isInput ? s with { LastInputDeviceName = preferred.Name } : s with { LastOutputDeviceName = preferred.Name });
                 }
@@ -638,11 +669,11 @@ public sealed class MidiDeviceManager : IDisposable
 
             if (!MidiDeviceInfo.MatchesRolandOrFp10(desiredDevice.Name) && (desiredDevice.DuplicateOrdinal > 0 || desiredDevice.HasHardwareIds))
             {
-                return SelectPreferredDevice(devices, savedDeviceName: null, excludeGsWavetable: excludeGsWavetable);
+                return SelectPreferredDeviceCore(devices, savedDeviceName: null, excludeGsWavetable, allowGenericFallback: false);
             }
         }
 
-        return SelectPreferredDevice(devices, desiredDevice?.Name ?? savedDeviceName, excludeGsWavetable);
+        return SelectPreferredDeviceCore(devices, desiredDevice?.Name ?? savedDeviceName, excludeGsWavetable, allowGenericFallback: desiredDevice is null);
     }
 
     private static MidiDeviceInfo? FindMatchingDevice(IReadOnlyList<MidiDeviceInfo> devices, MidiDeviceInfo? target)

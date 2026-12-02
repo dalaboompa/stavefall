@@ -1,6 +1,6 @@
 # Stavefall
 
-**Stavefall** is a lightweight Windows desktop application for practicing piano with a class-compliant USB MIDI digital piano—such as the **Roland FP-10**—or with your computer keyboard when a piano is not connected.
+**Stavefall** is a lightweight Windows desktop application for practicing piano with a class-compliant USB MIDI keyboard or digital piano (Yamaha, Casio, Kawai, Roland and others) or with your computer keyboard when a piano is not connected.
 
 Import Standard MIDI Files (`.mid` / `.midi`), practice hands separately or together with falling notes or grand-staff sheet music, train tricky bar ranges with a section loop and Speed Trainer, and track your accuracy over time—all offline with no account required.
 
@@ -22,7 +22,7 @@ Import Standard MIDI Files (`.mid` / `.midi`), practice hands separately or toge
 ## System Requirements
 
 - **Operating System:** Windows 10 / Windows 11 (64-bit `win-x64`) or Windows 11 ARM64 (`win-arm64`)
-- **Piano Hardware (Optional):** Any class-compliant USB MIDI digital piano (automatically detects devices whose name contains `"FP-10"` or `"Roland"`), or use the built-in **PC Piano** computer-keyboard fallback
+- **Piano Hardware (Optional):** Any class-compliant USB MIDI keyboard or digital piano (connected automatically on first launch), or use the built-in **PC Piano** computer-keyboard fallback
 - **Runtime (Prebuilt Release):** None required — the self-contained single-file release zip bundles everything needed
 - **Build Tools (Source Builds Only):** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (pinned via `global.json`) and PowerShell (`pwsh` or Windows PowerShell)
 
@@ -61,7 +61,7 @@ To build and test without creating release zips, run:
 ## 5-Step Quick Start
 
 1. **Connect your piano (or enable PC Piano):**  
-   Plug your Roland FP-10 (or another USB MIDI keyboard) into your PC with a USB cable. Stavefall automatically connects and displays `Connected: <device>` in the top bar. If no piano is attached, **PC Piano: ON** activates automatically so you can play using your computer keyboard.
+   Plug your USB MIDI keyboard or digital piano into your PC with a USB cable. Stavefall automatically connects and displays `Connected: <device>` in the top bar. If no piano is attached, **PC Piano: ON** activates automatically so you can play using your computer keyboard.
 2. **Import a MIDI song:**  
    On the **Library** tab, click **Import MIDI...** or drag and drop `.mid` / `.midi` files onto the window. (Three non-copyrighted sample files are included in the `samples\` folder: `c_major_scale.mid`, `simple_two_hands.mid`, and `tempo_and_meter_changes.mid`.)
 3. **Choose your hand, mode, and view:**  
@@ -75,7 +75,7 @@ To build and test without creating release zips, run:
 
 ## Documentation & Licensing
 
-- [User Guide](docs/USER_GUIDE.md) — Connecting the Roland FP-10, troubleshooting, diagnostic logs, importing songs, practice modes, loops, sheet music, settings, and keyboard shortcuts
+- [User Guide](docs/USER_GUIDE.md) — Connecting a USB MIDI keyboard, troubleshooting, diagnostic logs, importing songs, practice modes, loops, sheet music, settings, and keyboard shortcuts
 - [Architecture](docs/ARCHITECTURE.md) — System design, 6 UML Mermaid diagrams, MIDI import limits, storage durability, timer-resolution layering, and crash diagnostics
 - [Developer Guide](docs/DEVELOPER_GUIDE.md) — Toolchain pinning (`global.json`, `packages.lock.json`), static quality gates (`.editorconfig`, CI), `EnableBenchmarkHook`, build/test/publish commands for `win-x64` and `win-arm64`, project layout, and adding a new practice mode
 - [Changelog](CHANGELOG.md) — Release history and notable changes

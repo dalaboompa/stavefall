@@ -570,7 +570,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             MidiConnectionState.PortBusy => "Port Busy (Retry)",
             MidiConnectionState.Connecting => "Connecting...",
             MidiConnectionState.Error => "MIDI Error",
-            _ => "No Piano Connected"
+            _ => snapshot.InputDevices.Count > 0 ? "Choose Your Piano" : "No Piano Connected"
         };
         InputBadgeToolTip = IsPortBusy && !string.IsNullOrWhiteSpace(PortBusyMessage) ? PortBusyMessage : InputBadgeText;
         HasOutputWarning = !string.IsNullOrWhiteSpace(snapshot.WarningMessage);

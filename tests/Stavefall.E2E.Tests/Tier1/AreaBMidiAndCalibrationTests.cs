@@ -13,7 +13,7 @@ public sealed class AreaBMidiAndCalibrationTests
         => (uint)(status | (data1 << 8) | (data2 << 16));
 
     [Fact]
-    public void T1_B_01_DeviceEnumerationAndAutoSelect_PrioritizesFp10OverRolandAndSavedDevice()
+    public void T1_B_01_DeviceEnumerationAndAutoSelect_PrioritizesSavedDeviceThenFp10OverRoland()
     {
         using var temp = new IsolatedTempDir("t1_b_01");
         var settingsStore = new SettingsStore(temp.RootPath);
@@ -36,23 +36,35 @@ public sealed class AreaBMidiAndCalibrationTests
         Assert.Equal(MidiConnectionState.Connected, manager.OutputState);
         Assert.NotNull(manager.CurrentInputDevice);
         Assert.NotNull(manager.CurrentOutputDevice);
-        Assert.Equal("Roland FP-10", manager.CurrentInputDevice!.Name);
-        Assert.Equal("Roland FP-10", manager.CurrentOutputDevice!.Name);
-        Assert.True(manager.CurrentInputDevice.IsRolandOrFp10);
-        Assert.True(manager.CurrentOutputDevice.IsRolandOrFp10);
-        Assert.Contains("Roland FP-10", manager.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal("Generic USB MIDI", manager.CurrentInputDevice!.Name);
+        Assert.Equal("Generic USB MIDI", manager.CurrentOutputDevice!.Name);
+        Assert.Contains("Generic USB MIDI", manager.StatusMessage, StringComparison.Ordinal);
 
-        // When FP-10 is absent, "Roland" still takes precedence over saved generic device;
-        // and excludeGsWavetable skips Microsoft GS Wavetable Synth.
-        MidiDeviceInfo? preferredWithoutFp10 = MidiDeviceManager.SelectPreferredDevice(
-            [
-                new MidiDeviceInfo(0, "Microsoft GS Wavetable Synth", false),
-                new MidiDeviceInfo(1, "Generic USB MIDI", false),
-                new MidiDeviceInfo(2, "Roland RD-2000", true)
-            ],
-            savedDeviceName: "Generic USB MIDI",
-            excludeGsWavetable: true);
+        // Without a saved device, FP-10 wins over other Roland devices and generic ports.
+        using var freshTemp = new IsolatedTempDir("t1_b_01_fresh");
+        using var freshInput = new MockMidiInput();
+        using var freshOutput = new MockMidiOutput();
+        freshInput.SetDevices("Generic USB MIDI", "Roland Digital Piano", "Roland FP-10");
+        freshOutput.SetDevices("Microsoft GS Wavetable Synth", "Generic USB MIDI", "Roland Digital Piano", "Roland FP-10");
+        using var freshManager = new MidiDeviceManager(freshInput, freshOutput, new SettingsStore(freshTemp.RootPath));
+        Assert.Equal("Roland FP-10", freshManager.CurrentInputDevice?.Name);
+        Assert.Equal("Roland FP-10", freshManager.CurrentOutputDevice?.Name);
+        Assert.True(freshManager.CurrentInputDevice!.IsRolandOrFp10);
+        Assert.True(freshManager.CurrentOutputDevice!.IsRolandOrFp10);
 
+        // The user's saved device wins over a Roland name match; without a saved device,
+        // "Roland" takes precedence, and excludeGsWavetable skips Microsoft GS Wavetable Synth.
+        MidiDeviceInfo[] candidates =
+        [
+            new MidiDeviceInfo(0, "Microsoft GS Wavetable Synth", false),
+            new MidiDeviceInfo(1, "Generic USB MIDI", false),
+            new MidiDeviceInfo(2, "Roland RD-2000", true)
+        ];
+
+        MidiDeviceInfo? preferredSaved = MidiDeviceManager.SelectPreferredDevice(candidates, savedDeviceName: "Generic USB MIDI", excludeGsWavetable: true);
+        Assert.Equal("Generic USB MIDI", preferredSaved?.Name);
+
+        MidiDeviceInfo? preferredWithoutFp10 = MidiDeviceManager.SelectPreferredDevice(candidates, savedDeviceName: null, excludeGsWavetable: true);
         Assert.NotNull(preferredWithoutFp10);
         Assert.Equal("Roland RD-2000", preferredWithoutFp10!.Name);
     }
