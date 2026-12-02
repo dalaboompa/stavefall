@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Melanchall.DryWetMidi.Nativeless" Version="8.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HandsFree.App" />
+    <InternalsVisibleTo Include="HandsFree.Core.Tests" />
+    <InternalsVisibleTo Include="HandsFree.Benchmarks" />
+  </ItemGroup>
+</Project>

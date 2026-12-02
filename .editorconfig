@@ -1,0 +1,251 @@
+# HandsFree .editorconfig
+# Top-most EditorConfig file for the repository.
+root = true
+
+# ---------------------------------------------------------------------------
+# All files
+# ---------------------------------------------------------------------------
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Visual Studio solution files require CRLF and tabs.
+[*.sln]
+end_of_line = crlf
+indent_style = tab
+
+# Windows batch / command scripts require CRLF.
+[*.{cmd,bat}]
+end_of_line = crlf
+
+# XML-based project, props, targets, manifest, XAML and resource files.
+[*.{csproj,props,targets,config,nuspec,resx,manifest,xml,axaml,xaml}]
+indent_size = 2
+
+# JSON / YAML
+[*.{json,yml,yaml}]
+indent_size = 2
+
+# Markdown: trailing double-space is a meaningful hard line break.
+[*.md]
+trim_trailing_whitespace = false
+
+# PowerShell
+[*.{ps1,psm1,psd1}]
+indent_size = 4
+
+# Binary / generated content: leave untouched.
+[*.{mid,midi,otf,ttf,png,jpg,ico,zip,dll,exe}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+
+# ---------------------------------------------------------------------------
+# C# source
+# ---------------------------------------------------------------------------
+[*.cs]
+indent_size = 4
+tab_width = 4
+
+# --- Organize usings ---
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# --- Namespace / using preferences ---
+csharp_style_namespace_declarations = file_scoped:suggestion
+csharp_using_directive_placement = outside_namespace:suggestion
+
+# --- 'this.' qualification ---
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+
+# --- Language keywords vs BCL types ---
+dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
+dotnet_style_predefined_type_for_member_access = true:suggestion
+
+# --- Modifiers ---
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:suggestion
+dotnet_style_readonly_field = true:suggestion
+csharp_preferred_modifier_order = public,private,protected,internal,file,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,required,volatile,async:suggestion
+
+# --- Expression-level preferences ---
+dotnet_style_object_initializer = true:suggestion
+dotnet_style_collection_initializer = true:suggestion
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
+dotnet_style_prefer_auto_properties = true:silent
+dotnet_style_prefer_conditional_expression_over_assignment = true:silent
+dotnet_style_prefer_conditional_expression_over_return = true:silent
+dotnet_style_explicit_tuple_names = true:suggestion
+
+# --- var preferences (explicit types are used widely in hot paths) ---
+csharp_style_var_for_built_in_types = false:silent
+csharp_style_var_when_type_is_apparent = true:silent
+csharp_style_var_elsewhere = false:silent
+
+# --- Expression-bodied members ---
+csharp_style_expression_bodied_methods = when_on_single_line:silent
+csharp_style_expression_bodied_constructors = false:silent
+csharp_style_expression_bodied_operators = when_on_single_line:silent
+csharp_style_expression_bodied_properties = true:silent
+csharp_style_expression_bodied_indexers = true:silent
+csharp_style_expression_bodied_accessors = true:silent
+csharp_style_expression_bodied_lambdas = true:silent
+csharp_style_expression_bodied_local_functions = when_on_single_line:silent
+
+# --- Pattern matching / null checking ---
+csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
+csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
+csharp_style_throw_expression = true:suggestion
+csharp_style_conditional_delegate_call = true:suggestion
+csharp_prefer_simple_using_statement = true:silent
+csharp_prefer_braces = true:silent
+
+# --- Formatting: new lines (Allman style, matches existing code) ---
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+csharp_new_line_between_query_expression_clauses = true
+
+# --- Formatting: indentation ---
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_indent_labels = one_less_than_current
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+csharp_indent_case_contents_when_block = false
+
+# --- Formatting: spacing ---
+csharp_space_after_cast = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_between_parentheses = false
+csharp_space_before_colon_in_inheritance_clause = true
+csharp_space_after_colon_in_inheritance_clause = true
+csharp_space_around_binary_operators = before_and_after
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_space_between_method_call_empty_parameter_list_parentheses = false
+csharp_space_after_comma = true
+csharp_space_before_comma = false
+csharp_space_after_dot = false
+csharp_space_before_dot = false
+csharp_space_after_semicolon_in_for_statement = true
+csharp_space_before_semicolon_in_for_statement = false
+csharp_space_around_declaration_statements = false
+csharp_space_before_open_square_brackets = false
+csharp_space_between_empty_square_brackets = false
+csharp_space_between_square_brackets = false
+
+# --- Formatting: wrapping ---
+csharp_preserve_single_line_statements = true
+csharp_preserve_single_line_blocks = true
+
+# --- Naming conventions ---
+# Interfaces start with 'I'.
+dotnet_naming_rule.interfaces_should_begin_with_i.severity = suggestion
+dotnet_naming_rule.interfaces_should_begin_with_i.symbols = interface_symbols
+dotnet_naming_rule.interfaces_should_begin_with_i.style = begins_with_i
+dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
+dotnet_naming_symbols.interface_symbols.applicable_accessibilities = *
+dotnet_naming_style.begins_with_i.required_prefix = I
+dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+# Types and non-field members are PascalCase.
+dotnet_naming_rule.types_and_members_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.types_and_members_should_be_pascal_case.symbols = types_and_members
+dotnet_naming_rule.types_and_members_should_be_pascal_case.style = pascal_case_style
+dotnet_naming_symbols.types_and_members.applicable_kinds = class, struct, enum, delegate, method, property, event
+dotnet_naming_symbols.types_and_members.applicable_accessibilities = *
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+# Private instance fields are _camelCase.
+dotnet_naming_rule.private_fields_should_be_underscore_camel.severity = suggestion
+dotnet_naming_rule.private_fields_should_be_underscore_camel.symbols = private_fields
+dotnet_naming_rule.private_fields_should_be_underscore_camel.style = underscore_camel_style
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel_style.required_prefix = _
+dotnet_naming_style.underscore_camel_style.capitalization = camel_case
+
+# ---------------------------------------------------------------------------
+# Roslyn analyzer severities
+# ---------------------------------------------------------------------------
+# The build enables <AnalysisMode>Recommended</AnalysisMode>,
+# <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild> and
+# <TreatWarningsAsErrors>true</TreatWarningsAsErrors> (Directory.Build.props).
+# Code-style (IDE*) preferences above are suggestion/silent so that
+# `dotnet format --verify-no-changes` and the build agree; formatting itself is
+# verified by `dotnet format whitespace`.
+#
+# Product code keeps the full Recommended rule set. The documented exceptions
+# below are deliberate design decisions, not suppressions of defects:
+
+# CA1515: Consider making public types internal. Library projects expose a
+# deliberate public API consumed by HandsFree.App and the test projects.
+dotnet_diagnostic.CA1515.severity = none
+
+# CA1848 / CA1873: LoggerMessage delegates. The app uses its own lightweight
+# AppLog facade (no Microsoft.Extensions.Logging dependency).
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+
+# CA2007: ConfigureAwait. Not applicable to a desktop UI application where
+# continuations must resume on the Avalonia UI thread.
+dotnet_diagnostic.CA2007.severity = none
+
+# ---------------------------------------------------------------------------
+# Test projects
+# ---------------------------------------------------------------------------
+[tests/**.cs]
+# xUnit test method names use underscores (Given_When_Then / requirement IDs).
+dotnet_diagnostic.CA1707.severity = none
+# Test stub/helper names (e.g., *Queue, *Collection) are not public API.
+dotnet_diagnostic.CA1711.severity = none
+# Tests intentionally use literal arrays as inline test data.
+dotnet_diagnostic.CA1861.severity = none
+# Test helpers / fixtures are not public API.
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1062.severity = none
+# Test assertions compare invariant culture strings / build diagnostic text.
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1307.severity = none
+dotnet_diagnostic.CA1309.severity = none
+dotnet_diagnostic.CA1310.severity = none
+# Tests frequently create objects solely to exercise constructors/finalizers.
+dotnet_diagnostic.CA1806.severity = none
+# Test stubs implement minimal IDisposable without full finalizer boilerplate.
+dotnet_diagnostic.CA1816.severity = none
+# Unsealed private test helpers and concrete helper return types are acceptable.
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1859.severity = none
+# Static helpers inside test classes.
+dotnet_diagnostic.CA1822.severity = none
+
+# ---------------------------------------------------------------------------
+# Benchmarks harness (non-shipping developer tool)
+# ---------------------------------------------------------------------------
+[benchmarks/**.cs]
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1307.severity = none
+dotnet_diagnostic.CA1309.severity = none
+dotnet_diagnostic.CA1310.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1859.severity = none

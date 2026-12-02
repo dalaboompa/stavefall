@@ -1,0 +1,21 @@
+# Normalize line endings in the repository; source files use LF.
+* text=auto eol=lf
+
+# Visual Studio solution files require CRLF.
+*.sln text eol=crlf
+
+# Windows batch/command scripts require CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets
+*.mid binary
+*.midi binary
+*.otf binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.dll binary
+*.exe binary

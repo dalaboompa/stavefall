@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HandsFree.App.ViewModels" xmlns:controls="using:HandsFree.App.Controls"
+             x:Class="HandsFree.App.Views.ProgressView" x:DataType="vm:ProgressViewModel">
+  <ScrollViewer Name="ProgressPageScrollViewer" IsScrollInertiaEnabled="True" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
+    <Grid Name="ProgressRootGrid" RowDefinitions="Auto,Auto,0.9*,1.1*" Margin="20,16,20,16" RowSpacing="12">
+      <Grid Grid.Row="0" Name="ProgressHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" Grid.Row="0" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="Practice Progress" Classes="title-large" />
+          <TextBlock Text="Review accuracy trends, personal bests, and persisted session history." Classes="secondary" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Grid.Row="0" Name="ProgressFilterControlsStack" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="Song" Classes="caption-strong" VerticalAlignment="Center" />
+          <ComboBox Name="ProgressSongFilterComboBox" Width="230" AutomationProperties.Name="Filter by Song" ItemsSource="{Binding SongFilters}" SelectedItem="{Binding SelectedSongFilter}" />
+          <Button Name="ProgressRefreshButton" Command="{Binding RefreshCommand}" Padding="12,8">
+            <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16" Foreground="{DynamicResource FluentTextSecondaryBrush}" /><TextBlock Text="Refresh" VerticalAlignment="Center" /></StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+      <Grid Grid.Row="1" Name="ProgressKpiGrid" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
+        <Border Name="ProgressKpiCard0" Grid.Column="0" Grid.Row="0" Classes="fluent-card" Padding="12,10"><StackPanel Spacing="2"><TextBlock Text="TOTAL RUNS" Classes="caption-strong" TextTrimming="CharacterEllipsis" /><TextBlock Name="ProgressTotalRunsTextBlock" Text="{Binding TotalRunsText}" Classes="kpi-value" /></StackPanel></Border>
+        <Border Name="ProgressKpiCard1" Grid.Column="1" Grid.Row="0" Classes="fluent-card" BorderBrush="{DynamicResource FluentSuccessBorderBrush}" Background="{DynamicResource FluentSuccessFillBrush}" Padding="12,10"><StackPanel Spacing="2"><TextBlock Text="BEST SCORE" Classes="caption-strong" TextTrimming="CharacterEllipsis" /><TextBlock Name="ProgressBestScoreTextBlock" Text="{Binding BestScoreText}" Classes="kpi-value" Foreground="{DynamicResource FluentSuccessTextBrush}" /></StackPanel></Border>
+        <Border Name="ProgressKpiCard2" Grid.Column="2" Grid.Row="0" Classes="fluent-card" Padding="12,10"><StackPanel Spacing="2"><TextBlock Text="LATEST SCORE" Classes="caption-strong" TextTrimming="CharacterEllipsis" /><TextBlock Name="ProgressLatestScoreTextBlock" Text="{Binding LatestScoreText}" Classes="kpi-value" /></StackPanel></Border>
+        <Border Name="ProgressKpiCard3" Grid.Column="3" Grid.Row="0" Classes="fluent-card" Padding="12,10"><StackPanel Spacing="2"><TextBlock Text="AVERAGE ACCURACY" Classes="caption-strong" TextTrimming="CharacterEllipsis" /><TextBlock Name="ProgressAverageScoreTextBlock" Text="{Binding AverageScoreText}" Classes="kpi-value" /></StackPanel></Border>
+        <Border Name="ProgressKpiCard4" Grid.Column="4" Grid.Row="0" Classes="fluent-card" BorderBrush="{DynamicResource FluentAccentSubtleBorderBrush}" Background="{DynamicResource FluentAccentSubtleFillBrush}" Padding="12,10"><StackPanel Spacing="2"><TextBlock Text="BEST COMBO" Classes="caption-strong" TextTrimming="CharacterEllipsis" /><TextBlock Name="ProgressBestComboTextBlock" Text="{Binding BestComboText}" Classes="kpi-value" Foreground="{DynamicResource FluentAccentBrush}" /></StackPanel></Border>
+      </Grid>
+      <Border Grid.Row="2" Classes="fluent-card" Padding="16,12" MinHeight="156">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8"><PathIcon Classes="section-icon" Data="{StaticResource IconProgress}" /><TextBlock Text="Accuracy Over Time" Classes="body-strong" VerticalAlignment="Center" /></StackPanel>
+          <controls:AccuracyChartControl Grid.Row="1" Name="AccuracyChart" />
+        </Grid>
+      </Border>
+      <Border Grid.Row="3" Classes="fluent-card" Padding="0" MinHeight="168">
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16,12,16,8"><TextBlock Grid.Column="0" Text="Run History (Newest First)" Classes="body-strong" /></Grid>
+          <Grid Grid.Row="1" Name="ProgressHistoryHeaderGrid" ColumnDefinitions="104,*,62,42,68,46,50,2*" ColumnSpacing="4" Margin="16,2,16,6" IsVisible="{Binding HasRuns}">
+            <TextBlock Grid.Column="0" Text="DATE" Classes="caption-strong" />
+            <TextBlock Grid.Column="1" Text="SONG" Classes="caption-strong" />
+            <TextBlock Grid.Column="2" Text="MODE" Classes="caption-strong" />
+            <TextBlock Grid.Column="3" Text="HAND" Classes="caption-strong" />
+            <TextBlock Grid.Column="4" Text="SECTION" Classes="caption-strong" />
+            <TextBlock Grid.Column="5" Text="TEMPO" Classes="caption-strong" />
+            <TextBlock Grid.Column="6" Text="SCORE" Classes="caption-strong" />
+            <TextBlock Grid.Column="7" Text="BREAKDOWN" Classes="caption-strong" />
+          </Grid>
+          <Border Grid.Row="2" Classes="fluent-divider-h" />
+          <TextBlock Grid.Row="3" Text="{Binding EmptyStateText}" Classes="secondary" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="20" IsVisible="{Binding !HasRuns}" />
+          <ListBox Grid.Row="3" Name="ProgressHistoryListBox" Classes="fluent-list" ScrollViewer.AllowAutoHide="False" ScrollViewer.IsScrollInertiaEnabled="True" Margin="8,4,8,6" ItemsSource="{Binding RunHistoryItems}" IsVisible="{Binding HasRuns}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProgressRunItemViewModel">
+                <Grid ColumnDefinitions="104,*,62,42,68,46,50,2*" ColumnSpacing="4" Margin="0,1">
+                  <TextBlock Grid.Column="0" Text="{Binding DateText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding SongTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding ModeText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Text="{Binding HandText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Text="{Binding SectionText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="5" Text="{Binding TempoText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="6" Text="{Binding AccuracyText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource FluentAccentBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="7" Text="{Binding DetailsText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

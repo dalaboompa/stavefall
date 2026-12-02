@@ -1,0 +1,730 @@
+﻿{
+  "schema_version": "1.0",
+  "metadata": {
+    "timestamp_utc": "2026-11-27T05:12:15Z",
+    "git_commit": "unknown",
+    "dotnet_runtime": ".NET 10.0.15",
+    "dotnet_sdk": "10.0.404",
+    "os": "Microsoft Windows 10.0.26300",
+    "architecture": "X64",
+    "cpu": "AMD Ryzen 7 7700 8-Core Processor",
+    "logical_cores": 16,
+    "configuration": "Release"
+  },
+  "targets": {
+    "startup_max_ms": 2000,
+    "memory_max_mb": 200,
+    "binary_max_bytes": 83886080,
+    "frame_alloc_bytes_target": 0
+  },
+  "startup": {
+    "exe_path": "C:\\Users\\zhaor\\HandsFree\\benchmarks\\.scratch\\exe_x64_baf87618aa144c50bbe752b3e56931c0\\HandsFree.App.exe",
+    "cold_methodology": "Published single-file HandsFree.App.exe invoked with fresh DOTNET_BUNDLE_EXTRACT_BASE_DIR and fresh HANDSFREE_DATA_DIR per trial (OS standby file cache on .exe itself may remain warm).",
+    "unmodified_external_warm_ms": {
+      "median_ms": 1578.53,
+      "p95_ms": 1772.29,
+      "min_ms": 1500.7,
+      "max_ms": 1778.24,
+      "samples_ms": [
+        1778.24,
+        1748.5,
+        1578.53,
+        1572.73,
+        1500.7
+      ]
+    },
+    "startup_cold": {
+      "wall_ms": {
+        "median_ms": 1427.22,
+        "p95_ms": 1472.43,
+        "min_ms": 1408.7,
+        "max_ms": 1475.13,
+        "samples_ms": [
+          1461.61,
+          1475.13,
+          1408.7,
+          1411.49,
+          1427.22
+        ]
+      },
+      "init_ms": {
+        "median_ms": 884.14,
+        "p95_ms": 936.71,
+        "min_ms": 874.17,
+        "max_ms": 946.26,
+        "samples_ms": [
+          898.52,
+          946.26,
+          879.61,
+          884.14,
+          874.17
+        ]
+      },
+      "loaded_ms": {
+        "median_ms": 1197.72,
+        "p95_ms": 1243.04,
+        "min_ms": 1183.41,
+        "max_ms": 1252.02,
+        "samples_ms": [
+          1207.11,
+          1252.02,
+          1184.38,
+          1183.41,
+          1197.72
+        ]
+      },
+      "first_frame_ms": {
+        "median_ms": 1148.93,
+        "p95_ms": 1194.12,
+        "min_ms": 1133.96,
+        "max_ms": 1202.93,
+        "samples_ms": [
+          1158.88,
+          1202.93,
+          1133.96,
+          1134.21,
+          1148.93
+        ]
+      }
+    },
+    "startup_warm": {
+      "wall_ms": {
+        "median_ms": 1414.28,
+        "p95_ms": 1519.75,
+        "min_ms": 1332.3,
+        "max_ms": 1538.54,
+        "samples_ms": [
+          1411.48,
+          1383.23,
+          1429.48,
+          1373.4,
+          1375.13,
+          1332.3,
+          1417.09,
+          1496.79,
+          1436.08,
+          1538.54
+        ]
+      },
+      "init_ms": {
+        "median_ms": 908.68,
+        "p95_ms": 1000.04,
+        "min_ms": 858.16,
+        "max_ms": 1029.98,
+        "samples_ms": [
+          908.01,
+          902.59,
+          936.02,
+          882.68,
+          909.36,
+          858.16,
+          878.41,
+          963.44,
+          943,
+          1029.98
+        ]
+      },
+      "loaded_ms": {
+        "median_ms": 1239.99,
+        "p95_ms": 1349.5,
+        "min_ms": 1171.18,
+        "max_ms": 1371.73,
+        "samples_ms": [
+          1249.98,
+          1206.49,
+          1261.06,
+          1204.17,
+          1214.37,
+          1171.18,
+          1230,
+          1322.33,
+          1265.35,
+          1371.73
+        ]
+      },
+      "first_frame_ms": {
+        "median_ms": 1184.64,
+        "p95_ms": 1293.7,
+        "min_ms": 1118.67,
+        "max_ms": 1317.07,
+        "samples_ms": [
+          1200.31,
+          1153.78,
+          1209.2,
+          1151.19,
+          1164.59,
+          1118.67,
+          1168.97,
+          1265.14,
+          1204.39,
+          1317.07
+        ]
+      }
+    },
+    "startup_cold_ms": {
+      "median_ms": 1427.22,
+      "p95_ms": 1472.43,
+      "min_ms": 1408.7,
+      "max_ms": 1475.13,
+      "samples_ms": [
+        1461.61,
+        1475.13,
+        1408.7,
+        1411.49,
+        1427.22
+      ]
+    },
+    "startup_warm_ms": {
+      "median_ms": 1414.28,
+      "p95_ms": 1519.75,
+      "min_ms": 1332.3,
+      "max_ms": 1538.54,
+      "samples_ms": [
+        1411.48,
+        1383.23,
+        1429.48,
+        1373.4,
+        1375.13,
+        1332.3,
+        1417.09,
+        1496.79,
+        1436.08,
+        1538.54
+      ]
+    }
+  },
+  "idle": {
+    "idle_library": {
+      "scenario": "idle_library",
+      "settle_ms": 3000,
+      "window_ms": 12009.458,
+      "cpu_delta_ms": 187.5,
+      "system_cpu_percent": 0.0976,
+      "core_cpu_percent": 1.5613,
+      "frame_count": 0,
+      "idle_render_frames_per_sec": 0
+    },
+    "idle_practice": {
+      "scenario": "idle_practice",
+      "settle_ms": 3000,
+      "window_ms": 12014.45,
+      "cpu_delta_ms": 171.875,
+      "system_cpu_percent": 0.0894,
+      "core_cpu_percent": 1.4306,
+      "frame_count": 0,
+      "idle_render_frames_per_sec": 0
+    }
+  },
+  "memory": {
+    "idle": {
+      "working_set_bytes": 318099456,
+      "private_bytes": 291598336,
+      "managed_heap_bytes": 6937032,
+      "managed_live_bytes": 10649400,
+      "gc_heap_size_bytes": 14634592,
+      "memory_working_set_mb": 303.363,
+      "memory_private_mb": 278.09,
+      "memory_managed_heap_mb": 6.616,
+      "memory_managed_live_mb": 10.156,
+      "memory_gc_heap_size_mb": 13.957
+    },
+    "sample_loaded": {
+      "working_set_bytes": 388493312,
+      "private_bytes": 370307072,
+      "managed_heap_bytes": 22997248,
+      "managed_live_bytes": 15161968,
+      "gc_heap_size_bytes": 19221952,
+      "memory_working_set_mb": 370.496,
+      "memory_private_mb": 353.152,
+      "memory_managed_heap_mb": 21.932,
+      "memory_managed_live_mb": 14.46,
+      "memory_gc_heap_size_mb": 18.331
+    },
+    "dense_falling_notes": {
+      "working_set_bytes": 412475392,
+      "private_bytes": 425889792,
+      "managed_heap_bytes": 19380600,
+      "managed_live_bytes": 16805208,
+      "gc_heap_size_bytes": 21117880,
+      "memory_working_set_mb": 393.367,
+      "memory_private_mb": 406.16,
+      "memory_managed_heap_mb": 18.483,
+      "memory_managed_live_mb": 16.027,
+      "memory_gc_heap_size_mb": 20.14
+    },
+    "dense_sheet_music": {
+      "working_set_bytes": 411332608,
+      "private_bytes": 424255488,
+      "managed_heap_bytes": 17036544,
+      "managed_live_bytes": 16917032,
+      "gc_heap_size_bytes": 19207872,
+      "memory_working_set_mb": 392.277,
+      "memory_private_mb": 404.602,
+      "memory_managed_heap_mb": 16.247,
+      "memory_managed_live_mb": 16.133,
+      "memory_gc_heap_size_mb": 18.318
+    },
+    "dense_split_view": {
+      "working_set_bytes": 412667904,
+      "private_bytes": 424263680,
+      "managed_heap_bytes": 18873256,
+      "managed_live_bytes": 18701232,
+      "gc_heap_size_bytes": 19427440,
+      "memory_working_set_mb": 393.551,
+      "memory_private_mb": 404.609,
+      "memory_managed_heap_mb": 17.999,
+      "memory_managed_live_mb": 17.835,
+      "memory_gc_heap_size_mb": 18.527
+    },
+    "after_10_switches": {
+      "working_set_bytes": 494440448,
+      "private_bytes": 504344576,
+      "managed_heap_bytes": 18847104,
+      "managed_live_bytes": 18805696,
+      "gc_heap_size_bytes": 21628944,
+      "memory_working_set_mb": 471.535,
+      "memory_private_mb": 480.98,
+      "memory_managed_heap_mb": 17.974,
+      "memory_managed_live_mb": 17.935,
+      "memory_gc_heap_size_mb": 20.627
+    }
+  },
+  "midi_pipeline": [
+    {
+      "workload": "c_major_scale",
+      "file_path": "samples\\c_major_scale.mid",
+      "is_optional_local": false,
+      "note_count": 15,
+      "bar_count": 4,
+      "iterations": 100,
+      "midi_import": {
+        "median_ms": 0.3677,
+        "p95_ms": 0.4184,
+        "min_ms": 0.2605,
+        "max_ms": 0.4648,
+        "alloc_bytes": 34112,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "hand_split": {
+        "median_ms": 0.0025,
+        "p95_ms": 0.0032,
+        "min_ms": 0.0021,
+        "max_ms": 0.0069,
+        "alloc_bytes": 1192,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_16": {
+        "median_ms": 0.0083,
+        "p95_ms": 0.0114,
+        "min_ms": 0.0068,
+        "max_ms": 0.0395,
+        "alloc_bytes": 9584,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_32": {
+        "median_ms": 0.0074,
+        "p95_ms": 0.0077,
+        "min_ms": 0.0067,
+        "max_ms": 0.0149,
+        "alloc_bytes": 9584,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      }
+    },
+    {
+      "workload": "simple_two_hands",
+      "file_path": "samples\\simple_two_hands.mid",
+      "is_optional_local": false,
+      "note_count": 32,
+      "bar_count": 4,
+      "iterations": 100,
+      "midi_import": {
+        "median_ms": 0.4322,
+        "p95_ms": 0.4903,
+        "min_ms": 0.31,
+        "max_ms": 0.546,
+        "alloc_bytes": 54472,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "hand_split": {
+        "median_ms": 0.0048,
+        "p95_ms": 0.0067,
+        "min_ms": 0.0045,
+        "max_ms": 0.0131,
+        "alloc_bytes": 1640,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_16": {
+        "median_ms": 0.017,
+        "p95_ms": 0.0216,
+        "min_ms": 0.0125,
+        "max_ms": 0.0362,
+        "alloc_bytes": 15728,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_32": {
+        "median_ms": 0.0153,
+        "p95_ms": 0.0183,
+        "min_ms": 0.0133,
+        "max_ms": 0.0348,
+        "alloc_bytes": 15728,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      }
+    },
+    {
+      "workload": "tempo_and_meter_changes",
+      "file_path": "samples\\tempo_and_meter_changes.mid",
+      "is_optional_local": false,
+      "note_count": 30,
+      "bar_count": 6,
+      "iterations": 100,
+      "midi_import": {
+        "median_ms": 0.4099,
+        "p95_ms": 0.5247,
+        "min_ms": 0.3112,
+        "max_ms": 0.5672,
+        "alloc_bytes": 55480,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "hand_split": {
+        "median_ms": 0.0056,
+        "p95_ms": 0.007,
+        "min_ms": 0.0051,
+        "max_ms": 0.0119,
+        "alloc_bytes": 1544,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_16": {
+        "median_ms": 0.0213,
+        "p95_ms": 0.0237,
+        "min_ms": 0.0181,
+        "max_ms": 0.0316,
+        "alloc_bytes": 20936,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_32": {
+        "median_ms": 0.0205,
+        "p95_ms": 0.0222,
+        "min_ms": 0.0177,
+        "max_ms": 0.0298,
+        "alloc_bytes": 20936,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      }
+    },
+    {
+      "workload": "synthetic_dense_240bars",
+      "file_path": "benchmarks\\generated\\synthetic_dense_240bars.mid",
+      "is_optional_local": false,
+      "note_count": 5939,
+      "bar_count": 240,
+      "iterations": 30,
+      "midi_import": {
+        "median_ms": 8.3887,
+        "p95_ms": 12.0298,
+        "min_ms": 6.0397,
+        "max_ms": 17.289,
+        "alloc_bytes": 5906848,
+        "gc_gen0": 10,
+        "gc_gen1": 9,
+        "gc_gen2": 0
+      },
+      "hand_split": {
+        "median_ms": 0.3954,
+        "p95_ms": 0.4507,
+        "min_ms": 0.3215,
+        "max_ms": 0.4638,
+        "alloc_bytes": 90784,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "quantize_16": {
+        "median_ms": 3.4814,
+        "p95_ms": 4.6088,
+        "min_ms": 2.9869,
+        "max_ms": 5.9824,
+        "alloc_bytes": 3819160,
+        "gc_gen0": 6,
+        "gc_gen1": 5,
+        "gc_gen2": 0
+      },
+      "quantize_32": {
+        "median_ms": 3.5298,
+        "p95_ms": 4.0253,
+        "min_ms": 2.6313,
+        "max_ms": 5.3385,
+        "alloc_bytes": 3840280,
+        "gc_gen0": 6,
+        "gc_gen1": 4,
+        "gc_gen2": 0
+      }
+    }
+  ],
+  "render_and_engine": {
+    "workload": "synthetic_dense_240bars",
+    "engine_update": {
+      "p50_us": 1.8,
+      "p95_us": 2.5,
+      "max_us": 8.1,
+      "alloc_bytes_per_frame": 0,
+      "max_single_frame_alloc_bytes": 0,
+      "gc_gen0": 0,
+      "gc_gen1": 0,
+      "gc_gen2": 0
+    },
+    "1280x720": {
+      "frame_falling_notes": {
+        "p50_us": 869.25,
+        "p95_us": 976.05,
+        "max_us": 1283.6,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "frame_sheet_music": {
+        "p50_us": 919.05,
+        "p95_us": 1014.7,
+        "max_us": 1222.9,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0,
+        "cold_first_frame_ms": 32.07,
+        "cold_first_frame_alloc_bytes": 1891216
+      },
+      "frame_timeline": {
+        "p50_us": 1264.85,
+        "p95_us": 1556.78,
+        "max_us": 2214.1,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "frame_accuracy": {
+        "p50_us": 739.75,
+        "p95_us": 874.57,
+        "max_us": 1060.9,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      }
+    },
+    "1920x1080": {
+      "frame_falling_notes": {
+        "p50_us": 1015.45,
+        "p95_us": 1141.63,
+        "max_us": 1330.9,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "frame_sheet_music": {
+        "p50_us": 1315.8,
+        "p95_us": 1572.72,
+        "max_us": 2060,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0,
+        "cold_first_frame_ms": 13.86,
+        "cold_first_frame_alloc_bytes": 1862288
+      },
+      "frame_timeline": {
+        "p50_us": 2272.95,
+        "p95_us": 3090.37,
+        "max_us": 5106.3,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      },
+      "frame_accuracy": {
+        "p50_us": 1251.55,
+        "p95_us": 1322.45,
+        "max_us": 1401.1,
+        "alloc_bytes_per_frame": 0,
+        "max_single_frame_alloc_bytes": 0,
+        "gc_gen0": 0,
+        "gc_gen1": 0,
+        "gc_gen2": 0
+      }
+    }
+  },
+  "packaging": {
+    "publish_x64_exe_bytes": 49148500,
+    "publish_x64_zip_bytes": 43705899,
+    "publish_arm64_exe_bytes": 47835134,
+    "publish_arm64_zip_bytes": 41720690,
+    "x64_pe_machine": "0x8664",
+    "arm64_pe_machine": "0xAA64",
+    "x64_r2r_verified": false,
+    "arm64_r2r_verified": false,
+    "arm64_native_dlls_parity": true,
+    "native_dlls_x64": [
+      "av_libglesv2.dll",
+      "libHarfBuzzSharp.dll",
+      "libSkiaSharp.dll"
+    ],
+    "native_dlls_arm64": [
+      "av_libglesv2.dll",
+      "libHarfBuzzSharp.dll",
+      "libSkiaSharp.dll"
+    ],
+    "win_x64": {
+      "rid": "win-x64",
+      "expected_pe_machine": "0x8664",
+      "zip_path": "C:\\Users\\zhaor\\HandsFree\\dist\\HandsFree-win-x64.zip",
+      "zip_bytes": 43705899,
+      "exe_bytes": 49148500,
+      "under_80_mb": true,
+      "host_pe_machine": "0x8664",
+      "bundle_major": 6,
+      "bundle_minor": 0,
+      "bundle_file_count": 207,
+      "contains_benchmarks_assembly": false,
+      "contains_drywetmidi_native": false,
+      "native_dlls": [
+        {
+          "name": "av_libglesv2.dll",
+          "size_bytes": 5426176,
+          "pe_machine": "0x8664",
+          "machine_matches_rid": true
+        },
+        {
+          "name": "libHarfBuzzSharp.dll",
+          "size_bytes": 1804872,
+          "pe_machine": "0x8664",
+          "machine_matches_rid": true
+        },
+        {
+          "name": "libSkiaSharp.dll",
+          "size_bytes": 9414216,
+          "pe_machine": "0x8664",
+          "machine_matches_rid": true
+        }
+      ],
+      "key_managed_assemblies": [
+        {
+          "name": "HandsFree.App.dll",
+          "size_bytes": 1428992,
+          "pe_machine": "0x8664",
+          "cor_flags": "ILOnly",
+          "is_ready_to_run": false,
+          "managed_native_header_size": 0
+        },
+        {
+          "name": "HandsFree.Core.dll",
+          "size_bytes": 197632,
+          "pe_machine": "0x014C",
+          "cor_flags": "ILOnly",
+          "is_ready_to_run": false,
+          "managed_native_header_size": 0
+        },
+        {
+          "name": "HandsFree.Midi.dll",
+          "size_bytes": 32768,
+          "pe_machine": "0x014C",
+          "cor_flags": "ILOnly",
+          "is_ready_to_run": false,
+          "managed_native_header_size": 0
+        }
+      ],
+      "r2r_verified": false
+    },
+    "win_arm64": {
+      "rid": "win-arm64",
+      "expected_pe_machine": "0xAA64",
+      "zip_path": "C:\\Users\\zhaor\\HandsFree\\dist\\HandsFree-win-arm64.zip",
+      "zip_bytes": 41720690,
+      "exe_bytes": 47835134,
+      "under_80_mb": true,
+      "host_pe_machine": "0xAA64",
+      "bundle_major": 6,
+      "bundle_minor": 0,
+      "bundle_file_count": 207,
+      "contains_benchmarks_assembly": false,
+      "contains_drywetmidi_native": false,
+      "native_dlls": [
+        {
+          "name": "av_libglesv2.dll",
+          "size_bytes": 5145088,
+          "pe_machine": "0xAA64",
+          "machine_matches_rid": true
+        },
+        {
+          "name": "libHarfBuzzSharp.dll",
+          "size_bytes": 1895968,
+          "pe_machine": "0xAA64",
+          "machine_matches_rid": true
+        },
+        {
+          "name": "libSkiaSharp.dll",
+          "size_bytes": 7948344,
+          "pe_machine": "0xAA64",
+          "machine_matches_rid": true
+        }
+      ],
+      "key_managed_assemblies": [
+        {
+          "name": "HandsFree.App.dll",
+          "size_bytes": 1428992,
+          "pe_machine": "0xAA64",
+          "cor_flags": "ILOnly",
+          "is_ready_to_run": false,
+          "managed_native_header_size": 0
+        },
+        {
+          "name": "HandsFree.Core.dll",
+          "size_bytes": 197120,
+          "pe_machine": "0x014C",
+          "cor_flags": "ILOnly",
+          "is_ready_to_run": false,
+          "managed_native_header_size": 0
+        },
+        {
+          "name": "HandsFree.Midi.dll",
+          "size_bytes": 32768,
+          "pe_machine": "0x014C",
+          "cor_flags": "ILOnly",
+          "is_ready_to_run": false,
+          "managed_native_header_size": 0
+        }
+      ],
+      "r2r_verified": false
+    }
+  }
+}

@@ -1,0 +1,151 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HandsFree.App.ViewModels"
+             x:Class="HandsFree.App.Views.LibraryView" x:DataType="vm:LibraryViewModel" Background="Transparent" DragDrop.AllowDrop="True">
+  <Grid>
+    <ScrollViewer Name="LibraryPageScrollViewer" IsScrollInertiaEnabled="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+      <Grid Name="LibraryRootGrid" RowDefinitions="Auto,Auto,*" Margin="20,16,20,16" RowSpacing="12">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+        <TextBlock Text="Song Library" Classes="title-large" />
+        <TextBlock Text="Import Type 0 or Type 1 MIDI files, or drag and drop .mid / .midi files anywhere on this page." Classes="secondary" TextWrapping="Wrap" />
+      </StackPanel>
+      <Button Grid.Column="1" Name="ImportMidiButton" Click="OnImportMidiClick" Classes="accent" Padding="16,8" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <PathIcon Data="{StaticResource IconImport}" Width="16" Height="16" Foreground="{DynamicResource FluentTextOnAccentBrush}" />
+          <TextBlock Text="Import MIDI..." VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </Grid>
+    <Border Grid.Row="1" Name="LibraryBannerBorder" IsVisible="{Binding HasBanner}" Classes.error="{Binding IsBannerError}" Classes.warning="{Binding IsBannerWarning}" Padding="16,12" CornerRadius="{StaticResource FluentCardRadius}" BorderThickness="1">
+      <Border.Styles>
+        <Style Selector="Border#LibraryBannerBorder"><Setter Property="BorderBrush" Value="#CC10B981" /><Setter Property="Background" Value="{DynamicResource FluentSuccessFillBrush}" /></Style>
+        <Style Selector="Border#LibraryBannerBorder.warning"><Setter Property="BorderBrush" Value="#CCF59E0B" /><Setter Property="Background" Value="{DynamicResource FluentWarningFillBrush}" /></Style>
+        <Style Selector="Border#LibraryBannerBorder.error"><Setter Property="BorderBrush" Value="#CCEF4444" /><Setter Property="Background" Value="{DynamicResource FluentDangerFillBrush}" /></Style>
+        <Style Selector="Border#LibraryBannerBorder PathIcon#LibraryBannerIcon"><Setter Property="Data" Value="{StaticResource IconCheckCircle}" /><Setter Property="Foreground" Value="{DynamicResource FluentSuccessTextBrush}" /></Style>
+        <Style Selector="Border#LibraryBannerBorder.warning PathIcon#LibraryBannerIcon"><Setter Property="Data" Value="{StaticResource IconWarning}" /><Setter Property="Foreground" Value="{DynamicResource FluentWarningTextBrush}" /></Style>
+        <Style Selector="Border#LibraryBannerBorder.error PathIcon#LibraryBannerIcon"><Setter Property="Data" Value="{StaticResource IconWarning}" /><Setter Property="Foreground" Value="{DynamicResource FluentDangerTextBrush}" /></Style>
+      </Border.Styles>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+        <PathIcon Grid.Column="0" Name="LibraryBannerIcon" Width="16" Height="16" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding BannerMessage}" TextWrapping="Wrap" VerticalAlignment="Center" Classes="body" Foreground="{DynamicResource FluentTextPrimaryBrush}" />
+        <Button Grid.Column="2" Classes="fluent-subtle" Content="Dismiss" Command="{Binding DismissBannerCommand}" Padding="12,4" FontSize="12" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" Name="LibraryMasterDetailGrid" ColumnDefinitions="1.6*,*" ColumnSpacing="16">
+      <Border Name="LibrarySongListCard" Grid.Column="0" Grid.Row="0" Classes="fluent-card" Padding="0">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,54,60,54,74" ColumnSpacing="6" Margin="16,12,16,8">
+            <TextBlock Grid.Column="0" Text="TITLE" Classes="caption-strong" />
+            <TextBlock Grid.Column="1" Text="LENGTH" Classes="caption-strong" />
+            <TextBlock Grid.Column="2" Text="TRACKS" Classes="caption-strong" />
+            <TextBlock Grid.Column="3" Text="BEST" Classes="caption-strong" />
+            <TextBlock Grid.Column="4" Text="" />
+          </Grid>
+          <Border Grid.Row="1" Classes="fluent-divider-h" />
+          <StackPanel Grid.Row="2" IsVisible="{Binding !HasSongs}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="28">
+            <Border Width="56" Height="56" CornerRadius="{StaticResource FluentPillRadius}" HorizontalAlignment="Center" Background="{DynamicResource FluentAccentSubtleFillBrush}" BorderBrush="{DynamicResource FluentAccentSubtleBorderBrush}" BorderThickness="1">
+              <PathIcon Data="{StaticResource IconMusicNote}" Width="24" Height="24" Foreground="{DynamicResource FluentAccentBrush}" />
+            </Border>
+            <TextBlock Text="No songs in your library yet" Classes="subtitle" HorizontalAlignment="Center" />
+            <TextBlock Text="Click 'Import MIDI...' above or drop .mid / .midi files anywhere here to begin practicing." Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" HorizontalAlignment="Center" />
+          </StackPanel>
+          <ListBox Grid.Row="2" Classes="fluent-list" ScrollViewer.IsScrollInertiaEnabled="True" Margin="8,4,8,6" IsVisible="{Binding HasSongs}" ItemsSource="{Binding Songs}" SelectedItem="{Binding SelectedSong}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:LibrarySongItemViewModel">
+                <Grid ColumnDefinitions="*,54,60,54,74" ColumnSpacing="6" Margin="0,2">
+                  <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+                    <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{StaticResource FluentControlRadius}" Background="{DynamicResource FluentAccentSubtleFillBrush}" VerticalAlignment="Center">
+                      <PathIcon Data="{StaticResource IconMusicNote}" Width="16" Height="16" Foreground="{DynamicResource FluentAccentBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding LastPracticedText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Grid.Column="1" Text="{Binding DurationText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding TrackCountText}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Text="{Binding BestScoreText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" VerticalAlignment="Center" />
+                  <Button Grid.Column="4" Content="Practice" Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).PracticeSongCommand}" CommandParameter="{Binding}" Padding="8,4" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+      <Border Name="LibraryInspectorCard" Grid.Column="1" Grid.Row="0" Classes="fluent-card" Padding="16">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+          <StackPanel Grid.Row="0" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Classes="section-icon" Data="{StaticResource IconSliders}" />
+              <TextBlock Text="Song Setup &amp; Hands" Classes="subtitle" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock IsVisible="{Binding !HasSelectedSong}" Text="Select a song from the list to inspect metadata and customize track hands or pitch split point." Classes="secondary" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <TextBlock IsVisible="{Binding HasSelectedSong}" Text="{Binding SelectedSong.Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" IsScrollInertiaEnabled="True" IsVisible="{Binding HasSelectedSong}">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                <Border Grid.Row="0" Grid.Column="0" Classes="fluent-card-secondary" Padding="10,8"><StackPanel Spacing="1"><TextBlock Text="Duration" Classes="caption" /><TextBlock Text="{Binding SelectedSong.DurationText}" Classes="body-strong" /></StackPanel></Border>
+                <Border Grid.Row="0" Grid.Column="1" Classes="fluent-card-secondary" Padding="10,8"><StackPanel Spacing="1"><TextBlock Text="Tracks" Classes="caption" /><TextBlock Text="{Binding SelectedSong.TrackCountText}" Classes="body-strong" /></StackPanel></Border>
+                <Border Grid.Row="1" Grid.Column="0" Classes="fluent-card-secondary" Padding="10,8"><StackPanel Spacing="1"><TextBlock Text="Notes" Classes="caption" /><TextBlock Text="{Binding SelectedSong.NoteCountText}" Classes="body-strong" /></StackPanel></Border>
+                <Border Grid.Row="1" Grid.Column="1" Classes="fluent-card-secondary" Padding="10,8"><StackPanel Spacing="1"><TextBlock Text="Best Score" Classes="caption" /><TextBlock Text="{Binding SelectedSong.BestScoreText}" Classes="body-strong" Foreground="{DynamicResource FluentSuccessTextBrush}" /></StackPanel></Border>
+              </Grid>
+              <Border IsVisible="{Binding UsesPitchSplit}" Classes="fluent-card-secondary" Padding="12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Single-Track Pitch Split" Classes="body-strong" />
+                  <TextBlock Text="Notes at or above the split point go to Right hand; notes below go to Left hand." Classes="caption" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+                    <Border Grid.Column="0" Padding="8,4" CornerRadius="{StaticResource FluentControlRadius}" Background="{DynamicResource FluentAccentSubtleFillBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding SplitPointLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Button Grid.Column="1" Content="Reset C4" Command="{Binding ResetSplitPointToMiddleCCommand}" Padding="10,4" FontSize="12" />
+                  </Grid>
+                  <Slider Minimum="21" Maximum="108" Value="{Binding SplitPoint}" TickFrequency="1" IsSnapToTickEnabled="True" />
+                </StackPanel>
+              </Border>
+              <Border IsVisible="{Binding IsMultiTrackConfig}" Classes="fluent-card-secondary" Padding="12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="Track-to-Hand Assignment" Classes="body-strong" />
+                  <TextBlock Text="Choose whether each MIDI track is played by Right hand, Left hand, or Ignored." Classes="caption" TextWrapping="Wrap" />
+                  <ItemsControl ItemsSource="{Binding TrackConfigs}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TrackHandItemViewModel">
+                        <Border Padding="0,5" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource FluentDividerBrush}">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                              <TextBlock Text="{Binding TrackName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="caption" TextWrapping="Wrap"><TextBlock.Text><MultiBinding StringFormat="{}{0} notes ({1})"><Binding Path="NoteCount" /><Binding Path="PitchRangeText" /></MultiBinding></TextBlock.Text></TextBlock>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Width="104" AutomationProperties.Name="{Binding TrackName, StringFormat='{}{0} Hand Assignment'}" ItemsSource="{Binding AvailableHands}" SelectedItem="{Binding SelectedHand}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel Grid.Row="2" Spacing="10" IsVisible="{Binding HasSelectedSong}">
+            <Border Classes="fluent-divider-h" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <Button Grid.Column="0" Name="PracticeSelectedSongButton" Command="{Binding PracticeSelectedSongCommand}" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,9">
+                <StackPanel Orientation="Horizontal" Spacing="8"><PathIcon Data="{StaticResource IconPractice}" Width="16" Height="16" Foreground="{DynamicResource FluentTextOnAccentBrush}" /><TextBlock Text="Practice Song" VerticalAlignment="Center" /></StackPanel>
+              </Button>
+              <Button Grid.Column="1" Command="{Binding RemoveSelectedSongCommand}" ToolTip.Tip="Remove song from library" Padding="12,9">
+                <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IconDelete}" Width="16" Height="16" Foreground="{DynamicResource FluentTextSecondaryBrush}" /><TextBlock Text="Remove" VerticalAlignment="Center" /></StackPanel>
+              </Button>
+            </Grid>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+      </Grid>
+    </ScrollViewer>
+    <Border Name="DragDropOverlayBorder" Margin="12,8" IsHitTestVisible="False" IsVisible="False" CornerRadius="{StaticResource FluentCardRadius}" BorderThickness="2" BorderBrush="{DynamicResource FluentAccentBrush}" Background="{DynamicResource FluentAccentSubtleFillBrush}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+        <PathIcon Data="{StaticResource IconUploadFolder}" Width="24" Height="24" Foreground="{DynamicResource FluentAccentBrush}" HorizontalAlignment="Center" />
+        <TextBlock Text="Drop .mid / .midi files to import" Classes="subtitle" Foreground="{DynamicResource FluentAccentBrush}" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

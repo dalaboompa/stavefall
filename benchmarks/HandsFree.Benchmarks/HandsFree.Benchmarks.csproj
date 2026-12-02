@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HandsFree.Core\HandsFree.Core.csproj" />
+    <ProjectReference Include="..\..\src\HandsFree.Midi\HandsFree.Midi.csproj" />
+    <ProjectReference Include="..\..\src\HandsFree.App\HandsFree.App.csproj" />
+  </ItemGroup>
+</Project>

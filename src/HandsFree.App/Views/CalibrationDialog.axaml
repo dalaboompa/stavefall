@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HandsFree.App.ViewModels"
+             x:Class="HandsFree.App.Views.CalibrationDialog" x:DataType="vm:CalibrationViewModel" Background="{DynamicResource FluentSmokeOverlayBrush}">
+  <Grid Name="CalibrationRootGrid" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="16">
+    <Border Name="CalibrationCard" Classes="fluent-dialog" HorizontalAlignment="Stretch" MaxWidth="540" MaxHeight="580" KeyboardNavigation.TabNavigation="Cycle" Padding="0" ClipToBounds="True">
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" IsScrollInertiaEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="16" Margin="24,20">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Grid.Column="0" Width="40" Height="40" CornerRadius="{StaticResource FluentCardRadius}" VerticalAlignment="Top" Background="{DynamicResource FluentAccentSubtleFillBrush}" BorderBrush="{DynamicResource FluentAccentSubtleBorderBrush}" BorderThickness="1">
+                <PathIcon Data="{StaticResource IconTimer}" Width="20" Height="20" Foreground="{DynamicResource FluentAccentBrush}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="Latency Calibration" Classes="title" />
+                <TextBlock Text="Measure your average audio/MIDI timing offset by tapping along to the beat." Classes="secondary" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2" Name="CancelCalibrationButton" Classes="fluent-subtle" Content="Cancel (Esc)" Command="{Binding CancelCommand}" Padding="12,8" VerticalAlignment="Top" />
+            </Grid>
+            <Border Classes="fluent-card-secondary" Padding="12,10">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="Calibration Tempo (BPM)" Classes="body" VerticalAlignment="Center" />
+                <NumericUpDown Grid.Column="1" Name="CalibrationBpmInput" AutomationProperties.Name="Calibration Tempo (BPM)" Minimum="30" Maximum="240" Increment="5" Value="{Binding Bpm}" FormatString="0" IsEnabled="{Binding !IsActive}" Width="128" HorizontalAlignment="Left" />
+                <TextBlock Grid.Column="2" Text="Tap piano key or Space" Classes="caption" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+            <Border Classes="fluent-card-secondary" Padding="16,12">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                  <Grid Grid.Column="0" Width="36" Height="36" VerticalAlignment="Center">
+                    <Ellipse Width="36" Height="36" Fill="{DynamicResource FluentDividerBrush}" IsVisible="{Binding !IsBeatFlashing}" />
+                    <Ellipse Name="CalibrationBeatFlashEllipse" Width="36" Height="36" Fill="{DynamicResource FluentWarningTextBrush}" IsVisible="{Binding IsBeatFlashing}" />
+                  </Grid>
+                  <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Name="CalibrationPhaseTextBlock" Text="{Binding PhaseText}" Classes="subtitle" />
+                    <TextBlock Name="CalibrationBeatCounterTextBlock" Text="{Binding BeatCounterText}" Classes="secondary" />
+                  </StackPanel>
+                </Grid>
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding BeatProgress}" Height="6" CornerRadius="{StaticResource FluentControlRadius}" />
+                <TextBlock Name="CalibrationMatchedTapsTextBlock" Text="{Binding MatchedTapsText}" Classes="body-strong" />
+              </StackPanel>
+            </Border>
+            <Border Name="CalibrationResultBorder" Classes="fluent-card-secondary" Classes.success="{Binding IsResultSuccess}" Classes.failure="{Binding IsResultFailure}" Padding="16,12">
+              <Border.Styles>
+                <Style Selector="Border#CalibrationResultBorder TextBlock#CalibrationResultOffsetTextBlock"><Setter Property="Foreground" Value="{DynamicResource FluentAccentBrush}" /></Style>
+                <Style Selector="Border#CalibrationResultBorder.success"><Setter Property="Background" Value="{DynamicResource FluentSuccessFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource FluentSuccessBorderBrush}" /></Style>
+                <Style Selector="Border#CalibrationResultBorder.success TextBlock#CalibrationResultOffsetTextBlock"><Setter Property="Foreground" Value="{DynamicResource FluentSuccessTextBrush}" /></Style>
+                <Style Selector="Border#CalibrationResultBorder.failure"><Setter Property="Background" Value="{DynamicResource FluentDangerFillBrush}" /><Setter Property="BorderBrush" Value="{DynamicResource FluentDangerBorderBrush}" /></Style>
+                <Style Selector="Border#CalibrationResultBorder.failure TextBlock#CalibrationResultOffsetTextBlock"><Setter Property="Foreground" Value="{DynamicResource FluentDangerTextBrush}" /></Style>
+              </Border.Styles>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="2" MinWidth="112" VerticalAlignment="Center">
+                  <TextBlock Text="MEASURED OFFSET" Classes="caption-strong" />
+                  <TextBlock Name="CalibrationResultOffsetTextBlock" Text="{Binding ResultOffsetText}" FontFamily="{StaticResource FluentDisplayFontFamily}" FontSize="24" LineHeight="32" FontWeight="SemiBold" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Name="CalibrationResultDetailsTextBlock" Text="{Binding ResultDetailsText}" Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Classes="fluent-dialog-footer">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Button Grid.Column="0" Name="StartCalibrationButton" Content="{Binding StartButtonText}" Command="{Binding StartCalibrationCommand}" Padding="16,8" />
+            <Button Grid.Column="1" Name="TapBeatButton" Content="Tap Beat (Space)" Command="{Binding TapBeatCommand}" IsEnabled="{Binding IsActive}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="16,8" />
+            <Button Grid.Column="2" Name="SaveCalibrationButton" Content="Save &amp; Apply" Command="{Binding SaveAndApplyCommand}" IsEnabled="{Binding CanSave}" Classes="accent" Padding="20,8" />
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

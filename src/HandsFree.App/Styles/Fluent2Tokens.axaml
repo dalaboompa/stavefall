@@ -1,0 +1,129 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <FontFamily x:Key="FluentFontFamily">Segoe UI Variable, Segoe UI, Inter, sans-serif</FontFamily>
+  <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI Variable, Segoe UI, Inter, sans-serif</FontFamily>
+  <FontFamily x:Key="FluentDisplayFontFamily">Segoe UI Variable, Segoe UI, Inter, sans-serif</FontFamily>
+  <FontFamily x:Key="FluentMonoFontFamily">Cascadia Mono, Consolas, monospace</FontFamily>
+  <CornerRadius x:Key="FluentControlRadius">4</CornerRadius>
+  <CornerRadius x:Key="FluentCardRadius">8</CornerRadius>
+  <CornerRadius x:Key="FluentDialogRadius">8</CornerRadius>
+  <CornerRadius x:Key="FluentPillRadius">999</CornerRadius>
+  <x:Double x:Key="FluentNavPaneExpandedWidth">176</x:Double>
+  <x:Double x:Key="FluentNavPaneCompactWidth">56</x:Double>
+  <x:Double x:Key="FluentToolbarControlMinHeight">32</x:Double>
+  <x:Double x:Key="FluentTouchTargetMinSize">40</x:Double>
+  <Thickness x:Key="FluentPageMargin">20,16,20,16</Thickness>
+  <Thickness x:Key="FluentPageCompactMargin">12,8,12,8</Thickness>
+  <Thickness x:Key="FluentCardPadding">16,12</Thickness>
+  <Thickness x:Key="FluentCardCompactPadding">12,8</Thickness>
+  <Thickness x:Key="FluentDialogFooterCompactPadding">20,10</Thickness>
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="FluentBaseBackgroundBrush" Color="#F3F3F3" />
+      <SolidColorBrush x:Key="FluentNavPaneBackgroundBrush" Color="#F3F3F3" />
+      <SolidColorBrush x:Key="FluentHeaderBackgroundBrush" Color="#F3F3F3" />
+      <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="#FAFAFA" />
+      <SolidColorBrush x:Key="FluentLayerBorderBrush" Color="#12000000" />
+      <SolidColorBrush x:Key="FluentCardBackgroundBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FluentCardSecondaryBrush" Color="#F6F7F9" />
+      <SolidColorBrush x:Key="FluentCardHoverBrush" Color="#FBFBFB" />
+      <SolidColorBrush x:Key="FluentCardStrokeBrush" Color="#12000000" />
+      <SolidColorBrush x:Key="FluentCardElevationBottomBrush" Color="#24000000" />
+      <SolidColorBrush x:Key="FluentDividerBrush" Color="#10000000" />
+      <SolidColorBrush x:Key="FluentControlFillBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FluentControlHoverBrush" Color="#F9F9F9" />
+      <SolidColorBrush x:Key="FluentControlPressedBrush" Color="#F2F2F2" />
+      <SolidColorBrush x:Key="FluentControlStrokeBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="FluentControlStrokeSecondaryBrush" Color="#29000000" />
+      <SolidColorBrush x:Key="FluentSubtleHoverBrush" Color="#09000000" />
+      <SolidColorBrush x:Key="FluentSubtlePressedBrush" Color="#06000000" />
+      <SolidColorBrush x:Key="FluentSubtleSelectedBrush" Color="#0C000000" />
+      <SolidColorBrush x:Key="FluentSubtleSelectedHoverBrush" Color="#12000000" />
+      <SolidColorBrush x:Key="FluentDialogBackgroundBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FluentDialogFooterBrush" Color="#F3F3F3" />
+      <SolidColorBrush x:Key="FluentDialogBorderBrush" Color="#18000000" />
+      <SolidColorBrush x:Key="FluentSmokeOverlayBrush" Color="#4D000000" />
+      <SolidColorBrush x:Key="FluentTextPrimaryBrush" Color="#E4000000" />
+      <SolidColorBrush x:Key="FluentTextSecondaryBrush" Color="#9E000000" />
+      <SolidColorBrush x:Key="FluentTextTertiaryBrush" Color="#72000000" />
+      <SolidColorBrush x:Key="FluentTextDisabledBrush" Color="#5C000000" />
+      <SolidColorBrush x:Key="FluentTextOnAccentBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FluentAccentBrush" Color="#005FB8" />
+      <SolidColorBrush x:Key="FluentAccentHoverBrush" Color="#196FBF" />
+      <SolidColorBrush x:Key="FluentAccentPressedBrush" Color="#337EC6" />
+      <SolidColorBrush x:Key="FluentAccentSubtleFillBrush" Color="#12005FB8" />
+      <SolidColorBrush x:Key="FluentAccentSubtleHoverBrush" Color="#1B005FB8" />
+      <SolidColorBrush x:Key="FluentAccentSubtlePressedBrush" Color="#24005FB8" />
+      <SolidColorBrush x:Key="FluentAccentSubtleBorderBrush" Color="#38005FB8" />
+      <SolidColorBrush x:Key="FluentSuccessTextBrush" Color="#0F7B0F" />
+      <SolidColorBrush x:Key="FluentSuccessFillBrush" Color="#DFF6DD" />
+      <SolidColorBrush x:Key="FluentSuccessBorderBrush" Color="#660F7B0F" />
+      <SolidColorBrush x:Key="FluentWarningTextBrush" Color="#9D5D00" />
+      <SolidColorBrush x:Key="FluentWarningFillBrush" Color="#FFF4CE" />
+      <SolidColorBrush x:Key="FluentWarningBorderBrush" Color="#779D5D00" />
+      <SolidColorBrush x:Key="FluentDangerTextBrush" Color="#C42B1C" />
+      <SolidColorBrush x:Key="FluentDangerFillBrush" Color="#FDE7E9" />
+      <SolidColorBrush x:Key="FluentDangerBorderBrush" Color="#66C42B1C" />
+      <SolidColorBrush x:Key="FluentInfoTextBrush" Color="#005FB8" />
+      <SolidColorBrush x:Key="FluentInfoFillBrush" Color="#EDF5FC" />
+      <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="#44005FB8" />
+      <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="#24000000" />
+      <BoxShadows x:Key="FluentCardShadow">0 1 2 0 #0A000000</BoxShadows>
+      <BoxShadows x:Key="FluentDialogShadow">0 16 36 0 #2E000000, 0 2 8 0 #14000000</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="FluentBaseBackgroundBrush" Color="#202020" />
+      <SolidColorBrush x:Key="FluentNavPaneBackgroundBrush" Color="#202020" />
+      <SolidColorBrush x:Key="FluentHeaderBackgroundBrush" Color="#202020" />
+      <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="#272727" />
+      <SolidColorBrush x:Key="FluentLayerBorderBrush" Color="#16FFFFFF" />
+      <SolidColorBrush x:Key="FluentCardBackgroundBrush" Color="#2D2D2D" />
+      <SolidColorBrush x:Key="FluentCardSecondaryBrush" Color="#242424" />
+      <SolidColorBrush x:Key="FluentCardHoverBrush" Color="#323232" />
+      <SolidColorBrush x:Key="FluentCardStrokeBrush" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="FluentCardElevationBottomBrush" Color="#40000000" />
+      <SolidColorBrush x:Key="FluentDividerBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="FluentControlFillBrush" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="FluentControlHoverBrush" Color="#15FFFFFF" />
+      <SolidColorBrush x:Key="FluentControlPressedBrush" Color="#08FFFFFF" />
+      <SolidColorBrush x:Key="FluentControlStrokeBrush" Color="#18FFFFFF" />
+      <SolidColorBrush x:Key="FluentControlStrokeSecondaryBrush" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="FluentSubtleHoverBrush" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="FluentSubtlePressedBrush" Color="#0AFFFFFF" />
+      <SolidColorBrush x:Key="FluentSubtleSelectedBrush" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="FluentSubtleSelectedHoverBrush" Color="#1CFFFFFF" />
+      <SolidColorBrush x:Key="FluentDialogBackgroundBrush" Color="#2C2C2C" />
+      <SolidColorBrush x:Key="FluentDialogFooterBrush" Color="#202020" />
+      <SolidColorBrush x:Key="FluentDialogBorderBrush" Color="#1EFFFFFF" />
+      <SolidColorBrush x:Key="FluentSmokeOverlayBrush" Color="#80000000" />
+      <SolidColorBrush x:Key="FluentTextPrimaryBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FluentTextSecondaryBrush" Color="#C5FFFFFF" />
+      <SolidColorBrush x:Key="FluentTextTertiaryBrush" Color="#8CFFFFFF" />
+      <SolidColorBrush x:Key="FluentTextDisabledBrush" Color="#5DFFFFFF" />
+      <SolidColorBrush x:Key="FluentTextOnAccentBrush" Color="#000000" />
+      <SolidColorBrush x:Key="FluentAccentBrush" Color="#60CDFF" />
+      <SolidColorBrush x:Key="FluentAccentHoverBrush" Color="#56BBE8" />
+      <SolidColorBrush x:Key="FluentAccentPressedBrush" Color="#4BA7D1" />
+      <SolidColorBrush x:Key="FluentAccentSubtleFillBrush" Color="#1F60CDFF" />
+      <SolidColorBrush x:Key="FluentAccentSubtleHoverBrush" Color="#2B60CDFF" />
+      <SolidColorBrush x:Key="FluentAccentSubtlePressedBrush" Color="#3660CDFF" />
+      <SolidColorBrush x:Key="FluentAccentSubtleBorderBrush" Color="#4D60CDFF" />
+      <SolidColorBrush x:Key="FluentSuccessTextBrush" Color="#6CCB5F" />
+      <SolidColorBrush x:Key="FluentSuccessFillBrush" Color="#393D1B" />
+      <SolidColorBrush x:Key="FluentSuccessBorderBrush" Color="#666CCB5F" />
+      <SolidColorBrush x:Key="FluentWarningTextBrush" Color="#FCE100" />
+      <SolidColorBrush x:Key="FluentWarningFillBrush" Color="#433519" />
+      <SolidColorBrush x:Key="FluentWarningBorderBrush" Color="#77FCE100" />
+      <SolidColorBrush x:Key="FluentDangerTextBrush" Color="#FF99A4" />
+      <SolidColorBrush x:Key="FluentDangerFillBrush" Color="#442726" />
+      <SolidColorBrush x:Key="FluentDangerBorderBrush" Color="#66FF99A4" />
+      <SolidColorBrush x:Key="FluentInfoTextBrush" Color="#60CDFF" />
+      <SolidColorBrush x:Key="FluentInfoFillBrush" Color="#24394B" />
+      <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="#5060CDFF" />
+      <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="#383838" />
+      <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="#28FFFFFF" />
+      <BoxShadows x:Key="FluentCardShadow">0 2 4 0 #26000000</BoxShadows>
+      <BoxShadows x:Key="FluentDialogShadow">0 20 44 0 #70000000, 0 4 10 0 #40000000</BoxShadows>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

@@ -1,0 +1,121 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HandsFree.App.ViewModels" xmlns:controls="using:HandsFree.App.Controls"
+             x:Class="HandsFree.App.Views.PracticeView" x:DataType="vm:PracticeViewModel">
+  <Grid Name="PracticeRootGrid" RowDefinitions="Auto,Auto,*" Margin="6,2,6,2" RowSpacing="2">
+    <Border Grid.Row="0" Classes="fluent-card" Padding="10,1">
+      <Grid Name="PracticeTimelineHeaderGrid" ColumnDefinitions="172,*,128" ColumnSpacing="10">
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+          <TextBlock Text="{Binding SongTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding TimeReadout}" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" />
+        </StackPanel>
+        <controls:TopTimelineControl Grid.Column="1" Name="TimelineControl" Height="40" ToolTip.Tip="Tap or drag to seek. Hold and drag (or Shift+drag / right-drag) to select loop bars." />
+        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
+          <TextBlock Text="{Binding BarReadout}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextPrimaryBrush}" HorizontalAlignment="Right" />
+          <TextBlock Text="Hold/Shift: Loop" FontSize="12" Foreground="{DynamicResource FluentTextSecondaryBrush}" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Classes="fluent-card" Padding="4,1">
+      <ScrollViewer Name="PracticeToolbarScrollViewer" IsScrollInertiaEnabled="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="1">
+        <Grid Grid.Row="0" Name="PracticePrimaryRowGrid" ColumnDefinitions="*,Auto" ColumnSpacing="4" RowSpacing="2">
+          <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="3" Margin="0,0,4,0" VerticalAlignment="Center">
+              <Button Name="PlayPauseButton" Content="{Binding PlayPauseLabel}" Command="{Binding TogglePlayPauseCommand}" Classes="accent" AutomationProperties.Name="Play or Pause" ToolTip.Tip="Play or pause practice (Space)" MinWidth="46" FontSize="12" HorizontalContentAlignment="Center" Padding="6,4" />
+              <Button Name="RestartButton" Content="Restart" Command="{Binding RestartCommand}" AutomationProperties.Name="Restart Song" ToolTip.Tip="Restart from start or loop (R or Ctrl+R)" FontSize="12" Padding="6,4" />
+              <Button Name="StopButton" Content="Stop" Command="{Binding StopCommand}" AutomationProperties.Name="Stop Practice" ToolTip.Tip="Stop practice and silence notes" FontSize="12" Padding="6,4" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="3" Margin="0" VerticalAlignment="Center">
+              <TextBlock Text="Mode" Classes="caption-strong" VerticalAlignment="Center" />
+              <ComboBox Name="ModeComboBox" Width="104" AutomationProperties.Name="Practice Mode" ToolTip.Tip="Select practice mode" ItemsSource="{Binding AvailableModes}" SelectedItem="{Binding SelectedMode}" />
+              <TextBlock Text="Hand" Classes="caption-strong" VerticalAlignment="Center" Margin="1,0,0,0" />
+              <ComboBox Name="HandComboBox" Width="72" AutomationProperties.Name="Practice Hand" ToolTip.Tip="Select active practice hand" ItemsSource="{Binding AvailableHands}" SelectedItem="{Binding SelectedHand}" />
+              <CheckBox Content="Auto-Play" ToolTip.Tip="Auto-play the inactive hand through MIDI output" IsChecked="{Binding AutoPlayInactiveHand}" Padding="4,0,0,0" FontSize="12" VerticalAlignment="Center" Margin="1,0,0,0" />
+              <CheckBox Name="NoteNamesCheckBox" Content="Names" ToolTip.Tip="Show pitch names on keys and falling blocks" IsChecked="{Binding ShowNoteNames}" Padding="4,0,0,0" FontSize="12" VerticalAlignment="Center" Margin="1,0,0,0" />
+            </StackPanel>
+          </WrapPanel>
+          <StackPanel Grid.Column="1" Name="PracticeTelemetryHud" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Grid>
+              <Border Padding="7,2" CornerRadius="{StaticResource FluentControlRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentInfoBorderBrush}" Background="{DynamicResource FluentInfoFillBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsListenMode}">
+                <TextBlock Text="Listen Mode" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentInfoTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" IsVisible="{Binding IsGradedMode}" VerticalAlignment="Center">
+                <Border Classes="fluent-card-secondary" Padding="5,2"><StackPanel Orientation="Horizontal" Spacing="3"><TextBlock Text="Combo" Classes="caption" VerticalAlignment="Center" /><TextBlock Text="{Binding ComboText}" MinWidth="22" TextAlignment="Right" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource FluentAccentBrush}" VerticalAlignment="Center" /></StackPanel></Border>
+                <Border Classes="fluent-card-secondary" Padding="5,2"><StackPanel Orientation="Horizontal" Spacing="3"><TextBlock Text="Acc" Classes="caption" VerticalAlignment="Center" /><TextBlock Text="{Binding AccuracyText}" MinWidth="40" TextAlignment="Right" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource FluentSuccessTextBrush}" VerticalAlignment="Center" /></StackPanel></Border>
+              </StackPanel>
+            </Grid>
+            <Grid Width="92" Height="24" VerticalAlignment="Center">
+              <Border Padding="7,2" CornerRadius="{StaticResource FluentPillRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentWarningBorderBrush}" Background="{DynamicResource FluentWarningFillBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsSustainPressed}">
+                <TextBlock Text="CC64 Sustain" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource FluentWarningTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Grid>
+          </StackPanel>
+        </Grid>
+        <WrapPanel Grid.Row="1" Name="PracticeSecondaryWrapPanel" Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Classes="fluent-card-secondary" Padding="2,0" Margin="0,0,3,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="1" VerticalAlignment="Center">
+              <TextBlock Text="Tempo" Classes="caption-strong" Margin="1,0,1,0" VerticalAlignment="Center" />
+              <Button Name="TempoDownButton" Classes="fluent-subtle" Content="-" Command="{Binding TempoDownCommand}" ToolTip.Tip="Decrease tempo by 5% (-)" AutomationProperties.Name="Decrease Tempo" Width="40" Height="40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="0" />
+              <TextBlock Text="{Binding TempoText}" MinWidth="32" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentAccentBrush}" TextAlignment="Center" VerticalAlignment="Center" />
+              <Button Name="TempoUpButton" Classes="fluent-subtle" Content="+" Command="{Binding TempoUpCommand}" ToolTip.Tip="Increase tempo by 5% (+)" AutomationProperties.Name="Increase Tempo" Width="40" Height="40" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="0" />
+            </StackPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0" VerticalAlignment="Center">
+            <CheckBox Name="LoopCheckBox" Content="Loop" IsChecked="{Binding IsLoopEnabled}" Padding="2,0,0,0" FontSize="12" VerticalAlignment="Center" />
+            <NumericUpDown Name="LoopStartInput" Minimum="1" Maximum="{Binding MaxBarNumber}" Increment="1" Value="{Binding LoopStartBar}" FormatString="0" Width="124" AutomationProperties.Name="Loop Start Bar" ToolTip.Tip="Loop start bar number" ShowButtonSpinner="True" />
+            <TextBlock Text="–" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource FluentTextSecondaryBrush}" />
+            <NumericUpDown Name="LoopEndInput" Minimum="1" Maximum="{Binding MaxBarNumber}" Increment="1" Value="{Binding LoopEndBar}" FormatString="0" Width="124" AutomationProperties.Name="Loop End Bar" ToolTip.Tip="Loop end bar number" ShowButtonSpinner="True" />
+            <Button Content="Set" Command="{Binding ApplyLoopCommand}" Padding="4,4" FontSize="12" />
+            <Button Content="Clear" Classes="fluent-subtle" Command="{Binding ClearLoopCommand}" Padding="4,4" FontSize="12" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,3,0" VerticalAlignment="Center">
+            <TextBlock Text="View" Classes="caption-strong" VerticalAlignment="Center" />
+            <ComboBox Name="ViewModeComboBox" Width="116" Padding="5,4,2,4" AutomationProperties.Name="Practice View Mode" ToolTip.Tip="Switch between Falling Notes, Sheet Music, and Split View" ItemsSource="{Binding AvailableViewModes}" SelectedItem="{Binding SelectedViewMode}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:ViewModeOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="Grid" Classes="caption-strong" VerticalAlignment="Center" Margin="1,0,0,0" />
+            <ComboBox Name="QuantizationComboBox" Width="72" Padding="5,4,2,4" ToolTip.Tip="Sheet music rhythmic quantization grid" AutomationProperties.Name="Sheet Music Quantization Grid" ItemsSource="{Binding AvailableQuantizations}" SelectedItem="{Binding SelectedQuantization}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:QuantizationOption"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,2,0" VerticalAlignment="Center">
+            <CheckBox Name="CountInCheckBox" Content="Count-In" IsChecked="{Binding CountInEnabled}" Padding="2,0,0,0" FontSize="12" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <CheckBox Name="MetronomeCheckBox" Content="Metronome" IsChecked="{Binding MetronomeEnabled}" Padding="2,0,0,0" FontSize="12" VerticalAlignment="Center" />
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource FluentWarningTextBrush}" IsVisible="{Binding IsMetronomeBeatActive}" />
+              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource FluentDividerBrush}" IsVisible="{Binding !IsMetronomeBeatActive}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Speed" Classes="caption-strong" VerticalAlignment="Center" />
+              <Slider Name="FallSpeedSlider" Width="40" Minimum="0.25" Maximum="4.0" Value="{Binding FallSpeed}" ToolTip.Tip="Adjust falling-note scroll speed (0.25x–4.00x)" AutomationProperties.Name="Fall Speed" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding FallSpeedText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentTextSecondaryBrush}" MinWidth="30" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+          <WrapPanel Orientation="Horizontal" ItemSpacing="2" LineSpacing="2" Margin="0" VerticalAlignment="Center">
+            <CheckBox Name="SpeedTrainerCheckBox" Content="Speed Trainer" IsChecked="{Binding IsSpeedTrainerEnabled}" Padding="2,0,0,0" FontSize="12" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Start" Classes="caption-strong" VerticalAlignment="Center" />
+              <NumericUpDown Name="SpeedTrainerStartInput" Minimum="25" Maximum="100" Increment="5" Value="{Binding SpeedTrainerStartTempo}" FormatString="0'%'" Width="124" AutomationProperties.Name="Speed Trainer Start Tempo" ToolTip.Tip="Starting tempo percentage for Speed Trainer" ShowButtonSpinner="True" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Goal" Classes="caption-strong" VerticalAlignment="Center" />
+              <NumericUpDown Name="SpeedTrainerThresholdInput" Minimum="1" Maximum="100" Increment="5" Value="{Binding SpeedTrainerThreshold}" FormatString="0'%'" Width="124" AutomationProperties.Name="Speed Trainer Goal Accuracy" ToolTip.Tip="Target accuracy percentage to advance Speed Trainer" ShowButtonSpinner="True" />
+            </StackPanel>
+            <Border Name="SpeedTrainerStatusPill" Padding="4,2" CornerRadius="{StaticResource FluentPillRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentSuccessBorderBrush}" Background="{DynamicResource FluentSuccessFillBrush}" IsVisible="{Binding IsSpeedTrainerEnabled}" VerticalAlignment="Center">
+              <TextBlock Name="SpeedTrainerStatusTextBlock" Text="{Binding SpeedTrainerStatusText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource FluentSuccessTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </WrapPanel>
+        </WrapPanel>
+        </Grid>
+      </ScrollViewer>
+    </Border>
+    <Border Grid.Row="2" Name="PracticeCanvasHostBorder" Classes="fluent-card" ClipToBounds="True">
+      <Grid Name="PracticeCanvasGrid" RowDefinitions="0,0,*">
+        <controls:SheetMusicControl Grid.Row="0" Name="SheetMusicCanvas" IsVisible="False" />
+        <Border Grid.Row="1" Name="SplitViewDivider" Background="{DynamicResource FluentCardSecondaryBrush}" BorderBrush="{DynamicResource FluentControlStrokeBrush}" BorderThickness="0,1,0,1" IsVisible="False">
+          <Border Width="36" Height="2" CornerRadius="{StaticResource FluentPillRadius}" Background="{DynamicResource FluentControlStrokeSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <controls:FallingNotesControl Grid.Row="2" Name="FallingNotesCanvas" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

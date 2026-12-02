@@ -1,0 +1,100 @@
+# HandsFree .gitignore (.NET 10 / Avalonia / Windows)
+
+# ---------------------------------------------------------------------------
+# Build outputs
+# ---------------------------------------------------------------------------
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+publish/
+*.binlog
+
+# Release staging and archives produced by build.ps1 / CI
+dist/
+
+# Benchmark scratch space (temporary extracted executables, telemetry, data dirs)
+benchmarks/.scratch/
+
+# ---------------------------------------------------------------------------
+# IDE / editor state
+# ---------------------------------------------------------------------------
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.swp
+*~
+.fleet/
+
+# ---------------------------------------------------------------------------
+# Test results and code coverage
+# ---------------------------------------------------------------------------
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+coverage*.json
+coverage*.xml
+coverage*.info
+*.cobertura.xml
+*.opencover.xml
+lcov.info
+
+# ---------------------------------------------------------------------------
+# NuGet
+# ---------------------------------------------------------------------------
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+!**/packages/build/
+project.lock.json
+# NOTE: packages.lock.json files ARE tracked (deterministic restore).
+
+# ---------------------------------------------------------------------------
+# Local logs, crash dumps and diagnostics
+# ---------------------------------------------------------------------------
+*.log
+*.dmp
+*.mdmp
+msbuild*.binlog
+crash-*.log
+
+# ---------------------------------------------------------------------------
+# Local-only developer MIDI files at the repository root
+# ---------------------------------------------------------------------------
+# Personal/third-party arrangements used only for optional local verification
+# tests. They are never shipped, never packaged, and must not be committed.
+# Tracked MIDI fixtures live in samples/ (original, non-copyrighted) and
+# benchmarks/generated/ (synthetically generated).
+/*.mid
+/*.midi
+
+# ---------------------------------------------------------------------------
+# OS files
+# ---------------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Local sandbox build caches (not source)
+.sandbox-cache/
+
+# Third-party MIDI files kept only for local verification (never commit; not redistributable)
+/local-fixtures/
+/Composed by_*.mid
+/Lorien Testard_*.mid

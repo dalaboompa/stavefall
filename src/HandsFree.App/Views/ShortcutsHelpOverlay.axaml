@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HandsFree.App.ViewModels"
+             x:Class="HandsFree.App.Views.ShortcutsHelpOverlay" x:DataType="vm:MainViewModel" Background="{DynamicResource FluentSmokeOverlayBrush}">
+  <Grid Name="HelpOverlayRootGrid" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="16">
+    <Border Name="HelpOverlayCard" Classes="fluent-dialog" HorizontalAlignment="Stretch" MaxWidth="900" MaxHeight="580" KeyboardNavigation.TabNavigation="Cycle" Padding="0" ClipToBounds="True">
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" IsScrollInertiaEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10" Margin="20,12">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Border Grid.Column="0" Width="40" Height="40" CornerRadius="{StaticResource FluentCardRadius}" VerticalAlignment="Top" Background="{DynamicResource FluentAccentSubtleFillBrush}" BorderBrush="{DynamicResource FluentAccentSubtleBorderBrush}" BorderThickness="1">
+                <PathIcon Data="{StaticResource IconKeyboard}" Width="20" Height="20" Foreground="{DynamicResource FluentAccentBrush}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="Keyboard Shortcuts &amp; PC Piano Guide" Classes="title" TextWrapping="Wrap" />
+                <TextBlock Text="Press ? or F1 anytime to toggle this overlay, or Esc to close." Classes="secondary" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2" Name="CloseHelpOverlayButton" Classes="fluent-subtle" Content="Close (Esc)" Command="{Binding CloseHelpOverlayCommand}" Padding="12,8" VerticalAlignment="Top" />
+            </Grid>
+            <Grid Name="ShortcutsCardsGrid" ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="10">
+              <Border Name="PracticeShortcutsCard" Grid.Column="0" Grid.Row="0" Classes="fluent-card-secondary" Padding="14,10">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Practice Shortcuts" Classes="body-strong" />
+                  <Grid Name="PracticeShortcutsGrid" ColumnDefinitions="144,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Border Grid.Row="0" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="0" Text="Space" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Play / Pause" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="1" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="1" Text="R  or  Ctrl+R" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Restart from start / loop" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="2" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="2" Text="[" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Set loop start to current bar" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="3" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="3" Text="]" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Set loop end to current bar" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="4" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="4" Text="+ / =" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="Increase tempo (+5%)" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="5" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="5" Text="-" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="Decrease tempo (-5%)" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="6" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="6" Text="W  or  Ctrl+W" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="Toggle Wait mode" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="7" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="7" Text="H  or  Ctrl+H" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="Cycle hand (Both / Right / Left)" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="8" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="8" Text="?  or  F1" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="8" Grid.Column="1" Text="Toggle this Help overlay" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Name="PcPianoShortcutsCard" Grid.Column="1" Grid.Row="0" Classes="fluent-card-secondary" Padding="14,10">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Computer-Keyboard Piano" Classes="body-strong" />
+                  <Grid Name="PcPianoShortcutsGrid" ColumnDefinitions="196,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Border Grid.Row="0" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="0" Text="Z S X D C V G B H N J M" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Lower octave white &amp; black keys (C3–B3), extending with , L . ; /" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="1" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="1" Text="Q 2 W 3 E R 5 T 6 Y 7 U" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Upper octave keys (C4–B4), extending with I 9 O 0 P" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="2" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="2" Text="\ (Backslash)" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Hold virtual Sustain pedal (CC64)" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Row="3" Grid.Column="0" Classes="fluent-keycap" Padding="6,2" VerticalAlignment="Center"><TextBlock Grid.Row="3" Text="PageUp / PageDown" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" /></Border>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Shift PC Piano range +1 / -1 octave" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Padding="14,10" CornerRadius="{StaticResource FluentCardRadius}" BorderThickness="1" BorderBrush="{DynamicResource FluentInfoBorderBrush}" Background="{DynamicResource FluentInfoFillBrush}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <PathIcon Grid.Column="0" Data="{StaticResource IconInfo}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource FluentInfoTextBrush}" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="PC Piano vs Shortcut Arbitration" Classes="body-strong" />
+                  <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource FluentTextSecondaryBrush}" Text="When PC Piano is ON (auto-enabled when no MIDI keyboard is connected), W, R, H, and / play piano notes so you never restart accidentally mid-phrase. Use Ctrl+W, Ctrl+R, and Ctrl+H for those shortcuts, or toggle PC Piano OFF in the top bar to use unmodified W, R, H directly. Shift+/ (?) always toggles Help, and typing inside any input box disables both shortcuts and PC Piano." />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Classes="fluent-dialog-footer" Padding="20,10">
+          <Button Name="GotItHelpOverlayButton" Content="Got it" Command="{Binding CloseHelpOverlayCommand}" Classes="accent" HorizontalAlignment="Right" Padding="20,6" />
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
