@@ -8,11 +8,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkiaSharp;
 using Stavefall.App.Input;
+using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
 using Stavefall.App.Views;
 using Stavefall.Core.Models;
@@ -74,6 +76,8 @@ public partial class MainWindow : Window
         IdleAwareRenderTimer.PulseIfBound(700);
         AttachViewModel(DataContext as MainViewModel);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        if (Application.Current?.PlatformSettings is { } platformSettings) { platformSettings.ColorValuesChanged += OnPlatformColorValuesChanged; }
+        SyncContrastTheme();
         if (OperatingSystem.IsWindows() && _wndProcCallback is null) { _wndProcCallback = OnWin32WndProc; Win32Properties.AddWndProcHookCallback(this, _wndProcCallback); }
         if (_boundVm is not null)
         {
@@ -147,6 +151,7 @@ public partial class MainWindow : Window
         StopMinimizedLookaheadTimer();
         if (_postSongCompactTimer is not null) { _postSongCompactTimer.Stop(); _postSongCompactTimer.Tick -= OnPostSongCompactTick; _postSongCompactTimer = null; }
         Activated -= OnWindowActivated; LayoutUpdated -= OnWindowLayoutUpdated; Loaded -= OnWindowLoaded; SizeChanged -= OnWindowSizeChanged; Deactivated -= OnWindowDeactivated; GotFocus -= OnWindowGotFocus; ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+        if (Application.Current?.PlatformSettings is { } platformSettings) { platformSettings.ColorValuesChanged -= OnPlatformColorValuesChanged; }
         if (OperatingSystem.IsWindows() && _wndProcCallback is not null) { Win32Properties.RemoveWndProcHookCallback(this, _wndProcCallback); _wndProcCallback = null; }
         IDisposable? disposableVm = _boundVm ?? DataContext as IDisposable;
         DetachViewModel();
@@ -201,7 +206,21 @@ public partial class MainWindow : Window
         if (_rearmPostSongCompact && !_isClosed && _postSongCompactTimer is not null) { _rearmPostSongCompact = false; _postSongCompactTimer.Start(); }
     }
 
-    private void ApplyThemeToViews(bool isDark) { PracticeWorkspace.ApplyTheme(isDark); _progressWorkspace?.ApplyTheme(isDark); }
+    private void ApplyThemeToViews(bool isDark)
+    {
+        ContrastColors? contrast = _boundVm?.ActiveContrast;
+        PracticeWorkspace.ApplyTheme(isDark, contrast);
+        _progressWorkspace?.ApplyTheme(isDark, contrast);
+    }
+
+    /// <summary>Reads the platform contrast preference and hands the system colours to the view model.</summary>
+    private void SyncContrastTheme()
+    {
+        if (_boundVm is null || Application.Current?.PlatformSettings is not { } settings) { return; }
+        _boundVm.ApplyContrastColors(ContrastColors.FromPlatform(settings.GetColorValues()));
+    }
+
+    private void OnPlatformColorValuesChanged(object? sender, PlatformColorValues e) { if (!_isClosed) { _boundVm?.ApplyContrastColors(ContrastColors.FromPlatform(e)); } }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {

@@ -120,6 +120,7 @@
                 <ComboBox Grid.Column="1" Name="SettingsTextSizeComboBox" AutomationProperties.Name="Text size" HorizontalAlignment="Left" Width="196" ItemsSource="{Binding TextSizeOptions}" SelectedItem="{Binding SelectedTextSize}" />
               </Grid>
               <TextBlock Text="Scales the whole window. &quot;Windows setting&quot; follows Settings &gt; Accessibility &gt; Text size. On a small screen Stavefall uses the largest size that still fits." Classes="secondary" TextWrapping="Wrap" />
+              <TextBlock Name="SettingsContrastThemeNotice" Text="A Windows contrast theme is on, so Stavefall uses its colours. Theme and Hand Colors apply again when you turn it off." Classes="body" TextWrapping="Wrap" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsContrastThemeActive}" />
             </StackPanel>
           </Border>
         </StackPanel>

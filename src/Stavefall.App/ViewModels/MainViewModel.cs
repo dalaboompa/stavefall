@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using Stavefall.App.Audio;
 using Stavefall.App.Diagnostics;
 using Stavefall.App.Input;
+using Stavefall.App.Theming;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
@@ -376,7 +377,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Updates <see cref="IsDarkTheme"/> from the host window's actual resolved <see cref="ThemeVariant"/>.</summary>
     public void SyncEffectiveTheme(ThemeVariant? actualThemeVariant)
     {
-        bool dark = actualThemeVariant == ThemeVariant.Dark;
+        bool dark = actualThemeVariant == ThemeVariant.Dark || actualThemeVariant?.InheritVariant == ThemeVariant.Dark;
         if (IsDarkTheme != dark) { IsDarkTheme = dark; ThemeChanged?.Invoke(); }
     }
 
@@ -526,9 +527,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnIsHelpOverlayOpenChanged(bool value) { if (value && _keyboardMapper.ReleaseAll().Count > 0) { RequestWake(); } }
     partial void OnSelectedThemeChanged(string value) { if (!_suppressThemeSync) { ApplyAndPersistSettings(s => s with { Theme = value }); } }
 
+    /// <summary>Gets the active Windows contrast theme colours, or <see langword="null"/> when no contrast theme is on.</summary>
+    public ContrastColors? ActiveContrast { get; private set; }
+
+    /// <summary>Gets a value indicating whether a Windows contrast theme is overriding the Theme and hand colour settings.</summary>
+    public bool IsContrastThemeActive => ActiveContrast is not null;
+
+    /// <summary>
+    /// Follows a Windows contrast theme: while <paramref name="colors"/> is set, the chrome and the canvases use its system
+    /// colours instead of the Theme setting; <see langword="null"/> returns to the Theme setting.
+    /// </summary>
+    public void ApplyContrastColors(ContrastColors? colors)
+    {
+        if (Equals(ActiveContrast, colors)) { return; }
+        ActiveContrast = colors;
+        OnPropertyChanged(nameof(ActiveContrast));
+        OnPropertyChanged(nameof(IsContrastThemeActive));
+        ApplyThemeVariant(_settings.Theme);
+        ThemeChanged?.Invoke();
+        RequestWake();
+    }
+
     private void ApplyThemeVariant(string themeSetting)
     {
-        ThemeVariant target = themeSetting switch { "Light" => ThemeVariant.Light, "Dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
+        ThemeVariant target = ActiveContrast is { } contrast && Application.Current is { } app
+            ? ContrastThemeResources.Install(app, contrast)
+            : themeSetting switch { "Light" => ThemeVariant.Light, "Dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
         if (Application.Current is not null)
         {
             Application.Current.RequestedThemeVariant = target;

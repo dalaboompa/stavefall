@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using SkiaSharp;
+using Stavefall.App.Theming;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
 
@@ -68,6 +69,8 @@ public sealed class FallingNotesControl : Control, IDisposable
     private bool _songBlobsWarmed, _showNoteNames = true, _isDarkTheme, _isKeyboardOnly, _resourcesReady;
     private double _maxNoteDurationMs = 500.0, _fallSpeed = 1.0;
     private SKColor _rightHandColor = new(0x25, 0x63, 0xEB), _leftHandColor = new(0x16, 0xA3, 0x4A);
+    private CanvasTheme _theme = CanvasTheme.Light;
+    private ContrastColors? _contrast;
     private float _cachedWidth = -1f, _cachedHeight = -1f, _cachedHitLineY, _cachedWhiteKeyWidth;
     internal const float LabelFontSize = 12f, CompactLabelFontSize = 10f;
     private SKFont? _keyFont, _compactFont, _blockFont, _barFont, _bannerFont;
@@ -118,7 +121,19 @@ public sealed class FallingNotesControl : Control, IDisposable
         set
         {
             bool changed;
-            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; } }
+            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _theme = CanvasTheme.For(value, _contrast); } }
+            if (changed) { InvalidateVisual(); }
+        }
+    }
+
+    /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
+    public ContrastColors? Contrast
+    {
+        get { lock (_drawSync) { return _contrast; } }
+        set
+        {
+            bool changed;
+            lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); } }
             if (changed) { InvalidateVisual(); }
         }
     }
@@ -443,13 +458,13 @@ public sealed class FallingNotesControl : Control, IDisposable
         int laneStrokePx = SkiaRenderCache.ComputeSnappedStrokePx(scaleX, 1f);
 
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
-        SKColor canvasBg = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF1B1B1B, 0xFFF4F5F7);
+        SKColor canvasBg = _theme.Color(0xFF1B1B1B, 0xFFF4F5F7);
         p.FillSharp.Color = canvasBg;
         canvas.DrawRect(0f, 0f, width, height, p.FillSharp);
 
         if (!_isKeyboardOnly)
         {
-            p.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF2A2A2A, 0xFFE2E5EC);
+            p.FillSharp.Color = _theme.Color(0xFF2A2A2A, 0xFFE2E5EC);
             for (int pitch = MinPianoPitch; pitch <= MaxPianoPitch; pitch++)
             {
                 if (pitch % 12 == 0 && _keys[pitch].IsValid) { SkiaRenderCache.DrawSnappedVerticalBar(canvas, _keys[pitch].X, 0f, hitLineY, laneStrokePx, p.FillSharp); }
@@ -466,7 +481,7 @@ public sealed class FallingNotesControl : Control, IDisposable
             }
             else if (_noSongBlob.Blob is not null)
             {
-                p.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFC5C5C5, 0xFF616161);
+                p.FillAa.Color = _theme.Color(0xFFC5C5C5, 0xFF616161);
                 canvas.DrawText(_noSongBlob.Blob, width * 0.5f - _noSongBlob.MidX, hitLineY * 0.5f - _noSongBlob.MidY, p.FillAa);
             }
 
@@ -479,10 +494,10 @@ public sealed class FallingNotesControl : Control, IDisposable
         if (metroPulse > 0.05f && snapshot is not null)
         {
             byte alpha = (byte)(snapshot.IsMetronomeDownbeat ? 180 + 75 * metroPulse : 160 + 95 * metroPulse);
-            p.FillSharp.Color = SkiaRenderCache.WithAlpha(snapshot.IsMetronomeDownbeat ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF60CDFF, 0xFF005FB8), alpha);
+            p.FillSharp.Color = SkiaRenderCache.WithAlpha(snapshot.IsMetronomeDownbeat ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFF60CDFF, 0xFF005FB8), alpha);
             hitStrokeLogical = 2.5f + 2.0f * metroPulse;
         }
-        else { p.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF464646, 0xFFB4BCC8); }
+        else { p.FillSharp.Color = _theme.Color(0xFF464646, 0xFFB4BCC8); }
 
         SkiaRenderCache.DrawSnappedHorizontalBar(canvas, 0f, width, hitLineY, SkiaRenderCache.ComputeSnappedStrokePx(scaleY, hitStrokeLogical), p.FillSharp);
         DrawKeyboard(canvas, snapshot, width, hitLineY, height);
@@ -513,9 +528,9 @@ public sealed class FallingNotesControl : Control, IDisposable
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
         if (bars.IsEmpty) { return; }
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
-        p.StrokeSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF363636, 0xFFD0D5DF);
+        p.StrokeSharp.Color = _theme.Color(0xFF363636, 0xFFD0D5DF);
         p.StrokeSharp.StrokeWidth = 1f;
-        p.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF9E9E9E, 0xFF616161);
+        p.FillAa.Color = _theme.Color(0xFF9E9E9E, 0xFF616161);
 
         double maxVisibleMs = currentMs + lookaheadMs;
         for (int i = FindFirstBarIndex(bars, currentMs - 50.0); i < bars.Length; i++)
@@ -557,7 +572,7 @@ public sealed class FallingNotesControl : Control, IDisposable
 
             float blockX = isBelow ? 4f : isAbove ? Math.Max(4f, width - edgeBlockW - 4f) : key.X + 1f;
             float blockW = isOutOfRange ? edgeBlockW : Math.Max(3f, key.Width - 2f);
-            SKColor baseColor = hand == HandAssignment.Left ? _leftHandColor : _rightHandColor;
+            SKColor baseColor = _theme.Hand(hand == HandAssignment.Left ? _leftHandColor : _rightHandColor, hand == HandAssignment.Left);
             bool isActiveHand = HandSplitter.IsHandActive(hand, activeHandFilter);
             byte alpha = isActiveHand ? (byte)235 : (byte)90;
             NoteGrade grade = (uint)i < (uint)noteGrades.Length ? noteGrades[i] : NoteGrade.Pending;
@@ -565,13 +580,13 @@ public sealed class FallingNotesControl : Control, IDisposable
             SKColor fillColor, borderColor;
             if (isGradedMode && grade == NoteGrade.Miss)
             {
-                borderColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C);
+                borderColor = _theme.Color(0xFFFF99A4, 0xFFC42B1C);
                 fillColor = SkiaRenderCache.WithAlpha(borderColor, alpha);
             }
             else if (isGradedMode && grade is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK)
             {
                 fillColor = SkiaRenderCache.WithAlpha(baseColor, alpha);
-                borderColor = grade == NoteGrade.Perfect ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+                borderColor = grade == NoteGrade.Perfect ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
             }
             else
             {
@@ -579,7 +594,7 @@ public sealed class FallingNotesControl : Control, IDisposable
                 fillColor = isBlack
                     ? new SKColor((byte)Math.Max(0, baseColor.Red - 22), (byte)Math.Max(0, baseColor.Green - 22), (byte)Math.Max(0, baseColor.Blue - 22), alpha)
                     : SkiaRenderCache.WithAlpha(baseColor, alpha);
-                borderColor = SkiaRenderCache.WithAlpha(_isDarkTheme ? SKColors.White : SKColors.Black, _isDarkTheme ? (byte)(isActiveHand ? 95 : 45) : (byte)(isActiveHand ? 70 : 35));
+                borderColor = SkiaRenderCache.WithAlpha(_theme.Color(0xFFFFFFFF, 0xFF000000), _isDarkTheme ? (byte)(isActiveHand ? 95 : 45) : (byte)(isActiveHand ? 70 : 35));
             }
 
             var rect = new SKRect(blockX, topY, blockX + blockW, bottomY);
@@ -635,9 +650,9 @@ public sealed class FallingNotesControl : Control, IDisposable
             float intensity = keyFlashes[pitch];
             if (intensity <= 0.01f || !_keys[pitch].IsValid) { continue; }
             NoteGrade grade = keyGrades[pitch];
-            SKColor baseC = grade == NoteGrade.Miss ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C)
-                : grade == NoteGrade.Perfect ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00)
-                : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+            SKColor baseC = grade == NoteGrade.Miss ? _theme.Color(0xFFFF99A4, 0xFFC42B1C)
+                : grade == NoteGrade.Perfect ? _theme.Color(0xFFFCE100, 0xFF9D5D00)
+                : _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
             _paints!.FillAa.Color = SkiaRenderCache.WithAlpha(baseC, (byte)((grade == NoteGrade.Perfect ? 165 : 155) * intensity));
             float glowH = 18f * intensity + 4f;
             canvas.DrawRect(_keys[pitch].X, hitLineY - glowH, _keys[pitch].Width, glowH, _paints.FillAa);
@@ -652,13 +667,13 @@ public sealed class FallingNotesControl : Control, IDisposable
     private void DrawKeyboard(SKCanvas canvas, PracticeRenderSnapshot? snapshot, float width, float hitLineY, float totalHeight)
     {
         float kbH = Math.Max(1f, totalHeight - hitLineY);
-        bool cacheHit = _kbCache.TryDraw(canvas, 0f, hitLineY, width, kbH, _isDarkTheme, _isKeyboardOnly ? 1 : 0, null, out float scaleX, out float scaleY, scaleCanvas: false, _recordKeyboard);
+        bool cacheHit = _kbCache.TryDraw(canvas, 0f, hitLineY, width, kbH, _isDarkTheme, _isKeyboardOnly ? 1 : 0, _theme, out float scaleX, out float scaleY, scaleCanvas: false, _recordKeyboard);
 
         if (cacheHit && snapshot is null && _totalTouchedKeyCount == 0)
         {
             if (_showNoteNames && kbH >= 20f)
             {
-                var restingColor = new SKColor(0x47, 0x55, 0x69);
+                SKColor restingColor = _theme.Color(0xFF475569, 0xFF475569);
                 for (int p = MinPianoPitch; p <= MaxPianoPitch; p++) { if (_keys[p].IsValid && !_keys[p].IsBlack) { DrawWhiteKeyLabel(canvas, _keys[p], p, hitLineY, kbH, restingColor); } }
             }
 
@@ -668,8 +683,8 @@ public sealed class FallingNotesControl : Control, IDisposable
         Span<bool> dirtyWhite = stackalloc bool[128];
         Span<uint> activeSurfaceArgb = stackalloc uint[128];
         ReadOnlySpan<float> keyFlash = snapshot is not null ? snapshot.KeyHitFlash : default;
-        SKColor whiteBorder = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF3C3C3C, 0xFFC4CAD4), blackBorder = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF3E3E42, 0xFF27272A);
-        var restingInk = new SKColor(0x47, 0x55, 0x69);
+        SKColor whiteBorder = _theme.Color(0xFF3C3C3C, 0xFFC4CAD4), blackBorder = _theme.Color(0xFF3E3E42, 0xFF27272A);
+        SKColor restingInk = _theme.Color(0xFF475569, 0xFF475569);
         int strokePxX = SkiaRenderCache.ComputeSnappedStrokePx(scaleX, 1f);
         int strokePxY = SkiaRenderCache.ComputeSnappedStrokePx(scaleY, 1f);
         bool hasDirtyWhite = false;
@@ -750,7 +765,7 @@ public sealed class FallingNotesControl : Control, IDisposable
             canvas.DrawRect(devRect, _paints.FillSharp);
             if (hasFlash && snapshot is not null)
             {
-                SKColor flash = ResolveKeyFlashOverlay(snapshot, pitch, _isDarkTheme);
+                SKColor flash = ResolveKeyFlashOverlay(snapshot, pitch, _theme);
                 _paints.FillSharp.Color = flash;
                 canvas.DrawRect(devRect, _paints.FillSharp);
                 canvas.Restore();
@@ -766,7 +781,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         canvas.DrawRect(rect, _paints.FillSharp);
         if (hasFlash && snapshot is not null)
         {
-            SKColor flash = ResolveKeyFlashOverlay(snapshot, pitch, _isDarkTheme);
+            SKColor flash = ResolveKeyFlashOverlay(snapshot, pitch, _theme);
             _paints.FillSharp.Color = flash;
             canvas.DrawRect(rect, _paints.FillSharp);
             return SkiaRenderCache.AlphaBlendOver(flash, keyFill);
@@ -782,7 +797,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         canvas.DrawRoundRect(rect, 2f, 2f, _paints.FillAa);
         if (hasFlash && snapshot is not null)
         {
-            _paints.FillAa.Color = ResolveKeyFlashOverlay(snapshot, pitch, _isDarkTheme);
+            _paints.FillAa.Color = ResolveKeyFlashOverlay(snapshot, pitch, _theme);
             canvas.DrawRoundRect(rect, 2f, 2f, _paints.FillAa);
         }
 
@@ -882,7 +897,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         ReadOnlySpan<float> keyFlash = snapshot.KeyHitFlash;
         const float pillH = 20f, pillGap = 4f;
         float rowY = hitLineY + 6f, maxBottom = hitLineY + kbH - 4f;
-        SKColor border = SkiaRenderCache.WithAlpha(_isDarkTheme ? SKColors.White : SKColors.Black, _isDarkTheme ? (byte)160 : (byte)130);
+        SKColor border = SkiaRenderCache.WithAlpha(_theme.Color(0xFFFFFFFF, 0xFF000000), _isDarkTheme ? (byte)160 : (byte)130);
 
         for (int p = startPitch; p <= endPitch; p++)
         {
@@ -920,13 +935,13 @@ public sealed class FallingNotesControl : Control, IDisposable
 
     private void DrawRestingKeyboardKeys(SKCanvas canvas, float width, float keyboardHeight, int pxW, int pxH, float scaleX, float scaleY)
     {
-        _paints!.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFECEFF3, 0xFFFFFFFF);
+        _paints!.FillSharp.Color = _theme.Color(0xFFECEFF3, 0xFFFFFFFF);
         canvas.DrawRect(0f, 0f, pxW, pxH, _paints.FillSharp);
-        DrawKeyboardBordersPx(canvas, 0f, 0f, pxW, pxH, width, scaleX, SkiaRenderCache.ComputeSnappedStrokePx(scaleX, 1f), SkiaRenderCache.ComputeSnappedStrokePx(scaleY, 1f), SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF3C3C3C, 0xFFC4CAD4));
+        DrawKeyboardBordersPx(canvas, 0f, 0f, pxW, pxH, width, scaleX, SkiaRenderCache.ComputeSnappedStrokePx(scaleX, 1f), SkiaRenderCache.ComputeSnappedStrokePx(scaleY, 1f), _theme.Color(0xFF3C3C3C, 0xFFC4CAD4));
 
         canvas.Save(); canvas.Scale(scaleX, scaleY);
-        _paints.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF262629, 0xFF18181B);
-        _paints.StrokeSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF3E3E42, 0xFF27272A);
+        _paints.FillAa.Color = _theme.Color(0xFF262629, 0xFF18181B);
+        _paints.StrokeSharp.Color = _theme.Color(0xFF3E3E42, 0xFF27272A);
         _paints.StrokeSharp.StrokeWidth = 1f;
         for (int p = MinPianoPitch; p <= MaxPianoPitch; p++)
         {
@@ -1085,27 +1100,27 @@ public sealed class FallingNotesControl : Control, IDisposable
             if (snapshot is not null && snapshot.ActiveInputKeys[pitch] && snapshot.Mode != PracticeMode.Listen)
             {
                 NoteGrade g = snapshot.KeyLastGrade[pitch];
-                if (g == NoteGrade.Miss) { return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C); }
-                if (g is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK) { return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F); }
+                if (g == NoteGrade.Miss) { return _theme.Color(0xFFFF99A4, 0xFFC42B1C); }
+                if (g is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK) { return _theme.Color(0xFF6CCB5F, 0xFF0F7B0F); }
             }
 
-            return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF60CDFF, 0xFF005FB8);
+            return _theme.Color(0xFF60CDFF, 0xFF005FB8);
         }
 
         if (snapshot is not null)
         {
-            if (snapshot.WaitTargetKeys[pitch] && !snapshot.WaitSatisfiedKeys[pitch]) { return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00); }
-            if (snapshot.WaitSatisfiedKeys[pitch]) { return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F); }
-            if (snapshot.ActivePlaybackKeys[pitch]) { return _isDarkTheme ? new SKColor(isBlack ? 0xFF0078D4 : 0xFF60CDFF) : new SKColor(isBlack ? 0xFF005FB8 : 0xFF99C8F2); }
+            if (snapshot.WaitTargetKeys[pitch] && !snapshot.WaitSatisfiedKeys[pitch]) { return _theme.Color(0xFFFCE100, 0xFF9D5D00); }
+            if (snapshot.WaitSatisfiedKeys[pitch]) { return _theme.Color(0xFF6CCB5F, 0xFF0F7B0F); }
+            if (snapshot.ActivePlaybackKeys[pitch]) { return _theme.Color(isBlack ? 0xFF0078D4 : 0xFF60CDFF, isBlack ? 0xFF005FB8 : 0xFF99C8F2); }
         }
 
-        return isBlack ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF262629, 0xFF18181B) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFECEFF3, 0xFFFFFFFF);
+        return isBlack ? _theme.Color(0xFF262629, 0xFF18181B) : _theme.Color(0xFFECEFF3, 0xFFFFFFFF);
     }
 
-    private static SKColor ResolveKeyFlashOverlay(PracticeRenderSnapshot snapshot, int pitch, bool dark)
+    private static SKColor ResolveKeyFlashOverlay(PracticeRenderSnapshot snapshot, int pitch, CanvasTheme theme)
     {
         byte alpha = (byte)Math.Clamp((int)(120 * snapshot.KeyHitFlash[pitch]), 0, 120);
-        return SkiaRenderCache.WithAlpha(snapshot.KeyLastGrade[pitch] == NoteGrade.Miss ? SkiaRenderCache.ThemeColor(dark, 0xFFFF99A4, 0xFFC42B1C) : SkiaRenderCache.ThemeColor(dark, 0xFF6CCB5F, 0xFF0F7B0F), alpha);
+        return SkiaRenderCache.WithAlpha(snapshot.KeyLastGrade[pitch] == NoteGrade.Miss ? theme.Color(0xFFFF99A4, 0xFFC42B1C) : theme.Color(0xFF6CCB5F, 0xFF0F7B0F), alpha);
     }
 
     private void DrawStatusOverlays(SKCanvas canvas, PracticeRenderSnapshot snapshot, float width, float hitLineY)
@@ -1114,7 +1129,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         {
             float intensity = snapshot.MetronomeFlashIntensity;
             byte alpha = (byte)(snapshot.IsMetronomeDownbeat ? 120 + 135 * intensity : 110 + 145 * intensity);
-            SKColor c = snapshot.IsMetronomeDownbeat ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF60CDFF, 0xFF005FB8);
+            SKColor c = snapshot.IsMetronomeDownbeat ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFF60CDFF, 0xFF005FB8);
             _paints!.FillAa.Color = SkiaRenderCache.WithAlpha(c, alpha);
             canvas.DrawCircle(20f, 20f, 7f + 3.5f * intensity, _paints.FillAa);
         }
@@ -1125,9 +1140,9 @@ public sealed class FallingNotesControl : Control, IDisposable
             if (sustainBlob.Blob is not null)
             {
                 float pillW = sustainBlob.Width + 20f;
-                SKColor fg = snapshot.IsSustainPressed ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFC5C5C5, 0xFF52525B);
-                SKColor border = snapshot.IsSustainPressed ? fg : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF464646, 0xFFC8CDD5);
-                SKColor bg = snapshot.IsSustainPressed ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xF2433519, 0xF2FFF4CE) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xD22C2C2C, 0xDCF3F3F3);
+                SKColor fg = snapshot.IsSustainPressed ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFFC5C5C5, 0xFF52525B);
+                SKColor border = snapshot.IsSustainPressed ? fg : _theme.Color(0xFF464646, 0xFFC8CDD5);
+                SKColor bg = snapshot.IsSustainPressed ? _theme.Color(0xF2433519, 0xF2FFF4CE) : _theme.Color(0xD22C2C2C, 0xDCF3F3F3);
                 DrawPillWithText(canvas, new SKRect(width - pillW - 12f, 10f, width - 12f, 34f), 12f, bg, border, fg, sustainBlob);
             }
         }
@@ -1140,14 +1155,14 @@ public sealed class FallingNotesControl : Control, IDisposable
             if (blob.Blob is not null)
             {
                 float pillW = blob.Width + 40f, px = width * 0.5f - pillW * 0.5f, py = hitLineY * 0.45f - 22f;
-                DrawPillWithText(canvas, new SKRect(px, py, px + pillW, py + 44f), 8f, SkiaRenderCache.ThemeColor(_isDarkTheme, 0xF42C2C2C, 0xF4FFFFFF), SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF60CDFF, 0xFF005FB8), SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFFFFFF, 0xE4000000), blob);
+                DrawPillWithText(canvas, new SKRect(px, py, px + pillW, py + 44f), 8f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), _theme.Color(0xFF60CDFF, 0xFF005FB8), _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
             }
         }
         else if (snapshot.IsWaitingForChord && hitLineY >= 40f && _waitingBlob.Blob is not null)
         {
             float pillW = _waitingBlob.Width + 28f, px = width * 0.5f - pillW * 0.5f;
-            SKColor amber = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00);
-            DrawPillWithText(canvas, new SKRect(px, 10f, px + pillW, 38f), 14f, SkiaRenderCache.ThemeColor(_isDarkTheme, 0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
+            SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
+            DrawPillWithText(canvas, new SKRect(px, 10f, px + pillW, 38f), 14f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
         }
     }
 

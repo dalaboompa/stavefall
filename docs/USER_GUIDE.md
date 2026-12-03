@@ -206,6 +206,8 @@ Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\Stavefall\sett
 | | **Left Hand** | `#16A34A` (hex `#RRGGBB` / `#AARRGGBB` + presets) |
 | **Display** | **Text size** | `Windows setting` (follows Settings > Accessibility > Text size), `100%`, `125%`, `150%`. Scales the whole window at once; on a small window Stavefall uses the largest size that still fits. |
 
+**Contrast themes:** when a Windows contrast theme is on (Settings > Accessibility > Contrast themes), Stavefall uses its colours everywhere, including the falling notes, keyboard and sheet music, and ignores **Theme** and **Hand Colors** until you turn it off. Hits, misses and keys to play keep their shapes (see the table in section 6), so feedback stays readable with any palette.
+
 Click **Reset to Defaults** at the top-right of Settings to restore all factory defaults.
 
 ---

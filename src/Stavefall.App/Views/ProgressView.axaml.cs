@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Stavefall.App.Input;
+using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
 
 namespace Stavefall.App.Views;
@@ -26,7 +27,7 @@ public partial class ProgressView : UserControl
     }
 
     /// <summary>Synchronizes theme state into <see cref="AccuracyChart"/> and triggers redraw.</summary>
-    public void ApplyTheme(bool isDarkTheme) => AccuracyChart.IsDarkTheme = isDarkTheme;
+    public void ApplyTheme(bool isDarkTheme, ContrastColors? contrast = null) { AccuracyChart.IsDarkTheme = isDarkTheme; AccuracyChart.Contrast = contrast; }
     /// <summary>Invalidates the Skia accuracy chart control.</summary>
     public void InvalidateChart() => AccuracyChart.InvalidateVisual();
     /// <summary>Releases offscreen Skia chart image caches when the Progress workspace becomes inactive.</summary>

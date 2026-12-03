@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using SkiaSharp;
+using Stavefall.App.Theming;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
 
@@ -26,6 +27,8 @@ public sealed class TopTimelineControl : Control, IDisposable
     private PracticeEngine? _engine;
     private SongModel? _cachedSong;
     private bool _isDarkTheme, _isSeeking, _isSelectingLoop, _isPendingTouchGesture, _resourcesReady;
+    private CanvasTheme _theme = CanvasTheme.Light;
+    private ContrastColors? _contrast;
     private int _loopDragAnchorBar = 1, _loopDragCurrentBar = 1;
     private DispatcherTimer? _touchHoldTimer;
     private int? _activeTouchPointerId;
@@ -58,7 +61,19 @@ public sealed class TopTimelineControl : Control, IDisposable
         set
         {
             bool changed;
-            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; } }
+            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _theme = CanvasTheme.For(value, _contrast); } }
+            if (changed) { InvalidateVisual(); }
+        }
+    }
+
+    /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
+    public ContrastColors? Contrast
+    {
+        get { lock (_drawSync) { return _contrast; } }
+        set
+        {
+            bool changed;
+            lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); _surfaceCache.Invalidate(); } }
             if (changed) { InvalidateVisual(); }
         }
     }
@@ -253,9 +268,9 @@ public sealed class TopTimelineControl : Control, IDisposable
         if (!ReferenceEquals(song, _cachedSong)) { SyncSongLocked(song); }
 
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
-        p.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF242424, 0xFFF6F7F9);
+        p.FillAa.Color = _theme.Color(0xFF242424, 0xFFF6F7F9);
         canvas.DrawRoundRect(new SKRect(0f, 0f, width, height), 4f, 4f, p.FillAa);
-        p.StrokeAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF3A3A3A, 0xFFD8DCE3);
+        p.StrokeAa.Color = _theme.Color(0xFF3A3A3A, 0xFFD8DCE3);
         p.StrokeAa.StrokeWidth = 1f;
         canvas.DrawRoundRect(new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f), 4f, 4f, p.StrokeAa);
 
@@ -281,7 +296,7 @@ public sealed class TopTimelineControl : Control, IDisposable
 
         float margin = Math.Min(6f, width * 0.5f);
         float cursorX = Math.Clamp((float)((snapshot?.CurrentSongMs ?? 0.0) / durationMs * width), margin, width - margin);
-        _cursorPaint!.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C);
+        _cursorPaint!.Color = _theme.Color(0xFFFF99A4, 0xFFC42B1C);
         canvas.DrawLine(cursorX, 0f, cursorX, height, _cursorPaint);
         canvas.DrawCircle(cursorX, 5f, 3.5f, _cursorPaint);
     }
@@ -294,7 +309,7 @@ public sealed class TopTimelineControl : Control, IDisposable
     private void DrawStaticForeground(SKCanvas canvas, SongModel song, float width, float height, double durationMs, float scaleX)
     {
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
-        p.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0x8C60CDFF, 0x78005FB8);
+        p.FillSharp.Color = _theme.Color(0x8C60CDFF, 0x78005FB8);
         float bucketW = width / DensityBucketCount, maxBarH = Math.Max(4f, height - 18f);
         for (int i = 0; i < DensityBucketCount; i++)
         {
@@ -303,8 +318,8 @@ public sealed class TopTimelineControl : Control, IDisposable
             canvas.DrawRect(i * bucketW, height - bh - 2f, Math.Max(1f, bucketW - 0.5f), bh, p.FillSharp);
         }
 
-        p.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF444444, 0xFFC6CCD6);
-        p.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFC5C5C5, 0xFF52525B);
+        p.FillSharp.Color = _theme.Color(0xFF444444, 0xFFC6CCD6);
+        p.FillAa.Color = _theme.Color(0xFFC5C5C5, 0xFF52525B);
         int tickPxW = SkiaRenderCache.ComputeSnappedStrokePx(scaleX, 1f);
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
         float lastLabelEndX = -100f;
@@ -329,7 +344,7 @@ public sealed class TopTimelineControl : Control, IDisposable
     {
         float x1 = Math.Clamp((float)(startMs / durationMs * width), 0f, width), x2 = Math.Clamp((float)(endMs / durationMs * width), x1, width);
         if (x2 - x1 < 2f) { x1 = Math.Max(0f, x2 - 2f); }
-        SKColor edge = isPreview ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00) : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+        SKColor edge = isPreview ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
         p.FillSharp.Color = SkiaRenderCache.WithAlpha(edge, isPreview ? (byte)(_isDarkTheme ? 64 : 56) : (byte)(_isDarkTheme ? 56 : 48));
         canvas.DrawRect(x1, 0f, x2 - x1, height, p.FillSharp);

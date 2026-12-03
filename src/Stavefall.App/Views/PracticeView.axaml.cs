@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Stavefall.App.Input;
+using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
@@ -140,7 +141,12 @@ public partial class PracticeView : UserControl
     }
 
     /// <summary>Synchronizes theme state into the Skia controls and triggers visual invalidation.</summary>
-    public void ApplyTheme(bool isDarkTheme) { FallingNotesCanvas.IsDarkTheme = SheetMusicCanvas.IsDarkTheme = TimelineControl.IsDarkTheme = isDarkTheme; InvalidateSkiaFrames(force: true); }
+    public void ApplyTheme(bool isDarkTheme, ContrastColors? contrast = null)
+    {
+        FallingNotesCanvas.IsDarkTheme = SheetMusicCanvas.IsDarkTheme = TimelineControl.IsDarkTheme = isDarkTheme;
+        FallingNotesCanvas.Contrast = SheetMusicCanvas.Contrast = TimelineControl.Contrast = contrast;
+        InvalidateSkiaFrames(force: true);
+    }
 
     /// <summary>Requests a redraw of visible Skia controls whose displayed state changed.</summary>
     public void InvalidateSkiaFrames() => InvalidateSkiaFrames(force: false);

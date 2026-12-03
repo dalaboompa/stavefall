@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using SkiaSharp;
+using Stavefall.App.Theming;
 using Stavefall.Core.Models;
 
 namespace Stavefall.App.Controls;
@@ -25,6 +26,8 @@ public sealed class AccuracyChartControl : Control, IDisposable
     private double? _bestScore;
     private string? _firstDateLabel, _lastDateLabel, _bestLabelText;
     private bool _isDarkTheme, _resourcesReady;
+    private CanvasTheme _theme = CanvasTheme.Light;
+    private ContrastColors? _contrast;
 
     private SkiaRenderCache.SkiaPaintBundle? _paints;
     private SKFont? _axisFont, _emptyFont;
@@ -49,7 +52,19 @@ public sealed class AccuracyChartControl : Control, IDisposable
         set
         {
             bool changed;
-            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _surfaceCache.InvalidateImageOnly(); } }
+            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _theme = CanvasTheme.For(value, _contrast); _surfaceCache.InvalidateImageOnly(); } }
+            if (changed) { InvalidateVisual(); }
+        }
+    }
+
+    /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
+    public ContrastColors? Contrast
+    {
+        get { lock (_drawSync) { return _contrast; } }
+        set
+        {
+            bool changed;
+            lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); _surfaceCache.InvalidateImageOnly(); } }
             if (changed) { InvalidateVisual(); }
         }
     }
@@ -99,7 +114,7 @@ public sealed class AccuracyChartControl : Control, IDisposable
         lock (_drawSync)
         {
             EnsureResources();
-            if (!_surfaceCache.TryDraw(canvas, 0f, 0f, width, height, _isDarkTheme, _dataVersion, null, out _, out float scaleY, scaleCanvas: true, _recordChart))
+            if (!_surfaceCache.TryDraw(canvas, 0f, 0f, width, height, _isDarkTheme, _dataVersion, _theme, out _, out float scaleY, scaleCanvas: true, _recordChart))
             {
                 RenderChartCore(canvas, width, height, scaleY);
             }
@@ -112,9 +127,9 @@ public sealed class AccuracyChartControl : Control, IDisposable
     private void RenderChartCore(SKCanvas canvas, float width, float height, float scaleY)
     {
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
-        p.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF242424, 0xFFF6F7F9);
+        p.FillAa.Color = _theme.Color(0xFF242424, 0xFFF6F7F9);
         canvas.DrawRoundRect(new SKRect(0f, 0f, width, height), 4f, 4f, p.FillAa);
-        p.StrokeAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF383838, 0xFFE2E5EB);
+        p.StrokeAa.Color = _theme.Color(0xFF383838, 0xFFE2E5EB);
         p.StrokeAa.StrokeWidth = 1f;
         canvas.DrawRoundRect(new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f), 4f, 4f, p.StrokeAa);
 
@@ -122,8 +137,8 @@ public sealed class AccuracyChartControl : Control, IDisposable
         float plotRight = Math.Max(plotLeft + 10f, width - 18f), plotBottom = Math.Max(plotTop + 10f, height - 26f);
         float plotWidth = plotRight - plotLeft, plotHeight = plotBottom - plotTop;
 
-        p.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF303030, 0xFFE8EBF0);
-        SKColor axisColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFC5C5C5, 0xFF616161);
+        p.FillSharp.Color = _theme.Color(0xFF303030, 0xFFE8EBF0);
+        SKColor axisColor = _theme.Color(0xFFC5C5C5, 0xFF616161);
         int gridStrokePx = SkiaRenderCache.ComputeSnappedStrokePx(scaleY, 1f);
 
         for (int i = 0; i < GridPercents.Length; i++)
@@ -151,11 +166,11 @@ public sealed class AccuracyChartControl : Control, IDisposable
         if (_bestScore.HasValue)
         {
             float bestY = plotBottom - ((float)(_bestScore.Value / 100.0) * plotHeight);
-            _bestLinePaint!.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xBE6CCB5F, 0xB40F7B0F);
+            _bestLinePaint!.Color = _theme.Color(0xBE6CCB5F, 0xB40F7B0F);
             canvas.DrawLine(plotLeft, bestY, plotRight, bestY, _bestLinePaint);
             if (_bestLabelBlob.Blob is not null && plotWidth > _bestLabelBlob.Width + 18f && height >= 48f)
             {
-                p.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+                p.FillAa.Color = _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
                 canvas.DrawText(_bestLabelBlob.Blob, plotRight - _bestLabelBlob.Width - 10f, bestY - 6f, p.FillAa);
             }
         }
@@ -176,7 +191,7 @@ public sealed class AccuracyChartControl : Control, IDisposable
             }
         }
 
-        SKColor accent = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF60CDFF, 0xFF005FB8);
+        SKColor accent = _theme.Color(0xFF60CDFF, 0xFF005FB8);
         if (_pointCount > 1)
         {
             p.FillAa.Color = SkiaRenderCache.WithAlpha(accent, _isDarkTheme ? (byte)44 : (byte)34);
@@ -185,7 +200,7 @@ public sealed class AccuracyChartControl : Control, IDisposable
             canvas.DrawPath(_linePath!, _linePaint);
         }
 
-        SKColor ptStroke = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF242424, 0xFFFFFFFF);
+        SKColor ptStroke = _theme.Color(0xFF242424, 0xFFFFFFFF);
         float radius = _pointCount > 40 ? 3f : 4.5f;
         for (int i = 0; i < _pointCount; i++)
         {

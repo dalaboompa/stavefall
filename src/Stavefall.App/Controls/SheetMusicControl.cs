@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using SkiaSharp;
+using Stavefall.App.Theming;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
@@ -58,7 +59,7 @@ public sealed class SheetMusicControl : Control, IDisposable
         public readonly Lock Sync = new();
         public readonly ScoreLayoutSnapshot Layout;
         public readonly SheetGlyphSet Glyphs;
-        public readonly bool IsDarkTheme;
+        public readonly CanvasTheme Theme;
         public readonly SKPicture?[] Pictures;
         public readonly int[] ClaimStates;
         public readonly CancellationTokenSource Cts = new();
@@ -66,11 +67,11 @@ public sealed class SheetMusicControl : Control, IDisposable
         public int ActiveWorkers, ResidentCount;
         private int _refsReleased, _workersStarted;
 
-        public ChunkCacheState(ScoreLayoutSnapshot layout, SheetGlyphSet glyphs, bool isDarkTheme, int chunkCount)
+        public ChunkCacheState(ScoreLayoutSnapshot layout, SheetGlyphSet glyphs, CanvasTheme theme, int chunkCount)
         {
             ObjectDisposedException.ThrowIf(!layout.TryAddRef(), nameof(ScoreLayoutSnapshot));
             if (!glyphs.TryAddRef()) { layout.Release(); throw new ObjectDisposedException(nameof(SheetGlyphSet)); }
-            Layout = layout; Glyphs = glyphs; IsDarkTheme = isDarkTheme;
+            Layout = layout; Glyphs = glyphs; Theme = theme;
             Pictures = new SKPicture?[chunkCount]; ClaimStates = new int[chunkCount];
         }
 
@@ -144,7 +145,10 @@ public sealed class SheetMusicControl : Control, IDisposable
     private ScoreLayoutSnapshot? _currentLayoutSnapshot;
     private SKPicture? _stickyHeaderPicture;
     private ChunkCacheState? _chunkCache;
-    private bool _headerPictureDarkTheme, _scoreBlobsWarmed, _isDarkTheme, _showNoteNames = true, _resourcesReady;
+    private bool _scoreBlobsWarmed, _isDarkTheme, _showNoteNames = true, _resourcesReady;
+    private CanvasTheme _theme = CanvasTheme.Light;
+    private CanvasTheme? _headerPictureTheme;
+    private ContrastColors? _contrast;
     private PracticeEngine? _engine;
     private QuantizedScore? _cachedScore, _cachedWrongMarkersScore;
     private ulong _scorePitchMaskLo, _scorePitchMaskHi;
@@ -175,7 +179,19 @@ public sealed class SheetMusicControl : Control, IDisposable
         set
         {
             bool changed;
-            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; } }
+            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _theme = CanvasTheme.For(value, _contrast); } }
+            if (changed) { InvalidateVisual(); }
+        }
+    }
+
+    /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
+    public ContrastColors? Contrast
+    {
+        get { lock (_drawSync) { return _contrast; } }
+        set
+        {
+            bool changed;
+            lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); } }
             if (changed) { InvalidateVisual(); }
         }
     }
@@ -428,7 +444,7 @@ public sealed class SheetMusicControl : Control, IDisposable
         EnsureLayout(width, height);
         if (!_scoreBlobsWarmed) { WarmScorePitchBlobs(); }
 
-        SKColor bg = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF1F1F1F, 0xFFFFFFFF);
+        SKColor bg = _theme.Color(0xFF1F1F1F, 0xFFFFFFFF);
         _uiPaints!.FillSharp.Color = bg;
         canvas.DrawRect(0f, 0f, width, height, _uiPaints.FillSharp);
 
@@ -440,7 +456,7 @@ public sealed class SheetMusicControl : Control, IDisposable
             DrawStickyHeaderOverlay(canvas, s, rightMarginX, scaledHeight, bg);
             if (_noSongBlob.Blob is not null)
             {
-                _uiPaints.FillAa.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFC5C5C5, 0xFF616161);
+                _uiPaints.FillAa.Color = _theme.Color(0xFFC5C5C5, 0xFF616161);
                 canvas.DrawText(_noSongBlob.Blob, _headerWidth + (rightMarginX - _headerWidth) * 0.5f - _noSongBlob.MidX, (_trebleBottomY + _bassTopY) * 0.5f - _noSongBlob.MidY, _uiPaints.FillAa);
             }
 
@@ -473,8 +489,8 @@ public sealed class SheetMusicControl : Control, IDisposable
         if (cursorScreenX >= _headerWidth - 2f && cursorScreenX <= rightMarginX + 2f)
         {
             _uiPaints.StrokeSharp.Color = snapshot is { IsWaitingForChord: true }
-                ? SkiaRenderCache.ThemeColor(_isDarkTheme, 0xEBFCE100, 0xEB9D5D00)
-                : SkiaRenderCache.ThemeColor(_isDarkTheme, 0xE1FF99A4, 0xE1C42B1C);
+                ? _theme.Color(0xEBFCE100, 0xEB9D5D00)
+                : _theme.Color(0xE1FF99A4, 0xE1C42B1C);
             _uiPaints.StrokeSharp.StrokeWidth = 2.2f;
             float topY = _trebleTopY - 1.5f * s;
             canvas.DrawLine(cursorScreenX, topY, cursorScreenX, _bassBottomY + 1.5f * s, _uiPaints.StrokeSharp);
@@ -507,7 +523,7 @@ public sealed class SheetMusicControl : Control, IDisposable
     private void DrawGrandStaffLinesSnapped(SKCanvas canvas, float startX, float endX, float s, float trebleTopY)
     {
         if (endX <= startX) { return; }
-        SKColor lineColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF525252, 0xFF94A3B8);
+        SKColor lineColor = _theme.Color(0xFF525252, 0xFF94A3B8);
         SKMatrix m = canvas.TotalMatrix;
         float bassTopY = trebleTopY + 11.5f * s;
         if (m.SkewX == 0f && m.SkewY == 0f)
@@ -534,7 +550,7 @@ public sealed class SheetMusicControl : Control, IDisposable
     private void DrawStickyHeaderAt(SKCanvas canvas, float s, float trebleTopY)
     {
         float trebleBottomY = trebleTopY + 4f * s, bassBottomY = trebleTopY + 15.5f * s;
-        SKColor color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFF3F3F3, 0xFF111827);
+        SKColor color = _theme.Color(0xFFF3F3F3, 0xFF111827);
         _uiPaints!.FillAa.Color = color; _uiPaints.StrokeSharp.Color = color; _uiPaints.StrokeSharp.StrokeWidth = 1.5f;
         canvas.DrawLine(12f, trebleTopY, 12f, bassBottomY, _uiPaints.StrokeSharp);
 
@@ -571,8 +587,8 @@ public sealed class SheetMusicControl : Control, IDisposable
     private void DrawLoopHighlight(SKCanvas canvas, PracticeRenderSnapshot snapshot, int firstVisible, int lastVisible, float worldOffsetX, float s)
     {
         float topY = _trebleTopY - 1.5f * s, botY = _bassBottomY + 1.5f * s;
-        _uiPaints!.FillSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0x266CCB5F, 0x1C0F7B0F);
-        _uiPaints.StrokeSharp.Color = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xD26CCB5F, 0xD20F7B0F);
+        _uiPaints!.FillSharp.Color = _theme.Color(0x266CCB5F, 0x1C0F7B0F);
+        _uiPaints.StrokeSharp.Color = _theme.Color(0xD26CCB5F, 0xD20F7B0F);
         _uiPaints.StrokeSharp.StrokeWidth = 2f;
         for (int m = firstVisible; m <= lastVisible; m++)
         {
@@ -587,7 +603,7 @@ public sealed class SheetMusicControl : Control, IDisposable
 
     private void DrawVisibleMeasures(SKCanvas canvas, PracticeRenderSnapshot? snapshot, int firstVisible, int lastVisible, float worldOffsetX, float s)
     {
-        SKColor inkColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFE2E8F0, 0xFF0F172A);
+        SKColor inkColor = _theme.Color(0xFFE2E8F0, 0xFF0F172A);
         ChunkCacheState? chunkCache = _chunkCache;
         if (chunkCache is not null && chunkCache.Pictures.Length > 0 && _currentLayoutSnapshot is not null)
         {
@@ -607,7 +623,7 @@ public sealed class SheetMusicControl : Control, IDisposable
                         try
                         {
                             using var rec = new SKPictureRecorder();
-                            recorded = RecordChunkPicture(rec, chunkCache.Layout, chunkCache.Glyphs, _uiPaints!, mStart, mEnd, _isDarkTheme);
+                            recorded = RecordChunkPicture(rec, chunkCache.Layout, chunkCache.Glyphs, _uiPaints!, mStart, mEnd, _theme);
                             lock (chunkCache.Sync)
                             {
                                 if (chunkCache.Disposed || chunkCache.Pictures[c] is not null)
@@ -632,7 +648,7 @@ public sealed class SheetMusicControl : Control, IDisposable
                     }
                     else if ((chunkPic = Volatile.Read(ref chunkCache.Pictures[c])) is null)
                     {
-                        RecordMeasureRangeCore(canvas, chunkCache.Layout, chunkCache.Glyphs, _uiPaints!, mStart, mEnd, _isDarkTheme);
+                        RecordMeasureRangeCore(canvas, chunkCache.Layout, chunkCache.Glyphs, _uiPaints!, mStart, mEnd, _theme);
                     }
                 }
 
@@ -644,7 +660,7 @@ public sealed class SheetMusicControl : Control, IDisposable
         else if (_currentLayoutSnapshot is not null && _glyphs is not null)
         {
             canvas.Save(); canvas.Translate(worldOffsetX, _trebleTopY);
-            RecordMeasureRangeCore(canvas, _currentLayoutSnapshot, _glyphs, _uiPaints!, firstVisible, lastVisible, _isDarkTheme);
+            RecordMeasureRangeCore(canvas, _currentLayoutSnapshot, _glyphs, _uiPaints!, firstVisible, lastVisible, _theme);
             canvas.Restore();
         }
 
@@ -665,31 +681,31 @@ public sealed class SheetMusicControl : Control, IDisposable
 
     private void EnsureStaticPictures(float s, int startChunkHint)
     {
-        if (_stickyHeaderPicture is null || _headerPictureLayoutVersion != _layoutVersion || _headerPictureDarkTheme != _isDarkTheme)
+        if (_stickyHeaderPicture is null || _headerPictureLayoutVersion != _layoutVersion || !ReferenceEquals(_headerPictureTheme, _theme))
         {
             SkiaRenderCache.DisposeAndNull(ref _stickyHeaderPicture);
-            _headerPictureLayoutVersion = _layoutVersion; _headerPictureDarkTheme = _isDarkTheme;
+            _headerPictureLayoutVersion = _layoutVersion; _headerPictureTheme = _theme;
             using var headerRec = new SKPictureRecorder();
             DrawStickyHeaderAt(headerRec.BeginRecording(new SKRect(0f, -2f * s, _headerWidth + 4f, 17.5f * s)), s, 0f);
             _stickyHeaderPicture = headerRec.EndRecording();
         }
 
         if (_measureLayouts.Length > 0 && _currentLayoutSnapshot is not null && _glyphs is not null
-            && (_chunkCache is null || _chunkCache.Layout.LayoutVersion != _layoutVersion || _chunkCache.IsDarkTheme != _isDarkTheme))
+            && (_chunkCache is null || _chunkCache.Layout.LayoutVersion != _layoutVersion || !ReferenceEquals(_chunkCache.Theme, _theme)))
         {
             _chunkCache?.DisposeAll();
             int chunkCount = (_measureLayouts.Length + MeasuresPerChunk - 1) / MeasuresPerChunk;
-            _chunkCache = new ChunkCacheState(_currentLayoutSnapshot, _glyphs, _isDarkTheme, chunkCount);
+            _chunkCache = new ChunkCacheState(_currentLayoutSnapshot, _glyphs, _theme, chunkCount);
             _chunkCacheRebuildCount++;
             if (chunkCount > 4 && _chunkCache.TryMarkWorkersStarted()) { StartBackgroundChunkWorkers(_chunkCache, startChunkHint); }
         }
     }
 
-    private static SKPicture RecordChunkPicture(SKPictureRecorder rec, ScoreLayoutSnapshot layout, SheetGlyphSet glyphs, SkiaRenderCache.SkiaPaintBundle paints, int mStart, int mEnd, bool isDark)
+    private static SKPicture RecordChunkPicture(SKPictureRecorder rec, ScoreLayoutSnapshot layout, SheetGlyphSet glyphs, SkiaRenderCache.SkiaPaintBundle paints, int mStart, int mEnd, CanvasTheme theme)
     {
         float s = layout.StaffSpace, padY = Math.Max(220f, 24f * s);
         SKCanvas recCanvas = rec.BeginRecording(new SKRect(layout.Measures[mStart].StartX - 32f, -padY, layout.Measures[mEnd].EndX + 32f, 15.5f * s + padY));
-        RecordMeasureRangeCore(recCanvas, layout, glyphs, paints, mStart, mEnd, isDark);
+        RecordMeasureRangeCore(recCanvas, layout, glyphs, paints, mStart, mEnd, theme);
         return rec.EndRecording();
     }
 
@@ -740,7 +756,7 @@ public sealed class SheetMusicControl : Control, IDisposable
                         try
                         {
                             int mStart = c * MeasuresPerChunk, mEnd = Math.Min(mCount - 1, mStart + MeasuresPerChunk - 1);
-                            recorded = RecordChunkPicture(rec, state.Layout, state.Glyphs, paints, mStart, mEnd, state.IsDarkTheme);
+                            recorded = RecordChunkPicture(rec, state.Layout, state.Glyphs, paints, mStart, mEnd, state.Theme);
                             lock (state.Sync)
                             {
                                 if (state.Disposed || ct.IsCancellationRequested || state.Pictures[c] is not null || state.ResidentCount >= MaxRetainedChunks)
@@ -766,13 +782,13 @@ public sealed class SheetMusicControl : Control, IDisposable
         }
     }
 
-    private static void RecordMeasureRangeCore(SKCanvas canvas, ScoreLayoutSnapshot layout, SheetGlyphSet g, SkiaRenderCache.SkiaPaintBundle paints, int mStart, int mEnd, bool isDark)
+    private static void RecordMeasureRangeCore(SKCanvas canvas, ScoreLayoutSnapshot layout, SheetGlyphSet g, SkiaRenderCache.SkiaPaintBundle paints, int mStart, int mEnd, CanvasTheme theme)
     {
         float s = layout.StaffSpace, relTrebleBottomY = 4f * s, relBassBottomY = 15.5f * s;
-        SKColor inkColor = SkiaRenderCache.ThemeColor(isDark, 0xFFE2E8F0, 0xFF0F172A);
-        SKColor barNumColor = SkiaRenderCache.ThemeColor(isDark, 0xFF94A3B8, 0xFF64748B);
-        SKColor restColor = SkiaRenderCache.ThemeColor(isDark, 0xFF94A3B8, 0xFF475569);
-        SKColor lineColor = SkiaRenderCache.ThemeColor(isDark, 0xFF64748B, 0xFF475569);
+        SKColor inkColor = theme.Color(0xFFE2E8F0, 0xFF0F172A);
+        SKColor barNumColor = theme.Color(0xFF94A3B8, 0xFF64748B);
+        SKColor restColor = theme.Color(0xFF94A3B8, 0xFF475569);
+        SKColor lineColor = theme.Color(0xFF64748B, 0xFF475569);
 
         for (int m = mStart; m <= mEnd; m++)
         {
@@ -1007,7 +1023,7 @@ public sealed class SheetMusicControl : Control, IDisposable
         }
 
         _cachedWrongMarkerCount = count; _cachedTotalWrongCount = snapshot.WrongNoteCount;
-        SKColor markColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xE6FF99A4, 0xE6C42B1C);
+        SKColor markColor = _theme.Color(0xE6FF99A4, 0xE6C42B1C);
         _uiPaints!.StrokeAa.Color = markColor; _uiPaints.StrokeAa.StrokeCap = SKStrokeCap.Round; _uiPaints.StrokeAa.StrokeWidth = 2f;
         _uiPaints.StrokeSharp.Color = SkiaRenderCache.WithAlpha(markColor, 180); _uiPaints.StrokeSharp.StrokeWidth = 1.15f;
         float halfMark = Math.Max(3.5f, 0.55f * s);
@@ -1031,7 +1047,7 @@ public sealed class SheetMusicControl : Control, IDisposable
         StaffKind staff = pitch >= 60 ? StaffKind.Treble : StaffKind.Bass;
         int step = SheetMusicQuantizer.ComputeStaffStep(pitch, staff, (uint)cursorMeasureIdx < (uint)_measureLayouts.Length ? _measureLayouts[cursorMeasureIdx].KeyFifths : (sbyte)0, out _, out _);
         float y = (staff == StaffKind.Treble ? _trebleBottomY : _bassBottomY) - step * 0.5f * s;
-        _uiPaints!.FillAa.Color = SkiaRenderCache.WithAlpha(SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C), (byte)Math.Clamp((int)(215 * snapshot.MissFlashIntensity), 0, 215));
+        _uiPaints!.FillAa.Color = SkiaRenderCache.WithAlpha(_theme.Color(0xFFFF99A4, 0xFFC42B1C), (byte)Math.Clamp((int)(215 * snapshot.MissFlashIntensity), 0, 215));
         canvas.DrawText(_glyphs.BlackHead.Blob, cursorScreenX - _glyphs.BlackHead.Width * 0.5f, y, _uiPaints.FillAa);
     }
 
@@ -1040,8 +1056,8 @@ public sealed class SheetMusicControl : Control, IDisposable
         if (snapshot.IsWaitingForChord && _waitingBlob.Blob is not null)
         {
             float pillW = _waitingBlob.Width + 24f;
-            SKColor amber = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00);
-            DrawStatusPill(canvas, new SKRect(width * 0.5f - pillW * 0.5f, 8f, width * 0.5f + pillW * 0.5f, 34f), 13f, SkiaRenderCache.ThemeColor(_isDarkTheme, 0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
+            SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
+            DrawStatusPill(canvas, new SKRect(width * 0.5f - pillW * 0.5f, 8f, width * 0.5f + pillW * 0.5f, 34f), 13f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
         }
 
         if (snapshot.MissFlashIntensity > 0.02f && snapshot.LastWrongNoteNumber is >= 0 and < 128)
@@ -1051,8 +1067,8 @@ public sealed class SheetMusicControl : Control, IDisposable
             {
                 float pillW = blob.Width + 22f;
                 byte a = (byte)Math.Clamp((int)(242 * snapshot.MissFlashIntensity), 40, 242);
-                SKColor fg = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C);
-                DrawStatusPill(canvas, new SKRect(width - pillW - 12f, 8f, width - 12f, 32f), 12f, SkiaRenderCache.WithAlpha(SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF442726, 0xFFFDE7E9), a), SkiaRenderCache.WithAlpha(fg, a), fg, blob);
+                SKColor fg = _theme.Color(0xFFFF99A4, 0xFFC42B1C);
+                DrawStatusPill(canvas, new SKRect(width - pillW - 12f, 8f, width - 12f, 32f), 12f, SkiaRenderCache.WithAlpha(_theme.Color(0xFF442726, 0xFFFDE7E9), a), SkiaRenderCache.WithAlpha(fg, a), fg, blob);
             }
         }
     }
@@ -1094,30 +1110,30 @@ public sealed class SheetMusicControl : Control, IDisposable
     {
         if (isGraded && grade == NoteGrade.Miss)
         {
-            halo = NoteheadHalo.SlashedRing; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFF99A4, 0xFFC42B1C);
+            halo = NoteheadHalo.SlashedRing; SKColor c = _theme.Color(0xFFFF99A4, 0xFFC42B1C);
             haloColor = SkiaRenderCache.WithAlpha(c, _isDarkTheme ? (byte)55 : (byte)50); return c;
         }
 
         if (isGraded && grade == NoteGrade.Perfect)
         {
-            halo = NoteheadHalo.Glow; haloColor = SkiaRenderCache.ThemeColor(_isDarkTheme, 0x4BFCE100, 0x419D5D00);
-            return SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+            halo = NoteheadHalo.Glow; haloColor = _theme.Color(0x4BFCE100, 0x419D5D00);
+            return _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
         }
 
         if ((isGraded && grade is NoteGrade.Good or NoteGrade.OK) || isWaitSatisfied)
         {
-            halo = NoteheadHalo.Glow; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFF6CCB5F, 0xFF0F7B0F);
+            halo = NoteheadHalo.Glow; SKColor c = _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
             haloColor = SkiaRenderCache.WithAlpha(c, isWaitSatisfied ? (byte)(_isDarkTheme ? 70 : 65) : (byte)(_isDarkTheme ? 55 : 48)); return c;
         }
 
         if (isWaitTarget)
         {
-            halo = NoteheadHalo.Ring; SKColor c = SkiaRenderCache.ThemeColor(_isDarkTheme, 0xFFFCE100, 0xFF9D5D00);
+            halo = NoteheadHalo.Ring; SKColor c = _theme.Color(0xFFFCE100, 0xFF9D5D00);
             haloColor = SkiaRenderCache.WithAlpha(c, _isDarkTheme ? (byte)70 : (byte)65); return c;
         }
 
         halo = NoteheadHalo.None; haloColor = default;
-        return SkiaRenderCache.WithAlpha(hand == HandAssignment.Left ? _leftHandColor : _rightHandColor, isActiveHand ? (byte)245 : (byte)95);
+        return SkiaRenderCache.WithAlpha(_theme.Hand(hand == HandAssignment.Left ? _leftHandColor : _rightHandColor, hand == HandAssignment.Left), isActiveHand ? (byte)245 : (byte)95);
     }
 
     private static SkiaRenderCache.CachedTextBlob GetOrCreatePitchBlob(SkiaRenderCache.CachedTextBlob[] table, int pitch, SKFont? font, bool wrongPrefix)
