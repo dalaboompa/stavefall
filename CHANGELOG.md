@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `docs/STORE_LISTING.md`: Microsoft Store listing text, features, search terms, IARC answers and screenshot captions; a `StoreScreenshots` test category renders the five 1920 x 1080 Store screenshots from the real UI.
 - Eight graded starter songs (Mary Had a Little Lamb to the opening of Für Elise), arranged for Stavefall from public-domain melodies with the tune in the right hand and a slow left hand, are added to an empty library on first launch. Songs the user deletes do not come back (`starterSongsOffered` in `settings.json`). Sources are listed in `src/Stavefall.App/Assets/StarterSongs/README.md`; `scripts/make_starter_songs.py` generates the files.
 - **Settings > About > Back up my data...** writes the library, practice history and settings to one `.zip` with restore instructions (`README.txt`); temporary and quarantined files are left out.
 - **Progress > Export CSV...** saves every practice run as CSV (UTF-8 with BOM, invariant numbers, UTC timestamps; titles that look like formulas are neutralised).
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Practice toolbar **Options** toggle: the toolbar shows only Play/Restart/Stop, Mode, Hand, Tempo and View until the learner opens Options (loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed, sheet grid). The choice is remembered.
 
 ### Fixed
+- Split view showed "Waiting for chord..." twice (on the sheet and on the falling notes); it now appears once, on the falling notes.
 - Grading feedback no longer relies on colour alone (WCAG 1.4.1): missed falling blocks and wrong keys show a cross, keys to play in Wait mode show a ring and held chord keys a dot, and missed noteheads on the staff show a slashed ring. Helps players with red-green colour vision deficiency.
 - PC Piano maps keys by physical position, so AZERTY, QWERTZ and other layouts play the same notes as QWERTY (previously letters moved, and on AZERTY some note keys changed the tempo instead).
 

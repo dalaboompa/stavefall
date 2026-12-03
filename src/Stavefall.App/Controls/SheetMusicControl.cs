@@ -145,7 +145,7 @@ public sealed class SheetMusicControl : Control, IDisposable
     private ScoreLayoutSnapshot? _currentLayoutSnapshot;
     private SKPicture? _stickyHeaderPicture;
     private ChunkCacheState? _chunkCache;
-    private bool _scoreBlobsWarmed, _isDarkTheme, _showNoteNames = true, _resourcesReady;
+    private bool _scoreBlobsWarmed, _isDarkTheme, _showNoteNames = true, _showsWaitingPill = true, _resourcesReady;
     private CanvasTheme _theme = CanvasTheme.Light;
     private CanvasTheme? _headerPictureTheme;
     private ContrastColors? _contrast;
@@ -192,6 +192,21 @@ public sealed class SheetMusicControl : Control, IDisposable
         {
             bool changed;
             lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); } }
+            if (changed) { InvalidateVisual(); }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the "Waiting for chord" pill is drawn. Split view turns it off because the
+    /// falling-notes area below already shows it.
+    /// </summary>
+    public bool ShowsWaitingPill
+    {
+        get { lock (_drawSync) { return _showsWaitingPill; } }
+        set
+        {
+            bool changed;
+            lock (_drawSync) { changed = _showsWaitingPill != value; _showsWaitingPill = value; }
             if (changed) { InvalidateVisual(); }
         }
     }
@@ -1053,7 +1068,7 @@ public sealed class SheetMusicControl : Control, IDisposable
 
     private void DrawStatusPills(SKCanvas canvas, PracticeRenderSnapshot snapshot, float width)
     {
-        if (snapshot.IsWaitingForChord && _waitingBlob.Blob is not null)
+        if (snapshot.IsWaitingForChord && _showsWaitingPill && _waitingBlob.Blob is not null)
         {
             float pillW = _waitingBlob.Width + 24f;
             SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);

@@ -226,7 +226,12 @@ public partial class PracticeView : UserControl
     }
 
     private static void SetRow(RowDefinition row, GridLength height, double minHeight) { row.Height = height; row.MinHeight = minHeight; }
-    private void SetCanvasVisibility(bool sheet, bool divider, bool keyboardOnly) { SheetMusicCanvas.IsVisible = sheet; SplitViewDivider.IsVisible = divider; FallingNotesCanvas.IsVisible = true; FallingNotesCanvas.IsKeyboardOnly = keyboardOnly; }
+    private void SetCanvasVisibility(bool sheet, bool divider, bool keyboardOnly)
+    {
+        SheetMusicCanvas.IsVisible = sheet; SplitViewDivider.IsVisible = divider; FallingNotesCanvas.IsVisible = true; FallingNotesCanvas.IsKeyboardOnly = keyboardOnly;
+        // One "Waiting for chord" pill: on the falling notes when they are shown, otherwise on the sheet.
+        SheetMusicCanvas.ShowsWaitingPill = keyboardOnly;
+    }
 
     private void ApplyVisualSettings(PracticeViewModel vm)
     {
