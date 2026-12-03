@@ -63,7 +63,7 @@ To build and test without creating release zips, run:
 1. **Connect your piano (or enable PC Piano):**  
    Plug your USB MIDI keyboard or digital piano into your PC with a USB cable. Stavefall automatically connects and displays `Connected: <device>` in the top bar. If no piano is attached, **PC Piano: ON** activates automatically so you can play using your computer keyboard.
 2. **Import a MIDI song:**  
-   On the **Library** tab, click **Import MIDI...** or drag and drop `.mid` / `.midi` files onto the window. (Three non-copyrighted sample files are included in the `samples\` folder: `c_major_scale.mid`, `simple_two_hands.mid`, and `tempo_and_meter_changes.mid`.)
+   On the **Library** tab, click **Import MIDI...** or drag and drop `.mid` / `.midi` files onto the window. Your library starts with eight graded starter songs (public-domain melodies arranged for Stavefall), so you can begin right away.
 3. **Choose your hand, mode, and view:**  
    Select your song and click **Practice Song**. New users start in **Wait** mode, which pauses until you play the right keys; you can switch **Mode** to `PlayAlong` or `Listen`. Choose **Hand** (`Both`, `Right`, or `Left`), and switch **View** between `Falling Notes`, `Sheet Music`, and `Split View`.
 4. **Calibrate timing only if needed (optional):**  

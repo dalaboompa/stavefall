@@ -68,7 +68,8 @@ public sealed class SettingsStoreTests : IDisposable
             LeftHandColor = "#15803d",
             PracticeMode = PracticeMode.Listen,
             ShowAllPracticeControls = true,
-            TextScalePercent = 125
+            TextScalePercent = 125,
+            StarterSongsOffered = true
         };
 
         AppSettings saved = store.Save(custom);

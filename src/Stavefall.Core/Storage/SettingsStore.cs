@@ -61,6 +61,8 @@ public sealed record AppSettings
     /// <see cref="TextScalePercentOptions"/>.
     /// </summary>
     public int TextScalePercent { get; init; }
+    /// <summary>Gets a value indicating whether the starter songs were offered (added to an empty library) on a previous launch.</summary>
+    public bool StarterSongsOffered { get; init; }
 
     /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
     public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];

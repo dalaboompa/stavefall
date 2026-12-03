@@ -40,6 +40,7 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         PracticeMode practiceMode = d.PracticeMode;
         bool showAllPracticeControls = d.ShowAllPracticeControls;
         int textScalePercent = d.TextScalePercent;
+        bool starterSongsOffered = d.StarterSongsOffered;
 
         while (reader.Read())
         {
@@ -64,7 +65,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                     ViewMode = viewMode,
                     PracticeMode = practiceMode,
                     ShowAllPracticeControls = showAllPracticeControls,
-                    TextScalePercent = textScalePercent
+                    TextScalePercent = textScalePercent,
+                    StarterSongsOffered = starterSongsOffered
                 };
             }
 
@@ -87,6 +89,7 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
             else if (reader.ValueTextEquals("practiceMode"u8)) { ReadNext(ref reader); practiceMode = ReadEnum<PracticeMode>(ref reader); }
             else if (reader.ValueTextEquals("showAllPracticeControls"u8)) { ReadNext(ref reader); showAllPracticeControls = ReadBoolean(ref reader); }
             else if (reader.ValueTextEquals("textScalePercent"u8)) { ReadNext(ref reader); textScalePercent = ReadInt32(ref reader); }
+            else if (reader.ValueTextEquals("starterSongsOffered"u8)) { ReadNext(ref reader); starterSongsOffered = ReadBoolean(ref reader); }
             else { ReadNext(ref reader); reader.Skip(); }
         }
 
@@ -114,6 +117,7 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         WriteEnum(writer, "practiceMode"u8, value.PracticeMode);
         writer.WriteBoolean("showAllPracticeControls"u8, value.ShowAllPracticeControls);
         writer.WriteNumber("textScalePercent"u8, value.TextScalePercent);
+        writer.WriteBoolean("starterSongsOffered"u8, value.StarterSongsOffered);
         writer.WriteEndObject();
     }
 

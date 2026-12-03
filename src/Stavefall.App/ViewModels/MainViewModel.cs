@@ -72,7 +72,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     internal MainViewModel(
         LibraryService? libraryService, SettingsStore? settingsStore, RunHistoryStore? runHistoryStore,
         MidiDeviceManager? deviceManager, PracticeEngine? engine, IPracticeClock? clock,
-        KeyboardMidiMapper? keyboardMapper, IMetronomeClickPlayer? clickPlayer, bool deferStartupWork)
+        KeyboardMidiMapper? keyboardMapper, IMetronomeClickPlayer? clickPlayer, bool deferStartupWork, bool addStarterSongs = false)
     {
         _clock = clock ?? StopwatchClock.Shared;
         _settingsStore = settingsStore ?? new SettingsStore();
@@ -85,6 +85,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _libraryService = libraryService ?? new LibraryService();
         _runHistoryStore = runHistoryStore ?? new RunHistoryStore(libraryService: _libraryService);
+        if (addStarterSongs) { StarterSongs.AddOnFirstLaunch(_libraryService, _settingsStore); }
         _ownsDeviceManager = deviceManager is null;
         _deviceManager = deviceManager ?? new MidiDeviceManager(_settingsStore, _clock, null, false, _settings, deferStartupWork);
         _ownsClickPlayer = clickPlayer is null;
@@ -135,7 +136,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SyncDeviceState(reloadSettings: false, syncSettingsVm: false);
     }
 
-    internal static MainViewModel CreateForDesktopStartup() => new(null, null, null, null, null, null, null, null, deferStartupWork: true);
+    internal static MainViewModel CreateForDesktopStartup() => new(null, null, null, null, null, null, null, null, deferStartupWork: true, addStarterSongs: true);
 
     internal void CompleteDeferredStartupOnUiThread()
     {

@@ -98,6 +98,8 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 
 ## 3. Importing Songs
 
+On its first launch Stavefall adds eight starter songs to your library, numbered from easiest (**1. Mary Had a Little Lamb**) to hardest (**8. Für Elise**). Each has the tune in the right hand and a slow left hand, so you can practise the tune alone (**Hand: Right**), then add the left hand. Delete any you do not want; they will not come back.
+
 1. Open the **Library** tab.
 2. Click **Import MIDI...** and select one or more `.mid` or `.midi` files, **or** drag and drop MIDI files directly onto the Library window.
 3. Stavefall validates each file (Standard MIDI File Type 0 or Type 1), parses tempo changes, time signatures, and key signatures, and copies valid files into:

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Eight graded starter songs (Mary Had a Little Lamb to the opening of Für Elise), arranged for Stavefall from public-domain melodies with the tune in the right hand and a slow left hand, are added to an empty library on first launch. Songs the user deletes do not come back (`starterSongsOffered` in `settings.json`). Sources are listed in `src/Stavefall.App/Assets/StarterSongs/README.md`; `scripts/make_starter_songs.py` generates the files.
 - **Settings > About > Back up my data...** writes the library, practice history and settings to one `.zip` with restore instructions (`README.txt`); temporary and quarantined files are left out.
 - **Progress > Export CSV...** saves every practice run as CSV (UTF-8 with BOM, invariant numbers, UTC timestamps; titles that look like formulas are neutralised).
 - After a crash, the Library page shows a one-time notice on the next launch pointing to the crash report.
