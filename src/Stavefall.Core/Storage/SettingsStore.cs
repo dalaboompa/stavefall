@@ -23,13 +23,22 @@ public sealed record AppSettings
     public const PracticeMode DefaultPracticeMode = PracticeMode.Wait;
 
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
-    public string? LastInputDeviceName { get; init; }
+    public string? LastInputDeviceName
+    {
+        get; init;
+    }
     /// <summary>Gets the name of the last selected MIDI output device.</summary>
-    public string? LastOutputDeviceName { get; init; }
+    public string? LastOutputDeviceName
+    {
+        get; init;
+    }
     /// <summary>Gets the active MIDI playback output mode.</summary>
     public MidiOutputMode OutputMode { get; init; } = MidiOutputMode.PianoMidiOut;
     /// <summary>Gets the calibrated MIDI input latency offset in milliseconds.</summary>
-    public double LatencyOffsetMs { get; init; }
+    public double LatencyOffsetMs
+    {
+        get; init;
+    }
     /// <summary>Gets the timing window half-width in milliseconds for a Perfect grade.</summary>
     public int PerfectMs { get; init; } = 50;
     /// <summary>Gets the timing window half-width in milliseconds for a Good grade.</summary>
@@ -55,14 +64,23 @@ public sealed record AppSettings
     /// <summary>Gets the practice mode restored on launch; new users start in <see cref="PracticeMode.Wait"/>.</summary>
     public PracticeMode PracticeMode { get; init; } = DefaultPracticeMode;
     /// <summary>Gets a value indicating whether the Practice toolbar shows its secondary options row.</summary>
-    public bool ShowAllPracticeControls { get; init; }
+    public bool ShowAllPracticeControls
+    {
+        get; init;
+    }
     /// <summary>
     /// Gets the interface text size in percent: <c>0</c> follows the Windows text size setting; otherwise one of
     /// <see cref="TextScalePercentOptions"/>.
     /// </summary>
-    public int TextScalePercent { get; init; }
+    public int TextScalePercent
+    {
+        get; init;
+    }
     /// <summary>Gets a value indicating whether the starter songs were offered (added to an empty library) on a previous launch.</summary>
-    public bool StarterSongsOffered { get; init; }
+    public bool StarterSongsOffered
+    {
+        get; init;
+    }
 
     /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
     public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];
@@ -98,10 +116,22 @@ public sealed record AppSettings
 
     private static string NormalizeHexColor(string? raw, string fallback)
     {
-        if (string.IsNullOrWhiteSpace(raw)) { return fallback; }
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return fallback;
+        }
         string t = raw.Trim();
-        if (t[0] != '#' || (t.Length != 7 && t.Length != 9)) { return fallback; }
-        for (int i = 1; i < t.Length; i++) { if (!char.IsAsciiHexDigit(t[i])) { return fallback; } }
+        if (t[0] != '#' || (t.Length != 7 && t.Length != 9))
+        {
+            return fallback;
+        }
+        for (int i = 1; i < t.Length; i++)
+        {
+            if (!char.IsAsciiHexDigit(t[i]))
+            {
+                return fallback;
+            }
+        }
         return t.ToUpperInvariant();
     }
 }
@@ -125,22 +155,46 @@ public sealed class SettingsStore
     }
 
     /// <summary>Gets the directory containing <c>settings.json</c>.</summary>
-    public string SettingsDirectory { get; }
+    public string SettingsDirectory
+    {
+        get;
+    }
     /// <summary>Gets the full path to <c>settings.json</c>.</summary>
-    public string SettingsFilePath { get; }
+    public string SettingsFilePath
+    {
+        get;
+    }
 
     /// <summary>Loads persisted settings from disk, recovering gracefully with defaults if missing or corrupt.</summary>
     public AppSettings Load() => _coordinator.ExecuteSync(LoadCore);
     /// <summary>Asynchronously loads persisted settings from disk.</summary>
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => await _coordinator.EnqueueAsync(LoadCore, cancellationToken).ConfigureAwait(false);
     /// <summary>Normalizes and atomically persists <paramref name="settings"/> to <see cref="SettingsFilePath"/>.</summary>
-    public AppSettings Save(AppSettings settings) { ArgumentNullException.ThrowIfNull(settings); AppSettings n = settings.Normalize(); return _coordinator.ExecuteSync(() => SaveCore(n)); }
+    public AppSettings Save(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        AppSettings n = settings.Normalize();
+        return _coordinator.ExecuteSync(() => SaveCore(n));
+    }
     /// <summary>Asynchronously normalizes and atomically persists <paramref name="settings"/>.</summary>
-    public async Task<AppSettings> SaveAsync(AppSettings settings, CancellationToken cancellationToken = default) { ArgumentNullException.ThrowIfNull(settings); AppSettings n = settings.Normalize(); return await _coordinator.EnqueueAsync(() => SaveCore(n), cancellationToken).ConfigureAwait(false); }
+    public async Task<AppSettings> SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        AppSettings n = settings.Normalize();
+        return await _coordinator.EnqueueAsync(() => SaveCore(n), cancellationToken).ConfigureAwait(false);
+    }
     /// <summary>Atomically loads, mutates, and persists the normalized settings under the path coordinator.</summary>
-    public AppSettings Update(Func<AppSettings, AppSettings> mutator) { ArgumentNullException.ThrowIfNull(mutator); return _coordinator.ExecuteSync(() => UpdateCore(mutator)); }
+    public AppSettings Update(Func<AppSettings, AppSettings> mutator)
+    {
+        ArgumentNullException.ThrowIfNull(mutator);
+        return _coordinator.ExecuteSync(() => UpdateCore(mutator));
+    }
     /// <summary>Asynchronously loads, mutates, and persists the normalized settings.</summary>
-    public async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> mutator, CancellationToken cancellationToken = default) { ArgumentNullException.ThrowIfNull(mutator); return await _coordinator.EnqueueAsync(() => UpdateCore(mutator), cancellationToken).ConfigureAwait(false); }
+    public async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> mutator, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutator);
+        return await _coordinator.EnqueueAsync(() => UpdateCore(mutator), cancellationToken).ConfigureAwait(false);
+    }
     /// <summary>Resets settings to defaults and persists them to disk.</summary>
     public AppSettings Reset() => Save(new AppSettings());
     /// <summary>Blocks until all previously queued background settings writes complete.</summary>
@@ -155,7 +209,13 @@ public sealed class SettingsStore
     {
         ArgumentNullException.ThrowIfNull(settings);
         AppSettings normalized = settings.Normalize();
-        lock (_coalesceLock) { _hasQueuedSave = true; _queuedBase = normalized; _queuedMutators?.Clear(); ScheduleCoalescedFlushLocked(); }
+        lock (_coalesceLock)
+        {
+            _hasQueuedSave = true;
+            _queuedBase = normalized;
+            _queuedMutators?.Clear();
+            ScheduleCoalescedFlushLocked();
+        }
         return normalized;
     }
 
@@ -163,26 +223,55 @@ public sealed class SettingsStore
     public void EnqueueUpdate(Func<AppSettings, AppSettings> mutator)
     {
         ArgumentNullException.ThrowIfNull(mutator);
-        lock (_coalesceLock) { (_queuedMutators ??= []).Add(mutator); ScheduleCoalescedFlushLocked(); }
+        lock (_coalesceLock)
+        {
+            (_queuedMutators ??= []).Add(mutator);
+            ScheduleCoalescedFlushLocked();
+        }
     }
 
-    private void ScheduleCoalescedFlushLocked() { if (!_flushScheduled) { _flushScheduled = true; _coordinator.EnqueueFireAndForget(FlushCoalescedCore); } }
+    private void ScheduleCoalescedFlushLocked()
+    {
+        if (!_flushScheduled)
+        {
+            _flushScheduled = true;
+            _coordinator.EnqueueFireAndForget(FlushCoalescedCore);
+        }
+    }
 
     private void FlushCoalescedCore()
     {
-        bool hasSave; AppSettings? baseSettings; List<Func<AppSettings, AppSettings>>? mutators = null;
+        bool hasSave;
+        AppSettings? baseSettings;
+        List<Func<AppSettings, AppSettings>>? mutators = null;
         lock (_coalesceLock)
         {
-            hasSave = _hasQueuedSave; baseSettings = _queuedBase;
-            if (_queuedMutators is { Count: > 0 }) { mutators = new List<Func<AppSettings, AppSettings>>(_queuedMutators); _queuedMutators.Clear(); }
-            _hasQueuedSave = false; _queuedBase = null; _flushScheduled = false;
+            hasSave = _hasQueuedSave;
+            baseSettings = _queuedBase;
+            if (_queuedMutators is { Count: > 0 })
+            {
+                mutators = new List<Func<AppSettings, AppSettings>>(_queuedMutators);
+                _queuedMutators.Clear();
+            }
+            _hasQueuedSave = false;
+            _queuedBase = null;
+            _flushScheduled = false;
         }
 
-        if (!hasSave && mutators is null) { return; }
+        if (!hasSave && mutators is null)
+        {
+            return;
+        }
         try
         {
             AppSettings target = hasSave ? baseSettings! : LoadForUpdateCore();
-            if (mutators is not null) { for (int i = 0; i < mutators.Count; i++) { target = (mutators[i](target) ?? throw new InvalidOperationException("Settings mutator must not return null.")).Normalize(); } }
+            if (mutators is not null)
+            {
+                for (int i = 0; i < mutators.Count; i++)
+                {
+                    target = (mutators[i](target) ?? throw new InvalidOperationException("Settings mutator must not return null.")).Normalize();
+                }
+            }
             _ = SaveCore(target);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Error(LogCategory, "Background settings persistence failed; saved settings were preserved.", ex); }
@@ -193,15 +282,25 @@ public sealed class SettingsStore
 
     private AppSettings LoadCore()
     {
-        if (TryReadFromDisk(out AppSettings settings, out Exception? failure)) { return settings; }
-        if (_coordinator.LastKnownGood is AppSettings lkg) { AppLog.Warn(LogCategory, "settings.json is temporarily unreadable; returning last-known-good settings (disk file untouched).", failure); return lkg; }
+        if (TryReadFromDisk(out AppSettings settings, out Exception? failure))
+        {
+            return settings;
+        }
+        if (_coordinator.LastKnownGood is AppSettings lkg)
+        {
+            AppLog.Warn(LogCategory, "settings.json is temporarily unreadable; returning last-known-good settings (disk file untouched).", failure);
+            return lkg;
+        }
         AppLog.Error(LogCategory, "settings.json is unreadable and no last-known-good snapshot exists; using in-memory defaults (disk file untouched).", failure);
         return new AppSettings().Normalize();
     }
 
     private AppSettings LoadForUpdateCore()
     {
-        if (TryReadFromDisk(out AppSettings settings, out Exception? failure)) { return settings; }
+        if (TryReadFromDisk(out AppSettings settings, out Exception? failure))
+        {
+            return settings;
+        }
         AppLog.Warn(LogCategory, "settings.json exists but remained locked or unreadable after retries; aborting update to preserve saved settings.", failure);
         throw new IOException("settings.json exists but could not be read (locked or access denied); the update was aborted to avoid overwriting saved settings.", failure);
     }
@@ -209,21 +308,47 @@ public sealed class SettingsStore
     private bool TryReadFromDisk(out AppSettings settings, out Exception? failure)
     {
         failure = null;
-        if (!JsonIndexStore.TryProbeStamp(SettingsFilePath, out FileStamp stamp)) { settings = null!; failure = new IOException("settings.json could not be accessed."); return false; }
-        if (!stamp.Exists) { settings = new AppSettings().Normalize(); return true; }
-        if (_coordinator.IndexCache is SettingsCacheState cached && cached.Stamp == stamp) { settings = cached.Settings; return true; }
+        if (!JsonIndexStore.TryProbeStamp(SettingsFilePath, out FileStamp stamp))
+        {
+            settings = null!;
+            failure = new IOException("settings.json could not be accessed.");
+            return false;
+        }
+        if (!stamp.Exists)
+        {
+            settings = new AppSettings().Normalize();
+            return true;
+        }
+        if (_coordinator.IndexCache is SettingsCacheState cached && cached.Stamp == stamp)
+        {
+            settings = cached.Settings;
+            return true;
+        }
 
         string json;
-        try { json = AtomicFileHelper.ReadAllTextSharedWithRetry(SettingsFilePath); }
+        try
+        {
+            json = AtomicFileHelper.ReadAllTextSharedWithRetry(SettingsFilePath);
+        }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { settings = new AppSettings().Normalize(); return true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { settings = null!; failure = ex; return false; }
 
-        if (string.IsNullOrWhiteSpace(json)) { AppLog.Warn(LogCategory, "settings.json is empty; using defaults."); settings = new AppSettings().Normalize(); return true; }
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            AppLog.Warn(LogCategory, "settings.json is empty; using defaults.");
+            settings = new AppSettings().Normalize();
+            return true;
+        }
 
         try
         {
             AppSettings? parsed = JsonSerializer.Deserialize(json, StavefallJsonContext.Default.AppSettings);
-            if (parsed is null) { AtomicFileHelper.TryQuarantineCorruptFile(SettingsFilePath); settings = Remember(new AppSettings().Normalize(), default); return true; }
+            if (parsed is null)
+            {
+                AtomicFileHelper.TryQuarantineCorruptFile(SettingsFilePath);
+                settings = Remember(new AppSettings().Normalize(), default);
+                return true;
+            }
             settings = Remember(parsed.Normalize(), stamp);
             return true;
         }

@@ -12,22 +12,38 @@ internal sealed class RecordingMetronomeClickPlayer : IMetronomeClickPlayer
 
     public int PlayCount
     {
-        get { lock (_sync) return _playCount; }
+        get
+        {
+            lock (_sync)
+                return _playCount;
+        }
     }
 
     public int DownbeatCount
     {
-        get { lock (_sync) return _downbeatCount; }
+        get
+        {
+            lock (_sync)
+                return _downbeatCount;
+        }
     }
 
     public int RegularBeatCount
     {
-        get { lock (_sync) return _regularBeatCount; }
+        get
+        {
+            lock (_sync)
+                return _regularBeatCount;
+        }
     }
 
     public bool IsDisposed
     {
-        get { lock (_sync) return _disposed; }
+        get
+        {
+            lock (_sync)
+                return _disposed;
+        }
     }
 
     public void PlayClick(bool isDownbeat)

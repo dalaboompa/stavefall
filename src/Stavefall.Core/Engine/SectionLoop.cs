@@ -15,12 +15,18 @@ public sealed record SectionLoop(bool IsEnabled, int StartBar, int EndBar, long 
     public static SectionLoop Create(SongModel song, int startBar, int endBar)
     {
         ArgumentNullException.ThrowIfNull(song);
-        if (song.Bars.Count == 0) { return Disabled; }
+        if (song.Bars.Count == 0)
+        {
+            return Disabled;
+        }
 
         int totalBars = song.Bars.Count;
         int clampedStart = Math.Clamp(startBar, 1, totalBars);
         int clampedEnd = Math.Clamp(endBar, 1, totalBars);
-        if (clampedStart > clampedEnd) { (clampedStart, clampedEnd) = (clampedEnd, clampedStart); }
+        if (clampedStart > clampedEnd)
+        {
+            (clampedStart, clampedEnd) = (clampedEnd, clampedStart);
+        }
 
         BarMarker s = song.Bars[clampedStart - 1];
         BarMarker e = song.Bars[clampedEnd - 1];
@@ -28,7 +34,11 @@ public sealed record SectionLoop(bool IsEnabled, int StartBar, int EndBar, long 
     }
 
     /// <summary>Determines whether <paramref name="note"/> starts within the active loop tick boundaries.</summary>
-    public bool ContainsNote(SongNote note) { ArgumentNullException.ThrowIfNull(note); return !IsEnabled || (note.StartTick >= StartTick && note.StartTick < EndTick); }
+    public bool ContainsNote(SongNote note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        return !IsEnabled || (note.StartTick >= StartTick && note.StartTick < EndTick);
+    }
 
     /// <summary>Determines whether a song timestamp falls within <c>[StartTimeMs, EndTimeMs)</c>.</summary>
     public bool ContainsTimeMs(double songTimeMs) => !IsEnabled || (songTimeMs >= StartTimeMs && songTimeMs < EndTimeMs);

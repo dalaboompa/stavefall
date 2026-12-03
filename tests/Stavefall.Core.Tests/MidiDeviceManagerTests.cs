@@ -96,7 +96,10 @@ public class MidiDeviceManagerTests : IDisposable
     public void Constructor_SavedDeviceUnplugged_UsesStandInWithoutOverwritingSavedChoice()
     {
         var store = new SettingsStore(_tempDir);
-        store.Save(store.Load() with { LastInputDeviceName = "Kawai ES120" });
+        store.Save(store.Load() with
+        {
+            LastInputDeviceName = "Kawai ES120"
+        });
 
         var input = new FakeMidiInput();
         input.Devices.Add(new MidiDeviceInfo(0, "Yamaha P-125", false));

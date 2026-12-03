@@ -31,7 +31,10 @@ internal static class AtomicFileHelper
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tempPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
-        try { _ = RetryIo(() => { File.Move(tempPath, destinationPath, overwrite: true); return true; }, WriteRetryDelaysMs, $"Atomic replace of '{Path.GetFileName(destinationPath)}' failed"); }
+        try
+        {
+            _ = RetryIo(() => { File.Move(tempPath, destinationPath, overwrite: true); return true; }, WriteRetryDelaysMs, $"Atomic replace of '{Path.GetFileName(destinationPath)}' failed");
+        }
         finally { TryDeleteFileBestEffort(tempPath); }
     }
 
@@ -42,7 +45,11 @@ internal static class AtomicFileHelper
         string directory = Path.GetDirectoryName(destinationPath) ?? throw new ArgumentException("Destination path must include a directory.", nameof(destinationPath));
         Directory.CreateDirectory(directory);
         string tempPath = Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp"));
-        try { File.WriteAllText(tempPath, contents); ReplaceWithRetry(tempPath, destinationPath); }
+        try
+        {
+            File.WriteAllText(tempPath, contents);
+            ReplaceWithRetry(tempPath, destinationPath);
+        }
         finally { TryDeleteFileBestEffort(tempPath); }
     }
 
@@ -64,8 +71,16 @@ internal static class AtomicFileHelper
                     ? string.Create(CultureInfo.InvariantCulture, $"{fileName}.corrupt.{stamp}.bak")
                     : string.Create(CultureInfo.InvariantCulture, $"{fileName}.corrupt.{stamp}.{suffix}.bak");
                 string backupPath = Path.Combine(directory, backupName);
-                if (File.Exists(backupPath)) { continue; }
-                try { File.Move(path, backupPath, overwrite: false); AppLog.Warn(LogCategory, $"Quarantined corrupt '{fileName}' to '{backupName}'.", reason); return backupPath; }
+                if (File.Exists(backupPath))
+                {
+                    continue;
+                }
+                try
+                {
+                    File.Move(path, backupPath, overwrite: false);
+                    AppLog.Warn(LogCategory, $"Quarantined corrupt '{fileName}' to '{backupName}'.", reason);
+                    return backupPath;
+                }
                 catch (IOException) when (File.Exists(backupPath)) { }
             }
         }
@@ -78,7 +93,13 @@ internal static class AtomicFileHelper
 
     internal static void TryDeleteFileBestEffort(string path)
     {
-        try { if (File.Exists(path)) { File.Delete(path); } }
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { AppLog.Warn(LogCategory, $"Could not delete temporary file '{Path.GetFileName(path)}'.", ex); }
     }
 
@@ -89,10 +110,17 @@ internal static class AtomicFileHelper
     {
         for (int attempt = 0; ; attempt++)
         {
-            try { return action(); }
+            try
+            {
+                return action();
+            }
             catch (Exception ex) when (IsRetryableIoFailure(ex))
             {
-                if (attempt >= delaysMs.Length) { AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"{failureContext} after {attempt + 1} attempts."), ex); throw; }
+                if (attempt >= delaysMs.Length)
+                {
+                    AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"{failureContext} after {attempt + 1} attempts."), ex);
+                    throw;
+                }
                 Thread.Sleep(delaysMs[attempt]);
             }
         }

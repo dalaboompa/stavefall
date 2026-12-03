@@ -313,7 +313,10 @@ public sealed class AreaBMidiAndCalibrationTests
         Assert.Equal(32.0, result.OffsetMs, precision: 1);
 
         var store1 = new SettingsStore(temp.RootPath);
-        AppSettings saved = store1.Save(store1.Load() with { LatencyOffsetMs = result.OffsetMs });
+        AppSettings saved = store1.Save(store1.Load() with
+        {
+            LatencyOffsetMs = result.OffsetMs
+        });
         Assert.Equal(32.0, saved.LatencyOffsetMs, precision: 1);
 
         var store2 = new SettingsStore(temp.RootPath);

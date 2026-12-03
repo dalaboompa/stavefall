@@ -1040,12 +1040,19 @@ public sealed class M5HeadlessUiTests : IDisposable
 
         byte[] smf = new byte[14 + 8 + trackPayload.Length];
         // MThd, len=6, format=0, ntrks=1, division=480 (0x01E0)
-        smf[0] = (byte)'M'; smf[1] = (byte)'T'; smf[2] = (byte)'h'; smf[3] = (byte)'d';
+        smf[0] = (byte)'M';
+        smf[1] = (byte)'T';
+        smf[2] = (byte)'h';
+        smf[3] = (byte)'d';
         smf[7] = 6;
         smf[11] = 1;
-        smf[12] = 0x01; smf[13] = 0xE0;
+        smf[12] = 0x01;
+        smf[13] = 0xE0;
         // MTrk, len=trackPayload.Length
-        smf[14] = (byte)'M'; smf[15] = (byte)'T'; smf[16] = (byte)'r'; smf[17] = (byte)'k';
+        smf[14] = (byte)'M';
+        smf[15] = (byte)'T';
+        smf[16] = (byte)'r';
+        smf[17] = (byte)'k';
         int len = trackPayload.Length;
         smf[18] = (byte)((len >> 24) & 0xFF);
         smf[19] = (byte)((len >> 16) & 0xFF);
@@ -1192,7 +1199,10 @@ public sealed class M5HeadlessUiTests : IDisposable
 
     private sealed class RecordingMetronomeClickPlayer : IMetronomeClickPlayer
     {
-        public int PlayCount { get; private set; }
+        public int PlayCount
+        {
+            get; private set;
+        }
 
         public void PlayClick(bool isDownbeat) => PlayCount++;
 
@@ -1227,16 +1237,46 @@ public sealed class M5HeadlessUiTests : IDisposable
             ViewModel = viewModel;
         }
 
-        public FakePracticeClock Clock { get; }
-        public SettingsStore SettingsStore { get; }
-        public LibraryService LibraryService { get; }
-        public RunHistoryStore RunHistoryStore { get; }
-        public FakeMidiInput FakeInput { get; }
-        public FakeMidiOutput FakeOutput { get; }
-        public MidiDeviceManager DeviceManager { get; }
-        public PracticeEngine Engine { get; }
-        public RecordingMetronomeClickPlayer ClickPlayer { get; }
-        public MainViewModel ViewModel { get; }
+        public FakePracticeClock Clock
+        {
+            get;
+        }
+        public SettingsStore SettingsStore
+        {
+            get;
+        }
+        public LibraryService LibraryService
+        {
+            get;
+        }
+        public RunHistoryStore RunHistoryStore
+        {
+            get;
+        }
+        public FakeMidiInput FakeInput
+        {
+            get;
+        }
+        public FakeMidiOutput FakeOutput
+        {
+            get;
+        }
+        public MidiDeviceManager DeviceManager
+        {
+            get;
+        }
+        public PracticeEngine Engine
+        {
+            get;
+        }
+        public RecordingMetronomeClickPlayer ClickPlayer
+        {
+            get;
+        }
+        public MainViewModel ViewModel
+        {
+            get;
+        }
 
         public void Dispose()
         {

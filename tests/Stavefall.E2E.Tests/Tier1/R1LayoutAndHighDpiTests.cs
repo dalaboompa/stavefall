@@ -682,8 +682,10 @@ public sealed class R1LayoutAndHighDpiTests
                 {
                     if (rowU32[x] != bgPixel)
                     {
-                        if (y < minY) minY = y;
-                        if (y > maxY) maxY = y;
+                        if (y < minY)
+                            minY = y;
+                        if (y > maxY)
+                            maxY = y;
                         break;
                     }
                 }
@@ -982,8 +984,10 @@ public sealed class R1LayoutAndHighDpiTests
             int r = row[o + 2];
             if (r - b > 30)
             {
-                if (x < cursorMinX) cursorMinX = x;
-                if (x > cursorMaxX) cursorMaxX = x;
+                if (x < cursorMinX)
+                    cursorMinX = x;
+                if (x > cursorMaxX)
+                    cursorMaxX = x;
             }
         }
 

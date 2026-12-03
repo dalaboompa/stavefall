@@ -61,7 +61,13 @@ internal static class UiaPeerCleanupHelper
             (PeerChildrenChangedField, "AutomationPeer.ChildrenChanged"),
             (PeerPropertyChangedField, "AutomationPeer.PropertyChanged")
         ];
-        foreach ((object? member, string name) in targets) { if (member is null) { missing.Add(name); } }
+        foreach ((object? member, string name) in targets)
+        {
+            if (member is null)
+            {
+                missing.Add(name);
+            }
+        }
         return missing;
     }
 
@@ -72,11 +78,17 @@ internal static class UiaPeerCleanupHelper
 
     internal static void ReleaseDetachedPeers(TopLevel root, Control? unloadedRoot)
     {
-        if (root is null) { return; }
+        if (root is null)
+        {
+            return;
+        }
         if (Interlocked.Exchange(ref _reflectionDiagnosticsLogged, 1) == 0)
         {
             List<string> missing = GetMissingReflectionTargets();
-            if (missing.Count > 0) { AppLog.Warn(LogCategory, $"Avalonia UIA peer cleanup is degraded; unresolved private members: {string.Join(", ", missing)}."); }
+            if (missing.Count > 0)
+            {
+                AppLog.Warn(LogCategory, $"Avalonia UIA peer cleanup is degraded; unresolved private members: {string.Join(", ", missing)}.");
+            }
         }
 
         HashSet<AutomationPeer> detachedPeers = t_detachedPeers ??= new HashSet<AutomationPeer>(ReferenceEqualityComparer.Instance);
@@ -91,29 +103,52 @@ internal static class UiaPeerCleanupHelper
                 TryCollectControlPeer(unloadedRoot, detachedPeers);
                 foreach (Visual visual in unloadedRoot.GetVisualDescendants())
                 {
-                    if (visual is Control control) { TryCollectControlPeer(control, detachedPeers); }
+                    if (visual is Control control)
+                    {
+                        TryCollectControlPeer(control, detachedPeers);
+                    }
                 }
             }
 
-            if (GetControlPeer(root) is ControlAutomationPeer rootCap) { CleanupAttachedPeer(rootCap, detachedPeers, root); }
+            if (GetControlPeer(root) is ControlAutomationPeer rootCap)
+            {
+                CleanupAttachedPeer(rootCap, detachedPeers, root);
+            }
 
             Win32UiaReflection? uia = GetOrResolveWin32Uia();
             if (uia is not null && uia.FillNodesSnapshot(snapshot))
             {
                 foreach ((AutomationPeer peer, object node) in snapshot)
                 {
-                    if (IsDetachedPeer(peer, root)) { detachedPeers.Add(peer); detachedNodes.Add((peer, node)); }
-                    else { attachedNodes.Add((peer, node)); }
+                    if (IsDetachedPeer(peer, root))
+                    {
+                        detachedPeers.Add(peer);
+                        detachedNodes.Add((peer, node));
+                    }
+                    else
+                    {
+                        attachedNodes.Add((peer, node));
+                    }
                 }
 
-                foreach ((AutomationPeer peer, object node) in detachedNodes) { uia.ReleaseNode(peer, node); ClearPeerLinks(peer); }
+                foreach ((AutomationPeer peer, object node) in detachedNodes)
+                {
+                    uia.ReleaseNode(peer, node);
+                    ClearPeerLinks(peer);
+                }
                 foreach ((AutomationPeer peer, object node) in attachedNodes)
                 {
-                    if (peer is ControlAutomationPeer attachedCap && CleanupAttachedPeer(attachedCap, detachedPeers, root)) { uia.RaiseChildrenChanged(node); }
+                    if (peer is ControlAutomationPeer attachedCap && CleanupAttachedPeer(attachedCap, detachedPeers, root))
+                    {
+                        uia.RaiseChildrenChanged(node);
+                    }
                 }
             }
 
-            foreach (AutomationPeer peer in detachedPeers) { ClearPeerLinks(peer); }
+            foreach (AutomationPeer peer in detachedPeers)
+            {
+                ClearPeerLinks(peer);
+            }
         }
         catch (Exception ex) when (Interlocked.Increment(ref _loggedCleanupFailures) <= MaxLoggedCleanupFailures)
         {
@@ -157,7 +192,10 @@ internal static class UiaPeerCleanupHelper
 
     private static void TryCollectControlPeer(Control control, HashSet<AutomationPeer> detachedPeers)
     {
-        if (GetControlPeer(control) is { } peer) { detachedPeers.Add(peer); }
+        if (GetControlPeer(control) is { } peer)
+        {
+            detachedPeers.Add(peer);
+        }
         ControlAutomationPeerField?.SetValue(control, null);
     }
 
@@ -166,7 +204,10 @@ internal static class UiaPeerCleanupHelper
 
     private static bool IsDetachedPeer(AutomationPeer peer, TopLevel root)
     {
-        if (peer is ControlAutomationPeer cap) { return cap.Owner is null || IsDetachedControl(cap.Owner, root); }
+        if (peer is ControlAutomationPeer cap)
+        {
+            return cap.Owner is null || IsDetachedControl(cap.Owner, root);
+        }
         if (UnrealizedSelectionPeerType is not null && UnrealizedSelectionOwnerField is not null && UnrealizedSelectionPeerType.IsInstanceOfType(peer))
         {
             return UnrealizedSelectionOwnerField.GetValue(peer) is not ControlAutomationPeer ownerCap || ownerCap.Owner is null || IsDetachedControl(ownerCap.Owner, root);
@@ -176,10 +217,16 @@ internal static class UiaPeerCleanupHelper
 
     private static bool HasDetachedChild(ControlAutomationPeer attachedCap, HashSet<AutomationPeer> detachedPeers, TopLevel root)
     {
-        if (CapChildrenField?.GetValue(attachedCap) is not IReadOnlyList<AutomationPeer> children || children.Count == 0) { return false; }
+        if (CapChildrenField?.GetValue(attachedCap) is not IReadOnlyList<AutomationPeer> children || children.Count == 0)
+        {
+            return false;
+        }
         for (int i = 0; i < children.Count; i++)
         {
-            if (detachedPeers.Contains(children[i]) || IsDetachedPeer(children[i], root)) { return true; }
+            if (detachedPeers.Contains(children[i]) || IsDetachedPeer(children[i], root))
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -196,7 +243,10 @@ internal static class UiaPeerCleanupHelper
             {
                 ControlAutomationPeerField.SetValue(owner, null);
             }
-            if (ComboBoxSelectionField is not null && typeof(ComboBoxAutomationPeer).IsInstanceOfType(cap)) { ComboBoxSelectionField.SetValue(cap, null); }
+            if (ComboBoxSelectionField is not null && typeof(ComboBoxAutomationPeer).IsInstanceOfType(cap))
+            {
+                ComboBoxSelectionField.SetValue(cap, null);
+            }
         }
         else if (UnrealizedSelectionPeerType is not null && UnrealizedSelectionOwnerField is not null && UnrealizedSelectionPeerType.IsInstanceOfType(peer))
         {
@@ -206,12 +256,24 @@ internal static class UiaPeerCleanupHelper
 
     private static Win32UiaReflection? GetOrResolveWin32Uia()
     {
-        if (Volatile.Read(ref _win32Uia) is { } cached) { return cached; }
+        if (Volatile.Read(ref _win32Uia) is { } cached)
+        {
+            return cached;
+        }
         Assembly? asm = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(static a => string.Equals(a.GetName().Name, "Avalonia.Win32.Automation", StringComparison.Ordinal));
-        if (asm is null) { return null; }
+        if (asm is null)
+        {
+            return null;
+        }
         Win32UiaReflection? resolved = Win32UiaReflection.TryCreate(asm);
-        if (resolved is not null) { Volatile.Write(ref _win32Uia, resolved); }
-        else if (Interlocked.Exchange(ref _win32UiaMissingLogged, 1) == 0) { AppLog.Warn(LogCategory, "Avalonia.Win32.Automation loaded, but AutomationNode/s_nodes could not be resolved."); }
+        if (resolved is not null)
+        {
+            Volatile.Write(ref _win32Uia, resolved);
+        }
+        else if (Interlocked.Exchange(ref _win32UiaMissingLogged, 1) == 0)
+        {
+            AppLog.Warn(LogCategory, "Avalonia.Win32.Automation loaded, but AutomationNode/s_nodes could not be resolved.");
+        }
         return resolved;
     }
 
@@ -222,7 +284,10 @@ internal static class UiaPeerCleanupHelper
 
         public static Win32UiaReflection? TryCreate(Assembly asm)
         {
-            if (asm.GetType("Avalonia.Win32.Automation.AutomationNode") is not { } nodeType || nodeType.GetField("s_nodes", StaticFlags) is not { } nodesField) { return null; }
+            if (asm.GetType("Avalonia.Win32.Automation.AutomationNode") is not { } nodeType || nodeType.GetField("s_nodes", StaticFlags) is not { } nodesField)
+            {
+                return null;
+            }
             return new Win32UiaReflection(
                 nodesField,
                 nodeType.GetMethod("Release", StaticFlags, [typeof(AutomationPeer)]),
@@ -242,21 +307,33 @@ internal static class UiaPeerCleanupHelper
                     IDictionaryEnumerator e = dict.GetEnumerator();
                     while (e.MoveNext())
                     {
-                        if (e.Key is AutomationPeer peer && e.Value is object node) { snapshot.Add((peer, node)); }
+                        if (e.Key is AutomationPeer peer && e.Value is object node)
+                        {
+                            snapshot.Add((peer, node));
+                        }
                     }
                 }
                 return snapshot.Count > 0;
             }
-            if (raw is not IEnumerable table) { return false; }
+            if (raw is not IEnumerable table)
+            {
+                return false;
+            }
             lock (table)
             {
                 foreach (object? entry in table)
                 {
-                    if (entry is null) { continue; }
+                    if (entry is null)
+                    {
+                        continue;
+                    }
                     Type t = entry.GetType();
                     _entryKeyProp ??= t.GetProperty("Key", BindingFlags.Public | BindingFlags.Instance);
                     _entryValueProp ??= t.GetProperty("Value", BindingFlags.Public | BindingFlags.Instance);
-                    if (_entryKeyProp?.GetValue(entry) is AutomationPeer peer && _entryValueProp?.GetValue(entry) is object node) { snapshot.Add((peer, node)); }
+                    if (_entryKeyProp?.GetValue(entry) is AutomationPeer peer && _entryValueProp?.GetValue(entry) is object node)
+                    {
+                        snapshot.Add((peer, node));
+                    }
                 }
             }
             return snapshot.Count > 0;
@@ -267,16 +344,34 @@ internal static class UiaPeerCleanupHelper
             DetachHandler(PeerPropertyChangedField, peer, node);
             DetachHandler(PeerChildrenChangedField, peer, node);
             releaseMethod?.Invoke(null, [peer]);
-            if (peerBackingField is not null) { peerBackingField.SetValue(node, null); }
-            else if (peerProperty is not null && peerProperty.CanWrite) { peerProperty.SetValue(node, null); }
+            if (peerBackingField is not null)
+            {
+                peerBackingField.SetValue(node, null);
+            }
+            else if (peerProperty is not null && peerProperty.CanWrite)
+            {
+                peerProperty.SetValue(node, null);
+            }
         }
 
         private static void DetachHandler(FieldInfo? field, AutomationPeer peer, object node)
         {
-            if (field?.GetValue(peer) is not Delegate current) { return; }
+            if (field?.GetValue(peer) is not Delegate current)
+            {
+                return;
+            }
             Delegate? updated = current;
-            foreach (Delegate d in current.GetInvocationList()) { if (ReferenceEquals(d.Target, node)) { updated = Delegate.Remove(updated, d); } }
-            if (!ReferenceEquals(updated, current)) { field.SetValue(peer, updated); }
+            foreach (Delegate d in current.GetInvocationList())
+            {
+                if (ReferenceEquals(d.Target, node))
+                {
+                    updated = Delegate.Remove(updated, d);
+                }
+            }
+            if (!ReferenceEquals(updated, current))
+            {
+                field.SetValue(peer, updated);
+            }
         }
 
         public void RaiseChildrenChanged(object node) => raiseChildrenChangedMethod?.Invoke(node, null);

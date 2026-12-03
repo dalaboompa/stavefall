@@ -57,24 +57,59 @@ public sealed class TopTimelineControl : Control, IDisposable
     /// <summary>Gets or sets a value indicating whether the timeline renders using dark theme colors.</summary>
     public bool IsDarkTheme
     {
-        get { lock (_drawSync) { return _isDarkTheme; } }
+        get
+        {
+            lock (_drawSync)
+            {
+                return _isDarkTheme;
+            }
+        }
         set
         {
             bool changed;
-            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _theme = CanvasTheme.For(value, _contrast); } }
-            if (changed) { InvalidateVisual(); }
+            lock (_drawSync)
+            {
+                changed = _isDarkTheme != value;
+                if (changed)
+                {
+                    _isDarkTheme = value;
+                    _theme = CanvasTheme.For(value, _contrast);
+                }
+            }
+            if (changed)
+            {
+                InvalidateVisual();
+            }
         }
     }
 
     /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
     public ContrastColors? Contrast
     {
-        get { lock (_drawSync) { return _contrast; } }
+        get
+        {
+            lock (_drawSync)
+            {
+                return _contrast;
+            }
+        }
         set
         {
             bool changed;
-            lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); _surfaceCache.Invalidate(); } }
-            if (changed) { InvalidateVisual(); }
+            lock (_drawSync)
+            {
+                changed = !Equals(_contrast, value);
+                if (changed)
+                {
+                    _contrast = value;
+                    _theme = CanvasTheme.For(_isDarkTheme, value);
+                    _surfaceCache.Invalidate();
+                }
+            }
+            if (changed)
+            {
+                InvalidateVisual();
+            }
         }
     }
 
@@ -82,61 +117,102 @@ public sealed class TopTimelineControl : Control, IDisposable
     public void SetEngine(PracticeEngine? engine)
     {
         bool changed;
-        lock (_drawSync) { changed = !ReferenceEquals(_engine, engine); _engine = engine; changed |= SyncSongLocked(engine?.CurrentSong); }
-        if (changed) { InvalidateVisual(); }
+        lock (_drawSync)
+        {
+            changed = !ReferenceEquals(_engine, engine);
+            _engine = engine;
+            changed |= SyncSongLocked(engine?.CurrentSong);
+        }
+        if (changed)
+        {
+            InvalidateVisual();
+        }
     }
 
     /// <summary>Pre-computes note density buckets and bar label text blobs whenever a new song is loaded.</summary>
     public void NotifySongChanged(SongModel? song)
     {
         bool changed;
-        lock (_drawSync) { changed = SyncSongLocked(song); }
-        if (changed) { InvalidateVisual(); }
+        lock (_drawSync)
+        {
+            changed = SyncSongLocked(song);
+        }
+        if (changed)
+        {
+            InvalidateVisual();
+        }
     }
 
     /// <summary>Releases offscreen cached bitmap images when the control is hidden or inactive.</summary>
-    public void ReleaseCachedImages() { lock (_drawSync) { _surfaceCache.Invalidate(); } }
+    public void ReleaseCachedImages()
+    {
+        lock (_drawSync)
+        {
+            _surfaceCache.Invalidate();
+        }
+    }
 
     /// <inheritdoc />
-    public override void Render(DrawingContext context) { _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height)); context.Custom(_drawOp); }
+    public override void Render(DrawingContext context)
+    {
+        _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height));
+        context.Custom(_drawOp);
+    }
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        DisposeTouchHoldTimer(); ResetGestureState(); DisposeResources();
+        DisposeTouchHoldTimer();
+        ResetGestureState();
+        DisposeResources();
     }
 
     /// <inheritdoc />
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_engine?.CurrentSong is not { DurationMs: > 0.0 } song || Bounds.Width <= 1.0) { return; }
+        if (_engine?.CurrentSong is not { DurationMs: > 0.0 } song || Bounds.Width <= 1.0)
+        {
+            return;
+        }
 
         PointerPoint pt = e.GetCurrentPoint(this);
         if (pt.Properties.IsRightButtonPressed || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
-            StopTouchHoldTimer(); ResetGestureState();
+            StopTouchHoldTimer();
+            ResetGestureState();
             _isSelectingLoop = true;
             _loopDragAnchorBar = _loopDragCurrentBar = MapPositionXToBarNumber(song, pt.Position.X);
-            e.Pointer.Capture(this); InvalidateVisual(); e.Handled = true;
+            e.Pointer.Capture(this);
+            InvalidateVisual();
+            e.Handled = true;
             return;
         }
 
         if (pt.Pointer.Type == PointerType.Touch)
         {
-            if (_activeTouchPointerId.HasValue) { e.Handled = true; return; }
+            if (_activeTouchPointerId.HasValue)
+            {
+                e.Handled = true;
+                return;
+            }
             _activeTouchPointerId = e.Pointer.Id;
-            _isPendingTouchGesture = true; _isSeeking = _isSelectingLoop = false;
-            _touchPressOrigin = pt.Position; _touchStartTimestamp = Stopwatch.GetTimestamp();
+            _isPendingTouchGesture = true;
+            _isSeeking = _isSelectingLoop = false;
+            _touchPressOrigin = pt.Position;
+            _touchStartTimestamp = Stopwatch.GetTimestamp();
             _loopDragAnchorBar = _loopDragCurrentBar = MapPositionXToBarNumber(song, pt.Position.X);
-            e.Pointer.Capture(this); StartTouchHoldTimer(); e.Handled = true;
+            e.Pointer.Capture(this);
+            StartTouchHoldTimer();
+            e.Handled = true;
             return;
         }
 
         if (pt.Properties.IsLeftButtonPressed)
         {
-            StopTouchHoldTimer(); ResetGestureState();
+            StopTouchHoldTimer();
+            ResetGestureState();
             _isSeeking = true;
             e.Pointer.Capture(this);
             SeekRequested?.Invoke(MapPositionXToSongMs(song, pt.Position.X));
@@ -148,19 +224,27 @@ public sealed class TopTimelineControl : Control, IDisposable
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (IsIgnoredTouchPointer(e.Pointer) || _engine?.CurrentSong is not { DurationMs: > 0.0 } song || Bounds.Width <= 1.0) { return; }
+        if (IsIgnoredTouchPointer(e.Pointer) || _engine?.CurrentSong is not { DurationMs: > 0.0 } song || Bounds.Width <= 1.0)
+        {
+            return;
+        }
 
         Point pos = e.GetPosition(this);
         if (_isPendingTouchGesture)
         {
             if (Stopwatch.GetElapsedTime(_touchStartTimestamp).TotalMilliseconds >= TouchHoldThresholdMs)
             {
-                StopTouchHoldTimer(); _isPendingTouchGesture = false; _isSelectingLoop = true;
-                _loopDragCurrentBar = MapPositionXToBarNumber(song, pos.X); InvalidateVisual();
+                StopTouchHoldTimer();
+                _isPendingTouchGesture = false;
+                _isSelectingLoop = true;
+                _loopDragCurrentBar = MapPositionXToBarNumber(song, pos.X);
+                InvalidateVisual();
             }
             else if (Math.Pow(pos.X - _touchPressOrigin.X, 2) + Math.Pow(pos.Y - _touchPressOrigin.Y, 2) > TouchMoveSlopPx * TouchMoveSlopPx)
             {
-                StopTouchHoldTimer(); _isPendingTouchGesture = false; _isSeeking = true;
+                StopTouchHoldTimer();
+                _isPendingTouchGesture = false;
+                _isSeeking = true;
                 SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X));
             }
 
@@ -169,24 +253,41 @@ public sealed class TopTimelineControl : Control, IDisposable
         else if (_isSelectingLoop)
         {
             int bar = MapPositionXToBarNumber(song, pos.X);
-            if (bar != _loopDragCurrentBar) { _loopDragCurrentBar = bar; InvalidateVisual(); }
+            if (bar != _loopDragCurrentBar)
+            {
+                _loopDragCurrentBar = bar;
+                InvalidateVisual();
+            }
             e.Handled = true;
         }
-        else if (_isSeeking) { SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X)); e.Handled = true; }
+        else if (_isSeeking)
+        {
+            SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X));
+            e.Handled = true;
+        }
     }
 
     /// <inheritdoc />
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (IsIgnoredTouchPointer(e.Pointer)) { return; }
+        if (IsIgnoredTouchPointer(e.Pointer))
+        {
+            return;
+        }
 
         StopTouchHoldTimer();
         bool wasPending = _isPendingTouchGesture, wasSelecting = _isSelectingLoop, wasSeeking = _isSeeking;
-        if (!wasPending && !wasSelecting && !wasSeeking) { return; }
+        if (!wasPending && !wasSelecting && !wasSeeking)
+        {
+            return;
+        }
 
         ResetGestureState();
-        if (Equals(e.Pointer.Captured, this)) { e.Pointer.Capture(null); }
+        if (Equals(e.Pointer.Captured, this))
+        {
+            e.Pointer.Capture(null);
+        }
 
         SongModel? song = _engine?.CurrentSong;
         if (wasPending)
@@ -199,7 +300,10 @@ public sealed class TopTimelineControl : Control, IDisposable
                     int endBar = MapPositionXToBarNumber(song, pos.X);
                     LoopRangeSelected?.Invoke(Math.Min(_loopDragAnchorBar, endBar), Math.Max(_loopDragAnchorBar, endBar));
                 }
-                else { SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X)); }
+                else
+                {
+                    SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X));
+                }
             }
 
             InvalidateVisual();
@@ -223,21 +327,39 @@ public sealed class TopTimelineControl : Control, IDisposable
     {
         base.OnPointerCaptureLost(e);
         StopTouchHoldTimer();
-        if (_isSeeking || _isSelectingLoop || _isPendingTouchGesture || _activeTouchPointerId.HasValue) { ResetGestureState(); InvalidateVisual(); }
+        if (_isSeeking || _isSelectingLoop || _isPendingTouchGesture || _activeTouchPointerId.HasValue)
+        {
+            ResetGestureState();
+            InvalidateVisual();
+        }
     }
 
     /// <inheritdoc />
-    public void Dispose() { DisposeTouchHoldTimer(); ResetGestureState(); DisposeResources(); }
+    public void Dispose()
+    {
+        DisposeTouchHoldTimer();
+        ResetGestureState();
+        DisposeResources();
+    }
 
     internal void DrawFrame(SKCanvas canvas, float width, float height)
     {
-        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 1f || height <= 1f) { return; }
-        lock (_drawSync) { DrawFrameCore(canvas, width, height); }
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 1f || height <= 1f)
+        {
+            return;
+        }
+        lock (_drawSync)
+        {
+            DrawFrameCore(canvas, width, height);
+        }
     }
 
     private bool SyncSongLocked(SongModel? song)
     {
-        if (ReferenceEquals(_cachedSong, song)) { return false; }
+        if (ReferenceEquals(_cachedSong, song))
+        {
+            return false;
+        }
         _cachedSong = song;
         Array.Clear(_densityBuckets);
         DisposeBarLabels();
@@ -251,10 +373,16 @@ public sealed class TopTimelineControl : Control, IDisposable
             for (int i = 0; i < notes.Length; i++)
             {
                 int bucket = (int)(Math.Clamp(notes[i].StartTimeMs / durationMs, 0.0, 0.999999) * DensityBucketCount);
-                if (++_densityBuckets[bucket] > maxCount) { maxCount = _densityBuckets[bucket]; }
+                if (++_densityBuckets[bucket] > maxCount)
+                {
+                    maxCount = _densityBuckets[bucket];
+                }
             }
 
-            for (int i = 0; i < DensityBucketCount; i++) { _densityBuckets[i] /= maxCount; }
+            for (int i = 0; i < DensityBucketCount; i++)
+            {
+                _densityBuckets[i] /= maxCount;
+            }
             RebuildBarLabelsIfReady();
         }
 
@@ -265,7 +393,10 @@ public sealed class TopTimelineControl : Control, IDisposable
     {
         EnsureResources();
         SongModel? song = _engine?.CurrentSong;
-        if (!ReferenceEquals(song, _cachedSong)) { SyncSongLocked(song); }
+        if (!ReferenceEquals(song, _cachedSong))
+        {
+            SyncSongLocked(song);
+        }
 
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
         p.FillAa.Color = _theme.Color(0xFF242424, 0xFFF6F7F9);
@@ -274,7 +405,10 @@ public sealed class TopTimelineControl : Control, IDisposable
         p.StrokeAa.StrokeWidth = 1f;
         canvas.DrawRoundRect(new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f), 4f, 4f, p.StrokeAa);
 
-        if (song is not { DurationMs: > 0.0 }) { return; }
+        if (song is not { DurationMs: > 0.0 })
+        {
+            return;
+        }
         double durationMs = song.DurationMs;
         PracticeRenderSnapshot? snapshot = _engine?.Snapshot;
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
@@ -303,7 +437,10 @@ public sealed class TopTimelineControl : Control, IDisposable
 
     private void RecordStaticForeground(SKCanvas canvas, float width, float height, int pxW, int pxH, float scaleX, float scaleY)
     {
-        if (_cachedSong is { DurationMs: > 0.0 } song) { DrawStaticForeground(canvas, song, width, height, song.DurationMs, scaleX); }
+        if (_cachedSong is { DurationMs: > 0.0 } song)
+        {
+            DrawStaticForeground(canvas, song, width, height, song.DurationMs, scaleX);
+        }
     }
 
     private void DrawStaticForeground(SKCanvas canvas, SongModel song, float width, float height, double durationMs, float scaleX)
@@ -313,7 +450,10 @@ public sealed class TopTimelineControl : Control, IDisposable
         float bucketW = width / DensityBucketCount, maxBarH = Math.Max(4f, height - 18f);
         for (int i = 0; i < DensityBucketCount; i++)
         {
-            if (_densityBuckets[i] <= 0.001f) { continue; }
+            if (_densityBuckets[i] <= 0.001f)
+            {
+                continue;
+            }
             float bh = Math.Max(2f, _densityBuckets[i] * maxBarH);
             canvas.DrawRect(i * bucketW, height - bh - 2f, Math.Max(1f, bucketW - 0.5f), bh, p.FillSharp);
         }
@@ -343,12 +483,16 @@ public sealed class TopTimelineControl : Control, IDisposable
     private void DrawLoopHighlight(SKCanvas canvas, float width, float height, double durationMs, double startMs, double endMs, bool isPreview)
     {
         float x1 = Math.Clamp((float)(startMs / durationMs * width), 0f, width), x2 = Math.Clamp((float)(endMs / durationMs * width), x1, width);
-        if (x2 - x1 < 2f) { x1 = Math.Max(0f, x2 - 2f); }
+        if (x2 - x1 < 2f)
+        {
+            x1 = Math.Max(0f, x2 - 2f);
+        }
         SKColor edge = isPreview ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
         p.FillSharp.Color = SkiaRenderCache.WithAlpha(edge, isPreview ? (byte)(_isDarkTheme ? 64 : 56) : (byte)(_isDarkTheme ? 56 : 48));
         canvas.DrawRect(x1, 0f, x2 - x1, height, p.FillSharp);
-        p.StrokeSharp.Color = edge; p.StrokeSharp.StrokeWidth = 2f;
+        p.StrokeSharp.Color = edge;
+        p.StrokeSharp.StrokeWidth = 2f;
         canvas.DrawLine(x1, 0f, x1, height, p.StrokeSharp);
         canvas.DrawLine(x2, 0f, x2, height, p.StrokeSharp);
     }
@@ -364,19 +508,33 @@ public sealed class TopTimelineControl : Control, IDisposable
     private bool IsIgnoredTouchPointer(IPointer pointer)
         => pointer.Type == PointerType.Touch && _activeTouchPointerId.HasValue && pointer.Id != _activeTouchPointerId.Value;
 
-    private void ResetGestureState() { _isSeeking = _isSelectingLoop = _isPendingTouchGesture = false; _activeTouchPointerId = null; }
+    private void ResetGestureState()
+    {
+        _isSeeking = _isSelectingLoop = _isPendingTouchGesture = false;
+        _activeTouchPointerId = null;
+    }
 
     private void StartTouchHoldTimer()
     {
         _touchHoldTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(TouchHoldThresholdMs), DispatcherPriority.Input, OnTouchHoldTimerTick);
-        _touchHoldTimer.Stop(); _touchHoldTimer.Start();
+        _touchHoldTimer.Stop();
+        _touchHoldTimer.Start();
     }
 
-    private void StopTouchHoldTimer() { if (_touchHoldTimer is { IsEnabled: true }) { _touchHoldTimer.Stop(); } }
+    private void StopTouchHoldTimer()
+    {
+        if (_touchHoldTimer is { IsEnabled: true })
+        {
+            _touchHoldTimer.Stop();
+        }
+    }
 
     private void DisposeTouchHoldTimer()
     {
-        if (_touchHoldTimer is null) { return; }
+        if (_touchHoldTimer is null)
+        {
+            return;
+        }
         _touchHoldTimer.Stop();
         _touchHoldTimer.Tick -= OnTouchHoldTimerTick;
         _touchHoldTimer = null;
@@ -387,13 +545,18 @@ public sealed class TopTimelineControl : Control, IDisposable
         StopTouchHoldTimer();
         if (_isPendingTouchGesture && _engine?.CurrentSong is not null && Bounds.Width > 1.0)
         {
-            _isPendingTouchGesture = false; _isSelectingLoop = true; InvalidateVisual();
+            _isPendingTouchGesture = false;
+            _isSelectingLoop = true;
+            InvalidateVisual();
         }
     }
 
     private void EnsureResources()
     {
-        if (_resourcesReady) { return; }
+        if (_resourcesReady)
+        {
+            return;
+        }
         _labelFont = new SKFont(FluentSkiaTypography.SharedUiTypeface, 12f);
         _paints = new SkiaRenderCache.SkiaPaintBundle();
         _cursorPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.StrokeAndFill, StrokeWidth = 2f };
@@ -403,20 +566,33 @@ public sealed class TopTimelineControl : Control, IDisposable
 
     private void RebuildBarLabelsIfReady()
     {
-        if (!_resourcesReady || _labelFont is null || _cachedSong is null) { return; }
+        if (!_resourcesReady || _labelFont is null || _cachedSong is null)
+        {
+            return;
+        }
         ReadOnlySpan<BarMarker> bars = _cachedSong.BarsSpan;
         _barLabelBlobs = new SkiaRenderCache.CachedTextBlob[bars.Length];
-        for (int i = 0; i < bars.Length; i++) { _barLabelBlobs[i] = SkiaRenderCache.CreateTextBlob(bars[i].BarNumber.ToString(CultureInfo.InvariantCulture), _labelFont); }
+        for (int i = 0; i < bars.Length; i++)
+        {
+            _barLabelBlobs[i] = SkiaRenderCache.CreateTextBlob(bars[i].BarNumber.ToString(CultureInfo.InvariantCulture), _labelFont);
+        }
     }
 
-    private void DisposeBarLabels() { SkiaRenderCache.DisposeBlobArray(_barLabelBlobs); _barLabelBlobs = []; }
+    private void DisposeBarLabels()
+    {
+        SkiaRenderCache.DisposeBlobArray(_barLabelBlobs);
+        _barLabelBlobs = [];
+    }
 
     private void DisposeResources()
     {
         lock (_drawSync)
         {
             _surfaceCache.Invalidate();
-            if (!_resourcesReady) { return; }
+            if (!_resourcesReady)
+            {
+                return;
+            }
             _resourcesReady = false;
             DisposeBarLabels();
             SkiaRenderCache.DisposeAndNull(ref _labelFont);

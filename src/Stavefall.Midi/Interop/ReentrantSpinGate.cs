@@ -27,9 +27,19 @@ internal sealed class ReentrantSpinGate
             var spin = default(SpinWait);
             while (Interlocked.CompareExchange(ref _ownerThreadId, tid, 0) != 0)
             {
-                if (!spin.NextSpinWillYield) { spin.SpinOnce(); }
-                else if (yieldCount < 4) { yieldCount++; Thread.Yield(); }
-                else { Thread.Sleep(1); }
+                if (!spin.NextSpinWillYield)
+                {
+                    spin.SpinOnce();
+                }
+                else if (yieldCount < 4)
+                {
+                    yieldCount++;
+                    Thread.Yield();
+                }
+                else
+                {
+                    Thread.Sleep(1);
+                }
             }
         }
 
@@ -43,7 +53,10 @@ internal sealed class ReentrantSpinGate
             throw new SynchronizationLockException("ReentrantSpinGate.Exit called by a thread that does not own the gate.");
         }
 
-        if (--_recursionCount == 0) { Volatile.Write(ref _ownerThreadId, 0); }
+        if (--_recursionCount == 0)
+        {
+            Volatile.Write(ref _ownerThreadId, 0);
+        }
     }
 
     internal readonly ref struct Scope(ReentrantSpinGate gate)

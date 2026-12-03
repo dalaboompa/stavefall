@@ -685,12 +685,30 @@ internal static class UiaAutomationProbe
             IUIAutomationElement? ElementFromPointBuildCache(POINT pt, IntPtr cacheRequest); // slot 11
             IUIAutomationElement? GetFocusedElementBuildCache(IntPtr cacheRequest); // slot 12
             IUIAutomationTreeWalker CreateTreeWalker(IUIAutomationCondition pCondition); // slot 13
-            IUIAutomationTreeWalker ControlViewWalker { get; } // slot 14
-            IUIAutomationTreeWalker ContentViewWalker { get; } // slot 15
-            IUIAutomationTreeWalker RawViewWalker { get; } // slot 16
-            IUIAutomationCondition RawViewCondition { get; } // slot 17
-            IUIAutomationCondition ControlViewCondition { get; } // slot 18
-            IUIAutomationCondition ContentViewCondition { get; } // slot 19
+            IUIAutomationTreeWalker ControlViewWalker
+            {
+                get;
+            } // slot 14
+            IUIAutomationTreeWalker ContentViewWalker
+            {
+                get;
+            } // slot 15
+            IUIAutomationTreeWalker RawViewWalker
+            {
+                get;
+            } // slot 16
+            IUIAutomationCondition RawViewCondition
+            {
+                get;
+            } // slot 17
+            IUIAutomationCondition ControlViewCondition
+            {
+                get;
+            } // slot 18
+            IUIAutomationCondition ContentViewCondition
+            {
+                get;
+            } // slot 19
             IntPtr CreateCacheRequest(); // slot 20
             IUIAutomationCondition CreateTrueCondition(); // slot 21
             IUIAutomationCondition CreateFalseCondition(); // slot 22
@@ -726,30 +744,120 @@ internal static class UiaAutomationProbe
             object? GetCachedPattern(int patternId); // slot 17
             IUIAutomationElement? GetCachedParent(); // slot 18
             IUIAutomationElementArray? GetCachedChildren(); // slot 19
-            int CurrentProcessId { get; } // slot 20
-            int CurrentControlType { get; } // slot 21
-            string CurrentLocalizedControlType { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 22
-            string CurrentName { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 23
-            string CurrentAcceleratorKey { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 24
-            string CurrentAccessKey { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 25
-            bool CurrentHasKeyboardFocus { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 26
-            bool CurrentIsKeyboardFocusable { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 27
-            bool CurrentIsEnabled { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 28
-            string CurrentAutomationId { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 29
-            string CurrentClassName { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 30
-            string CurrentHelpText { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 31
-            int CurrentCulture { get; } // slot 32
-            bool CurrentIsControlElement { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 33
-            bool CurrentIsContentElement { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 34
-            bool CurrentIsPassword { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 35
-            IntPtr CurrentNativeWindowHandle { get; } // slot 36
-            string CurrentItemType { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 37
-            bool CurrentIsOffscreen { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 38
-            int CurrentOrientation { get; } // slot 39
-            string CurrentFrameworkId { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 40
-            bool CurrentIsRequiredForForm { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 41
-            string CurrentItemStatus { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 42
-            RECT CurrentBoundingRectangle { get; } // slot 43
+            int CurrentProcessId
+            {
+                get;
+            } // slot 20
+            int CurrentControlType
+            {
+                get;
+            } // slot 21
+            string CurrentLocalizedControlType
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 22
+            string CurrentName
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 23
+            string CurrentAcceleratorKey
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 24
+            string CurrentAccessKey
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 25
+            bool CurrentHasKeyboardFocus
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 26
+            bool CurrentIsKeyboardFocusable
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 27
+            bool CurrentIsEnabled
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 28
+            string CurrentAutomationId
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 29
+            string CurrentClassName
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 30
+            string CurrentHelpText
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 31
+            int CurrentCulture
+            {
+                get;
+            } // slot 32
+            bool CurrentIsControlElement
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 33
+            bool CurrentIsContentElement
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 34
+            bool CurrentIsPassword
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 35
+            IntPtr CurrentNativeWindowHandle
+            {
+                get;
+            } // slot 36
+            string CurrentItemType
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 37
+            bool CurrentIsOffscreen
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 38
+            int CurrentOrientation
+            {
+                get;
+            } // slot 39
+            string CurrentFrameworkId
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 40
+            bool CurrentIsRequiredForForm
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 41
+            string CurrentItemStatus
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 42
+            RECT CurrentBoundingRectangle
+            {
+                get;
+            } // slot 43
         }
 
         [ComImport]
@@ -764,7 +872,10 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomationElementArray
         {
-            int Length { get; } // slot 3
+            int Length
+            {
+                get;
+            } // slot 3
             IUIAutomationElement? GetElement(int index); // slot 4
         }
 
@@ -795,8 +906,16 @@ internal static class UiaAutomationProbe
         private interface IUIAutomationValuePattern
         {
             void SetValue([MarshalAs(UnmanagedType.BStr)] string val); // slot 3
-            string CurrentValue { [return: MarshalAs(UnmanagedType.BStr)] get; } // slot 4
-            bool CurrentIsReadOnly { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 5
+            string CurrentValue
+            {
+                [return: MarshalAs(UnmanagedType.BStr)]
+                get;
+            } // slot 4
+            bool CurrentIsReadOnly
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 5
         }
 
         [ComImport]
@@ -807,7 +926,11 @@ internal static class UiaAutomationProbe
             void Select(); // slot 3
             void AddToSelection(); // slot 4
             void RemoveFromSelection(); // slot 5
-            bool CurrentIsSelected { [return: MarshalAs(UnmanagedType.Bool)] get; } // slot 6
+            bool CurrentIsSelected
+            {
+                [return: MarshalAs(UnmanagedType.Bool)]
+                get;
+            } // slot 6
         }
     }
 }

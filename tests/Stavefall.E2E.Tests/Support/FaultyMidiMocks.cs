@@ -133,53 +133,106 @@ internal sealed class SlowFaultyMidiInput : IMidiInput
     public event Action<MidiInputEvent>? MessageReceived;
     public event Action<MidiConnectionState, string?>? StateChanged;
 
-    public TimeSpan GetDevicesDelay { get; set; }
-    public TimeSpan OpenDelay { get; set; }
-    public TimeSpan CloseDelay { get; set; }
-    public ManualResetEventSlim? GetDevicesGate { get; set; }
-    public ManualResetEventSlim? OpenGate { get; set; }
-    public Action? OnBeforeGetDevices { get; set; }
-    public Action? OnBeforeOpen { get; set; }
+    public TimeSpan GetDevicesDelay
+    {
+        get; set;
+    }
+    public TimeSpan OpenDelay
+    {
+        get; set;
+    }
+    public TimeSpan CloseDelay
+    {
+        get; set;
+    }
+    public ManualResetEventSlim? GetDevicesGate
+    {
+        get; set;
+    }
+    public ManualResetEventSlim? OpenGate
+    {
+        get; set;
+    }
+    public Action? OnBeforeGetDevices
+    {
+        get; set;
+    }
+    public Action? OnBeforeOpen
+    {
+        get; set;
+    }
     public bool DropEmissionsWhenClosed { get; set; } = true;
 
     public MidiConnectionState State
     {
-        get { lock (_sync) return _state; }
+        get
+        {
+            lock (_sync)
+                return _state;
+        }
     }
 
     public MidiDeviceInfo? CurrentDevice
     {
-        get { lock (_sync) return _currentDevice; }
+        get
+        {
+            lock (_sync)
+                return _currentDevice;
+        }
     }
 
     public int GetDevicesCount
     {
-        get { lock (_sync) return _getDevicesCount; }
+        get
+        {
+            lock (_sync)
+                return _getDevicesCount;
+        }
     }
 
     public int OpenCount
     {
-        get { lock (_sync) return _openCount; }
+        get
+        {
+            lock (_sync)
+                return _openCount;
+        }
     }
 
     public int CloseCount
     {
-        get { lock (_sync) return _closeCount; }
+        get
+        {
+            lock (_sync)
+                return _closeCount;
+        }
     }
 
     public bool IsDisposed
     {
-        get { lock (_sync) return _disposed; }
+        get
+        {
+            lock (_sync)
+                return _disposed;
+        }
     }
 
     public int ActiveOpenHandleCount
     {
-        get { lock (_sync) return _activeOpenHandleCount; }
+        get
+        {
+            lock (_sync)
+                return _activeOpenHandleCount;
+        }
     }
 
     public int PeakActiveOpenHandleCount
     {
-        get { lock (_sync) return _peakActiveOpenHandleCount; }
+        get
+        {
+            lock (_sync)
+                return _peakActiveOpenHandleCount;
+        }
     }
 
     public int PeakConcurrentOpenCalls => Volatile.Read(ref _peakConcurrentOpenCalls);
@@ -188,27 +241,47 @@ internal sealed class SlowFaultyMidiInput : IMidiInput
 
     public int MimCloseCount
     {
-        get { lock (_sync) return _mimCloseCount; }
+        get
+        {
+            lock (_sync)
+                return _mimCloseCount;
+        }
     }
 
     public int MimErrorCount
     {
-        get { lock (_sync) return _mimErrorCount; }
+        get
+        {
+            lock (_sync)
+                return _mimErrorCount;
+        }
     }
 
     public int BlockedEmissionCount
     {
-        get { lock (_sync) return _blockedEmissionCount; }
+        get
+        {
+            lock (_sync)
+                return _blockedEmissionCount;
+        }
     }
 
     public IReadOnlyList<int> OpenedDeviceIndices
     {
-        get { lock (_sync) return [.. _openedDeviceIndices]; }
+        get
+        {
+            lock (_sync)
+                return [.. _openedDeviceIndices];
+        }
     }
 
     public IReadOnlyList<FaultyDeviceIdentity> DeviceIdentities
     {
-        get { lock (_sync) return [.. _identities]; }
+        get
+        {
+            lock (_sync)
+                return [.. _identities];
+        }
     }
 
     public void SetDevices(params string[] deviceNames)
@@ -716,124 +789,239 @@ internal sealed class FaultyMidiOutput : IMidiOutput
 
     public event Action<MidiConnectionState, string?>? StateChanged;
 
-    public TimeSpan GetDevicesDelay { get; set; }
-    public TimeSpan OpenDelay { get; set; }
-    public TimeSpan CloseDelay { get; set; }
-    public TimeSpan SendMessageDelay { get; set; }
-    public TimeSpan SendAllNotesOffPerChannelDelay { get; set; }
-    public ManualResetEventSlim? GetDevicesGate { get; set; }
-    public ManualResetEventSlim? OpenGate { get; set; }
-    public bool EmitPanicControlChangesOnSendAllNotesOff { get; set; }
-    public bool PanicAll16Channels { get; set; }
+    public TimeSpan GetDevicesDelay
+    {
+        get; set;
+    }
+    public TimeSpan OpenDelay
+    {
+        get; set;
+    }
+    public TimeSpan CloseDelay
+    {
+        get; set;
+    }
+    public TimeSpan SendMessageDelay
+    {
+        get; set;
+    }
+    public TimeSpan SendAllNotesOffPerChannelDelay
+    {
+        get; set;
+    }
+    public ManualResetEventSlim? GetDevicesGate
+    {
+        get; set;
+    }
+    public ManualResetEventSlim? OpenGate
+    {
+        get; set;
+    }
+    public bool EmitPanicControlChangesOnSendAllNotesOff
+    {
+        get; set;
+    }
+    public bool PanicAll16Channels
+    {
+        get; set;
+    }
 
     public MidiConnectionState State
     {
-        get { lock (_sync) return _state; }
+        get
+        {
+            lock (_sync)
+                return _state;
+        }
     }
 
     public MidiDeviceInfo? CurrentDevice
     {
-        get { lock (_sync) return _currentDevice; }
+        get
+        {
+            lock (_sync)
+                return _currentDevice;
+        }
     }
 
     public int GetDevicesCount
     {
-        get { lock (_sync) return _getDevicesCount; }
+        get
+        {
+            lock (_sync)
+                return _getDevicesCount;
+        }
     }
 
     public int OpenCount
     {
-        get { lock (_sync) return _openCount; }
+        get
+        {
+            lock (_sync)
+                return _openCount;
+        }
     }
 
     public int CloseCount
     {
-        get { lock (_sync) return _closeCount; }
+        get
+        {
+            lock (_sync)
+                return _closeCount;
+        }
     }
 
     public int AllNotesOffCount
     {
-        get { lock (_sync) return _allNotesOffCount; }
+        get
+        {
+            lock (_sync)
+                return _allNotesOffCount;
+        }
     }
 
     public int FailedSendCount
     {
-        get { lock (_sync) return _failedSendCount; }
+        get
+        {
+            lock (_sync)
+                return _failedSendCount;
+        }
     }
 
     public int NoteOnCount
     {
-        get { lock (_sync) return _noteOns.Count; }
+        get
+        {
+            lock (_sync)
+                return _noteOns.Count;
+        }
     }
 
     public int NoteOffCount
     {
-        get { lock (_sync) return _noteOffs.Count; }
+        get
+        {
+            lock (_sync)
+                return _noteOffs.Count;
+        }
     }
 
     public int ControlChangeCount
     {
-        get { lock (_sync) return _controlChanges.Count; }
+        get
+        {
+            lock (_sync)
+                return _controlChanges.Count;
+        }
     }
 
     public long TotalSendCalls
     {
-        get { lock (_sync) return _totalSendCalls; }
+        get
+        {
+            lock (_sync)
+                return _totalSendCalls;
+        }
     }
 
     public uint? LastFailedMmResult
     {
-        get { lock (_sync) return _failedSends.Count > 0 ? _failedSends[^1].MmResult : null; }
+        get
+        {
+            lock (_sync)
+                return _failedSends.Count > 0 ? _failedSends[^1].MmResult : null;
+        }
     }
 
     public string? LastErrorMessage
     {
-        get { lock (_sync) return _lastErrorMessage; }
+        get
+        {
+            lock (_sync)
+                return _lastErrorMessage;
+        }
     }
 
     public bool IsDisposed
     {
-        get { lock (_sync) return _disposed; }
+        get
+        {
+            lock (_sync)
+                return _disposed;
+        }
     }
 
     public IReadOnlyList<RecordedNoteOn> NoteOns
     {
-        get { lock (_sync) return [.. _noteOns]; }
+        get
+        {
+            lock (_sync)
+                return [.. _noteOns];
+        }
     }
 
     public IReadOnlyList<RecordedNoteOff> NoteOffs
     {
-        get { lock (_sync) return [.. _noteOffs]; }
+        get
+        {
+            lock (_sync)
+                return [.. _noteOffs];
+        }
     }
 
     public IReadOnlyList<RecordedControlChange> ControlChanges
     {
-        get { lock (_sync) return [.. _controlChanges]; }
+        get
+        {
+            lock (_sync)
+                return [.. _controlChanges];
+        }
     }
 
     public IReadOnlyList<FailedSendRecord> FailedSends
     {
-        get { lock (_sync) return [.. _failedSends]; }
+        get
+        {
+            lock (_sync)
+                return [.. _failedSends];
+        }
     }
 
     public IReadOnlyList<AllNotesOffSnapshot> AllNotesOffSnapshots
     {
-        get { lock (_sync) return [.. _allNotesOffSnapshots]; }
+        get
+        {
+            lock (_sync)
+                return [.. _allNotesOffSnapshots];
+        }
     }
 
     public IReadOnlyList<int> ChannelsReceivingCc123
     {
-        get { lock (_sync) return _channelsReceivingCc123.OrderBy(c => c).ToArray(); }
+        get
+        {
+            lock (_sync)
+                return _channelsReceivingCc123.OrderBy(c => c).ToArray();
+        }
     }
 
     public IReadOnlyList<int> ChannelsReceivingCc120
     {
-        get { lock (_sync) return _channelsReceivingCc120.OrderBy(c => c).ToArray(); }
+        get
+        {
+            lock (_sync)
+                return _channelsReceivingCc120.OrderBy(c => c).ToArray();
+        }
     }
 
     public IReadOnlyList<int> ChannelsReceivingCc64
     {
-        get { lock (_sync) return _channelsReceivingCc64.OrderBy(c => c).ToArray(); }
+        get
+        {
+            lock (_sync)
+                return _channelsReceivingCc64.OrderBy(c => c).ToArray();
+        }
     }
 
     public IReadOnlyList<int> DirtyChannelsSnapshot
@@ -849,7 +1037,11 @@ internal sealed class FaultyMidiOutput : IMidiOutput
 
     public IReadOnlyList<FaultyDeviceIdentity> DeviceIdentities
     {
-        get { lock (_sync) return [.. _identities]; }
+        get
+        {
+            lock (_sync)
+                return [.. _identities];
+        }
     }
 
     public void SetDevices(params string[] deviceNames)

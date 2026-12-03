@@ -33,7 +33,13 @@ internal static class SkiaRenderCache
         public readonly SKPaint StrokeSharp = new() { IsAntialias = false, Style = SKPaintStyle.Stroke };
         public readonly SKPaint StrokeAa = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
 
-        public void Dispose() { FillSharp.Dispose(); FillAa.Dispose(); StrokeSharp.Dispose(); StrokeAa.Dispose(); }
+        public void Dispose()
+        {
+            FillSharp.Dispose();
+            FillAa.Dispose();
+            StrokeSharp.Dispose();
+            StrokeAa.Dispose();
+        }
     }
 
     internal sealed class SkiaDrawOperation(Action<SKCanvas, float, float> draw, Action<GRContext?>? onLease = null) : ICustomDrawOperation
@@ -43,11 +49,16 @@ internal static class SkiaRenderCache
         public void UpdateBounds(Rect bounds) => _bounds = bounds;
         public bool HitTest(Point p) => _bounds.Contains(p);
         public bool Equals(ICustomDrawOperation? other) => false;
-        public void Dispose() { }
+        public void Dispose()
+        {
+        }
 
         public void Render(ImmediateDrawingContext context)
         {
-            if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature leaseFeature) { return; }
+            if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature leaseFeature)
+            {
+                return;
+            }
             using ISkiaSharpApiLease lease = leaseFeature.Lease();
             onLease?.Invoke(lease.GrContext);
             draw(lease.SkCanvas, (float)_bounds.Width, (float)_bounds.Height);
@@ -77,7 +88,10 @@ internal static class SkiaRenderCache
         {
             ExtractCanvasScale(canvas, out scaleX, out scaleY);
             bool isResize = _seenW > 0f && (Math.Abs(_seenW - w) >= 0.01f || Math.Abs(_seenH - h) >= 0.01f || Math.Abs(_seenSx - scaleX) >= 0.001f || Math.Abs(_seenSy - scaleY) >= 0.001f);
-            _seenW = w; _seenH = h; _seenSx = scaleX; _seenSy = scaleY;
+            _seenW = w;
+            _seenH = h;
+            _seenSx = scaleX;
+            _seenSy = scaleY;
 
             bool valid = _image is not null && _version == version && _flag == flag && ReferenceEquals(_tag, tag)
                 && Math.Abs(_w - w) < 0.01f && Math.Abs(_h - h) < 0.01f && Math.Abs(_sx - scaleX) < 0.001f && Math.Abs(_sy - scaleY) < 0.001f;
@@ -87,20 +101,33 @@ internal static class SkiaRenderCache
                 DisposeAndNull(ref _image);
                 if (!isResize)
                 {
-                    _version = version; _flag = flag; _tag = tag; _w = w; _h = h; _sx = scaleX; _sy = scaleY;
+                    _version = version;
+                    _flag = flag;
+                    _tag = tag;
+                    _w = w;
+                    _h = h;
+                    _sx = scaleX;
+                    _sy = scaleY;
                     int pxW = Math.Max(1, (int)MathF.Ceiling(w * scaleX)), pxH = Math.Max(1, (int)MathF.Ceiling(h * scaleY));
                     using SKSurface? surf = SKSurface.Create(new SKImageInfo(pxW, pxH, SKColorType.Bgra8888, SKAlphaType.Premul));
                     if (surf is not null)
                     {
                         surf.Canvas.Clear(SKColors.Transparent);
-                        if (scaleCanvas) { surf.Canvas.Scale(scaleX, scaleY); }
+                        if (scaleCanvas)
+                        {
+                            surf.Canvas.Scale(scaleX, scaleY);
+                        }
                         record(surf.Canvas, w, h, pxW, pxH, scaleX, scaleY);
                         _image = surf.Snapshot();
                     }
                 }
             }
 
-            if (_image is not null) { DrawCachedImageAligned(canvas, _image, destX, destY, w, h, scaleX, scaleY); return true; }
+            if (_image is not null)
+            {
+                DrawCachedImageAligned(canvas, _image, destX, destY, w, h, scaleX, scaleY);
+                return true;
+            }
             return false;
         }
     }
@@ -111,22 +138,41 @@ internal static class SkiaRenderCache
     public static string GetHexColorLocked(Lock sync, ref SKColor field)
     {
         SKColor c;
-        lock (sync) { c = field; }
+        lock (sync)
+        {
+            c = field;
+        }
         return $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}";
     }
 
     public static void SetHexColorLocked(Lock sync, ref SKColor field, string value, Control owner)
     {
-        if (!SKColor.TryParse(value, out SKColor parsed)) { return; }
+        if (!SKColor.TryParse(value, out SKColor parsed))
+        {
+            return;
+        }
         bool changed;
-        lock (sync) { changed = parsed != field; if (changed) { field = parsed; } }
-        if (changed) { owner.InvalidateVisual(); }
+        lock (sync)
+        {
+            changed = parsed != field;
+            if (changed)
+            {
+                field = parsed;
+            }
+        }
+        if (changed)
+        {
+            owner.InvalidateVisual();
+        }
     }
 
     public static CachedTextBlob CreateTextBlob(string text, SKFont font, int stackallocLimit = 128)
     {
         SKTextBlob? blob = SKTextBlob.Create(text, font);
-        if (blob is null) { return default; }
+        if (blob is null)
+        {
+            return default;
+        }
         int glyphCount = font.CountGlyphs(text);
         if (glyphCount <= 0)
         {
@@ -141,23 +187,51 @@ internal static class SkiaRenderCache
         return new CachedTextBlob { Blob = blob, MidX = tight.MidX, MidY = tight.MidY, Width = width, AdvanceX = advance > 0f ? advance : width };
     }
 
-    public static void DisposeBlob(ref CachedTextBlob entry) { entry.Blob?.Dispose(); entry = default; }
+    public static void DisposeBlob(ref CachedTextBlob entry)
+    {
+        entry.Blob?.Dispose();
+        entry = default;
+    }
 
     public static void DisposeBlobArray(CachedTextBlob[]? entries, bool clearInPlace = false)
     {
-        if (entries is null) { return; }
-        for (int i = 0; i < entries.Length; i++) { entries[i].Blob?.Dispose(); if (clearInPlace) { entries[i] = default; } }
+        if (entries is null)
+        {
+            return;
+        }
+        for (int i = 0; i < entries.Length; i++)
+        {
+            entries[i].Blob?.Dispose();
+            if (clearInPlace)
+            {
+                entries[i] = default;
+            }
+        }
     }
 
     public static void DisposePictureArray(SKPicture?[]? pictures, bool clearInPlace = false)
     {
-        if (pictures is null) { return; }
-        for (int i = 0; i < pictures.Length; i++) { pictures[i]?.Dispose(); if (clearInPlace) { pictures[i] = null; } }
+        if (pictures is null)
+        {
+            return;
+        }
+        for (int i = 0; i < pictures.Length; i++)
+        {
+            pictures[i]?.Dispose();
+            if (clearInPlace)
+            {
+                pictures[i] = null;
+            }
+        }
     }
 
     public static void DisposeAndNull<T>(ref T? resource) where T : class, IDisposable
     {
-        if (resource is not null) { resource.Dispose(); resource = null; }
+        if (resource is not null)
+        {
+            resource.Dispose();
+            resource = null;
+        }
     }
 
     public static void ExtractCanvasScale(SKCanvas canvas, out float scaleX, out float scaleY)
@@ -195,7 +269,8 @@ internal static class SkiaRenderCache
             float devTop = MathF.Round(m.TransY + logicalTop * m.ScaleY), devBot = MathF.Round(m.TransY + logicalBottom * m.ScaleY);
             if (devBot > devTop)
             {
-                canvas.Save(); canvas.ResetMatrix();
+                canvas.Save();
+                canvas.ResetMatrix();
                 canvas.DrawRect(MathF.Round(m.TransX + logicalX * m.ScaleX) - (strokePx >> 1), devTop, strokePx, devBot - devTop, fillPaint);
                 canvas.Restore();
             }
@@ -214,7 +289,8 @@ internal static class SkiaRenderCache
             float devLeft = MathF.Round(m.TransX + logicalLeft * m.ScaleX), devRight = MathF.Round(m.TransX + logicalRight * m.ScaleX);
             if (devRight > devLeft)
             {
-                canvas.Save(); canvas.ResetMatrix();
+                canvas.Save();
+                canvas.ResetMatrix();
                 canvas.DrawRect(devLeft, MathF.Round(m.TransY + logicalY * m.ScaleY) - (strokePx >> 1), devRight - devLeft, strokePx, fillPaint);
                 canvas.Restore();
             }
@@ -227,7 +303,10 @@ internal static class SkiaRenderCache
 
     public static SKColor AlphaBlendOver(SKColor fg, SKColor bg)
     {
-        if (fg.Alpha >= 255) { return fg; }
+        if (fg.Alpha >= 255)
+        {
+            return fg;
+        }
         float a = fg.Alpha / 255f, invA = 1f - a;
         return new SKColor(
             (byte)Math.Clamp((int)MathF.Round(fg.Red * a + bg.Red * invA), 0, 255),
@@ -246,7 +325,10 @@ internal static class SkiaRenderCache
     private static bool[] CreateBlackKeyTable()
     {
         var table = new bool[128];
-        for (int p = 0; p < 128; p++) { table[p] = (p % 12) is 1 or 3 or 6 or 8 or 10; }
+        for (int p = 0; p < 128; p++)
+        {
+            table[p] = (p % 12) is 1 or 3 or 6 or 8 or 10;
+        }
         return table;
     }
 
@@ -265,7 +347,11 @@ internal static class SkiaRenderCache
     private static float[] CreateSrgbToLinearLut()
     {
         var lut = new float[256];
-        for (int i = 0; i < 256; i++) { float s = i / 255f; lut[i] = s <= 0.04045f ? s / 12.92f : MathF.Pow((s + 0.055f) / 1.055f, 2.4f); }
+        for (int i = 0; i < 256; i++)
+        {
+            float s = i / 255f;
+            lut[i] = s <= 0.04045f ? s / 12.92f : MathF.Pow((s + 0.055f) / 1.055f, 2.4f);
+        }
         return lut;
     }
 }

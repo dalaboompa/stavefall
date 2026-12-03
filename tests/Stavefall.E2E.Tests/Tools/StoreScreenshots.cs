@@ -30,7 +30,10 @@ public sealed class StoreScreenshots
     public void GenerateStoreScreenshots()
     {
         string? outputDir = Environment.GetEnvironmentVariable(OutputDirVariable);
-        if (string.IsNullOrWhiteSpace(outputDir)) { return; }
+        if (string.IsNullOrWhiteSpace(outputDir))
+        {
+            return;
+        }
         Directory.CreateDirectory(outputDir);
 
         // 1. Library: the eight starter songs, a few already practised.
@@ -53,7 +56,10 @@ public sealed class StoreScreenshots
         {
             Open(h, "5. Minuet in G", PracticeViewMode.SplitView);
             h.ViewModel.Practice.TogglePlayPause();
-            for (int i = 0; i < 400 && !h.Engine.Snapshot.IsWaitingForChord; i++) { h.StepAndPump(16.0); }
+            for (int i = 0; i < 400 && !h.Engine.Snapshot.IsWaitingForChord; i++)
+            {
+                h.StepAndPump(16.0);
+            }
             int low = Enumerable.Range(0, 128).FirstOrDefault(p => h.Engine.Snapshot.WaitTargetKeys[p]);
             Press(h, low, true);
             h.StepAndPump(16.0);
@@ -122,14 +128,30 @@ public sealed class StoreScreenshots
         {
             h.StepAndPump(16.0);
             double now = h.Engine.Snapshot.CurrentSongMs;
-            for (int i = held.Count - 1; i >= 0; i--) { if (held[i].ReleaseMs <= now) { Press(h, held[i].Pitch, false); held.RemoveAt(i); } }
+            for (int i = held.Count - 1; i >= 0; i--)
+            {
+                if (held[i].ReleaseMs <= now)
+                {
+                    Press(h, held[i].Pitch, false);
+                    held.RemoveAt(i);
+                }
+            }
             while (next < notes.Length && notes[next].StartTimeMs <= now)
             {
-                if (next % skipEvery != skipEvery - 1) { Press(h, notes[next].NoteNumber, true); held.Add((notes[next].NoteNumber, now + notes[next].DurationMs * 0.9)); }
+                if (next % skipEvery != skipEvery - 1)
+                {
+                    Press(h, notes[next].NoteNumber, true);
+                    held.Add((notes[next].NoteNumber, now + notes[next].DurationMs * 0.9));
+                }
                 next++;
             }
 
-            if (!playedWrong && wrongAtSecond >= 0 && now >= wrongAtSecond * 1000.0) { Press(h, 61, true); Press(h, 61, false); playedWrong = true; }
+            if (!playedWrong && wrongAtSecond >= 0 && now >= wrongAtSecond * 1000.0)
+            {
+                Press(h, 61, true);
+                Press(h, 61, false);
+                playedWrong = true;
+            }
         }
     }
 

@@ -79,7 +79,10 @@ internal static class WinMmInterop
         {
             int nullIndex = Array.IndexOf(buffer, '\0');
             string text = new string(buffer, 0, nullIndex >= 0 ? nullIndex : buffer.Length).Trim();
-            if (text.Length > 0) { return text; }
+            if (text.Length > 0)
+            {
+                return text;
+            }
         }
 
         return $"WinMM MIDI {(isInput ? "input" : "output")} error (code {mmrError}).";
@@ -93,7 +96,10 @@ internal static class WinMmDeviceListHelper
 
     internal static IReadOnlyList<MidiDeviceInfo> EnumerateWinMmDevices(uint count, bool isInput, ref IReadOnlyList<MidiDeviceInfo>? cache)
     {
-        if (count == 0) { return []; }
+        if (count == 0)
+        {
+            return [];
+        }
         List<MidiDeviceInfo> scratch = t_scratch ??= new List<MidiDeviceInfo>(16);
         Dictionary<DeviceIdentityKey, int> counts = t_ordinalCounts ??= new Dictionary<DeviceIdentityKey, int>(16);
         scratch.Clear();
@@ -109,12 +115,18 @@ internal static class WinMmDeviceListHelper
                 uint ver;
                 if (isInput)
                 {
-                    if (WinMmInterop.midiInGetDevCapsW((UIntPtr)i, out WinMmInterop.MIDIINCAPSW caps, inSize) != WinMmInterop.MMSYSERR_NOERROR) { continue; }
+                    if (WinMmInterop.midiInGetDevCapsW((UIntPtr)i, out WinMmInterop.MIDIINCAPSW caps, inSize) != WinMmInterop.MMSYSERR_NOERROR)
+                    {
+                        continue;
+                    }
                     (rawName, mid, pid, ver) = (caps.szPname, caps.wMid, caps.wPid, caps.vDriverVersion);
                 }
                 else
                 {
-                    if (WinMmInterop.midiOutGetDevCapsW((UIntPtr)i, out WinMmInterop.MIDIOUTCAPSW caps, outSize) != WinMmInterop.MMSYSERR_NOERROR) { continue; }
+                    if (WinMmInterop.midiOutGetDevCapsW((UIntPtr)i, out WinMmInterop.MIDIOUTCAPSW caps, outSize) != WinMmInterop.MMSYSERR_NOERROR)
+                    {
+                        continue;
+                    }
                     (rawName, mid, pid, ver) = (caps.szPname, caps.wMid, caps.wPid, caps.vDriverVersion);
                 }
 
@@ -126,13 +138,26 @@ internal static class WinMmDeviceListHelper
                 scratch.Add(new MidiDeviceInfo((int)i, name, MidiDeviceInfo.MatchesRolandOrFp10(name), mid, pid, ver, ordinal));
             }
 
-            if (scratch.Count == 0) { return []; }
+            if (scratch.Count == 0)
+            {
+                return [];
+            }
             IReadOnlyList<MidiDeviceInfo>? cached = Volatile.Read(ref cache);
             if (cached is not null && cached.Count == scratch.Count)
             {
                 bool same = true;
-                for (int i = 0; i < scratch.Count; i++) { if (!DeviceExactEqual(cached[i], scratch[i], scratch[i].DuplicateOrdinal)) { same = false; break; } }
-                if (same) { return cached; }
+                for (int i = 0; i < scratch.Count; i++)
+                {
+                    if (!DeviceExactEqual(cached[i], scratch[i], scratch[i].DuplicateOrdinal))
+                    {
+                        same = false;
+                        break;
+                    }
+                }
+                if (same)
+                {
+                    return cached;
+                }
             }
 
             IReadOnlyList<MidiDeviceInfo> next = Array.AsReadOnly(scratch.ToArray());
@@ -144,8 +169,14 @@ internal static class WinMmDeviceListHelper
 
     internal static IReadOnlyList<MidiDeviceInfo> NormalizeDeviceOrdinals(IReadOnlyList<MidiDeviceInfo> raw, IReadOnlyList<MidiDeviceInfo>? cachedPrevious = null)
     {
-        if (ReferenceEquals(raw, cachedPrevious)) { return cachedPrevious; }
-        if (raw.Count == 0) { return cachedPrevious is { Count: 0 } ? cachedPrevious : raw; }
+        if (ReferenceEquals(raw, cachedPrevious))
+        {
+            return cachedPrevious;
+        }
+        if (raw.Count == 0)
+        {
+            return cachedPrevious is { Count: 0 } ? cachedPrevious : raw;
+        }
 
         Dictionary<DeviceIdentityKey, int> counts = t_ordinalCounts ??= new Dictionary<DeviceIdentityKey, int>(16);
         counts.Clear();
@@ -162,11 +193,23 @@ internal static class WinMmDeviceListHelper
                 if (d.DuplicateOrdinal != ordinal && normalized is null)
                 {
                     normalized = new MidiDeviceInfo[raw.Count];
-                    for (int j = 0; j < i; j++) { normalized[j] = raw[j]; }
+                    for (int j = 0; j < i; j++)
+                    {
+                        normalized[j] = raw[j];
+                    }
                 }
 
-                if (normalized is not null) { normalized[i] = d.DuplicateOrdinal == ordinal ? d : d with { DuplicateOrdinal = ordinal }; }
-                if (matchesPrev && !DeviceExactEqual(cachedPrevious![i], d, ordinal)) { matchesPrev = false; }
+                if (normalized is not null)
+                {
+                    normalized[i] = d.DuplicateOrdinal == ordinal ? d : d with
+                    {
+                        DuplicateOrdinal = ordinal
+                    };
+                }
+                if (matchesPrev && !DeviceExactEqual(cachedPrevious![i], d, ordinal))
+                {
+                    matchesPrev = false;
+                }
             }
 
             return matchesPrev ? cachedPrevious! : (normalized is not null ? Array.AsReadOnly(normalized) : raw);
@@ -176,9 +219,21 @@ internal static class WinMmDeviceListHelper
 
     internal static bool DeviceListsEqual(IReadOnlyList<MidiDeviceInfo> a, IReadOnlyList<MidiDeviceInfo> b)
     {
-        if (ReferenceEquals(a, b)) { return true; }
-        if (a.Count != b.Count) { return false; }
-        for (int i = 0; i < a.Count; i++) { if (!DeviceExactEqual(a[i], b[i], b[i].DuplicateOrdinal)) { return false; } }
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+        if (a.Count != b.Count)
+        {
+            return false;
+        }
+        for (int i = 0; i < a.Count; i++)
+        {
+            if (!DeviceExactEqual(a[i], b[i], b[i].DuplicateOrdinal))
+            {
+                return false;
+            }
+        }
         return true;
     }
 

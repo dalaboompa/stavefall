@@ -13,11 +13,17 @@ internal sealed class AppLogTraceListener(ILogSink sink) : TraceListener("Stavef
 
     public override void Write(string? message)
     {
-        if (string.IsNullOrEmpty(message)) { return; }
+        if (string.IsNullOrEmpty(message))
+        {
+            return;
+        }
         lock (_sync)
         {
             _pending.Append(message);
-            if (_pending.Length > 8192) { EmitLocked(); }
+            if (_pending.Length > 8192)
+            {
+                EmitLocked();
+            }
         }
     }
 
@@ -25,7 +31,10 @@ internal sealed class AppLogTraceListener(ILogSink sink) : TraceListener("Stavef
     {
         lock (_sync)
         {
-            if (!string.IsNullOrEmpty(message)) { _pending.Append(message); }
+            if (!string.IsNullOrEmpty(message))
+            {
+                _pending.Append(message);
+            }
             EmitLocked();
         }
     }
@@ -37,7 +46,10 @@ internal sealed class AppLogTraceListener(ILogSink sink) : TraceListener("Stavef
     {
         lock (_sync)
         {
-            if (_pending.Length > 0) { EmitLocked(); }
+            if (_pending.Length > 0)
+            {
+                EmitLocked();
+            }
         }
     }
 
@@ -45,6 +57,9 @@ internal sealed class AppLogTraceListener(ILogSink sink) : TraceListener("Stavef
     {
         string text = _pending.ToString().Trim();
         _pending.Clear();
-        if (text.Length > 0) { sink.Write("TRACE", "Trace", text); }
+        if (text.Length > 0)
+        {
+            sink.Write("TRACE", "Trace", text);
+        }
     }
 }

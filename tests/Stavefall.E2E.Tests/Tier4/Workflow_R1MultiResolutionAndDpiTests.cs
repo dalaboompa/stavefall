@@ -323,8 +323,10 @@ public sealed class Workflow_R1MultiResolutionAndDpiTests
             {
                 if (rowU32[x] != bgPixel)
                 {
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
+                    if (y < minY)
+                        minY = y;
+                    if (y > maxY)
+                        maxY = y;
                     break;
                 }
             }

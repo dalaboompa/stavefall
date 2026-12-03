@@ -33,7 +33,11 @@ public partial class ProgressView : UserControl
     }
 
     /// <summary>Synchronizes theme state into <see cref="AccuracyChart"/> and triggers redraw.</summary>
-    public void ApplyTheme(bool isDarkTheme, ContrastColors? contrast = null) { AccuracyChart.IsDarkTheme = isDarkTheme; AccuracyChart.Contrast = contrast; }
+    public void ApplyTheme(bool isDarkTheme, ContrastColors? contrast = null)
+    {
+        AccuracyChart.IsDarkTheme = isDarkTheme;
+        AccuracyChart.Contrast = contrast;
+    }
     /// <summary>Invalidates the Skia accuracy chart control.</summary>
     public void InvalidateChart() => AccuracyChart.InvalidateVisual();
     /// <summary>Releases offscreen Skia chart image caches when the Progress workspace becomes inactive.</summary>
@@ -44,8 +48,14 @@ public partial class ProgressView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         AttachHandlers();
-        if (Bounds.Width > 0 || Bounds.Height > 0) { UpdateResponsiveLayout(Bounds.Width, Bounds.Height); }
-        if (ProgressHistoryListBox.Bounds.Width > 0) { UpdateHistoryRowWidths(ProgressHistoryListBox.Bounds.Width); }
+        if (Bounds.Width > 0 || Bounds.Height > 0)
+        {
+            UpdateResponsiveLayout(Bounds.Width, Bounds.Height);
+        }
+        if (ProgressHistoryListBox.Bounds.Width > 0)
+        {
+            UpdateHistoryRowWidths(ProgressHistoryListBox.Bounds.Width);
+        }
         if (_historyScrollViewer is not null && !_isScrollViewerSubscribed)
         {
             _historyScrollViewer.PropertyChanged += OnHistoryScrollViewerPropertyChanged;
@@ -68,7 +78,10 @@ public partial class ProgressView : UserControl
 
     private void AttachHandlers()
     {
-        if (_handlersAttached) { return; }
+        if (_handlersAttached)
+        {
+            return;
+        }
         _handlersAttached = true;
         ProgressHistoryListBox.TemplateApplied += OnHistoryListBoxTemplateApplied;
         ProgressHistoryListBox.SizeChanged += OnHistoryListBoxSizeChanged;
@@ -78,7 +91,10 @@ public partial class ProgressView : UserControl
 
     private void DetachHandlers()
     {
-        if (!_handlersAttached) { return; }
+        if (!_handlersAttached)
+        {
+            return;
+        }
         _handlersAttached = false;
         ProgressHistoryListBox.TemplateApplied -= OnHistoryListBoxTemplateApplied;
         ProgressHistoryListBox.SizeChanged -= OnHistoryListBoxSizeChanged;
@@ -94,11 +110,20 @@ public partial class ProgressView : UserControl
 
     private void UpdateHistoryRowWidths(double width)
     {
-        if (!double.IsFinite(width) || width <= 0) { return; }
+        if (!double.IsFinite(width) || width <= 0)
+        {
+            return;
+        }
         bool narrow = width < 700.0;
-        if (narrow == _isHistoryNarrow) { return; }
+        if (narrow == _isHistoryNarrow)
+        {
+            return;
+        }
         _isHistoryNarrow = narrow;
-        foreach (Control container in ProgressHistoryListBox.GetRealizedContainers()) { ApplyHistoryRowColumns(container); }
+        foreach (Control container in ProgressHistoryListBox.GetRealizedContainers())
+        {
+            ApplyHistoryRowColumns(container);
+        }
     }
 
     private void ApplyHistoryRowColumns(Control container, bool allowDefer = true)
@@ -165,15 +190,28 @@ public partial class ProgressView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_boundVm is not null) { _boundVm.ChartDataChanged -= OnChartDataChanged; }
+        if (_boundVm is not null)
+        {
+            _boundVm.ChartDataChanged -= OnChartDataChanged;
+        }
         _boundVm = DataContext as ProgressViewModel;
-        if (_boundVm is not null) { _boundVm.ChartDataChanged += OnChartDataChanged; OnChartDataChanged(); }
-        else { AccuracyChart.SetRuns([], null); }
+        if (_boundVm is not null)
+        {
+            _boundVm.ChartDataChanged += OnChartDataChanged;
+            OnChartDataChanged();
+        }
+        else
+        {
+            AccuracyChart.SetRuns([], null);
+        }
     }
 
     private async void OnExportCsvClick(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } provider } topLevel || topLevel.DataContext is not MainViewModel vm) { return; }
+        if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } provider } topLevel || topLevel.DataContext is not MainViewModel vm)
+        {
+            return;
+        }
         try
         {
             IStorageFile? file = await provider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -184,11 +222,17 @@ public partial class ProgressView : UserControl
                 FileTypeChoices = [new FilePickerFileType("CSV (comma separated)") { Patterns = ["*.csv"] }],
                 ShowOverwritePrompt = true,
             });
-            if (file is null) { return; }
+            if (file is null)
+            {
+                return;
+            }
             int runs;
             await using (Stream stream = await file.OpenWriteAsync())
             {
-                if (stream.CanSeek) { stream.SetLength(0); }
+                if (stream.CanSeek)
+                {
+                    stream.SetLength(0);
+                }
                 // UTF-8 with a byte order mark, so spreadsheet apps read song titles with accents correctly.
                 await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
                 runs = vm.WriteHistoryCsv(writer);
@@ -203,9 +247,19 @@ public partial class ProgressView : UserControl
         }
     }
 
-    private void ShowExportStatus(string text) { ProgressExportStatusTextBlock.Text = text; ProgressExportStatusTextBlock.IsVisible = true; }
+    private void ShowExportStatus(string text)
+    {
+        ProgressExportStatusTextBlock.Text = text;
+        ProgressExportStatusTextBlock.IsVisible = true;
+    }
 
-    private void OnChartDataChanged() { if (_boundVm is not null) { AccuracyChart.SetRuns(_boundVm.ChronologicalRuns, _boundVm.BestScoreValue); } }
+    private void OnChartDataChanged()
+    {
+        if (_boundVm is not null)
+        {
+            AccuracyChart.SetRuns(_boundVm.ChronologicalRuns, _boundVm.BestScoreValue);
+        }
+    }
 
     private void OnHistoryListBoxTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
@@ -225,7 +279,10 @@ public partial class ProgressView : UserControl
 
     private void OnHistoryScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == BoundsProperty || e.Property == ScrollViewer.ViewportProperty) { UpdateHistoryHeaderInset(); }
+        if (e.Property == BoundsProperty || e.Property == ScrollViewer.ViewportProperty)
+        {
+            UpdateHistoryHeaderInset();
+        }
     }
 
     private void UpdateHistoryHeaderInset()

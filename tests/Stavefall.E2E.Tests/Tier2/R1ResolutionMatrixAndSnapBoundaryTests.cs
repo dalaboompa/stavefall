@@ -617,8 +617,10 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
             int r = row[o + 2];
             if (r - b > 30)
             {
-                if (x < cursorMinX) cursorMinX = x;
-                if (x > cursorMaxX) cursorMaxX = x;
+                if (x < cursorMinX)
+                    cursorMinX = x;
+                if (x > cursorMaxX)
+                    cursorMaxX = x;
             }
         }
 

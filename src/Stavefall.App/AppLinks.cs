@@ -24,7 +24,10 @@ internal static class AppLinks
     public static string ReadThirdPartyNotices()
     {
         using Stream? stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ThirdPartyNoticesResource);
-        if (stream is null) { return "Third-party notices are not available in this build."; }
+        if (stream is null)
+        {
+            return "Third-party notices are not available in this build.";
+        }
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

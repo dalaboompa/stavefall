@@ -94,7 +94,10 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
 
         TopMistakeBars.Clear();
         IReadOnlyList<BarMistake> mistakes = result.GetTopMistakeBars(5);
-        for (int i = 0; i < mistakes.Count; i++) { TopMistakeBars.Add(new BarMistakeItemViewModel(mistakes[i].BarNumber, mistakes[i].MistakeCount)); }
+        for (int i = 0; i < mistakes.Count; i++)
+        {
+            TopMistakeBars.Add(new BarMistakeItemViewModel(mistakes[i].BarNumber, mistakes[i].MistakeCount));
+        }
         HasMistakeBars = TopMistakeBars.Count > 0;
     }
 

@@ -121,13 +121,22 @@ public sealed class KeyboardMidiMapper
     /// <summary>Raised whenever a MIDI input event is generated from a keyboard action.</summary>
     public event Action<MidiInputEvent>? MessageGenerated;
     /// <summary>Gets the configured base octave.</summary>
-    public int BaseOctave { get; }
+    public int BaseOctave
+    {
+        get;
+    }
     /// <summary>Gets the current octave shift relative to <see cref="BaseOctave"/>.</summary>
     public int OctaveShift => _octaveShift;
     /// <summary>Gets or sets the Note On velocity (1–127) used for simulated key presses.</summary>
-    public byte DefaultVelocity { get => _defaultVelocity; set => _defaultVelocity = Math.Clamp(value, (byte)1, (byte)127); }
+    public byte DefaultVelocity
+    {
+        get => _defaultVelocity; set => _defaultVelocity = Math.Clamp(value, (byte)1, (byte)127);
+    }
     /// <summary>Gets a value indicating whether virtual sustain (CC 64) is currently active.</summary>
-    public bool IsSustainPressed { get; private set; }
+    public bool IsSustainPressed
+    {
+        get; private set;
+    }
     /// <summary>Gets the number of currently held keyboard piano keys.</summary>
     public int HeldNoteCount => _heldNotes.Count;
 
@@ -138,8 +147,15 @@ public sealed class KeyboardMidiMapper
         int idx = span.Length == 1
             ? SingleKeyChars.IndexOf(char.ToUpperInvariant(span[0]))
             : (span.Length == 2 && (span[0] is 'D' or 'd') && char.IsAsciiDigit(span[1]) ? SingleKeyChars.IndexOf(span[1]) : -1);
-        if (idx >= 0) { key = (MidiKeyboardKey)idx; return true; }
-        if (span.Length > 2 && NamedKeyLookup.TryGetValue(span, out key)) { return true; }
+        if (idx >= 0)
+        {
+            key = (MidiKeyboardKey)idx;
+            return true;
+        }
+        if (span.Length > 2 && NamedKeyLookup.TryGetValue(span, out key))
+        {
+            return true;
+        }
         key = default;
         return false;
     }
@@ -156,7 +172,10 @@ public sealed class KeyboardMidiMapper
     /// <summary>Processes a key-down event, suppressing auto-repeat and emitting a timestamped Note On if valid.</summary>
     public MidiInputEvent? HandleKeyDown(MidiKeyboardKey key)
     {
-        if (_heldNotes.ContainsKey(key) || !TryGetMidiNote(key, out int midiNote)) { return null; }
+        if (_heldNotes.ContainsKey(key) || !TryGetMidiNote(key, out int midiNote))
+        {
+            return null;
+        }
         byte noteByte = (byte)midiNote;
         _heldNotes[key] = noteByte;
         _pitchRefCounts[noteByte]++;
@@ -166,7 +185,10 @@ public sealed class KeyboardMidiMapper
     /// <summary>Processes a key-up event, emitting Note Off only when the last key holding that pitch is released.</summary>
     public MidiInputEvent? HandleKeyUp(MidiKeyboardKey key)
     {
-        if (!_heldNotes.Remove(key, out byte heldNote) || --_pitchRefCounts[heldNote] > 0) { return null; }
+        if (!_heldNotes.Remove(key, out byte heldNote) || --_pitchRefCounts[heldNote] > 0)
+        {
+            return null;
+        }
         return Emit(new MidiInputEvent(_clock.NowTicks, 0x80, heldNote, 0, MidiEventKind.NoteOff));
     }
 
@@ -178,7 +200,10 @@ public sealed class KeyboardMidiMapper
     /// <summary>Updates the virtual sustain pedal (CC 64) state if changed and emits a sustain event.</summary>
     public MidiInputEvent? SetSustainHold(bool pressed)
     {
-        if (IsSustainPressed == pressed) { return null; }
+        if (IsSustainPressed == pressed)
+        {
+            return null;
+        }
         IsSustainPressed = pressed;
         return Emit(new MidiInputEvent(_clock.NowTicks, 0xB0, MidiInputEvent.SustainControllerNumber, pressed ? (byte)127 : (byte)0, MidiEventKind.Sustain));
     }
@@ -190,11 +215,20 @@ public sealed class KeyboardMidiMapper
     public IReadOnlyList<MidiInputEvent> ReleaseAll(bool releaseSustain = true)
     {
         bool shouldReleaseSustain = releaseSustain && IsSustainPressed;
-        if (_heldNotes.Count == 0 && !shouldReleaseSustain) { return []; }
+        if (_heldNotes.Count == 0 && !shouldReleaseSustain)
+        {
+            return [];
+        }
 
         var emitted = new List<MidiInputEvent>(_heldNotes.Count + (shouldReleaseSustain ? 1 : 0));
         long ticks = _clock.NowTicks;
-        foreach (byte heldNote in _heldNotes.Values) { if (--_pitchRefCounts[heldNote] == 0) { emitted.Add(new MidiInputEvent(ticks, 0x80, heldNote, 0, MidiEventKind.NoteOff)); } }
+        foreach (byte heldNote in _heldNotes.Values)
+        {
+            if (--_pitchRefCounts[heldNote] == 0)
+            {
+                emitted.Add(new MidiInputEvent(ticks, 0x80, heldNote, 0, MidiEventKind.NoteOff));
+            }
+        }
         _heldNotes.Clear();
         Array.Clear(_pitchRefCounts);
 
@@ -205,9 +239,19 @@ public sealed class KeyboardMidiMapper
         }
 
         Action<MidiInputEvent>? handler = MessageGenerated;
-        if (handler is not null) { for (int i = 0; i < emitted.Count; i++) { handler(emitted[i]); } }
+        if (handler is not null)
+        {
+            for (int i = 0; i < emitted.Count; i++)
+            {
+                handler(emitted[i]);
+            }
+        }
         return emitted;
     }
 
-    private MidiInputEvent Emit(MidiInputEvent midiEvent) { MessageGenerated?.Invoke(midiEvent); return midiEvent; }
+    private MidiInputEvent Emit(MidiInputEvent midiEvent)
+    {
+        MessageGenerated?.Invoke(midiEvent);
+        return midiEvent;
+    }
 }

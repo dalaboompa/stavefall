@@ -198,13 +198,25 @@ public sealed class M1MidiReliabilityTests : IDisposable
         // Prepend a new device at index 0, shifting devB/outB from index 1 -> index 2.
         input.Devices.Clear();
         input.Devices.Add(new MidiDeviceInfo(0, "Loopback In", false));
-        input.Devices.Add(devA with { DeviceIndex = 1 });
-        input.Devices.Add(devB with { DeviceIndex = 2 });
+        input.Devices.Add(devA with
+        {
+            DeviceIndex = 1
+        });
+        input.Devices.Add(devB with
+        {
+            DeviceIndex = 2
+        });
 
         output.Devices.Clear();
         output.Devices.Add(new MidiDeviceInfo(0, "Loopback Out", false));
-        output.Devices.Add(outA with { DeviceIndex = 1 });
-        output.Devices.Add(outB with { DeviceIndex = 2 });
+        output.Devices.Add(outA with
+        {
+            DeviceIndex = 1
+        });
+        output.Devices.Add(outB with
+        {
+            DeviceIndex = 2
+        });
 
         manager.RefreshDevices();
 
@@ -234,8 +246,14 @@ public sealed class M1MidiReliabilityTests : IDisposable
         winMmInput.SetSimulatedOpenStateForTest((IntPtr)0x1010, initialIn);
         winMmOutput.SetSimulatedOpenHandleForTest((IntPtr)0x2020, initialOut);
 
-        var shiftedIn = initialIn with { DeviceIndex = 3 };
-        var shiftedOut = initialOut with { DeviceIndex = 4 };
+        var shiftedIn = initialIn with
+        {
+            DeviceIndex = 3
+        };
+        var shiftedOut = initialOut with
+        {
+            DeviceIndex = 4
+        };
         ((IMidiDeviceIndexUpdatable)winMmInput).UpdateCurrentDeviceInfo(shiftedIn);
         ((IMidiDeviceIndexUpdatable)winMmOutput).UpdateCurrentDeviceInfo(shiftedOut);
 
@@ -940,7 +958,10 @@ public sealed class M1MidiReliabilityTests : IDisposable
         public event Action<MidiConnectionState, string?>? StateChanged;
         public List<MidiDeviceInfo> Devices { get; } = [];
         public MidiConnectionState State { get; private set; } = MidiConnectionState.Disconnected;
-        public MidiDeviceInfo? CurrentDevice { get; private set; }
+        public MidiDeviceInfo? CurrentDevice
+        {
+            get; private set;
+        }
 
         public IReadOnlyList<MidiDeviceInfo> GetDevices()
         {
@@ -982,7 +1003,10 @@ public sealed class M1MidiReliabilityTests : IDisposable
     {
         public List<MidiDeviceInfo> Devices { get; } = [];
         public MidiConnectionState State { get; private set; } = MidiConnectionState.Disconnected;
-        public MidiDeviceInfo? CurrentDevice { get; private set; }
+        public MidiDeviceInfo? CurrentDevice
+        {
+            get; private set;
+        }
 
         public IReadOnlyList<MidiDeviceInfo> GetDevices()
         {
@@ -1008,10 +1032,18 @@ public sealed class M1MidiReliabilityTests : IDisposable
             return true;
         }
 
-        public void SendNoteOn(int channel, int note, int velocity) { }
-        public void SendNoteOff(int channel, int note) { }
-        public void SendControlChange(int channel, int controller, int value) { }
-        public void SendAllNotesOff() { }
+        public void SendNoteOn(int channel, int note, int velocity)
+        {
+        }
+        public void SendNoteOff(int channel, int note)
+        {
+        }
+        public void SendControlChange(int channel, int controller, int value)
+        {
+        }
+        public void SendAllNotesOff()
+        {
+        }
 
         public void Close()
         {

@@ -192,7 +192,10 @@ public sealed class AreaAMidiBoundaryTests
         LibraryEntry clampedLow = Assert.IsType<LibraryEntry>(svc.GetById(entryId));
         Assert.Equal(0, clampedLow.SplitPoint);
 
-        var traversalEntry = updated with { FileName = "../../outside/secret.mid" };
+        var traversalEntry = updated with
+        {
+            FileName = "../../outside/secret.mid"
+        };
         string resolvedPath = svc.GetSongFilePath(traversalEntry);
         Assert.Equal(Path.Combine(Path.GetFullPath(temp.RootPath), "secret.mid"), resolvedPath);
 

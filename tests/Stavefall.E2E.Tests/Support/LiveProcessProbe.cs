@@ -342,13 +342,25 @@ internal sealed partial class LiveProcessSession : IDisposable
         _launchLock = launchLock;
     }
 
-    public Process Process { get; }
+    public Process Process
+    {
+        get;
+    }
 
-    public IntPtr MainWindowHandle { get; }
+    public IntPtr MainWindowHandle
+    {
+        get;
+    }
 
-    public double StartupMs { get; }
+    public double StartupMs
+    {
+        get;
+    }
 
-    public string DataDirectory { get; }
+    public string DataDirectory
+    {
+        get;
+    }
 
     public bool NavigateToPracticeAndStartPlayback(int timeoutMs = 10_000)
     {

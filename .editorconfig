@@ -151,8 +151,8 @@ csharp_space_between_empty_square_brackets = false
 csharp_space_between_square_brackets = false
 
 # --- Formatting: wrapping ---
-csharp_preserve_single_line_statements = true
-csharp_preserve_single_line_blocks = true
+csharp_preserve_single_line_statements = false
+csharp_preserve_single_line_blocks = false
 
 # --- Naming conventions ---
 # Interfaces start with 'I'.

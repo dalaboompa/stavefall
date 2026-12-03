@@ -19,7 +19,10 @@ public static class UiaAccessibilityHelper
     /// <summary>Idempotently registers process-wide touch keyboard and UIA accessibility class handlers.</summary>
     public static void EnsureInitialized()
     {
-        if (Interlocked.Exchange(ref _initialized, 1) != 0) { return; }
+        if (Interlocked.Exchange(ref _initialized, 1) != 0)
+        {
+            return;
+        }
         TemplatedControl.TemplateAppliedEvent.AddClassHandler<NumericUpDown>(static (nud, e) => SyncNumericUpDownParts(nud, e.NameScope), handledEventsToo: true);
         AutomationProperties.NameProperty.Changed.AddClassHandler<NumericUpDown>(static (nud, _) => SyncNumericUpDownParts(nud, null));
         Spinner.ValidSpinDirectionProperty.Changed.AddClassHandler<ButtonSpinner>(OnButtonSpinnerValidSpinDirectionChanged);
@@ -38,19 +41,37 @@ public static class UiaAccessibilityHelper
     private static void SyncNumericUpDownParts(NumericUpDown nud, INameScope? nameScope)
     {
         string? name = AutomationProperties.GetName(nud);
-        if (string.IsNullOrWhiteSpace(name)) { name = nud.Name; }
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = nud.Name;
+        }
 
         TextBox? innerTextBox = FindInnerTextBox(nud, nameScope);
-        if (innerTextBox is not null && !string.IsNullOrWhiteSpace(name)) { AutomationProperties.SetName(innerTextBox, name); }
+        if (innerTextBox is not null && !string.IsNullOrWhiteSpace(name))
+        {
+            AutomationProperties.SetName(innerTextBox, name);
+        }
 
         ButtonSpinner? spinner = nameScope?.Find<ButtonSpinner>("PART_Spinner") ?? nud.GetVisualDescendants().OfType<ButtonSpinner>().FirstOrDefault();
-        if (spinner is not null && nud.IsEnabled && !nud.IsReadOnly && spinner.ValidSpinDirection != BothDirections) { spinner.ValidSpinDirection = BothDirections; }
+        if (spinner is not null && nud.IsEnabled && !nud.IsReadOnly && spinner.ValidSpinDirection != BothDirections)
+        {
+            spinner.ValidSpinDirection = BothDirections;
+        }
 
-        if (string.IsNullOrWhiteSpace(name)) { return; }
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
         foreach (RepeatButton btn in nud.GetVisualDescendants().OfType<RepeatButton>())
         {
-            if (string.Equals(btn.Name, "PART_DecreaseButton", StringComparison.Ordinal)) { AutomationProperties.SetName(btn, $"Decrease {name}"); }
-            else if (string.Equals(btn.Name, "PART_IncreaseButton", StringComparison.Ordinal)) { AutomationProperties.SetName(btn, $"Increase {name}"); }
+            if (string.Equals(btn.Name, "PART_DecreaseButton", StringComparison.Ordinal))
+            {
+                AutomationProperties.SetName(btn, $"Decrease {name}");
+            }
+            else if (string.Equals(btn.Name, "PART_IncreaseButton", StringComparison.Ordinal))
+            {
+                AutomationProperties.SetName(btn, $"Increase {name}");
+            }
         }
     }
 
@@ -66,7 +87,10 @@ public static class UiaAccessibilityHelper
 
     private static void OnNumericUpDownPointerReleased(NumericUpDown nud, PointerReleasedEventArgs e)
     {
-        if (e.Pointer.Type != PointerType.Touch || !nud.IsEffectivelyVisible || !nud.IsEffectivelyEnabled || nud.IsReadOnly) { return; }
+        if (e.Pointer.Type != PointerType.Touch || !nud.IsEffectivelyVisible || !nud.IsEffectivelyEnabled || nud.IsReadOnly)
+        {
+            return;
+        }
         if (IsInsideAncestor<RepeatButton>(e.Source as Visual) || IsInsideAncestor<TextBox>(e.Source as Visual, static tb => tb.IsReadOnly) || !TryBeginTouchKeyboardRelease(e))
         {
             return;
@@ -87,7 +111,10 @@ public static class UiaAccessibilityHelper
     {
         lock (TouchReleaseSync)
         {
-            if (LastTouchReleaseArgs.TryGetTarget(out PointerReleasedEventArgs? previous) && ReferenceEquals(previous, e)) { return false; }
+            if (LastTouchReleaseArgs.TryGetTarget(out PointerReleasedEventArgs? previous) && ReferenceEquals(previous, e))
+            {
+                return false;
+            }
             LastTouchReleaseArgs.SetTarget(e);
             return true;
         }
@@ -97,8 +124,14 @@ public static class UiaAccessibilityHelper
     {
         for (Visual? current = source; current is not null; current = current.GetVisualParent())
         {
-            if (current is T match) { return predicate is null || predicate(match); }
-            if (current is NumericUpDown) { return false; }
+            if (current is T match)
+            {
+                return predicate is null || predicate(match);
+            }
+            if (current is NumericUpDown)
+            {
+                return false;
+            }
         }
         return false;
     }

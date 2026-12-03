@@ -35,7 +35,10 @@ internal sealed class CrashReporter
         _startedAtUtc = _timeProvider.GetUtcNow();
     }
 
-    internal string LogDirectory { get; }
+    internal string LogDirectory
+    {
+        get;
+    }
 
     internal void SetPersistenceFlushCallback(Action? callback)
     {
@@ -81,7 +84,10 @@ internal sealed class CrashReporter
 
             if (duplicate)
             {
-                if (isTerminating) { FlushAll(); }
+                if (isTerminating)
+                {
+                    FlushAll();
+                }
                 return null;
             }
 
@@ -94,7 +100,14 @@ internal sealed class CrashReporter
             DateTimeOffset now = _timeProvider.GetUtcNow();
             string? path = WriteReportFile(BuildReport(source, exception, isTerminating, now), now);
             AppLog.Error(LogCategory, $"{source}: unhandled {exception.GetType().FullName} (terminating={isTerminating}); crash report: {path ?? "<not written>"}", exception);
-            if (isTerminating) { FlushAll(); } else { FlushSink(); }
+            if (isTerminating)
+            {
+                FlushAll();
+            }
+            else
+            {
+                FlushSink();
+            }
             PruneOldReports();
             return path;
         }
@@ -147,13 +160,22 @@ internal sealed class CrashReporter
             .Append(" (HResult 0x").Append(exception.HResult.ToString("X8", CultureInfo.InvariantCulture)).Append("): ").AppendLine(exception.Message);
         if (!string.IsNullOrEmpty(exception.StackTrace))
         {
-            foreach (string frame in exception.StackTrace.Split('\n')) { sb.Append(indent).Append("    ").AppendLine(frame.TrimEnd('\r')); }
+            foreach (string frame in exception.StackTrace.Split('\n'))
+            {
+                sb.Append(indent).Append("    ").AppendLine(frame.TrimEnd('\r'));
+            }
         }
 
-        if (depth >= 16) { return; }
+        if (depth >= 16)
+        {
+            return;
+        }
         if (exception is AggregateException aggregate)
         {
-            for (int i = 0; i < aggregate.InnerExceptions.Count; i++) { AppendExceptionChain(sb, aggregate.InnerExceptions[i], depth + 1, label + "." + i.ToString(CultureInfo.InvariantCulture)); }
+            for (int i = 0; i < aggregate.InnerExceptions.Count; i++)
+            {
+                AppendExceptionChain(sb, aggregate.InnerExceptions[i], depth + 1, label + "." + i.ToString(CultureInfo.InvariantCulture));
+            }
         }
         else if (exception.InnerException is not null)
         {
@@ -163,7 +185,11 @@ internal sealed class CrashReporter
 
     private static string SafeProcessName()
     {
-        try { using Process p = Process.GetCurrentProcess(); return p.ProcessName; }
+        try
+        {
+            using Process p = Process.GetCurrentProcess();
+            return p.ProcessName;
+        }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { return "Stavefall.App"; }
     }
 
@@ -175,12 +201,18 @@ internal sealed class CrashReporter
     /// </summary>
     internal static DateTime? TakeNewestUnseenCrash(string? logDirectory)
     {
-        if (string.IsNullOrWhiteSpace(logDirectory) || !Directory.Exists(logDirectory)) { return null; }
+        if (string.IsNullOrWhiteSpace(logDirectory) || !Directory.Exists(logDirectory))
+        {
+            return null;
+        }
         try
         {
             FileInfo? newest = new DirectoryInfo(logDirectory).GetFiles(CrashFilePrefix + "*").Where(static f => f.Name != SeenMarkerFileName)
                 .MaxBy(static f => f.LastWriteTimeUtc);
-            if (newest is null) { return null; }
+            if (newest is null)
+            {
+                return null;
+            }
             string marker = Path.Combine(logDirectory, SeenMarkerFileName);
             if (File.Exists(marker) && long.TryParse(File.ReadAllText(marker).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long seenTicks)
                 && newest.LastWriteTimeUtc.Ticks <= seenTicks)
@@ -229,7 +261,10 @@ internal sealed class CrashReporter
                 .OrderByDescending(static f => f.LastWriteTimeUtc).ThenByDescending(static f => f.Name, StringComparer.OrdinalIgnoreCase).ToArray();
             for (int i = MaxRetainedCrashFiles; i < reports.Length; i++)
             {
-                try { reports[i].Delete(); }
+                try
+                {
+                    reports[i].Delete();
+                }
                 catch (Exception ex) when (RollingFileLogSink.IsRecoverableIoFailure(ex)) { }
             }
         }
@@ -245,7 +280,10 @@ internal sealed class CrashReporter
             {
                 Task flushTask = Task.Run(flush);
                 _ = flushTask.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-                if (!flushTask.Wait(PersistenceFlushTimeout)) { AppLog.Warn(LogCategory, "Persisted state flush timed out during crash handling."); }
+                if (!flushTask.Wait(PersistenceFlushTimeout))
+                {
+                    AppLog.Warn(LogCategory, "Persisted state flush timed out during crash handling.");
+                }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException) { AppLog.Warn(LogCategory, "Persisted state flush failed during crash handling.", ex); }
         }
@@ -253,5 +291,11 @@ internal sealed class CrashReporter
         FlushSink();
     }
 
-    private void FlushSink() { if (_sink is RollingFileLogSink rolling) { rolling.Flush(); } }
+    private void FlushSink()
+    {
+        if (_sink is RollingFileLogSink rolling)
+        {
+            rolling.Flush();
+        }
+    }
 }

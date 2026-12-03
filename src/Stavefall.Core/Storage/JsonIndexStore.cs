@@ -29,36 +29,65 @@ internal static class JsonIndexStore
         Func<T?, bool> isValid, Func<T, T> normalize, string logCategory, out List<T> items, out FileStamp stamp)
     {
         string json;
-        try { json = AtomicFileHelper.ReadAllTextSharedWithRetry(path); }
+        try
+        {
+            json = AtomicFileHelper.ReadAllTextSharedWithRetry(path);
+        }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { items = []; stamp = new FileStamp(false, 0, 0); return true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             AppLog.Warn(logCategory, $"{Path.GetFileName(path)} could not be read after retries; existing metadata left untouched.", ex);
-            items = []; stamp = default; return false;
+            items = [];
+            stamp = default;
+            return false;
         }
 
-        if (string.IsNullOrWhiteSpace(json)) { items = []; _ = TryProbeStamp(path, out stamp); return true; }
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            items = [];
+            _ = TryProbeStamp(path, out stamp);
+            return true;
+        }
 
         List<T>? parsed;
-        try { parsed = JsonSerializer.Deserialize(json, listTypeInfo); }
+        try
+        {
+            parsed = JsonSerializer.Deserialize(json, listTypeInfo);
+        }
         catch (Exception ex) when (ex is JsonException or NotSupportedException) { AtomicFileHelper.TryQuarantineCorruptFile(path, ex); items = []; stamp = new FileStamp(false, 0, 0); return true; }
-        if (parsed is null) { AtomicFileHelper.TryQuarantineCorruptFile(path); items = []; stamp = new FileStamp(false, 0, 0); return true; }
+        if (parsed is null)
+        {
+            AtomicFileHelper.TryQuarantineCorruptFile(path);
+            items = [];
+            stamp = new FileStamp(false, 0, 0);
+            return true;
+        }
 
         bool hasCorrupt = false;
         var valid = new List<T>(parsed.Count);
         foreach (T? item in parsed)
         {
-            if (!isValid(item)) { hasCorrupt = true; continue; }
+            if (!isValid(item))
+            {
+                hasCorrupt = true;
+                continue;
+            }
             valid.Add(normalize(item));
         }
 
         if (hasCorrupt)
         {
             AtomicFileHelper.TryQuarantineCorruptFile(path);
-            try { SaveList(path, valid, writeTypeInfo, out stamp); }
+            try
+            {
+                SaveList(path, valid, writeTypeInfo, out stamp);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn(logCategory, $"Rewriting {Path.GetFileName(path)} after dropping corrupt entries failed.", ex); stamp = default; }
         }
-        else { _ = TryProbeStamp(path, out stamp); }
+        else
+        {
+            _ = TryProbeStamp(path, out stamp);
+        }
 
         items = valid;
         return true;

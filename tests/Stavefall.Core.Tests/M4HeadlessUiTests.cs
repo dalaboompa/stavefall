@@ -971,7 +971,10 @@ public sealed class M4HeadlessUiTests : IDisposable
 
     private sealed class RecordingMetronomeClickPlayer : IMetronomeClickPlayer
     {
-        public int PlayCount { get; private set; }
+        public int PlayCount
+        {
+            get; private set;
+        }
 
         public void PlayClick(bool isDownbeat) => PlayCount++;
 
@@ -1004,15 +1007,42 @@ public sealed class M4HeadlessUiTests : IDisposable
             ViewModel = viewModel;
         }
 
-        public FakePracticeClock Clock { get; }
-        public SettingsStore SettingsStore { get; }
-        public LibraryService LibraryService { get; }
-        public FakeMidiInput FakeInput { get; }
-        public FakeMidiOutput FakeOutput { get; }
-        public MidiDeviceManager DeviceManager { get; }
-        public PracticeEngine Engine { get; }
-        public RecordingMetronomeClickPlayer ClickPlayer { get; }
-        public MainViewModel ViewModel { get; }
+        public FakePracticeClock Clock
+        {
+            get;
+        }
+        public SettingsStore SettingsStore
+        {
+            get;
+        }
+        public LibraryService LibraryService
+        {
+            get;
+        }
+        public FakeMidiInput FakeInput
+        {
+            get;
+        }
+        public FakeMidiOutput FakeOutput
+        {
+            get;
+        }
+        public MidiDeviceManager DeviceManager
+        {
+            get;
+        }
+        public PracticeEngine Engine
+        {
+            get;
+        }
+        public RecordingMetronomeClickPlayer ClickPlayer
+        {
+            get;
+        }
+        public MainViewModel ViewModel
+        {
+            get;
+        }
 
         public void Dispose()
         {

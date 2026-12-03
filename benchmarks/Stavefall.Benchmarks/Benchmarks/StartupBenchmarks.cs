@@ -218,7 +218,11 @@ internal static class StartupBenchmarks
 
         if (!proc.WaitForExit(30_000))
         {
-            try { proc.Kill(entireProcessTree: true); } catch { }
+            try
+            {
+                proc.Kill(entireProcessTree: true);
+            }
+            catch { }
             throw new TimeoutException("Timed out waiting for STAVEFALL_BENCHMARK_STARTUP_EXIT=1 process to exit.");
         }
 

@@ -26,7 +26,11 @@ public static class DataExport
         int count = 0;
         using (var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true))
         {
-            if (File.Exists(settingsFilePath)) { AddFile(zip, settingsFilePath, "settings.json"); count++; }
+            if (File.Exists(settingsFilePath))
+            {
+                AddFile(zip, settingsFilePath, "settings.json");
+                count++;
+            }
             count += AddDirectory(zip, libraryDirectory, "Library");
             count += AddDirectory(zip, historyDirectory, "History");
             using var note = new StreamWriter(zip.CreateEntry("README.txt", CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
@@ -72,18 +76,27 @@ public static class DataExport
     private static string Quote(string? value)
     {
         string text = value ?? string.Empty;
-        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r') { text = "'" + text; }
+        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            text = "'" + text;
+        }
         return "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 
     private static int AddDirectory(ZipArchive zip, string directory, string entryPrefix)
     {
-        if (!Directory.Exists(directory)) { return 0; }
+        if (!Directory.Exists(directory))
+        {
+            return 0;
+        }
         int count = 0;
         foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             string name = Path.GetFileName(file);
-            if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || name.Contains(".corrupt.", StringComparison.OrdinalIgnoreCase) || name.StartsWith('.')) { continue; }
+            if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || name.Contains(".corrupt.", StringComparison.OrdinalIgnoreCase) || name.StartsWith('.'))
+            {
+                continue;
+            }
             string relative = Path.GetRelativePath(directory, file).Replace('\\', '/');
             AddFile(zip, file, entryPrefix + "/" + relative);
             count++;

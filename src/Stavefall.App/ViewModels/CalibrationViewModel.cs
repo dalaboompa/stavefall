@@ -45,9 +45,15 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Gets the total number of audible/visual beat cues fired during the current or last run.</summary>
-    public int BeatCueCount { get; private set; }
+    public int BeatCueCount
+    {
+        get; private set;
+    }
     /// <summary>Gets the most recent <see cref="LatencyCalibrationResult"/> produced upon completion.</summary>
-    public LatencyCalibrationResult? MeasuredResult { get; private set; }
+    public LatencyCalibrationResult? MeasuredResult
+    {
+        get; private set;
+    }
     /// <summary>Gets a value indicating whether the last completed calibration failed.</summary>
     public bool IsResultFailure => IsCompleted && !IsResultSuccess;
 
@@ -87,9 +93,17 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _startButtonText = "Start Calibration";
 
     /// <summary>Prepares the dialog for a new calibration session when opened.</summary>
-    public void OpenSession() { _isOpen = true; ResetSession(); }
+    public void OpenSession()
+    {
+        _isOpen = true;
+        ResetSession();
+    }
     /// <summary>Marks the dialog closed and resets any active calibration state.</summary>
-    public void CloseSession() { _isOpen = false; ResetSession(); }
+    public void CloseSession()
+    {
+        _isOpen = false;
+        ResetSession();
+    }
 
     /// <summary>Starts a calibration session using <see cref="Bpm"/> and default beat parameters.</summary>
     [RelayCommand]
@@ -104,7 +118,12 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     {
         _isOpen = true;
         Bpm = (decimal)Math.Clamp(bpm, LatencyCalibrator.MinBpm, LatencyCalibrator.MaxBpm);
-        lock (_calibratorLock) { _calibrator.Start(bpm, leadInBeats, targetBeats, minRequiredTaps); _lastBeatIndex = -1; _completionHandled = false; }
+        lock (_calibratorLock)
+        {
+            _calibrator.Start(bpm, leadInBeats, targetBeats, minRequiredTaps);
+            _lastBeatIndex = -1;
+            _completionHandled = false;
+        }
         ResetUiState(isStart: true);
         StepCalibration();
         _requestWake();
@@ -113,7 +132,10 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     /// <summary>Advances calibration state from the clock, drains MIDI taps, and emits beat cues.</summary>
     public void StepCalibration()
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         CalibrationProgress progress;
         bool beatFired = false, downbeat = false;
         LatencyCalibrationResult? completedResult = null;
@@ -121,7 +143,10 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
 
         lock (_calibratorLock)
         {
-            if (_calibrator.State == CalibrationState.Idle) { return; }
+            if (_calibrator.State == CalibrationState.Idle)
+            {
+                return;
+            }
             minRequired = _calibrator.MinRequiredTaps;
             targetBeats = _calibrator.TargetBeats;
             leadInBeats = _calibrator.LeadInBeats;
@@ -131,7 +156,13 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
             {
                 if (_isOpen && _calibrator.State is CalibrationState.LeadIn or CalibrationState.Listening)
                 {
-                    for (int i = 0; i < _drainBuffer.Count; i++) { if (_drainBuffer[i].IsNoteOn) { _calibrator.RecordTap(_drainBuffer[i].TimestampTicks); } }
+                    for (int i = 0; i < _drainBuffer.Count; i++)
+                    {
+                        if (_drainBuffer[i].IsNoteOn)
+                        {
+                            _calibrator.RecordTap(_drainBuffer[i].TimestampTicks);
+                        }
+                    }
                 }
 
                 progress = _calibrator.Update();
@@ -151,8 +182,16 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
             finally { _drainBuffer.Clear(); }
         }
 
-        if (Volatile.Read(ref _activeClickNote) >= 0 && _clock.NowTicks >= Volatile.Read(ref _clickOffTicks)) { SilenceActiveClick(); }
-        if (beatFired) { BeatCueCount++; IsDownbeat = downbeat; EmitBeatClick(downbeat); }
+        if (Volatile.Read(ref _activeClickNote) >= 0 && _clock.NowTicks >= Volatile.Read(ref _clickOffTicks))
+        {
+            SilenceActiveClick();
+        }
+        if (beatFired)
+        {
+            BeatCueCount++;
+            IsDownbeat = downbeat;
+            EmitBeatClick(downbeat);
+        }
 
         State = progress.State;
         IsIdle = progress.State == CalibrationState.Idle;
@@ -182,7 +221,10 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
             _lastMatchedTapCount = progress.MatchedTapCount;
             MatchedTapsText = $"Matched taps: {progress.MatchedTapCount} / {targetBeats} (min {minRequired})";
         }
-        if (completedResult is not null) { ApplyCompletedResult(completedResult); }
+        if (completedResult is not null)
+        {
+            ApplyCompletedResult(completedResult);
+        }
     }
 
     /// <summary>Records a manual tap from the UI button at the current clock timestamp.</summary>
@@ -191,8 +233,14 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     /// <summary>Handles a keyboard tap key-down event with repeat suppression.</summary>
     public bool HandleTapKeyDown(Key key)
     {
-        if (key is not (Key.Space or Key.Enter)) { return false; }
-        if (_heldTapKeys.Add(key)) { RecordTapAtTicks(_clock.NowTicks); }
+        if (key is not (Key.Space or Key.Enter))
+        {
+            return false;
+        }
+        if (_heldTapKeys.Add(key))
+        {
+            RecordTapAtTicks(_clock.NowTicks);
+        }
         return true;
     }
 
@@ -203,7 +251,10 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void SaveAndApply()
     {
-        if (MeasuredResult is not { IsSuccess: true } res) { return; }
+        if (MeasuredResult is not { IsSuccess: true } res)
+        {
+            return;
+        }
         _isOpen = false;
         _onSaveOffset(res.OffsetMs);
         _onClose();
@@ -213,17 +264,30 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void ResetSession()
     {
-        lock (_calibratorLock) { _calibrator.Reset(); _lastBeatIndex = -1; _completionHandled = false; }
+        lock (_calibratorLock)
+        {
+            _calibrator.Reset();
+            _lastBeatIndex = -1;
+            _completionHandled = false;
+        }
         ResetUiState(isStart: false);
     }
 
     /// <summary>Cancels calibration and closes the modal overlay.</summary>
-    [RelayCommand] public void Cancel() { CloseSession(); _onClose(); }
+    [RelayCommand]
+    public void Cancel()
+    {
+        CloseSession();
+        _onClose();
+    }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         _disposed = true;
         _isOpen = false;
         SilenceActiveClick();
@@ -261,12 +325,18 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
 
     private void RecordTapAtTicks(long timestampTicks)
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         int matchedCount, targetBeats, minRequired;
         bool active;
         lock (_calibratorLock)
         {
-            if (_calibrator.State is CalibrationState.Idle or CalibrationState.Completed) { return; }
+            if (_calibrator.State is CalibrationState.Idle or CalibrationState.Completed)
+            {
+                return;
+            }
             _calibrator.RecordTap(timestampTicks);
             matchedCount = _calibrator.MatchedTapCount;
             targetBeats = _calibrator.TargetBeats;
@@ -275,7 +345,11 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         }
         if (active)
         {
-            if (matchedCount != _lastMatchedTapCount) { _lastMatchedTapCount = matchedCount; MatchedTapsText = $"Matched taps: {matchedCount} / {targetBeats} (min {minRequired})"; }
+            if (matchedCount != _lastMatchedTapCount)
+            {
+                _lastMatchedTapCount = matchedCount;
+                MatchedTapsText = $"Matched taps: {matchedCount} / {targetBeats} (min {minRequired})";
+            }
             _requestWake();
         }
     }
@@ -305,9 +379,15 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
 
     private void EmitBeatClick(bool isDownbeat)
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         SilenceActiveClick();
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         MidiDeviceStateSnapshot snapshot = _deviceManager.CurrentSnapshot;
         if (snapshot.OutputMode != MidiOutputMode.None && snapshot.OutputState == MidiConnectionState.Connected)
         {
@@ -315,17 +395,32 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
             Volatile.Write(ref _clickOffTicks, _clock.NowTicks + _clock.MillisecondsToTicks(ClickGateDurationMs));
             _deviceManager.Output.SendNoteOn(9, note, isDownbeat ? 110 : 85);
             int previous = Interlocked.Exchange(ref _activeClickNote, note);
-            if (previous >= 0) { _deviceManager.Output.SendNoteOff(9, previous); }
-            if (_disposed) { SilenceActiveClick(); }
+            if (previous >= 0)
+            {
+                _deviceManager.Output.SendNoteOff(9, previous);
+            }
+            if (_disposed)
+            {
+                SilenceActiveClick();
+            }
         }
-        else { _clickPlayer.PlayClick(isDownbeat); }
+        else
+        {
+            _clickPlayer.PlayClick(isDownbeat);
+        }
     }
 
     private void SilenceActiveClick()
     {
         int note = Interlocked.Exchange(ref _activeClickNote, -1);
-        if (note < 0) { return; }
+        if (note < 0)
+        {
+            return;
+        }
         MidiDeviceStateSnapshot snapshot = _deviceManager.CurrentSnapshot;
-        if (snapshot.OutputMode != MidiOutputMode.None && snapshot.OutputState == MidiConnectionState.Connected) { _deviceManager.Output.SendNoteOff(9, note); }
+        if (snapshot.OutputMode != MidiOutputMode.None && snapshot.OutputState == MidiConnectionState.Connected)
+        {
+            _deviceManager.Output.SendNoteOff(9, note);
+        }
     }
 }

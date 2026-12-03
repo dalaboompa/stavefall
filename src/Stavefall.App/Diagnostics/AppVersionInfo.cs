@@ -12,7 +12,10 @@ internal static class AppVersionInfo
     private static string ResolveInformationalVersion()
     {
         string? info = AppAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (string.IsNullOrWhiteSpace(info)) { return AppAssembly.GetName().Version?.ToString() ?? "<unknown>"; }
+        if (string.IsNullOrWhiteSpace(info))
+        {
+            return AppAssembly.GetName().Version?.ToString() ?? "<unknown>";
+        }
         int plus = info.IndexOf('+', StringComparison.Ordinal);
         return plus > 0 ? info[..plus] : info;
     }

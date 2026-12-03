@@ -31,7 +31,10 @@ public partial class LibraryView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         AttachHandlers();
-        if (Bounds.Width > 0 || Bounds.Height > 0) { UpdateResponsiveLayout(Bounds.Width, Bounds.Height); }
+        if (Bounds.Width > 0 || Bounds.Height > 0)
+        {
+            UpdateResponsiveLayout(Bounds.Width, Bounds.Height);
+        }
     }
 
     /// <inheritdoc />
@@ -44,7 +47,10 @@ public partial class LibraryView : UserControl
 
     private void AttachHandlers()
     {
-        if (_handlersAttached) { return; }
+        if (_handlersAttached)
+        {
+            return;
+        }
         _handlersAttached = true;
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -55,7 +61,10 @@ public partial class LibraryView : UserControl
 
     private void DetachHandlers()
     {
-        if (!_handlersAttached) { return; }
+        if (!_handlersAttached)
+        {
+            return;
+        }
         _handlersAttached = false;
         RemoveHandler(DragDrop.DragEnterEvent, OnDragEnter);
         RemoveHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -95,25 +104,37 @@ public partial class LibraryView : UserControl
                 LibraryPageScrollViewer.VerticalScrollBarVisibility = compact ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
                 LibrarySongListCard.MinHeight = compact ? 200.0 : 0.0;
                 LibraryInspectorCard.MinHeight = compact ? 280.0 : 0.0;
-                if (!compact) { LibraryPageScrollViewer.Offset = Vector.Zero; }
+                if (!compact)
+                {
+                    LibraryPageScrollViewer.Offset = Vector.Zero;
+                }
             }
         }
     }
 
     private async void OnImportMidiClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not LibraryViewModel vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } provider) { return; }
+        if (DataContext is not LibraryViewModel vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } provider)
+        {
+            return;
+        }
         try
         {
             IReadOnlyList<IStorageFile> files = await provider.OpenFilePickerAsync(
                 new FilePickerOpenOptions { Title = "Import MIDI File(s)", AllowMultiple = true, FileTypeFilter = [MidiFileFilter] });
-            if (files.Count == 0 || !this.IsAttachedToVisualTree() || !ReferenceEquals(DataContext, vm)) { return; }
+            if (files.Count == 0 || !this.IsAttachedToVisualTree() || !ReferenceEquals(DataContext, vm))
+            {
+                return;
+            }
             await ImportStorageItemsAsync(vm, files, "file picker");
         }
         catch (Exception ex)
         {
             AppLog.Warn("Library", "Importing MIDI file(s) from file picker failed.", ex);
-            if (this.IsAttachedToVisualTree() && ReferenceEquals(DataContext, vm)) { vm.ReportImportError($"Could not import MIDI file(s): {ex.Message}"); }
+            if (this.IsAttachedToVisualTree() && ReferenceEquals(DataContext, vm))
+            {
+                vm.ReportImportError($"Could not import MIDI file(s): {ex.Message}");
+            }
         }
     }
 
@@ -126,7 +147,10 @@ public partial class LibraryView : UserControl
 
     private void OnDragLeave(object? sender, DragEventArgs e)
     {
-        if (!new Rect(Bounds.Size).Contains(e.GetPosition(this))) { DragDropOverlayBorder.IsVisible = false; }
+        if (!new Rect(Bounds.Size).Contains(e.GetPosition(this)))
+        {
+            DragDropOverlayBorder.IsVisible = false;
+        }
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -140,9 +164,15 @@ public partial class LibraryView : UserControl
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         DragDropOverlayBorder.IsVisible = false;
-        if (DataContext is not LibraryViewModel vm || !e.DataTransfer.Contains(DataFormat.File)) { return; }
+        if (DataContext is not LibraryViewModel vm || !e.DataTransfer.Contains(DataFormat.File))
+        {
+            return;
+        }
         e.Handled = true;
-        if (e.DataTransfer.TryGetFiles() is { Length: > 0 } files) { await ImportStorageItemsAsync(vm, files, "dropped"); }
+        if (e.DataTransfer.TryGetFiles() is { Length: > 0 } files)
+        {
+            await ImportStorageItemsAsync(vm, files, "dropped");
+        }
     }
 
     private async Task ImportStorageItemsAsync(LibraryViewModel vm, IEnumerable<IStorageItem> items, string sourceLabel)
@@ -152,16 +182,31 @@ public partial class LibraryView : UserControl
             var paths = new List<string>();
             foreach (IStorageItem item in items)
             {
-                if (item.TryGetLocalPath() is { } localPath && !string.IsNullOrWhiteSpace(localPath)) { paths.Add(localPath); }
+                if (item.TryGetLocalPath() is { } localPath && !string.IsNullOrWhiteSpace(localPath))
+                {
+                    paths.Add(localPath);
+                }
             }
-            if (paths.Count == 0) { return; }
-            if (vm.UseAsyncBackgroundWork) { await vm.ImportFilesAsync(paths); }
-            else { vm.ImportFiles(paths); }
+            if (paths.Count == 0)
+            {
+                return;
+            }
+            if (vm.UseAsyncBackgroundWork)
+            {
+                await vm.ImportFilesAsync(paths);
+            }
+            else
+            {
+                vm.ImportFiles(paths);
+            }
         }
         catch (Exception ex)
         {
             AppLog.Warn("Library", $"Importing {sourceLabel} MIDI file(s) failed.", ex);
-            if (this.IsAttachedToVisualTree() && ReferenceEquals(DataContext, vm)) { vm.ReportImportError($"Could not import {sourceLabel} MIDI file(s): {ex.Message}"); }
+            if (this.IsAttachedToVisualTree() && ReferenceEquals(DataContext, vm))
+            {
+                vm.ReportImportError($"Could not import {sourceLabel} MIDI file(s): {ex.Message}");
+            }
         }
     }
 }

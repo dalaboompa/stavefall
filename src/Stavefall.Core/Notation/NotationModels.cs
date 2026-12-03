@@ -67,9 +67,15 @@ public enum QuantizationGrid
 public sealed record QuantizedNotehead(int SongNoteIndex, int MidiNoteNumber, HandAssignment Hand, int StaffStep, AccidentalKind Accidental, bool NeedsSecondDisplacement)
 {
     /// <summary>Gets a value indicating whether this notehead is tied from the preceding chord event.</summary>
-    public bool IsTiedFromPrevious { get; init; }
+    public bool IsTiedFromPrevious
+    {
+        get; init;
+    }
     /// <summary>Gets a value indicating whether this notehead is tied forward to the following chord event.</summary>
-    public bool IsTiedToNext { get; init; }
+    public bool IsTiedToNext
+    {
+        get; init;
+    }
 }
 
 /// <summary>Describes a contiguous beat-grouped beam connecting two or more flagged rhythmic events on a staff.</summary>
@@ -99,16 +105,32 @@ public sealed record QuantizedScore(string SongId, string Title, QuantizationGri
     public int FindMeasureIndexAtSongMs(double songMs)
     {
         int count = Measures.Count;
-        if (count == 0) { return -1; }
-        if (songMs <= Measures[0].StartTimeMs) { return 0; }
-        if (songMs >= Measures[count - 1].EndTimeMs) { return count - 1; }
+        if (count == 0)
+        {
+            return -1;
+        }
+        if (songMs <= Measures[0].StartTimeMs)
+        {
+            return 0;
+        }
+        if (songMs >= Measures[count - 1].EndTimeMs)
+        {
+            return count - 1;
+        }
 
         int lo = 0, hi = count - 1, best = 0;
         while (lo <= hi)
         {
             int mid = lo + ((hi - lo) >> 1);
-            if (Measures[mid].StartTimeMs <= songMs) { best = mid; lo = mid + 1; }
-            else { hi = mid - 1; }
+            if (Measures[mid].StartTimeMs <= songMs)
+            {
+                best = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
         }
 
         return best;
@@ -117,7 +139,10 @@ public sealed record QuantizedScore(string SongId, string Title, QuantizationGri
     /// <summary>Computes the clamped <c>[0.0, 1.0]</c> progress fraction of <paramref name="songMs"/> within the measure.</summary>
     public double GetMeasureFractionAtSongMs(int measureIndex, double songMs)
     {
-        if ((uint)measureIndex >= (uint)Measures.Count) { return 0.0; }
+        if ((uint)measureIndex >= (uint)Measures.Count)
+        {
+            return 0.0;
+        }
         QuantizedMeasure measure = Measures[measureIndex];
         double span = measure.EndTimeMs - measure.StartTimeMs;
         return span <= 1e-6 ? 0.0 : Math.Clamp((songMs - measure.StartTimeMs) / span, 0.0, 1.0);

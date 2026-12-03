@@ -67,7 +67,11 @@ internal static class LivePlaybackBenchmarks
 
             if (!proc.WaitForExit(60_000))
             {
-                try { proc.Kill(entireProcessTree: true); } catch { }
+                try
+                {
+                    proc.Kill(entireProcessTree: true);
+                }
+                catch { }
                 throw new TimeoutException("live_playback scenario timed out after 60000 ms.");
             }
 

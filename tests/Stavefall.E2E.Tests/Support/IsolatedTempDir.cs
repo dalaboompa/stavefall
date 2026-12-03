@@ -12,7 +12,10 @@ internal sealed class IsolatedTempDir : IDisposable
         Directory.CreateDirectory(RootPath);
     }
 
-    public string RootPath { get; }
+    public string RootPath
+    {
+        get;
+    }
 
     public string GetPath(params string[] relativeSegments)
     {

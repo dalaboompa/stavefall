@@ -66,7 +66,12 @@ public readonly record struct MidiInputEvent(long TimestampTicks, byte Status, b
     /// <summary>Normalizes a <see cref="MidiEventKind.NoteOn"/> event with velocity 0 into <see cref="MidiEventKind.NoteOff"/>.</summary>
     public MidiInputEvent Normalize()
         => Kind == MidiEventKind.NoteOn && (Data2 & 0x7F) == 0
-            ? this with { Status = (byte)(0x80 | (Status & 0x0F)), Data2 = 0, Kind = MidiEventKind.NoteOff }
+            ? this with
+            {
+                Status = (byte)(0x80 | (Status & 0x0F)),
+                Data2 = 0,
+                Kind = MidiEventKind.NoteOff
+            }
             : this;
 
     /// <summary>Attempts to parse a 32-bit packed WinMM short MIDI message into a normalized <see cref="MidiInputEvent"/>.</summary>

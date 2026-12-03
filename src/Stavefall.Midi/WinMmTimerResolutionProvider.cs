@@ -13,18 +13,26 @@ public sealed class WinMmTimerResolutionProvider : ITimerResolutionProvider
     public static WinMmTimerResolutionProvider Instance { get; } = new();
 
     /// <summary>Initializes a new instance of <see cref="WinMmTimerResolutionProvider"/>.</summary>
-    public WinMmTimerResolutionProvider() { }
+    public WinMmTimerResolutionProvider()
+    {
+    }
 
     /// <inheritdoc />
     public IDisposable AcquireHighResolution(uint periodMs = 1)
     {
         ArgumentOutOfRangeException.ThrowIfZero(periodMs);
-        if (!OperatingSystem.IsWindows()) { return NullTimerResolutionProvider.Instance.AcquireHighResolution(periodMs); }
+        if (!OperatingSystem.IsWindows())
+        {
+            return NullTimerResolutionProvider.Instance.AcquireHighResolution(periodMs);
+        }
 
         try
         {
             uint result = WinMmInterop.timeBeginPeriod(periodMs);
-            if (result == WinMmInterop.TIMERR_NOERROR) { return new TimerResolutionScope(periodMs); }
+            if (result == WinMmInterop.TIMERR_NOERROR)
+            {
+                return new TimerResolutionScope(periodMs);
+            }
             AppLog.Warn(LogCategory, $"timeBeginPeriod({periodMs}) failed with MMRESULT {result}.");
         }
         catch (Exception ex)
@@ -49,12 +57,18 @@ public sealed class WinMmTimerResolutionProvider : ITimerResolutionProvider
 
         private void ReleaseCore(bool fromFinalizer)
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0 || !OperatingSystem.IsWindows() || (fromFinalizer && Environment.HasShutdownStarted)) { return; }
+            if (Interlocked.Exchange(ref _disposed, 1) != 0 || !OperatingSystem.IsWindows() || (fromFinalizer && Environment.HasShutdownStarted))
+            {
+                return;
+            }
 
             try
             {
                 uint result = WinMmInterop.timeEndPeriod(periodMs);
-                if (result != WinMmInterop.TIMERR_NOERROR) { AppLog.Warn(LogCategory, $"timeEndPeriod({periodMs}) failed with MMRESULT {result}."); }
+                if (result != WinMmInterop.TIMERR_NOERROR)
+                {
+                    AppLog.Warn(LogCategory, $"timeEndPeriod({periodMs}) failed with MMRESULT {result}.");
+                }
             }
             catch (Exception ex)
             {

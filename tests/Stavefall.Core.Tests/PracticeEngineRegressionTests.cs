@@ -127,7 +127,10 @@ public sealed class PracticeEngineRegressionTests
     {
         private const long TicksPerMs = 1_000_000_000L;
 
-        public long NowTicks { get; private set; }
+        public long NowTicks
+        {
+            get; private set;
+        }
 
         public void AdvanceMs(double milliseconds)
             => NowTicks += MillisecondsToTicks(milliseconds);

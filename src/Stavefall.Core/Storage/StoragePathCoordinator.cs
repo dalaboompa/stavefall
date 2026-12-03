@@ -11,7 +11,17 @@ internal sealed class StoragePathTable<T> where T : class
     private readonly Lock _sync = new();
     private readonly Dictionary<string, WeakReference<T>> _entries = new(StringComparer.OrdinalIgnoreCase);
 
-    internal int Count { get { lock (_sync) { PruneDeadEntriesLocked(); return _entries.Count; } } }
+    internal int Count
+    {
+        get
+        {
+            lock (_sync)
+            {
+                PruneDeadEntriesLocked();
+                return _entries.Count;
+            }
+        }
+    }
 
     internal T GetOrCreate(string filePath, Func<string, T> factory)
     {
@@ -20,8 +30,14 @@ internal sealed class StoragePathTable<T> where T : class
         string fullPath = Path.GetFullPath(filePath);
         lock (_sync)
         {
-            if (_entries.TryGetValue(fullPath, out WeakReference<T>? existingRef) && existingRef.TryGetTarget(out T? existing)) { return existing; }
-            if (_entries.Count >= PruneThreshold) { PruneDeadEntriesLocked(); }
+            if (_entries.TryGetValue(fullPath, out WeakReference<T>? existingRef) && existingRef.TryGetTarget(out T? existing))
+            {
+                return existing;
+            }
+            if (_entries.Count >= PruneThreshold)
+            {
+                PruneDeadEntriesLocked();
+            }
             T created = factory(fullPath);
             _entries[fullPath] = new WeakReference<T>(created);
             return created;
@@ -30,10 +46,25 @@ internal sealed class StoragePathTable<T> where T : class
 
     private void PruneDeadEntriesLocked()
     {
-        if (_entries.Count == 0) { return; }
+        if (_entries.Count == 0)
+        {
+            return;
+        }
         List<string>? dead = null;
-        foreach (KeyValuePair<string, WeakReference<T>> kvp in _entries) { if (!kvp.Value.TryGetTarget(out _)) { (dead ??= []).Add(kvp.Key); } }
-        if (dead is not null) { for (int i = 0; i < dead.Count; i++) { _entries.Remove(dead[i]); } }
+        foreach (KeyValuePair<string, WeakReference<T>> kvp in _entries)
+        {
+            if (!kvp.Value.TryGetTarget(out _))
+            {
+                (dead ??= []).Add(kvp.Key);
+            }
+        }
+        if (dead is not null)
+        {
+            for (int i = 0; i < dead.Count; i++)
+            {
+                _entries.Remove(dead[i]);
+            }
+        }
     }
 }
 
@@ -51,29 +82,51 @@ internal sealed class StoragePathCoordinator
 
     private StoragePathCoordinator(string canonicalPath) => CanonicalPath = canonicalPath;
 
-    internal string CanonicalPath { get; }
+    internal string CanonicalPath
+    {
+        get;
+    }
     internal static int ActiveCoordinatorTableCount => Coordinators.Count;
-    internal object? LastKnownGood { get => Volatile.Read(ref _lastKnownGood); set => Volatile.Write(ref _lastKnownGood, value); }
-    internal object? IndexCache { get => Volatile.Read(ref _indexCache); set => Volatile.Write(ref _indexCache, value); }
+    internal object? LastKnownGood
+    {
+        get => Volatile.Read(ref _lastKnownGood); set => Volatile.Write(ref _lastKnownGood, value);
+    }
+    internal object? IndexCache
+    {
+        get => Volatile.Read(ref _indexCache); set => Volatile.Write(ref _indexCache, value);
+    }
     internal static StoragePathCoordinator ForPath(string filePath) => Coordinators.GetOrCreate(filePath, static path => new StoragePathCoordinator(path));
 
-    internal void ExecuteSync(Action work) { ArgumentNullException.ThrowIfNull(work); _ = ExecuteSync(() => { work(); return true; }); }
+    internal void ExecuteSync(Action work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        _ = ExecuteSync(() => { work(); return true; });
+    }
 
     internal T ExecuteSync<T>(Func<T> work)
     {
         ArgumentNullException.ThrowIfNull(work);
         int tid = Environment.CurrentManagedThreadId;
-        if (Volatile.Read(ref _ownerThreadId) == tid) { return work(); }
+        if (Volatile.Read(ref _ownerThreadId) == tid)
+        {
+            return work();
+        }
         while (true)
         {
-            if (Volatile.Read(ref _pendingOrActiveCount) > 0) { Flush(); }
+            if (Volatile.Read(ref _pendingOrActiveCount) > 0)
+            {
+                Flush();
+            }
             _execGate.Wait();
             try
             {
                 if (Volatile.Read(ref _pendingOrActiveCount) == 0)
                 {
                     Volatile.Write(ref _ownerThreadId, tid);
-                    try { return work(); }
+                    try
+                    {
+                        return work();
+                    }
                     finally { Volatile.Write(ref _ownerThreadId, 0); }
                 }
             }
@@ -89,13 +142,20 @@ internal sealed class StoragePathCoordinator
 
     internal void EnqueueGated(Task<bool> gateTask, Action onGateTrue)
     {
-        ArgumentNullException.ThrowIfNull(gateTask); ArgumentNullException.ThrowIfNull(onGateTrue);
+        ArgumentNullException.ThrowIfNull(gateTask);
+        ArgumentNullException.ThrowIfNull(onGateTrue);
         EnqueueWorkItem(async () =>
         {
             bool shouldRun = false;
-            try { shouldRun = await gateTask.ConfigureAwait(false); }
+            try
+            {
+                shouldRun = await gateTask.ConfigureAwait(false);
+            }
             catch (Exception ex) { AppLog.Warn(LogCategory, $"Gating task for '{Path.GetFileName(CanonicalPath)}' faulted; dependent update skipped.", ex); }
-            if (shouldRun) { await RunUnderGateAsync(onGateTrue, "Gated background persistence").ConfigureAwait(false); }
+            if (shouldRun)
+            {
+                await RunUnderGateAsync(onGateTrue, "Gated background persistence").ConfigureAwait(false);
+            }
         });
     }
 
@@ -108,11 +168,18 @@ internal sealed class StoragePathCoordinator
     internal Task<T> EnqueueAsync<T>(Func<T> work, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(work);
-        if (cancellationToken.IsCancellationRequested) { return Task.FromCanceled<T>(cancellationToken); }
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<T>(cancellationToken);
+        }
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         EnqueueWorkItem(async () =>
         {
-            if (cancellationToken.IsCancellationRequested) { tcs.TrySetCanceled(cancellationToken); return; }
+            if (cancellationToken.IsCancellationRequested)
+            {
+                tcs.TrySetCanceled(cancellationToken);
+                return;
+            }
             bool gateAcquired = false;
             try
             {
@@ -132,17 +199,26 @@ internal sealed class StoragePathCoordinator
 
     internal bool Flush(TimeSpan timeout)
     {
-        if (Volatile.Read(ref _pendingOrActiveCount) == 0) { return true; }
+        if (Volatile.Read(ref _pendingOrActiveCount) == 0)
+        {
+            return true;
+        }
         var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         EnqueueWorkItem(() => { barrier.TrySetResult(); return Task.CompletedTask; });
         bool drained = barrier.Task.Wait(timeout);
-        if (!drained) { AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Flush of '{Path.GetFileName(CanonicalPath)}' timed out after {timeout.TotalMilliseconds:0} ms with {Volatile.Read(ref _pendingOrActiveCount)} pending operation(s).")); }
+        if (!drained)
+        {
+            AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Flush of '{Path.GetFileName(CanonicalPath)}' timed out after {timeout.TotalMilliseconds:0} ms with {Volatile.Read(ref _pendingOrActiveCount)} pending operation(s)."));
+        }
         return drained;
     }
 
     internal Task FlushAsync(CancellationToken cancellationToken = default)
     {
-        if (Volatile.Read(ref _pendingOrActiveCount) == 0) { return Task.CompletedTask; }
+        if (Volatile.Read(ref _pendingOrActiveCount) == 0)
+        {
+            return Task.CompletedTask;
+        }
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         EnqueueWorkItem(() => { if (cancellationToken.IsCancellationRequested) { tcs.TrySetCanceled(cancellationToken); } else { tcs.TrySetResult(); } return Task.CompletedTask; });
         return tcs.Task;
@@ -152,7 +228,10 @@ internal sealed class StoragePathCoordinator
     {
         await _execGate.WaitAsync().ConfigureAwait(false);
         Volatile.Write(ref _ownerThreadId, Environment.CurrentManagedThreadId);
-        try { work(); }
+        try
+        {
+            work();
+        }
         catch (Exception ex) { AppLog.Error(LogCategory, $"{context} for '{Path.GetFileName(CanonicalPath)}' failed.", ex); }
         finally { Volatile.Write(ref _ownerThreadId, 0); _execGate.Release(); }
     }
@@ -160,8 +239,19 @@ internal sealed class StoragePathCoordinator
     private void EnqueueWorkItem(Func<Task> workItem)
     {
         Interlocked.Increment(ref _pendingOrActiveCount);
-        if (!_channel.Writer.TryWrite(workItem)) { Interlocked.Decrement(ref _pendingOrActiveCount); throw new InvalidOperationException("Storage coordinator channel unexpectedly closed."); }
-        lock (_workerLock) { if (!_workerRunning) { _workerRunning = true; _ = Task.Run(RunWorkerAsync); } }
+        if (!_channel.Writer.TryWrite(workItem))
+        {
+            Interlocked.Decrement(ref _pendingOrActiveCount);
+            throw new InvalidOperationException("Storage coordinator channel unexpectedly closed.");
+        }
+        lock (_workerLock)
+        {
+            if (!_workerRunning)
+            {
+                _workerRunning = true;
+                _ = Task.Run(RunWorkerAsync);
+            }
+        }
     }
 
     private async Task RunWorkerAsync()
@@ -170,12 +260,23 @@ internal sealed class StoragePathCoordinator
         {
             while (_channel.Reader.TryRead(out Func<Task>? item))
             {
-                try { await item().ConfigureAwait(false); }
+                try
+                {
+                    await item().ConfigureAwait(false);
+                }
                 catch (Exception ex) { AppLog.Error(LogCategory, $"Storage worker item for '{Path.GetFileName(CanonicalPath)}' faulted.", ex); }
                 finally { Interlocked.Decrement(ref _pendingOrActiveCount); }
             }
 
-            lock (_workerLock) { if (_channel.Reader.TryPeek(out _)) { continue; } _workerRunning = false; return; }
+            lock (_workerLock)
+            {
+                if (_channel.Reader.TryPeek(out _))
+                {
+                    continue;
+                }
+                _workerRunning = false;
+                return;
+            }
         }
     }
 
@@ -188,15 +289,36 @@ internal sealed class StoragePathCoordinator
         internal void Wait()
         {
             TaskCompletionSource<bool>? tcs = null;
-            lock (_sync) { if (!_held) { _held = true; return; } tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); _waiters.Enqueue(tcs); }
+            lock (_sync)
+            {
+                if (!_held)
+                {
+                    _held = true;
+                    return;
+                }
+                tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _waiters.Enqueue(tcs);
+            }
             _ = tcs.Task.GetAwaiter().GetResult();
         }
 
         internal Task WaitAsync(CancellationToken cancellationToken = default)
         {
-            if (cancellationToken.IsCancellationRequested) { return Task.FromCanceled(cancellationToken); }
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return Task.FromCanceled(cancellationToken);
+            }
             TaskCompletionSource<bool> tcs;
-            lock (_sync) { if (!_held) { _held = true; return Task.CompletedTask; } tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); _waiters.Enqueue(tcs); }
+            lock (_sync)
+            {
+                if (!_held)
+                {
+                    _held = true;
+                    return Task.CompletedTask;
+                }
+                tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _waiters.Enqueue(tcs);
+            }
             return cancellationToken.CanBeCanceled ? WaitWithCancellationAsync(tcs, cancellationToken) : tcs.Task;
         }
 
@@ -205,8 +327,19 @@ internal sealed class StoragePathCoordinator
             while (true)
             {
                 TaskCompletionSource<bool> next;
-                lock (_sync) { if (_waiters.Count == 0) { _held = false; return; } next = _waiters.Dequeue(); }
-                if (next.TrySetResult(true)) { return; }
+                lock (_sync)
+                {
+                    if (_waiters.Count == 0)
+                    {
+                        _held = false;
+                        return;
+                    }
+                    next = _waiters.Dequeue();
+                }
+                if (next.TrySetResult(true))
+                {
+                    return;
+                }
             }
         }
 

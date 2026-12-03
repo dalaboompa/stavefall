@@ -186,10 +186,14 @@ public sealed class UiProductionBugFixesRegressionTests : IDisposable
                     || (Math.Abs(c.Red - grid.Red) <= 2 && Math.Abs(c.Green - grid.Green) <= 2 && Math.Abs(c.Blue - grid.Blue) <= 2);
                 if (!isBgOrGrid)
                 {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
+                    if (x < minX)
+                        minX = x;
+                    if (x > maxX)
+                        maxX = x;
+                    if (y < minY)
+                        minY = y;
+                    if (y > maxY)
+                        maxY = y;
                 }
             }
         }
@@ -1305,8 +1309,12 @@ public sealed class UiProductionBugFixesRegressionTests : IDisposable
 
     private sealed class NullClickPlayer : IMetronomeClickPlayer
     {
-        public void PlayClick(bool isDownbeat) { }
-        public void Dispose() { }
+        public void PlayClick(bool isDownbeat)
+        {
+        }
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class TestHarness(

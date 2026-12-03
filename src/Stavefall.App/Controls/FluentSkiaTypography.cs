@@ -19,9 +19,18 @@ internal static class FluentSkiaTypography
         foreach (string family in UiFontFamilies)
         {
             SKTypeface? matched = fm.MatchFamily(family, SKFontStyle.Normal);
-            if (matched is null) { continue; }
-            if (matched.FamilyName.Contains(family, StringComparison.OrdinalIgnoreCase)) { return matched; }
-            if (!ReferenceEquals(matched, SKTypeface.Default)) { matched.Dispose(); }
+            if (matched is null)
+            {
+                continue;
+            }
+            if (matched.FamilyName.Contains(family, StringComparison.OrdinalIgnoreCase))
+            {
+                return matched;
+            }
+            if (!ReferenceEquals(matched, SKTypeface.Default))
+            {
+                matched.Dispose();
+            }
         }
 
         return SKTypeface.Default;

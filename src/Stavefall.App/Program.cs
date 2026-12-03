@@ -26,7 +26,10 @@ public static class Program
         AppDiagnostics.Initialize();
         SystemTextScale.Current = SystemTextScale.ReadWindowsFactor();
         int exitCode = 1;
-        try { return exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
+        try
+        {
+            return exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
         catch (Exception ex) { AppDiagnostics.ReportFatal("Program.Main", ex); throw; }
         finally { AppDiagnostics.Shutdown(exitCode); }
     }
@@ -89,10 +92,22 @@ internal class IdleAwareRenderTimer : DispatchProxy, IDisposable
     {
         switch (targetMethod?.Name)
         {
-            case "get_RunsInBackground": return true;
-            case "add_Tick": if (args is [Action<TimeSpan> addHandler]) { UpdateTick(addHandler, add: true); } return null;
-            case "remove_Tick": if (args is [Action<TimeSpan> removeHandler]) { UpdateTick(removeHandler, add: false); } return null;
-            default: return null;
+            case "get_RunsInBackground":
+                return true;
+            case "add_Tick":
+                if (args is [Action<TimeSpan> addHandler])
+                {
+                    UpdateTick(addHandler, add: true);
+                }
+                return null;
+            case "remove_Tick":
+                if (args is [Action<TimeSpan> removeHandler])
+                {
+                    UpdateTick(removeHandler, add: false);
+                }
+                return null;
+            default:
+                return null;
         }
     }
 
@@ -109,7 +124,10 @@ internal class IdleAwareRenderTimer : DispatchProxy, IDisposable
             else if (!add && _tick is null && _running)
             {
                 _running = false;
-                if (!_disposed) { _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan); }
+                if (!_disposed)
+                {
+                    _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                }
             }
         }
     }
@@ -119,8 +137,14 @@ internal class IdleAwareRenderTimer : DispatchProxy, IDisposable
         long target = Stopwatch.GetTimestamp() + (Stopwatch.Frequency * durationMs) / 1000;
         lock (_sync)
         {
-            if (_disposed) { return; }
-            if (target > _activeUntilTimestamp) { _activeUntilTimestamp = target; }
+            if (_disposed)
+            {
+                return;
+            }
+            if (target > _activeUntilTimestamp)
+            {
+                _activeUntilTimestamp = target;
+            }
             if (!_running && _tick is not null)
             {
                 _running = true;
@@ -137,10 +161,16 @@ internal class IdleAwareRenderTimer : DispatchProxy, IDisposable
 
     protected virtual void Dispose(bool disposing)
     {
-        if (!disposing) { return; }
+        if (!disposing)
+        {
+            return;
+        }
         lock (_sync)
         {
-            if (_disposed) { return; }
+            if (_disposed)
+            {
+                return;
+            }
             _disposed = true;
             _running = false;
             _tick = null;
@@ -158,7 +188,10 @@ internal class IdleAwareRenderTimer : DispatchProxy, IDisposable
             if (_disposed || tick is null || now >= _activeUntilTimestamp)
             {
                 _running = false;
-                if (!_disposed) { _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan); }
+                if (!_disposed)
+                {
+                    _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                }
                 return;
             }
         }

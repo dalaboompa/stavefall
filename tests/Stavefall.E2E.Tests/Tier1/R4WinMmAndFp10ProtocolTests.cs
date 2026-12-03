@@ -296,8 +296,14 @@ public sealed class R4WinMmAndFp10ProtocolTests
         Assert.Equal((ushort)0x0102, harness.DeviceManager.CurrentInputDevice?.ProductId);
 
         var loopback = new MidiDeviceInfo(0, "Virtual Loopback MIDI", false, 0x1111, 0x0001, 0x0100);
-        MidiDeviceInfo shiftedId1 = id1 with { DeviceIndex = 1 };
-        MidiDeviceInfo shiftedId2 = id2 with { DeviceIndex = 2 };
+        MidiDeviceInfo shiftedId1 = id1 with
+        {
+            DeviceIndex = 1
+        };
+        MidiDeviceInfo shiftedId2 = id2 with
+        {
+            DeviceIndex = 2
+        };
         harness.Input.ShiftDevices(loopback, shiftedId1, shiftedId2);
         harness.DeviceManager.RefreshDevices();
 
@@ -600,16 +606,46 @@ public sealed class R4WinMmAndFp10ProtocolTests
             ViewModel = viewModel;
         }
 
-        public IsolatedTempDir TempDir { get; }
-        public FakePracticeClock Clock { get; }
-        public SlowFaultyMidiInput Input { get; }
-        public FaultyMidiOutput Output { get; }
-        public FaultyMidiInputAdapter InputAdapter { get; }
-        public FaultyMidiOutputAdapter OutputAdapter { get; }
-        public MidiDeviceManager DeviceManager { get; }
-        public PracticeEngine Engine { get; }
-        public RecordingMetronomeClickPlayer ClickPlayer { get; }
-        public MainViewModel ViewModel { get; }
+        public IsolatedTempDir TempDir
+        {
+            get;
+        }
+        public FakePracticeClock Clock
+        {
+            get;
+        }
+        public SlowFaultyMidiInput Input
+        {
+            get;
+        }
+        public FaultyMidiOutput Output
+        {
+            get;
+        }
+        public FaultyMidiInputAdapter InputAdapter
+        {
+            get;
+        }
+        public FaultyMidiOutputAdapter OutputAdapter
+        {
+            get;
+        }
+        public MidiDeviceManager DeviceManager
+        {
+            get;
+        }
+        public PracticeEngine Engine
+        {
+            get;
+        }
+        public RecordingMetronomeClickPlayer ClickPlayer
+        {
+            get;
+        }
+        public MainViewModel ViewModel
+        {
+            get;
+        }
 
         public static R4MainHarness Create(
             string prefix,

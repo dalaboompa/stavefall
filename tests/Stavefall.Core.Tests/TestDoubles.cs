@@ -9,7 +9,10 @@ internal sealed class FakePracticeClock : IPracticeClock
 {
     public const long TicksPerMillisecond = 10_000;
 
-    public long NowTicks { get; set; }
+    public long NowTicks
+    {
+        get; set;
+    }
 
     public void AdvanceMs(double milliseconds)
         => NowTicks += MillisecondsToTicks(milliseconds);
@@ -34,15 +37,36 @@ internal sealed class FakeMidiInput : IMidiInput
     public event Action<MidiConnectionState, string?>? StateChanged;
 
     public List<MidiDeviceInfo> Devices { get; } = [];
-    public bool NextOpenPortBusy { get; set; }
-    public string? NextOpenError { get; set; }
-    public int OpenCallCount { get; private set; }
-    public int CloseCallCount { get; private set; }
-    public int OpenHandleBalance { get; private set; }
-    public bool IsDisposed { get; private set; }
+    public bool NextOpenPortBusy
+    {
+        get; set;
+    }
+    public string? NextOpenError
+    {
+        get; set;
+    }
+    public int OpenCallCount
+    {
+        get; private set;
+    }
+    public int CloseCallCount
+    {
+        get; private set;
+    }
+    public int OpenHandleBalance
+    {
+        get; private set;
+    }
+    public bool IsDisposed
+    {
+        get; private set;
+    }
 
     public MidiConnectionState State { get; private set; } = MidiConnectionState.Disconnected;
-    public MidiDeviceInfo? CurrentDevice { get; private set; }
+    public MidiDeviceInfo? CurrentDevice
+    {
+        get; private set;
+    }
 
     public IReadOnlyList<MidiDeviceInfo> GetDevices() => Devices.ToArray();
 
@@ -119,15 +143,36 @@ internal sealed class FakeMidiOutput : IMidiOutput
 {
     public List<MidiDeviceInfo> Devices { get; } = [];
     public List<(string Kind, int Channel, int Data1, int Data2)> SentMessages { get; } = [];
-    public int SendAllNotesOffCount { get; private set; }
-    public bool NextOpenPortBusy { get; set; }
-    public int OpenCallCount { get; private set; }
-    public int CloseCallCount { get; private set; }
-    public int OpenHandleBalance { get; private set; }
-    public bool IsDisposed { get; private set; }
+    public int SendAllNotesOffCount
+    {
+        get; private set;
+    }
+    public bool NextOpenPortBusy
+    {
+        get; set;
+    }
+    public int OpenCallCount
+    {
+        get; private set;
+    }
+    public int CloseCallCount
+    {
+        get; private set;
+    }
+    public int OpenHandleBalance
+    {
+        get; private set;
+    }
+    public bool IsDisposed
+    {
+        get; private set;
+    }
 
     public MidiConnectionState State { get; private set; } = MidiConnectionState.Disconnected;
-    public MidiDeviceInfo? CurrentDevice { get; private set; }
+    public MidiDeviceInfo? CurrentDevice
+    {
+        get; private set;
+    }
 
     public IReadOnlyList<MidiDeviceInfo> GetDevices() => Devices.ToArray();
 
@@ -200,5 +245,9 @@ internal static class TestSettings
     /// automation of all controls use this; fresh-user defaults (Wait mode, options collapsed) have their own tests.
     /// </summary>
     public static void UseFullToolbarPlayAlong(SettingsStore store)
-        => store.Save(store.Load() with { PracticeMode = PracticeMode.PlayAlong, ShowAllPracticeControls = true });
+        => store.Save(store.Load() with
+        {
+            PracticeMode = PracticeMode.PlayAlong,
+            ShowAllPracticeControls = true
+        });
 }

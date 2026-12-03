@@ -44,7 +44,9 @@ public sealed record MidiImportLimits
 public sealed class MidiImportLimitExceededException : Exception
 {
     /// <summary>Initializes a new instance of <see cref="MidiImportLimitExceededException"/>.</summary>
-    public MidiImportLimitExceededException() { }
+    public MidiImportLimitExceededException()
+    {
+    }
 
     /// <summary>Initializes a new instance of <see cref="MidiImportLimitExceededException"/> with a message.</summary>
     public MidiImportLimitExceededException(string message) : base(message) { }

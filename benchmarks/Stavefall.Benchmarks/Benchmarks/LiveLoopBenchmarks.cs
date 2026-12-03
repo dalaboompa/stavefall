@@ -153,7 +153,8 @@ internal static class LiveLoopBenchmarks
                 long stepAlloc = Math.Max(0L, a1 - a0);
                 stepTimesUs[i] = Stopwatch.GetElapsedTime(t0, t1).TotalMicroseconds;
                 stepAllocTotal += stepAlloc;
-                if (stepAlloc > stepAllocMax) stepAllocMax = stepAlloc;
+                if (stepAlloc > stepAllocMax)
+                    stepAllocMax = stepAlloc;
 
                 a0 = GC.GetAllocatedBytesForCurrentThread();
                 t0 = Stopwatch.GetTimestamp();
@@ -163,7 +164,8 @@ internal static class LiveLoopBenchmarks
                 long pumpAlloc = Math.Max(0L, a1 - a0);
                 pumpTimesUs[i] = Stopwatch.GetElapsedTime(t0, t1).TotalMicroseconds;
                 pumpAllocTotal += pumpAlloc;
-                if (pumpAlloc > pumpAllocMax) pumpAllocMax = pumpAlloc;
+                if (pumpAlloc > pumpAllocMax)
+                    pumpAllocMax = pumpAlloc;
 
                 a0 = GC.GetAllocatedBytesForCurrentThread();
                 t0 = Stopwatch.GetTimestamp();
@@ -173,7 +175,8 @@ internal static class LiveLoopBenchmarks
                 long c720Alloc = Math.Max(0L, a1 - a0);
                 comp720TimesUs[i] = Stopwatch.GetElapsedTime(t0, t1).TotalMicroseconds;
                 comp720AllocTotal += c720Alloc;
-                if (c720Alloc > comp720AllocMax) comp720AllocMax = c720Alloc;
+                if (c720Alloc > comp720AllocMax)
+                    comp720AllocMax = c720Alloc;
 
                 a0 = GC.GetAllocatedBytesForCurrentThread();
                 t0 = Stopwatch.GetTimestamp();
@@ -183,7 +186,8 @@ internal static class LiveLoopBenchmarks
                 long c1080Alloc = Math.Max(0L, a1 - a0);
                 comp1080TimesUs[i] = Stopwatch.GetElapsedTime(t0, t1).TotalMicroseconds;
                 comp1080AllocTotal += c1080Alloc;
-                if (c1080Alloc > comp1080AllocMax) comp1080AllocMax = c1080Alloc;
+                if (c1080Alloc > comp1080AllocMax)
+                    comp1080AllocMax = c1080Alloc;
             }
 
             int gen0 = GC.CollectionCount(0) - gen0Before;

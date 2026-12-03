@@ -610,9 +610,13 @@ public sealed class M4TouchUiaOskTests : IDisposable
     {
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
-        using (window.CaptureRenderedFrame()) { }
+        using (window.CaptureRenderedFrame())
+        {
+        }
         Dispatcher.UIThread.RunJobs();
-        using (window.CaptureRenderedFrame()) { }
+        using (window.CaptureRenderedFrame())
+        {
+        }
     }
 
     private static void RunHoldFrame(int ms)
@@ -720,8 +724,12 @@ public sealed class M4TouchUiaOskTests : IDisposable
 
     private sealed class NullClickPlayer : IMetronomeClickPlayer
     {
-        public void PlayClick(bool isDownbeat) { }
-        public void Dispose() { }
+        public void PlayClick(bool isDownbeat)
+        {
+        }
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class TestHarness(

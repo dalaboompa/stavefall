@@ -620,7 +620,14 @@ public class SkiaZeroAllocTests
             "r1", song1.Id, song1.Title, baseUtc,
             PracticeMode.PlayAlong, PracticeHand.Both, false, null, null, 100,
             88.0, 20, 17, 2, 0, 1, 0, 12, new Dictionary<int, int>());
-        var run2 = run1 with { Id = "r2", SongId = song2.Id, SongTitle = song2.Title, CompletedUtc = baseUtc.AddMinutes(5), AccuracyPercent = 94.5 };
+        var run2 = run1 with
+        {
+            Id = "r2",
+            SongId = song2.Id,
+            SongTitle = song2.Title,
+            CompletedUtc = baseUtc.AddMinutes(5),
+            AccuracyPercent = 94.5
+        };
 
         var falling = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = false };
         var timeline = new TopTimelineControl { IsDarkTheme = false };

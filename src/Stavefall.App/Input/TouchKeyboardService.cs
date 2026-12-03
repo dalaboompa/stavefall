@@ -24,11 +24,20 @@ public static class TouchKeyboardService
     {
         Interlocked.Increment(ref _tryShowCallCount);
         TryShowInvoked?.Invoke(topLevel);
-        if (!OperatingSystem.IsWindows() || !CanAttemptNativeInvocation(topLevel, out IntPtr hwnd)) { return false; }
+        if (!OperatingSystem.IsWindows() || !CanAttemptNativeInvocation(topLevel, out IntPtr hwnd))
+        {
+            return false;
+        }
 
         IInputPane? inputPane = topLevel!.InputPane;
-        if (inputPane is not null && (inputPane.State == InputPaneState.Open || inputPane.OccludedRect.Height > 0.0)) { return true; }
-        if (IsFloatingTouchKeyboardVisible()) { return true; }
+        if (inputPane is not null && (inputPane.State == InputPaneState.Open || inputPane.OccludedRect.Height > 0.0))
+        {
+            return true;
+        }
+        if (IsFloatingTouchKeyboardVisible())
+        {
+            return true;
+        }
         return TryInvokeTipCom(hwnd) || TryLaunchTabTipExecutable();
     }
 
@@ -54,7 +63,11 @@ public static class TouchKeyboardService
             if (Type.GetTypeFromCLSID(ClsidUiHostNoLaunch, throwOnError: false) is { } comType)
             {
                 comHost = Activator.CreateInstance(comType);
-                if (comHost is ITipInvocation tipInvocation) { tipInvocation.Toggle(hwnd); return true; }
+                if (comHost is ITipInvocation tipInvocation)
+                {
+                    tipInvocation.Toggle(hwnd);
+                    return true;
+                }
             }
         }
         catch (Exception ex) when (Interlocked.Increment(ref _loggedFailures) <= MaxLoggedFailures)
@@ -69,21 +82,33 @@ public static class TouchKeyboardService
     internal static bool CanAttemptNativeInvocation(TopLevel? topLevel, out IntPtr hwnd)
     {
         hwnd = IntPtr.Zero;
-        if (!OperatingSystem.IsWindows() || !Environment.UserInteractive || topLevel is null) { return false; }
+        if (!OperatingSystem.IsWindows() || !Environment.UserInteractive || topLevel is null)
+        {
+            return false;
+        }
         IntPtr handle = topLevel.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-        if (handle == IntPtr.Zero) { return false; }
+        if (handle == IntPtr.Zero)
+        {
+            return false;
+        }
         hwnd = handle;
         return true;
     }
 
     private static bool TryLaunchTabTipExecutable()
     {
-        if (!OperatingSystem.IsWindows() || !Environment.UserInteractive) { return false; }
+        if (!OperatingSystem.IsWindows() || !Environment.UserInteractive)
+        {
+            return false;
+        }
         try
         {
             string commonFiles = Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
             string tabTipPath = string.IsNullOrWhiteSpace(commonFiles) ? string.Empty : Path.Combine(commonFiles, "microsoft shared", "ink", "TabTip.exe");
-            if (string.IsNullOrEmpty(tabTipPath) || !File.Exists(tabTipPath)) { return false; }
+            if (string.IsNullOrEmpty(tabTipPath) || !File.Exists(tabTipPath))
+            {
+                return false;
+            }
             using Process? process = Process.Start(new ProcessStartInfo { FileName = tabTipPath, UseShellExecute = true });
             return process is not null;
         }
@@ -110,8 +135,14 @@ public static class TouchKeyboardService
     private static extern int DwmGetWindowAttribute(IntPtr hwnd, uint dwAttribute, out uint pvAttribute, uint cbAttribute);
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect { public int Left; public int Top; public int Right; public int Bottom; }
+    private struct NativeRect
+    {
+        public int Left; public int Top; public int Right; public int Bottom;
+    }
 
     [ComImport, Guid("37C994E7-432B-4834-A2F7-DCE1F13B834B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ITipInvocation { void Toggle(IntPtr hwnd); }
+    private interface ITipInvocation
+    {
+        void Toggle(IntPtr hwnd);
+    }
 }

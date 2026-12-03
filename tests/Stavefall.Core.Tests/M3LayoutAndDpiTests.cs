@@ -547,8 +547,12 @@ public sealed class M3LayoutAndDpiTests : IDisposable
 
     private sealed class NullClickPlayer : IMetronomeClickPlayer
     {
-        public void PlayClick(bool isDownbeat) { }
-        public void Dispose() { }
+        public void PlayClick(bool isDownbeat)
+        {
+        }
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class TestHarness(

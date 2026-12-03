@@ -26,18 +26,27 @@ internal sealed class CanvasTheme
         Contrast = contrast;
         if (contrast is not null)
         {
-            _window = new SKColor(contrast.Window); _windowText = new SKColor(contrast.WindowText); _highlight = new SKColor(contrast.Highlight);
-            _hotLight = new SKColor(contrast.HotLight); _grayText = new SKColor(contrast.GrayText);
+            _window = new SKColor(contrast.Window);
+            _windowText = new SKColor(contrast.WindowText);
+            _highlight = new SKColor(contrast.Highlight);
+            _hotLight = new SKColor(contrast.HotLight);
+            _grayText = new SKColor(contrast.GrayText);
             // Piano keys keep their real-world look in every contrast theme: white keys take the lighter system colour.
             (_lighter, _darker) = contrast.IsDark ? (_windowText, _window) : (_window, _windowText);
         }
     }
 
     /// <summary>Gets a value indicating whether the canvas background is dark.</summary>
-    public bool IsDark { get; }
+    public bool IsDark
+    {
+        get;
+    }
 
     /// <summary>Gets the active contrast theme, or <see langword="null"/> for the designed themes.</summary>
-    public ContrastColors? Contrast { get; }
+    public ContrastColors? Contrast
+    {
+        get;
+    }
 
     /// <summary>Returns the shared designed theme, or a contrast theme built from <paramref name="contrast"/>.</summary>
     public static CanvasTheme For(bool isDark, ContrastColors? contrast) => contrast is null ? (isDark ? Dark : Light) : new CanvasTheme(contrast.IsDark, contrast);
@@ -45,7 +54,10 @@ internal sealed class CanvasTheme
     /// <summary>Returns the colour for this theme from its designed dark and light values (0xAARRGGBB).</summary>
     public SKColor Color(uint darkArgb, uint lightArgb)
     {
-        if (Contrast is null) { return new SKColor(IsDark ? darkArgb : lightArgb); }
+        if (Contrast is null)
+        {
+            return new SKColor(IsDark ? darkArgb : lightArgb);
+        }
         uint designed = IsDark ? darkArgb : lightArgb;
         return MapRole(darkArgb & 0xFFFFFFu, designed).WithAlpha((byte)(designed >> 24));
     }

@@ -18,10 +18,14 @@ public sealed class NullMetronomeClickPlayer : IMetronomeClickPlayer
     public static NullMetronomeClickPlayer Instance { get; } = new();
 
     /// <inheritdoc />
-    public void PlayClick(bool isDownbeat) { }
+    public void PlayClick(bool isDownbeat)
+    {
+    }
 
     /// <inheritdoc />
-    public void Dispose() { }
+    public void Dispose()
+    {
+    }
 }
 
 /// <summary>Windows <c>winmm.dll</c> <c>PlaySoundW</c> click synthesizer using pre-allocated pinned PCM WAV buffers.</summary>
@@ -59,10 +63,19 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
     {
         lock (_sync)
         {
-            if (_disposed || !OperatingSystem.IsWindows()) { return; }
+            if (_disposed || !OperatingSystem.IsWindows())
+            {
+                return;
+            }
             IntPtr ptr = isDownbeat ? _downbeatPtr : _regularPtr;
-            if (ptr == IntPtr.Zero) { return; }
-            try { _ = PlaySoundW(ptr, IntPtr.Zero, SndMemory | SndAsync | SndNodefault); }
+            if (ptr == IntPtr.Zero)
+            {
+                return;
+            }
+            try
+            {
+                _ = PlaySoundW(ptr, IntPtr.Zero, SndMemory | SndAsync | SndNodefault);
+            }
             catch (Exception ex) when (_loggedFailures < MaxLoggedAudioFailures)
             {
                 _loggedFailures++;
@@ -73,19 +86,29 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
     }
 
     /// <inheritdoc />
-    public void Dispose() { Dispose(disposing: true); GC.SuppressFinalize(this); }
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
 
     private void Dispose(bool disposing)
     {
         lock (_sync)
         {
-            if (_disposed) { return; }
+            if (_disposed)
+            {
+                return;
+            }
             _disposed = true;
             _downbeatPtr = IntPtr.Zero;
             _regularPtr = IntPtr.Zero;
             if (OperatingSystem.IsWindows())
             {
-                try { _ = PlaySoundW(IntPtr.Zero, IntPtr.Zero, SndSync); }
+                try
+                {
+                    _ = PlaySoundW(IntPtr.Zero, IntPtr.Zero, SndSync);
+                }
                 catch (Exception ex) when (disposing && !Environment.HasShutdownStarted && _loggedFailures < MaxLoggedAudioFailures)
                 {
                     _loggedFailures++;
@@ -94,8 +117,14 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
                 catch (Exception) { }
             }
 
-            if (_downbeatHandle.IsAllocated) { _downbeatHandle.Free(); }
-            if (_regularHandle.IsAllocated) { _regularHandle.Free(); }
+            if (_downbeatHandle.IsAllocated)
+            {
+                _downbeatHandle.Free();
+            }
+            if (_regularHandle.IsAllocated)
+            {
+                _regularHandle.Free();
+            }
         }
     }
 

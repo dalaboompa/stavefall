@@ -25,12 +25,27 @@ public sealed class RunHistoryStore
     }
 
     /// <summary>Gets the directory containing <c>runs.json</c>.</summary>
-    public string HistoryDirectory { get; }
+    public string HistoryDirectory
+    {
+        get;
+    }
     /// <summary>Gets the full path to <c>runs.json</c>.</summary>
-    public string RunsFilePath { get; }
+    public string RunsFilePath
+    {
+        get;
+    }
     internal bool HasLibraryService => _libraryService is not null;
     /// <summary>Gets the number of recorded runs queued in memory after a transient file lock.</summary>
-    public int PendingRunCount { get { lock (_pendingLock) { return _pendingRuns.Count; } } }
+    public int PendingRunCount
+    {
+        get
+        {
+            lock (_pendingLock)
+            {
+                return _pendingRuns.Count;
+            }
+        }
+    }
 
     /// <summary>Normalizes, appends, and atomically persists a practice run result.</summary>
     public PracticeRunResult RecordRun(PracticeRunResult run)
@@ -52,7 +67,11 @@ public sealed class RunHistoryStore
         lock (_pendingLock)
         {
             _coalescedQueue.Add(new PendingRunEntry(normalized, NeedsLibraryUpdate(normalized)));
-            if (!_coalescedFlushScheduled) { _coalescedFlushScheduled = true; _coordinator.EnqueueFireAndForget(FlushCoalescedBatchCore); }
+            if (!_coalescedFlushScheduled)
+            {
+                _coalescedFlushScheduled = true;
+                _coordinator.EnqueueFireAndForget(FlushCoalescedBatchCore);
+            }
         }
 
         return normalized;
@@ -72,17 +91,28 @@ public sealed class RunHistoryStore
     }
 
     /// <summary>Blocks until all queued writes and deferred pending runs persist and linked library updates complete.</summary>
-    public void Flush() { _coordinator.Flush(); PersistPendingAfterFlush(); _libraryService?.Flush(); }
+    public void Flush()
+    {
+        _coordinator.Flush();
+        PersistPendingAfterFlush();
+        _libraryService?.Flush();
+    }
 
     /// <summary>Bounded variant of <see cref="Flush()"/> suitable for application shutdown.</summary>
     public bool Flush(TimeSpan timeout)
     {
         long start = Environment.TickCount64;
         bool drained = _coordinator.Flush(timeout);
-        if (drained) { PersistPendingAfterFlush(); }
+        if (drained)
+        {
+            PersistPendingAfterFlush();
+        }
         bool libDrained = _libraryService is null || _libraryService.Flush(RemainingTimeout(timeout, start));
         bool ok = drained && libDrained && PendingRunCount == 0;
-        if (!ok) { AppLog.Error(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Bounded flush incomplete (drained={drained}, libraryDrained={libDrained}, pendingRuns={PendingRunCount}).")); }
+        if (!ok)
+        {
+            AppLog.Error(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Bounded flush incomplete (drained={drained}, libraryDrained={libDrained}, pendingRuns={PendingRunCount})."));
+        }
         return ok;
     }
 
@@ -90,8 +120,14 @@ public sealed class RunHistoryStore
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
         await _coordinator.FlushAsync(cancellationToken).ConfigureAwait(false);
-        if (PendingRunCount > 0) { _ = await _coordinator.EnqueueAsync(() => TryPersistPendingCore(asyncLibraryUpdate: false), cancellationToken).ConfigureAwait(false); }
-        if (_libraryService is not null) { await _libraryService.FlushAsync(cancellationToken).ConfigureAwait(false); }
+        if (PendingRunCount > 0)
+        {
+            _ = await _coordinator.EnqueueAsync(() => TryPersistPendingCore(asyncLibraryUpdate: false), cancellationToken).ConfigureAwait(false);
+        }
+        if (_libraryService is not null)
+        {
+            await _libraryService.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Returns all persisted practice runs ordered chronologically ascending.</summary>
@@ -112,7 +148,12 @@ public sealed class RunHistoryStore
     {
         _coordinator.ExecuteSync(() =>
         {
-            lock (_pendingLock) { _pendingRuns.Clear(); _coalescedQueue.Clear(); _coalescedFlushScheduled = false; }
+            lock (_pendingLock)
+            {
+                _pendingRuns.Clear();
+                _coalescedQueue.Clear();
+                _coalescedFlushScheduled = false;
+            }
             AtomicFileHelper.DeleteWithRetry(RunsFilePath);
             _coordinator.IndexCache = null;
         });
@@ -134,7 +175,10 @@ public sealed class RunHistoryStore
     private static PracticeRunResult ValidateAndNormalizeRun(PracticeRunResult run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        if (string.IsNullOrWhiteSpace(run.SongId)) { throw new ArgumentException("Run SongId cannot be empty.", nameof(run)); }
+        if (string.IsNullOrWhiteSpace(run.SongId))
+        {
+            throw new ArgumentException("Run SongId cannot be empty.", nameof(run));
+        }
         return NormalizeRun(run);
     }
 
@@ -164,18 +208,32 @@ public sealed class RunHistoryStore
     private bool TryPersistPendingCore(bool asyncLibraryUpdate)
     {
         List<PendingRunEntry> drained = DrainAllQueued();
-        if (drained.Count == 0) { return true; }
-        if (TryPersistEntries(drained, asyncLibraryUpdate, drained.Count)) { AppLog.Info(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Persisted {drained.Count} previously queued run(s) to runs.json.")); return true; }
+        if (drained.Count == 0)
+        {
+            return true;
+        }
+        if (TryPersistEntries(drained, asyncLibraryUpdate, drained.Count))
+        {
+            AppLog.Info(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Persisted {drained.Count} previously queued run(s) to runs.json."));
+            return true;
+        }
         AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Retrying persistence of {drained.Count} queued run(s) failed."));
         return false;
     }
 
     private bool TryPersistEntries(List<PendingRunEntry> entries, bool asyncLibraryUpdate, int propagateCount)
     {
-        if (!TryLoadIndex(out RunHistoryIndexState state)) { RequeuePending(entries); return false; }
+        if (!TryLoadIndex(out RunHistoryIndexState state))
+        {
+            RequeuePending(entries);
+            return false;
+        }
         var working = new List<PracticeRunResult>(state.SortedRuns);
         AppendMissing(working, entries, state.RunIds);
-        try { _ = SaveAndCacheRuns(working); }
+        try
+        {
+            _ = SaveAndCacheRuns(working);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _coordinator.IndexCache = null; RequeuePending(entries); AppLog.Warn(LogCategory, "Saving runs.json failed.", ex); return false; }
 
         PropagateLibraryUpdates(entries, propagateCount, asyncLibraryUpdate);
@@ -184,11 +242,17 @@ public sealed class RunHistoryStore
 
     private void PropagateLibraryUpdates(List<PendingRunEntry> entries, int count, bool asyncLibraryUpdate)
     {
-        if (_libraryService is null || count <= 0) { return; }
+        if (_libraryService is null || count <= 0)
+        {
+            return;
+        }
         Dictionary<string, (DateTime Utc, double Best)>? bySong = null;
         for (int i = 0; i < count; i++)
         {
-            if (!entries[i].NeedsLibraryUpdate) { continue; }
+            if (!entries[i].NeedsLibraryUpdate)
+            {
+                continue;
+            }
             PracticeRunResult r = entries[i].Run;
             bySong ??= new Dictionary<string, (DateTime, double)>(StringComparer.Ordinal);
             bySong[r.SongId] = bySong.TryGetValue(r.SongId, out (DateTime Utc, double Best) agg)
@@ -196,11 +260,20 @@ public sealed class RunHistoryStore
                 : (r.CompletedUtc, r.AccuracyPercent);
         }
 
-        if (bySong is null) { return; }
+        if (bySong is null)
+        {
+            return;
+        }
         foreach (KeyValuePair<string, (DateTime Utc, double Best)> kvp in bySong)
         {
-            if (asyncLibraryUpdate) { _libraryService.EnqueueUpdatePracticeStats(kvp.Key, kvp.Value.Utc, kvp.Value.Best); }
-            else { _ = _libraryService.UpdatePracticeStats(kvp.Key, kvp.Value.Utc, kvp.Value.Best); }
+            if (asyncLibraryUpdate)
+            {
+                _libraryService.EnqueueUpdatePracticeStats(kvp.Key, kvp.Value.Utc, kvp.Value.Best);
+            }
+            else
+            {
+                _ = _libraryService.UpdatePracticeStats(kvp.Key, kvp.Value.Utc, kvp.Value.Best);
+            }
         }
     }
 
@@ -209,23 +282,44 @@ public sealed class RunHistoryStore
         lock (_pendingLock)
         {
             var drained = new List<PendingRunEntry>(_pendingRuns.Count + _coalescedQueue.Count);
-            drained.AddRange(_pendingRuns); _pendingRuns.Clear();
-            if (_coalescedQueue.Count > 0) { drained.AddRange(_coalescedQueue); _coalescedQueue.Clear(); _coalescedFlushScheduled = false; }
+            drained.AddRange(_pendingRuns);
+            _pendingRuns.Clear();
+            if (_coalescedQueue.Count > 0)
+            {
+                drained.AddRange(_coalescedQueue);
+                _coalescedQueue.Clear();
+                _coalescedFlushScheduled = false;
+            }
             return drained;
         }
     }
 
-    private void RequeuePending(List<PendingRunEntry> entries) { lock (_pendingLock) { _pendingRuns.InsertRange(0, entries); } }
+    private void RequeuePending(List<PendingRunEntry> entries)
+    {
+        lock (_pendingLock)
+        {
+            _pendingRuns.InsertRange(0, entries);
+        }
+    }
 
     private bool TryLoadForQuery(out RunHistoryIndexState? state)
     {
-        if (!TryLoadIndex(out RunHistoryIndexState loaded)) { state = null; return false; }
+        if (!TryLoadIndex(out RunHistoryIndexState loaded))
+        {
+            state = null;
+            return false;
+        }
         List<PendingRunEntry> drained = DrainAllQueued();
         if (drained.Count > 0)
         {
             var working = new List<PracticeRunResult>(loaded.SortedRuns);
             AppendMissing(working, drained, loaded.RunIds);
-            try { loaded = SaveAndCacheRuns(working); PropagateLibraryUpdates(drained, drained.Count, false); AppLog.Info(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Persisted {drained.Count} previously queued run(s) to runs.json.")); }
+            try
+            {
+                loaded = SaveAndCacheRuns(working);
+                PropagateLibraryUpdates(drained, drained.Count, false);
+                AppLog.Info(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Persisted {drained.Count} previously queued run(s) to runs.json."));
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _coordinator.IndexCache = null; RequeuePending(drained); AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Retrying persistence of {drained.Count} queued run(s) failed."), ex); }
         }
 
@@ -235,13 +329,21 @@ public sealed class RunHistoryStore
 
     private List<PracticeRunResult> GetAllCore()
     {
-        if (TryLoadForQuery(out RunHistoryIndexState? state)) { return new List<PracticeRunResult>(state!.SortedRuns); }
-        List<PracticeRunResult> pending = SnapshotPendingOnly(); pending.Sort(CompareByCompletedUtc); return pending;
+        if (TryLoadForQuery(out RunHistoryIndexState? state))
+        {
+            return new List<PracticeRunResult>(state!.SortedRuns);
+        }
+        List<PracticeRunResult> pending = SnapshotPendingOnly();
+        pending.Sort(CompareByCompletedUtc);
+        return pending;
     }
 
     private List<PracticeRunResult> GetBySongCore(string songId)
     {
-        if (TryLoadForQuery(out RunHistoryIndexState? state)) { return state!.BySong.TryGetValue(songId, out List<PracticeRunResult>? list) ? new List<PracticeRunResult>(list) : []; }
+        if (TryLoadForQuery(out RunHistoryIndexState? state))
+        {
+            return state!.BySong.TryGetValue(songId, out List<PracticeRunResult>? list) ? new List<PracticeRunResult>(list) : [];
+        }
         List<PracticeRunResult> filtered = SnapshotPendingOnly().Where(r => string.Equals(r.SongId, songId, StringComparison.Ordinal)).ToList();
         filtered.Sort(CompareByCompletedUtc);
         return filtered;
@@ -249,29 +351,55 @@ public sealed class RunHistoryStore
 
     private double? GetBestScoreForSongCore(string songId)
     {
-        if (TryLoadForQuery(out RunHistoryIndexState? state)) { return state!.BestScoreBySong.TryGetValue(songId, out double best) ? best : null; }
+        if (TryLoadForQuery(out RunHistoryIndexState? state))
+        {
+            return state!.BestScoreBySong.TryGetValue(songId, out double best) ? best : null;
+        }
         double? bestPending = null;
-        foreach (PracticeRunResult r in SnapshotPendingOnly()) { if (string.Equals(r.SongId, songId, StringComparison.Ordinal) && (!bestPending.HasValue || r.AccuracyPercent > bestPending.Value)) { bestPending = r.AccuracyPercent; } }
+        foreach (PracticeRunResult r in SnapshotPendingOnly())
+        {
+            if (string.Equals(r.SongId, songId, StringComparison.Ordinal) && (!bestPending.HasValue || r.AccuracyPercent > bestPending.Value))
+            {
+                bestPending = r.AccuracyPercent;
+            }
+        }
         return bestPending;
     }
 
     private List<PracticeRunResult> SnapshotPendingOnly()
     {
-        lock (_pendingLock) { var list = new List<PracticeRunResult>(_pendingRuns.Count); for (int i = 0; i < _pendingRuns.Count; i++) { list.Add(_pendingRuns[i].Run); } return list; }
+        lock (_pendingLock)
+        {
+            var list = new List<PracticeRunResult>(_pendingRuns.Count);
+            for (int i = 0; i < _pendingRuns.Count; i++)
+            {
+                list.Add(_pendingRuns[i].Run);
+            }
+            return list;
+        }
     }
 
     private int RemoveRunsForSongCore(string songId)
     {
         _ = TryPersistPendingCore(asyncLibraryUpdate: false);
         int removedPending;
-        lock (_pendingLock) { removedPending = _pendingRuns.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal)) + _coalescedQueue.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal)); }
-        if (!TryLoadIndex(out RunHistoryIndexState state)) { return removedPending; }
+        lock (_pendingLock)
+        {
+            removedPending = _pendingRuns.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal)) + _coalescedQueue.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal));
+        }
+        if (!TryLoadIndex(out RunHistoryIndexState state))
+        {
+            return removedPending;
+        }
 
         var working = new List<PracticeRunResult>(state.SortedRuns);
         int removed = working.RemoveAll(r => string.Equals(r.SongId, songId, StringComparison.Ordinal));
         if (removed > 0)
         {
-            try { _ = SaveAndCacheRuns(working); }
+            try
+            {
+                _ = SaveAndCacheRuns(working);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _coordinator.IndexCache = null; AppLog.Warn(LogCategory, $"Removing runs for song '{songId}' failed; history left unchanged.", ex); return removedPending; }
         }
 
@@ -280,17 +408,35 @@ public sealed class RunHistoryStore
 
     private bool TryLoadIndex(out RunHistoryIndexState state)
     {
-        if (!JsonIndexStore.TryProbeStamp(RunsFilePath, out FileStamp stamp)) { AppLog.Warn(LogCategory, "runs.json could not be accessed after retries; existing history left untouched."); state = null!; return false; }
-        if (_coordinator.IndexCache is RunHistoryIndexState cached && cached.Stamp == stamp) { state = cached; return true; }
-        if (!stamp.Exists) { state = BuildIndexState([], stamp); _coordinator.IndexCache = state; return true; }
+        if (!JsonIndexStore.TryProbeStamp(RunsFilePath, out FileStamp stamp))
+        {
+            AppLog.Warn(LogCategory, "runs.json could not be accessed after retries; existing history left untouched.");
+            state = null!;
+            return false;
+        }
+        if (_coordinator.IndexCache is RunHistoryIndexState cached && cached.Stamp == stamp)
+        {
+            state = cached;
+            return true;
+        }
+        if (!stamp.Exists)
+        {
+            state = BuildIndexState([], stamp);
+            _coordinator.IndexCache = state;
+            return true;
+        }
 
         if (!JsonIndexStore.LoadList(RunsFilePath, StavefallJsonContext.Default.ListPracticeRunResult, StavefallJsonContext.Default.IReadOnlyListPracticeRunResult, IsValidRun, NormalizeRun, LogCategory, out List<PracticeRunResult> runs, out FileStamp loadedStamp))
         {
-            state = null!; return false;
+            state = null!;
+            return false;
         }
 
         state = BuildIndexState(runs, loadedStamp);
-        if (loadedStamp != default) { _coordinator.IndexCache = state; }
+        if (loadedStamp != default)
+        {
+            _coordinator.IndexCache = state;
+        }
         return true;
     }
 
@@ -304,7 +450,14 @@ public sealed class RunHistoryStore
 
     private static void AppendMissing(List<PracticeRunResult> target, List<PendingRunEntry> additions, HashSet<string> existingIds)
     {
-        for (int i = 0; i < additions.Count; i++) { PracticeRunResult r = additions[i].Run; if (existingIds.Add(r.Id)) { target.Add(r); } }
+        for (int i = 0; i < additions.Count; i++)
+        {
+            PracticeRunResult r = additions[i].Run;
+            if (existingIds.Add(r.Id))
+            {
+                target.Add(r);
+            }
+        }
     }
 
     private static RunHistoryIndexState BuildIndexState(List<PracticeRunResult> runs, FileStamp stamp)
@@ -318,9 +471,16 @@ public sealed class RunHistoryStore
         {
             PracticeRunResult r = runs[i];
             runIds.Add(r.Id);
-            if (!bySong.TryGetValue(r.SongId, out List<PracticeRunResult>? songRuns)) { songRuns = []; bySong[r.SongId] = songRuns; }
+            if (!bySong.TryGetValue(r.SongId, out List<PracticeRunResult>? songRuns))
+            {
+                songRuns = [];
+                bySong[r.SongId] = songRuns;
+            }
             songRuns.Add(r);
-            if (!bestBySong.TryGetValue(r.SongId, out double best) || r.AccuracyPercent > best) { bestBySong[r.SongId] = r.AccuracyPercent; }
+            if (!bestBySong.TryGetValue(r.SongId, out double best) || r.AccuracyPercent > best)
+            {
+                bestBySong[r.SongId] = r.AccuracyPercent;
+            }
         }
 
         return new RunHistoryIndexState(runs, bySong, bestBySong, runIds, stamp);
@@ -334,9 +494,23 @@ public sealed class RunHistoryStore
 
     private static PracticeRunResult NormalizeRun(PracticeRunResult run)
     {
-        DateTime completedUtc = run.CompletedUtc.Kind switch { DateTimeKind.Utc => run.CompletedUtc, DateTimeKind.Local => run.CompletedUtc.ToUniversalTime(), _ => DateTime.SpecifyKind(run.CompletedUtc, DateTimeKind.Utc) };
+        DateTime completedUtc = run.CompletedUtc.Kind switch
+        {
+            DateTimeKind.Utc => run.CompletedUtc,
+            DateTimeKind.Local => run.CompletedUtc.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(run.CompletedUtc, DateTimeKind.Utc)
+        };
         var mistakes = new Dictionary<int, int>();
-        if (run.BarMistakeCounts is not null) { foreach (KeyValuePair<int, int> kvp in run.BarMistakeCounts) { if (kvp.Key > 0 && kvp.Value > 0) { mistakes[kvp.Key] = kvp.Value; } } }
+        if (run.BarMistakeCounts is not null)
+        {
+            foreach (KeyValuePair<int, int> kvp in run.BarMistakeCounts)
+            {
+                if (kvp.Key > 0 && kvp.Value > 0)
+                {
+                    mistakes[kvp.Key] = kvp.Value;
+                }
+            }
+        }
         return run with
         {
             Id = string.IsNullOrWhiteSpace(run.Id) ? Guid.NewGuid().ToString("N") : run.Id.Trim(),

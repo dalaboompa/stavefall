@@ -24,9 +24,15 @@ public partial class ShortcutsHelpOverlay : UserControl
         TopLevel? topLevel = TopLevel.GetTopLevel(this);
         if (!ReferenceEquals(_topLevel, topLevel))
         {
-            if (_topLevel is not null) { _topLevel.SizeChanged -= OnTopLevelSizeChanged; }
+            if (_topLevel is not null)
+            {
+                _topLevel.SizeChanged -= OnTopLevelSizeChanged;
+            }
             _topLevel = topLevel;
-            if (_topLevel is not null) { _topLevel.SizeChanged += OnTopLevelSizeChanged; }
+            if (_topLevel is not null)
+            {
+                _topLevel.SizeChanged += OnTopLevelSizeChanged;
+            }
         }
         UpdateCardsLayout(_topLevel?.Bounds.Width > 0 ? _topLevel.Bounds.Width : HelpOverlayRootGrid.Bounds.Width,
             _topLevel?.Bounds.Height > 0 ? _topLevel.Bounds.Height : HelpOverlayRootGrid.Bounds.Height);
@@ -40,7 +46,11 @@ public partial class ShortcutsHelpOverlay : UserControl
             _handlersAttached = false;
             HelpOverlayRootGrid.SizeChanged -= OnRootGridSizeChanged;
         }
-        if (_topLevel is not null) { _topLevel.SizeChanged -= OnTopLevelSizeChanged; _topLevel = null; }
+        if (_topLevel is not null)
+        {
+            _topLevel.SizeChanged -= OnTopLevelSizeChanged;
+            _topLevel = null;
+        }
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -51,7 +61,10 @@ public partial class ShortcutsHelpOverlay : UserControl
 
     private void UpdateCardsLayout(double width, double height)
     {
-        if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0) { return; }
+        if (!double.IsFinite(width) || width <= 0 || !double.IsFinite(height) || height <= 0)
+        {
+            return;
+        }
         bool isNarrow = width < 760.0 || height < 650.0;
         ShortcutsCardsGrid.ColumnDefinitions = new ColumnDefinitions(isNarrow ? "*" : "*,*");
         ShortcutsCardsGrid.RowDefinitions = new RowDefinitions(isNarrow ? "Auto,Auto" : "Auto");

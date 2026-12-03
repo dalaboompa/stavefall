@@ -35,8 +35,14 @@ public sealed record ContrastColors(uint Window, uint WindowText, uint Highlight
     /// </summary>
     public static ContrastColors? FromPlatform(PlatformColorValues? values)
     {
-        if (values?.ContrastPreference != ColorContrastPreference.High) { return null; }
-        if (!OperatingSystem.IsWindows()) { return NightSky; }
+        if (values?.ContrastPreference != ColorContrastPreference.High)
+        {
+            return null;
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            return NightSky;
+        }
         return new ContrastColors(
             SysColor(ColorWindow), SysColor(ColorWindowText), SysColor(ColorHighlight), SysColor(ColorHighlightText),
             SysColor(ColorHotLight), SysColor(ColorGrayText), SysColor(ColorButtonFace), SysColor(ColorButtonText));

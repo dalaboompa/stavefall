@@ -20,27 +20,47 @@ internal sealed class MockMidiInput : IMidiInput
 
     public MidiConnectionState State
     {
-        get { lock (_sync) return _state; }
+        get
+        {
+            lock (_sync)
+                return _state;
+        }
     }
 
     public MidiDeviceInfo? CurrentDevice
     {
-        get { lock (_sync) return _currentDevice; }
+        get
+        {
+            lock (_sync)
+                return _currentDevice;
+        }
     }
 
     public int OpenCount
     {
-        get { lock (_sync) return _openCount; }
+        get
+        {
+            lock (_sync)
+                return _openCount;
+        }
     }
 
     public int CloseCount
     {
-        get { lock (_sync) return _closeCount; }
+        get
+        {
+            lock (_sync)
+                return _closeCount;
+        }
     }
 
     public bool IsDisposed
     {
-        get { lock (_sync) return _disposed; }
+        get
+        {
+            lock (_sync)
+                return _disposed;
+        }
     }
 
     public void SetDeviceInfos(params MidiDeviceInfo[] devices)

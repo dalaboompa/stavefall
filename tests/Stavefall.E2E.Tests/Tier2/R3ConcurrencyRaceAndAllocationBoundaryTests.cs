@@ -672,14 +672,38 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
             ViewModel = viewModel;
         }
 
-        public IsolatedTempDir TempDir { get; }
-        public FakePracticeClock Clock { get; }
-        public SlowFaultyMidiInput Input { get; }
-        public FaultyMidiOutput Output { get; }
-        public MidiDeviceManager DeviceManager { get; }
-        public PracticeEngine Engine { get; }
-        public RecordingMetronomeClickPlayer ClickPlayer { get; }
-        public MainViewModel ViewModel { get; }
+        public IsolatedTempDir TempDir
+        {
+            get;
+        }
+        public FakePracticeClock Clock
+        {
+            get;
+        }
+        public SlowFaultyMidiInput Input
+        {
+            get;
+        }
+        public FaultyMidiOutput Output
+        {
+            get;
+        }
+        public MidiDeviceManager DeviceManager
+        {
+            get;
+        }
+        public PracticeEngine Engine
+        {
+            get;
+        }
+        public RecordingMetronomeClickPlayer ClickPlayer
+        {
+            get;
+        }
+        public MainViewModel ViewModel
+        {
+            get;
+        }
 
         public static P29MainHarness Create(string prefix)
         {

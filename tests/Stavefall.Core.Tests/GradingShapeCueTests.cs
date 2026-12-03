@@ -134,7 +134,10 @@ public sealed class GradingShapeCueTests
         {
             for (int x = (int)cx - r; x <= (int)cx + r; x++)
             {
-                if (x >= 0 && y >= 0 && x < frame.Width && y < frame.Height && !IsClose(frame.GetPixel(x, y), reference, 60)) { return true; }
+                if (x >= 0 && y >= 0 && x < frame.Width && y < frame.Height && !IsClose(frame.GetPixel(x, y), reference, 60))
+                {
+                    return true;
+                }
             }
         }
 

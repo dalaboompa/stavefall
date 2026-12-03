@@ -32,7 +32,10 @@ public sealed partial class CanvasTextSizeTests
             {
                 fontCount++;
                 float size = float.Parse(m.Groups["size"].Value, CultureInfo.InvariantCulture);
-                if (size < FluentCaption2) { tooSmall.Add($"{Path.GetFileName(file)}: new SKFont(..., {m.Groups["size"].Value}f)"); }
+                if (size < FluentCaption2)
+                {
+                    tooSmall.Add($"{Path.GetFileName(file)}: new SKFont(..., {m.Groups["size"].Value}f)");
+                }
             }
         }
 

@@ -33,7 +33,11 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
     private IReadOnlyList<MidiDeviceInfo>? _cachedDevices;
 
     /// <summary>Initializes a new instance of <see cref="WinMmMidiInput"/>.</summary>
-    public WinMmMidiInput(IPracticeClock? clock = null) { _clock = clock ?? StopwatchClock.Shared; _callback = OnMidiInMessage; }
+    public WinMmMidiInput(IPracticeClock? clock = null)
+    {
+        _clock = clock ?? StopwatchClock.Shared;
+        _callback = OnMidiInMessage;
+    }
     /// <summary>Finalizes the <see cref="WinMmMidiInput"/> and releases any unclosed WinMM handle.</summary>
     ~WinMmMidiInput() => CloseInternal(disposing: false);
 
@@ -42,15 +46,39 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
     /// <inheritdoc />
     public event Action<MidiConnectionState, string?>? StateChanged;
     /// <inheritdoc />
-    public MidiConnectionState State { get { lock (_stateLock) { return _state; } } }
+    public MidiConnectionState State
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _state;
+            }
+        }
+    }
     /// <inheritdoc />
-    public MidiDeviceInfo? CurrentDevice { get { lock (_stateLock) { return _currentDevice; } } }
+    public MidiDeviceInfo? CurrentDevice
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _currentDevice;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public void UpdateCurrentDeviceInfo(MidiDeviceInfo updatedDevice)
     {
         ArgumentNullException.ThrowIfNull(updatedDevice);
-        lock (_stateLock) { if (!_disposed && _state == MidiConnectionState.Connected && _currentDevice is not null) { _currentDevice = updatedDevice; } }
+        lock (_stateLock)
+        {
+            if (!_disposed && _state == MidiConnectionState.Connected && _currentDevice is not null)
+            {
+                _currentDevice = updatedDevice;
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -60,18 +88,31 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
     /// <inheritdoc />
     public bool Open(int deviceIndex, out string? errorMessage)
     {
-        if (IsDisposedLocked()) { errorMessage = "MIDI input has been disposed."; return false; }
+        if (IsDisposedLocked())
+        {
+            errorMessage = "MIDI input has been disposed.";
+            return false;
+        }
 
         IReadOnlyList<MidiDeviceInfo> devices = deviceIndex >= 0 ? GetDevices() : [];
         bool notifyPriorDisconnect, opened;
         (MidiConnectionState State, string? Message, long Version)? finalNotify;
 
         _lifecycleLock.Enter();
-        try { opened = OpenLocked(deviceIndex, devices, out errorMessage, out notifyPriorDisconnect, out finalNotify); }
+        try
+        {
+            opened = OpenLocked(deviceIndex, devices, out errorMessage, out notifyPriorDisconnect, out finalNotify);
+        }
         finally { _lifecycleLock.Exit(); }
 
-        if (notifyPriorDisconnect && !IsDisposedLocked()) { StateChanged?.Invoke(MidiConnectionState.Disconnected, null); }
-        if (finalNotify is { } n && !IsDisposedLocked() && Volatile.Read(ref _stateVersion) == n.Version) { StateChanged?.Invoke(n.State, n.Message); }
+        if (notifyPriorDisconnect && !IsDisposedLocked())
+        {
+            StateChanged?.Invoke(MidiConnectionState.Disconnected, null);
+        }
+        if (finalNotify is { } n && !IsDisposedLocked() && Volatile.Read(ref _stateVersion) == n.Version)
+        {
+            StateChanged?.Invoke(n.State, n.Message);
+        }
         return opened;
     }
 
@@ -84,7 +125,11 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
     {
         notifyPriorDisconnect = false;
         finalNotify = null;
-        if (IsDisposedLocked()) { errorMessage = "MIDI input has been disposed."; return false; }
+        if (IsDisposedLocked())
+        {
+            errorMessage = "MIDI input has been disposed.";
+            return false;
+        }
 
         CloseInternalLocked(disposing: true, suppressNotifyIfAlreadyDisconnected: true, out notifyPriorDisconnect, out _);
 
@@ -95,12 +140,29 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
             return false;
         }
 
-        if (deviceIndex < 0) { return Fail(MidiConnectionState.Error, null, $"Invalid MIDI input device index ({deviceIndex}).", out errorMessage, out finalNotify); }
+        if (deviceIndex < 0)
+        {
+            return Fail(MidiConnectionState.Error, null, $"Invalid MIDI input device index ({deviceIndex}).", out errorMessage, out finalNotify);
+        }
 
         MidiDeviceInfo? targetDevice = null;
-        for (int i = 0; i < devices.Count; i++) { if (devices[i].DeviceIndex == deviceIndex) { targetDevice = devices[i]; break; } }
-        if (targetDevice is null) { return Fail(MidiConnectionState.Error, null, $"MIDI input device at index {deviceIndex} is no longer available.", out errorMessage, out finalNotify); }
-        if (!TrySetStateLocked(MidiConnectionState.Connecting, targetDevice, out _)) { errorMessage = "MIDI input has been disposed."; return false; }
+        for (int i = 0; i < devices.Count; i++)
+        {
+            if (devices[i].DeviceIndex == deviceIndex)
+            {
+                targetDevice = devices[i];
+                break;
+            }
+        }
+        if (targetDevice is null)
+        {
+            return Fail(MidiConnectionState.Error, null, $"MIDI input device at index {deviceIndex} is no longer available.", out errorMessage, out finalNotify);
+        }
+        if (!TrySetStateLocked(MidiConnectionState.Connecting, targetDevice, out _))
+        {
+            errorMessage = "MIDI input has been disposed.";
+            return false;
+        }
 
         uint openResult = WinMmInterop.midiInOpen(out IntPtr handle, (uint)deviceIndex, _callback, IntPtr.Zero, WinMmInterop.CALLBACK_FUNCTION);
         if (openResult == WinMmInterop.MMSYSERR_ALLOCATED)
@@ -127,7 +189,12 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
             }
         }
 
-        if (disposedBeforePublish) { BestEffortCloseHandle(handle); errorMessage = "MIDI input was disposed while opening."; return false; }
+        if (disposedBeforePublish)
+        {
+            BestEffortCloseHandle(handle);
+            errorMessage = "MIDI input was disposed while opening.";
+            return false;
+        }
 
         uint startResult = WinMmInterop.midiInStart(handle);
         if (startResult != WinMmInterop.MMSYSERR_NOERROR)
@@ -135,7 +202,13 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
             Volatile.Write(ref _acceptingMessages, 0);
             Volatile.Write(ref _activeCallbackHandle, IntPtr.Zero);
             Interlocked.Increment(ref _callbackEpoch);
-            lock (_stateLock) { if (_handle == handle) { _handle = IntPtr.Zero; } }
+            lock (_stateLock)
+            {
+                if (_handle == handle)
+                {
+                    _handle = IntPtr.Zero;
+                }
+            }
             WaitForInFlightCallbacks();
             BestEffortCloseHandle(handle);
             return Fail(MidiConnectionState.Error, null, $"Could not start MIDI input '{targetDevice.Name}': {WinMmInterop.GetMidiInErrorText(startResult)}", out errorMessage, out finalNotify);
@@ -159,7 +232,14 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
     /// <inheritdoc />
     public void Dispose()
     {
-        lock (_stateLock) { if (_disposed) { return; } _disposed = true; }
+        lock (_stateLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+        }
         CloseInternal(disposing: true);
         GC.SuppressFinalize(this);
     }
@@ -204,9 +284,15 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
                 return;
             }
 
-            if (wMsg != WinMmInterop.MIM_DATA) { return; }
+            if (wMsg != WinMmInterop.MIM_DATA)
+            {
+                return;
+            }
             long timestampTicks = _clock.NowTicks;
-            if (Volatile.Read(ref _acceptingMessages) == 0 || Volatile.Read(ref _callbackEpoch) != epoch) { return; }
+            if (Volatile.Read(ref _acceptingMessages) == 0 || Volatile.Read(ref _callbackEpoch) != epoch)
+            {
+                return;
+            }
 
             if (TryParseShortMessage(unchecked((uint)dwParam1.ToUInt64()), timestampTicks, out MidiInputEvent midiEvent)
                 && Volatile.Read(ref _acceptingMessages) != 0 && Volatile.Read(ref _callbackEpoch) == epoch)
@@ -226,10 +312,17 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
             _lifecycleLock.Enter();
             try
             {
-                if (IsDisposedLocked()) { _pendingDisconnects.Clear(); return; }
+                if (IsDisposedLocked())
+                {
+                    _pendingDisconnects.Clear();
+                    return;
+                }
                 lock (_stateLock)
                 {
-                    if (_disposed || _handle != pending.Handle || Volatile.Read(ref _callbackEpoch) != pending.Epoch) { continue; }
+                    if (_disposed || _handle != pending.Handle || Volatile.Read(ref _callbackEpoch) != pending.Epoch)
+                    {
+                        continue;
+                    }
                     Volatile.Write(ref _acceptingMessages, 0);
                     Volatile.Write(ref _activeCallbackHandle, IntPtr.Zero);
                     Interlocked.Increment(ref _callbackEpoch);
@@ -245,7 +338,10 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
             }
             finally { _lifecycleLock.Exit(); }
 
-            if (notify is { } n && !IsDisposedLocked() && Volatile.Read(ref _stateVersion) == n.Version) { StateChanged?.Invoke(n.State, n.Message); }
+            if (notify is { } n && !IsDisposedLocked() && Volatile.Read(ref _stateVersion) == n.Version)
+            {
+                StateChanged?.Invoke(n.State, n.Message);
+            }
         }
     }
 
@@ -254,9 +350,15 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
         bool shouldNotify;
         long ver;
         _lifecycleLock.Enter();
-        try { CloseInternalLocked(disposing, suppressNotifyIfAlreadyDisconnected: false, out shouldNotify, out ver); }
+        try
+        {
+            CloseInternalLocked(disposing, suppressNotifyIfAlreadyDisconnected: false, out shouldNotify, out ver);
+        }
         finally { _lifecycleLock.Exit(); }
-        if (shouldNotify && Volatile.Read(ref _stateVersion) == ver) { StateChanged?.Invoke(MidiConnectionState.Disconnected, null); }
+        if (shouldNotify && Volatile.Read(ref _stateVersion) == ver)
+        {
+            StateChanged?.Invoke(MidiConnectionState.Disconnected, null);
+        }
     }
 
     private void CloseInternalLocked(bool disposing, bool suppressNotifyIfAlreadyDisconnected, out bool shouldNotify, out long version)
@@ -278,22 +380,34 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
                 shouldNotify = disposing;
                 _stateVersion++;
             }
-            else if (!suppressNotifyIfAlreadyDisconnected) { shouldNotify = false; }
+            else if (!suppressNotifyIfAlreadyDisconnected)
+            {
+                shouldNotify = false;
+            }
             version = _stateVersion;
         }
 
-        if (handleToClose != IntPtr.Zero) { BestEffortCloseHandle(handleToClose); }
+        if (handleToClose != IntPtr.Zero)
+        {
+            BestEffortCloseHandle(handleToClose);
+        }
         WaitForInFlightCallbacks();
         _pendingDisconnects.Clear();
     }
 
     private void WaitForInFlightCallbacks()
     {
-        if (Volatile.Read(ref _inFlightCallbacks) <= 0) { return; }
+        if (Volatile.Read(ref _inFlightCallbacks) <= 0)
+        {
+            return;
+        }
         long startTicks = Stopwatch.GetTimestamp();
         long timeoutTicks = (long)(Stopwatch.Frequency * (CallbackDrainTimeoutMs / 1000.0));
         var spin = default(SpinWait);
-        while (Volatile.Read(ref _inFlightCallbacks) > 0 && Stopwatch.GetTimestamp() - startTicks < timeoutTicks) { spin.SpinOnce(); }
+        while (Volatile.Read(ref _inFlightCallbacks) > 0 && Stopwatch.GetTimestamp() - startTicks < timeoutTicks)
+        {
+            spin.SpinOnce();
+        }
     }
 
     private void BestEffortCloseHandle(IntPtr handle)
@@ -309,18 +423,33 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
                 closeResult = WinMmInterop.midiInClose(handle);
             }
 
-            if (closeResult == WinMmInterop.MMSYSERR_NOERROR) { Interlocked.Decrement(ref _nativeOpenHandleBalance); }
-            else { WarnOnError("midiInClose", closeResult); }
+            if (closeResult == WinMmInterop.MMSYSERR_NOERROR)
+            {
+                Interlocked.Decrement(ref _nativeOpenHandleBalance);
+            }
+            else
+            {
+                WarnOnError("midiInClose", closeResult);
+            }
         }
         catch (Exception ex) { AppLog.Warn(LogCategory, "Exception during best-effort WinMM MIDI input handle cleanup.", ex); }
     }
 
     private static void WarnOnError(string op, uint mmr)
     {
-        if (mmr != WinMmInterop.MMSYSERR_NOERROR) { AppLog.Warn(LogCategory, $"{op} failed with MMRESULT {mmr} ({WinMmInterop.GetMidiInErrorText(mmr)})."); }
+        if (mmr != WinMmInterop.MMSYSERR_NOERROR)
+        {
+            AppLog.Warn(LogCategory, $"{op} failed with MMRESULT {mmr} ({WinMmInterop.GetMidiInErrorText(mmr)}).");
+        }
     }
 
-    private bool IsDisposedLocked() { lock (_stateLock) { return _disposed; } }
+    private bool IsDisposedLocked()
+    {
+        lock (_stateLock)
+        {
+            return _disposed;
+        }
+    }
 
     private (MidiConnectionState State, string? Message, long Version)? SetStateLocked(MidiConnectionState newState, MidiDeviceInfo? device, string? message)
         => TrySetStateLocked(newState, device, out long ver) ? (newState, message, ver) : null;
@@ -329,7 +458,11 @@ public sealed class WinMmMidiInput : IMidiInput, IMidiDeviceIndexUpdatable
     {
         lock (_stateLock)
         {
-            if (_disposed) { version = _stateVersion; return false; }
+            if (_disposed)
+            {
+                version = _stateVersion;
+                return false;
+            }
             _state = newState;
             _currentDevice = device;
             version = ++_stateVersion;

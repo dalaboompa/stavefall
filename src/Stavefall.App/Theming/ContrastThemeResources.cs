@@ -76,14 +76,27 @@ internal static class ContrastThemeResources
             d[key] = highlight;
         }
 
-        d["SystemBaseHighColor"] = text; d["SystemBaseMediumHighColor"] = text; d["SystemBaseMediumColor"] = text;
-        d["SystemBaseMediumLowColor"] = gray; d["SystemBaseLowColor"] = gray;
-        d["SystemAltHighColor"] = window; d["SystemAltMediumHighColor"] = window; d["SystemAltMediumColor"] = window;
-        d["SystemAltMediumLowColor"] = window; d["SystemAltLowColor"] = window;
-        d["SystemChromeLowColor"] = window; d["SystemChromeMediumLowColor"] = window; d["SystemChromeMediumColor"] = buttonFace;
-        d["SystemChromeHighColor"] = text; d["SystemChromeAltLowColor"] = text; d["SystemChromeDisabledLowColor"] = gray;
-        d["SystemChromeDisabledHighColor"] = gray; d["SystemListLowColor"] = window; d["SystemListMediumColor"] = window;
-        d["SystemRegionColor"] = window; d["SystemErrorTextColor"] = text;
+        d["SystemBaseHighColor"] = text;
+        d["SystemBaseMediumHighColor"] = text;
+        d["SystemBaseMediumColor"] = text;
+        d["SystemBaseMediumLowColor"] = gray;
+        d["SystemBaseLowColor"] = gray;
+        d["SystemAltHighColor"] = window;
+        d["SystemAltMediumHighColor"] = window;
+        d["SystemAltMediumColor"] = window;
+        d["SystemAltMediumLowColor"] = window;
+        d["SystemAltLowColor"] = window;
+        d["SystemChromeLowColor"] = window;
+        d["SystemChromeMediumLowColor"] = window;
+        d["SystemChromeMediumColor"] = buttonFace;
+        d["SystemChromeHighColor"] = text;
+        d["SystemChromeAltLowColor"] = text;
+        d["SystemChromeDisabledLowColor"] = gray;
+        d["SystemChromeDisabledHighColor"] = gray;
+        d["SystemListLowColor"] = window;
+        d["SystemListMediumColor"] = window;
+        d["SystemRegionColor"] = window;
+        d["SystemErrorTextColor"] = text;
         // Stock templates that bind accent brushes directly: checked boxes, slider values and selected pop-up items.
         foreach (string key in (string[])["CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundFillCheckedPointerOver", "CheckBoxCheckBackgroundFillCheckedPressed",
                      "CheckBoxCheckBackgroundFillIndeterminate", "CheckBoxCheckBackgroundFillIndeterminatePointerOver", "CheckBoxCheckBackgroundFillIndeterminatePressed",

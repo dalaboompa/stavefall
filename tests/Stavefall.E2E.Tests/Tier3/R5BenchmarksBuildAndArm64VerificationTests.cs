@@ -694,13 +694,27 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
 
         proc.OutputDataReceived += (_, e) =>
         {
-            if (e.Data is null) { outDone.Set(); return; }
-            lock (sb) { sb.AppendLine(e.Data); }
+            if (e.Data is null)
+            {
+                outDone.Set();
+                return;
+            }
+            lock (sb)
+            {
+                sb.AppendLine(e.Data);
+            }
         };
         proc.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data is null) { errDone.Set(); return; }
-            lock (sb) { sb.AppendLine(e.Data); }
+            if (e.Data is null)
+            {
+                errDone.Set();
+                return;
+            }
+            lock (sb)
+            {
+                sb.AppendLine(e.Data);
+            }
         };
 
         proc.BeginOutputReadLine();
@@ -708,7 +722,11 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
 
         if (!proc.WaitForExit(timeoutMs))
         {
-            try { proc.Kill(entireProcessTree: true); } catch { }
+            try
+            {
+                proc.Kill(entireProcessTree: true);
+            }
+            catch { }
             throw new TimeoutException($"Process timed out after {timeoutMs}ms: {fileName} {arguments}");
         }
 

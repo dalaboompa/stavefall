@@ -4,7 +4,10 @@ namespace Stavefall.Core.Timing;
 public interface IPracticeClock
 {
     /// <summary>Gets the current timestamp in high-resolution clock ticks.</summary>
-    long NowTicks { get; }
+    long NowTicks
+    {
+        get;
+    }
 
     /// <summary>Converts a tick delta to elapsed milliseconds.</summary>
     double TicksToMilliseconds(long deltaTicks);

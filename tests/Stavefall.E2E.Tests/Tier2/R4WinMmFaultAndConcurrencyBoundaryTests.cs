@@ -458,7 +458,10 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
         for (int cycle = 0; cycle < 5; cycle++)
         {
             var loopback = new MidiDeviceInfo(0, "Loopback MIDI", false, 0x1234, 0x0001, 0x0100);
-            MidiDeviceInfo shifted = fp10 with { DeviceIndex = cycle % 2 == 0 ? 1 : 0 };
+            MidiDeviceInfo shifted = fp10 with
+            {
+                DeviceIndex = cycle % 2 == 0 ? 1 : 0
+            };
             if (cycle % 2 == 0)
             {
                 input.SetDeviceInfos(loopback, shifted);
@@ -488,8 +491,16 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
         public MidiConnectionState State => _inner.State;
         public MidiDeviceInfo? CurrentDevice => _overridden ?? _inner.CurrentDevice;
         public IReadOnlyList<MidiDeviceInfo> GetDevices() => _inner.GetDevices();
-        public bool Open(int deviceIndex, out string? errorMessage) { _overridden = null; return _inner.Open(deviceIndex, out errorMessage); }
-        public void Close() { _overridden = null; _inner.Close(); }
+        public bool Open(int deviceIndex, out string? errorMessage)
+        {
+            _overridden = null;
+            return _inner.Open(deviceIndex, out errorMessage);
+        }
+        public void Close()
+        {
+            _overridden = null;
+            _inner.Close();
+        }
         public void UpdateCurrentDeviceInfo(MidiDeviceInfo updatedDevice) => _overridden = updatedDevice;
         public void Dispose() => _inner.Dispose();
     }
@@ -504,12 +515,20 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
         public MidiConnectionState State => _inner.State;
         public MidiDeviceInfo? CurrentDevice => _overridden ?? _inner.CurrentDevice;
         public IReadOnlyList<MidiDeviceInfo> GetDevices() => _inner.GetDevices();
-        public bool Open(int deviceIndex, out string? errorMessage) { _overridden = null; return _inner.Open(deviceIndex, out errorMessage); }
+        public bool Open(int deviceIndex, out string? errorMessage)
+        {
+            _overridden = null;
+            return _inner.Open(deviceIndex, out errorMessage);
+        }
         public void SendNoteOn(int channel, int note, int velocity) => _inner.SendNoteOn(channel, note, velocity);
         public void SendNoteOff(int channel, int note) => _inner.SendNoteOff(channel, note);
         public void SendControlChange(int channel, int controller, int value) => _inner.SendControlChange(channel, controller, value);
         public void SendAllNotesOff() => _inner.SendAllNotesOff();
-        public void Close() { _overridden = null; _inner.Close(); }
+        public void Close()
+        {
+            _overridden = null;
+            _inner.Close();
+        }
         public void UpdateCurrentDeviceInfo(MidiDeviceInfo updatedDevice) => _overridden = updatedDevice;
         public void Dispose() => _inner.Dispose();
     }

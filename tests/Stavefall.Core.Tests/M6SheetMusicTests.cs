@@ -1042,8 +1042,12 @@ public sealed class M6SheetMusicTests : IDisposable
 
     private sealed class NullClickPlayer : IMetronomeClickPlayer
     {
-        public void PlayClick(bool isDownbeat) { }
-        public void Dispose() { }
+        public void PlayClick(bool isDownbeat)
+        {
+        }
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class TestHarness : IDisposable
@@ -1064,12 +1068,30 @@ public sealed class M6SheetMusicTests : IDisposable
             ViewModel = viewModel;
         }
 
-        public FakePracticeClock Clock { get; }
-        public FakeMidiInput FakeInput { get; }
-        public FakeMidiOutput FakeOutput { get; }
-        public MidiDeviceManager DeviceManager { get; }
-        public PracticeEngine Engine { get; }
-        public MainViewModel ViewModel { get; }
+        public FakePracticeClock Clock
+        {
+            get;
+        }
+        public FakeMidiInput FakeInput
+        {
+            get;
+        }
+        public FakeMidiOutput FakeOutput
+        {
+            get;
+        }
+        public MidiDeviceManager DeviceManager
+        {
+            get;
+        }
+        public PracticeEngine Engine
+        {
+            get;
+        }
+        public MainViewModel ViewModel
+        {
+            get;
+        }
 
         public void Dispose()
         {

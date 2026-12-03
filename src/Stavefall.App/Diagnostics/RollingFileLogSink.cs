@@ -50,10 +50,22 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     }
 
     /// <summary>Gets the absolute directory receiving log files.</summary>
-    public string LogDirectory { get; }
+    public string LogDirectory
+    {
+        get;
+    }
 
     /// <summary>Gets the path of the log file currently open for writing, if any.</summary>
-    public string? CurrentFilePath { get { lock (_sync) { return _currentPath; } } }
+    public string? CurrentFilePath
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _currentPath;
+            }
+        }
+    }
 
     /// <summary>Gets the number of entries dropped because of I/O failures or back-off.</summary>
     public long DroppedEntries => Interlocked.Read(ref _droppedEntries);
@@ -68,18 +80,35 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
         bool schedulePrune = false;
         lock (_sync)
         {
-            if (_disposed) { return; }
-            if (now.UtcTicks < _suspendedUntilTicks) { _droppedEntries++; return; }
+            if (_disposed)
+            {
+                return;
+            }
+            if (now.UtcTicks < _suspendedUntilTicks)
+            {
+                _droppedEntries++;
+                return;
+            }
             try
             {
                 string line = FormatEntry(now, level, category, message, exception);
                 int byteCount = Encoding.UTF8.GetByteCount(line);
                 EnsureWriterLocked(now, byteCount);
-                if (_writer is null) { _droppedEntries++; return; }
+                if (_writer is null)
+                {
+                    _droppedEntries++;
+                    return;
+                }
                 _writer.Write(line);
-                if (ShouldFlushImmediately(level)) { _writer.Flush(); }
+                if (ShouldFlushImmediately(level))
+                {
+                    _writer.Flush();
+                }
                 _currentLength += byteCount;
-                if (_pendingPrune && (_pruneTask is null || _pruneTask.IsCompleted)) { schedulePrune = true; }
+                if (_pendingPrune && (_pruneTask is null || _pruneTask.IsCompleted))
+                {
+                    schedulePrune = true;
+                }
             }
             catch (Exception ex) when (IsRecoverableIoFailure(ex))
             {
@@ -92,7 +121,10 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
         if (schedulePrune)
         {
             Task task = Task.Run(DrainPendingPrune);
-            lock (_sync) { _pruneTask = task; }
+            lock (_sync)
+            {
+                _pruneTask = task;
+            }
         }
     }
 
@@ -101,7 +133,11 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     {
         lock (_sync)
         {
-            try { _writer?.Flush(); _stream?.Flush(flushToDisk: true); }
+            try
+            {
+                _writer?.Flush();
+                _stream?.Flush(flushToDisk: true);
+            }
             catch (Exception ex) when (IsRecoverableIoFailure(ex)) { CloseWriterLocked(); }
         }
 
@@ -113,9 +149,16 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     {
         lock (_sync)
         {
-            if (_disposed) { return; }
+            if (_disposed)
+            {
+                return;
+            }
             _disposed = true;
-            try { _writer?.Flush(); } catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
+            try
+            {
+                _writer?.Flush();
+            }
+            catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
             CloseWriterLocked();
         }
 
@@ -132,7 +175,10 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
             .Append(Sanitize(message ?? string.Empty)).Append('\n');
         if (exception is not null)
         {
-            foreach (string line in exception.ToString().Split('\n')) { sb.Append("    ").Append(line.TrimEnd('\r')).Append('\n'); }
+            foreach (string line in exception.ToString().Split('\n'))
+            {
+                sb.Append("    ").Append(line.TrimEnd('\r')).Append('\n');
+            }
         }
         return sb.ToString();
     }
@@ -161,7 +207,10 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     private void EnsureWriterLocked(DateTimeOffset now, int pendingBytes)
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        if (_writer is not null && today == _currentDate && (_currentLength <= 0 || _currentLength + pendingBytes <= _maxFileBytes)) { return; }
+        if (_writer is not null && today == _currentDate && (_currentLength <= 0 || _currentLength + pendingBytes <= _maxFileBytes))
+        {
+            return;
+        }
         CloseWriterLocked();
         Directory.CreateDirectory(LogDirectory);
         string path = ResolveTargetPathForDateLocked(today, pendingBytes);
@@ -183,10 +232,17 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
         FileInfo? latest = null;
         foreach (FileInfo file in new DirectoryInfo(LogDirectory).GetFiles(LogFilePrefix + dateStamp + "*" + LogFileExtension))
         {
-            if (TryParseLogFileKey(file.Name, out DateOnly parsedDate, out int seq) && parsedDate == today && seq > maxSeq) { maxSeq = seq; latest = file; }
+            if (TryParseLogFileKey(file.Name, out DateOnly parsedDate, out int seq) && parsedDate == today && seq > maxSeq)
+            {
+                maxSeq = seq;
+                latest = file;
+            }
         }
 
-        if (latest is null) { return basePath + LogFileExtension; }
+        if (latest is null)
+        {
+            return basePath + LogFileExtension;
+        }
         latest.Refresh();
         long len = latest.Length;
         return len == 0 || len + pendingBytes <= _maxFileBytes ? latest.FullName : $"{basePath}.{(maxSeq + 1).ToString(CultureInfo.InvariantCulture)}{LogFileExtension}";
@@ -201,11 +257,17 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
                 string? activePath;
                 lock (_sync)
                 {
-                    if (!_pendingPrune) { return; }
+                    if (!_pendingPrune)
+                    {
+                        return;
+                    }
                     _pendingPrune = false;
                     activePath = _currentPath ?? _lastOpenedPath;
                 }
-                if (activePath is not null) { PruneOldFiles(activePath); }
+                if (activePath is not null)
+                {
+                    PruneOldFiles(activePath);
+                }
             }
         }
     }
@@ -224,9 +286,19 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
             int kept = 0;
             foreach ((FileInfo file, _, _, _) in files)
             {
-                if (string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase)) { continue; }
-                if (kept++ < _maxRetainedFiles - 1) { continue; }
-                try { file.Delete(); } catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
+                if (string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (kept++ < _maxRetainedFiles - 1)
+                {
+                    continue;
+                }
+                try
+                {
+                    file.Delete();
+                }
+                catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
             }
         }
         catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
@@ -236,10 +308,19 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     {
         date = default;
         sequence = 0;
-        if (!fileName.StartsWith(LogFilePrefix, StringComparison.OrdinalIgnoreCase) || !fileName.EndsWith(LogFileExtension, StringComparison.OrdinalIgnoreCase)) { return false; }
+        if (!fileName.StartsWith(LogFilePrefix, StringComparison.OrdinalIgnoreCase) || !fileName.EndsWith(LogFileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
         ReadOnlySpan<char> stem = fileName.AsSpan(LogFilePrefix.Length, fileName.Length - LogFilePrefix.Length - LogFileExtension.Length);
-        if (stem.Length < 8 || !DateOnly.TryParseExact(stem[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) { return false; }
-        if (stem.Length == 8) { return true; }
+        if (stem.Length < 8 || !DateOnly.TryParseExact(stem[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+        {
+            return false;
+        }
+        if (stem.Length == 8)
+        {
+            return true;
+        }
         return stem[8] == '.' && stem.Length > 9 && int.TryParse(stem[9..], NumberStyles.None, CultureInfo.InvariantCulture, out sequence) && sequence >= 1;
     }
 
@@ -251,7 +332,15 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
         _stream = null;
         _currentPath = null;
         _currentLength = 0;
-        try { writer?.Dispose(); } catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
-        try { stream?.Dispose(); } catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
+        try
+        {
+            writer?.Dispose();
+        }
+        catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
+        try
+        {
+            stream?.Dispose();
+        }
+        catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
     }
 }

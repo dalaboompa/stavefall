@@ -48,24 +48,60 @@ public sealed class AccuracyChartControl : Control, IDisposable
     /// <summary>Gets or sets a value indicating whether the chart renders using dark theme colors.</summary>
     public bool IsDarkTheme
     {
-        get { lock (_drawSync) { return _isDarkTheme; } }
+        get
+        {
+            lock (_drawSync)
+            {
+                return _isDarkTheme;
+            }
+        }
         set
         {
             bool changed;
-            lock (_drawSync) { changed = _isDarkTheme != value; if (changed) { _isDarkTheme = value; _theme = CanvasTheme.For(value, _contrast); _surfaceCache.InvalidateImageOnly(); } }
-            if (changed) { InvalidateVisual(); }
+            lock (_drawSync)
+            {
+                changed = _isDarkTheme != value;
+                if (changed)
+                {
+                    _isDarkTheme = value;
+                    _theme = CanvasTheme.For(value, _contrast);
+                    _surfaceCache.InvalidateImageOnly();
+                }
+            }
+            if (changed)
+            {
+                InvalidateVisual();
+            }
         }
     }
 
     /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
     public ContrastColors? Contrast
     {
-        get { lock (_drawSync) { return _contrast; } }
+        get
+        {
+            lock (_drawSync)
+            {
+                return _contrast;
+            }
+        }
         set
         {
             bool changed;
-            lock (_drawSync) { changed = !Equals(_contrast, value); if (changed) { _contrast = value; _theme = CanvasTheme.For(_isDarkTheme, value); _surfaceCache.InvalidateImageOnly(); } }
-            if (changed) { InvalidateVisual(); }
+            lock (_drawSync)
+            {
+                changed = !Equals(_contrast, value);
+                if (changed)
+                {
+                    _contrast = value;
+                    _theme = CanvasTheme.For(_isDarkTheme, value);
+                    _surfaceCache.InvalidateImageOnly();
+                }
+            }
+            if (changed)
+            {
+                InvalidateVisual();
+            }
         }
     }
 
@@ -79,10 +115,15 @@ public sealed class AccuracyChartControl : Control, IDisposable
             if (_accuracies.Length < count)
             {
                 int newLen = Math.Max(count, 16);
-                _accuracies = new double[newLen]; _pointsX = new float[newLen]; _pointsY = new float[newLen];
+                _accuracies = new double[newLen];
+                _pointsX = new float[newLen];
+                _pointsY = new float[newLen];
             }
 
-            for (int i = 0; i < count; i++) { _accuracies[i] = Math.Clamp(chronologicalRuns[i].AccuracyPercent, 0.0, 100.0); }
+            for (int i = 0; i < count; i++)
+            {
+                _accuracies[i] = Math.Clamp(chronologicalRuns[i].AccuracyPercent, 0.0, 100.0);
+            }
             _pointCount = count;
             _dataVersion++;
             _surfaceCache.InvalidateImageOnly();
@@ -97,20 +138,37 @@ public sealed class AccuracyChartControl : Control, IDisposable
     }
 
     /// <summary>Releases offscreen cached chart bitmap images when the control is hidden or inactive.</summary>
-    public void ReleaseCachedImages() { lock (_drawSync) { _surfaceCache.Invalidate(); } }
+    public void ReleaseCachedImages()
+    {
+        lock (_drawSync)
+        {
+            _surfaceCache.Invalidate();
+        }
+    }
 
     /// <inheritdoc />
-    public override void Render(DrawingContext context) { _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height)); context.Custom(_drawOp); }
+    public override void Render(DrawingContext context)
+    {
+        _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height));
+        context.Custom(_drawOp);
+    }
 
     /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); DisposeResources(); }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        DisposeResources();
+    }
 
     /// <inheritdoc />
     public void Dispose() => DisposeResources();
 
     internal void DrawFrame(SKCanvas canvas, float width, float height)
     {
-        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 2f || height <= 2f) { return; }
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 2f || height <= 2f)
+        {
+            return;
+        }
         lock (_drawSync)
         {
             EnsureResources();
@@ -177,17 +235,32 @@ public sealed class AccuracyChartControl : Control, IDisposable
 
         if (_cachedPathVersion != _dataVersion || Math.Abs(_cachedPathW - width) > 0.01f || Math.Abs(_cachedPathH - height) > 0.01f)
         {
-            _cachedPathVersion = _dataVersion; _cachedPathW = width; _cachedPathH = height;
-            _linePath!.Rewind(); _areaPath!.Rewind();
+            _cachedPathVersion = _dataVersion;
+            _cachedPathW = width;
+            _cachedPathH = height;
+            _linePath!.Rewind();
+            _areaPath!.Rewind();
             for (int i = 0; i < _pointCount; i++)
             {
                 float px = _pointCount == 1 ? plotLeft + (plotWidth * 0.5f) : plotLeft + (i * (plotWidth / (_pointCount - 1)));
                 float py = plotBottom - ((float)(_accuracies[i] / 100.0) * plotHeight);
-                _pointsX[i] = px; _pointsY[i] = py;
-                if (i == 0) { _linePath.MoveTo(px, py); _areaPath.MoveTo(px, plotBottom); }
-                else { _linePath.LineTo(px, py); }
+                _pointsX[i] = px;
+                _pointsY[i] = py;
+                if (i == 0)
+                {
+                    _linePath.MoveTo(px, py);
+                    _areaPath.MoveTo(px, plotBottom);
+                }
+                else
+                {
+                    _linePath.LineTo(px, py);
+                }
                 _areaPath.LineTo(px, py);
-                if (i == _pointCount - 1) { _areaPath.LineTo(px, plotBottom); _areaPath.Close(); }
+                if (i == _pointCount - 1)
+                {
+                    _areaPath.LineTo(px, plotBottom);
+                    _areaPath.Close();
+                }
             }
         }
 
@@ -226,7 +299,10 @@ public sealed class AccuracyChartControl : Control, IDisposable
 
     private void EnsureResources()
     {
-        if (_resourcesReady) { return; }
+        if (_resourcesReady)
+        {
+            return;
+        }
         SKTypeface tf = FluentSkiaTypography.SharedUiTypeface;
         _axisFont = new SKFont(tf, 12f);
         _emptyFont = new SKFont(tf, 14f);
@@ -237,7 +313,10 @@ public sealed class AccuracyChartControl : Control, IDisposable
         _linePath = new SKPath();
         _areaPath = new SKPath();
         _yAxisBlobs = new SkiaRenderCache.CachedTextBlob[GridLabels.Length];
-        for (int i = 0; i < GridLabels.Length; i++) { _yAxisBlobs[i] = SkiaRenderCache.CreateTextBlob(GridLabels[i], _axisFont); }
+        for (int i = 0; i < GridLabels.Length; i++)
+        {
+            _yAxisBlobs[i] = SkiaRenderCache.CreateTextBlob(GridLabels[i], _axisFont);
+        }
         _emptyBlob = SkiaRenderCache.CreateTextBlob("No graded practice runs recorded yet.", _emptyFont);
         _resourcesReady = true;
         RebuildDataBlobsIfReady();
@@ -245,13 +324,25 @@ public sealed class AccuracyChartControl : Control, IDisposable
 
     private void RebuildDataBlobsIfReady()
     {
-        if (!_resourcesReady || _axisFont is null) { return; }
+        if (!_resourcesReady || _axisFont is null)
+        {
+            return;
+        }
         SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
         SkiaRenderCache.DisposeBlob(ref _lastDateBlob);
         SkiaRenderCache.DisposeBlob(ref _bestLabelBlob);
-        if (_firstDateLabel is not null) { _firstDateBlob = SkiaRenderCache.CreateTextBlob(_firstDateLabel, _axisFont); }
-        if (_lastDateLabel is not null) { _lastDateBlob = SkiaRenderCache.CreateTextBlob(_lastDateLabel, _axisFont); }
-        if (_bestLabelText is not null) { _bestLabelBlob = SkiaRenderCache.CreateTextBlob(_bestLabelText, _axisFont); }
+        if (_firstDateLabel is not null)
+        {
+            _firstDateBlob = SkiaRenderCache.CreateTextBlob(_firstDateLabel, _axisFont);
+        }
+        if (_lastDateLabel is not null)
+        {
+            _lastDateBlob = SkiaRenderCache.CreateTextBlob(_lastDateLabel, _axisFont);
+        }
+        if (_bestLabelText is not null)
+        {
+            _bestLabelBlob = SkiaRenderCache.CreateTextBlob(_bestLabelText, _axisFont);
+        }
     }
 
     private void DisposeResources()
@@ -259,16 +350,27 @@ public sealed class AccuracyChartControl : Control, IDisposable
         lock (_drawSync)
         {
             _surfaceCache.Invalidate();
-            _cachedPathVersion = -1; _cachedPathW = _cachedPathH = -1f;
-            if (!_resourcesReady) { return; }
+            _cachedPathVersion = -1;
+            _cachedPathW = _cachedPathH = -1f;
+            if (!_resourcesReady)
+            {
+                return;
+            }
             _resourcesReady = false;
-            SkiaRenderCache.DisposeBlobArray(_yAxisBlobs); _yAxisBlobs = [];
-            SkiaRenderCache.DisposeBlob(ref _emptyBlob); SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
-            SkiaRenderCache.DisposeBlob(ref _lastDateBlob); SkiaRenderCache.DisposeBlob(ref _bestLabelBlob);
-            SkiaRenderCache.DisposeAndNull(ref _linePath); SkiaRenderCache.DisposeAndNull(ref _areaPath);
+            SkiaRenderCache.DisposeBlobArray(_yAxisBlobs);
+            _yAxisBlobs = [];
+            SkiaRenderCache.DisposeBlob(ref _emptyBlob);
+            SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
+            SkiaRenderCache.DisposeBlob(ref _lastDateBlob);
+            SkiaRenderCache.DisposeBlob(ref _bestLabelBlob);
+            SkiaRenderCache.DisposeAndNull(ref _linePath);
+            SkiaRenderCache.DisposeAndNull(ref _areaPath);
             SkiaRenderCache.DisposeAndNull(ref _bestDashEffect);
-            SkiaRenderCache.DisposeAndNull(ref _axisFont); SkiaRenderCache.DisposeAndNull(ref _emptyFont);
-            SkiaRenderCache.DisposeAndNull(ref _paints); SkiaRenderCache.DisposeAndNull(ref _linePaint); SkiaRenderCache.DisposeAndNull(ref _bestLinePaint);
+            SkiaRenderCache.DisposeAndNull(ref _axisFont);
+            SkiaRenderCache.DisposeAndNull(ref _emptyFont);
+            SkiaRenderCache.DisposeAndNull(ref _paints);
+            SkiaRenderCache.DisposeAndNull(ref _linePaint);
+            SkiaRenderCache.DisposeAndNull(ref _bestLinePaint);
         }
     }
 }

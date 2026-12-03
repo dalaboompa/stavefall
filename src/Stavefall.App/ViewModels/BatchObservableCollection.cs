@@ -11,7 +11,10 @@ internal sealed class BatchObservableCollection<T> : ObservableCollection<T>
         ArgumentNullException.ThrowIfNull(items);
         CheckReentrancy();
         Items.Clear();
-        for (int i = 0; i < items.Count; i++) { Items.Add(items[i]); }
+        for (int i = 0; i < items.Count; i++)
+        {
+            Items.Add(items[i]);
+        }
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
         OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));

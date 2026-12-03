@@ -20,14 +20,19 @@ namespace Stavefall.Core.Storage;
 [JsonSerializable(typeof(BarMistake))]
 [JsonSerializable(typeof(Dictionary<int, HandAssignment>))]
 [JsonSerializable(typeof(Dictionary<int, int>))]
-internal sealed partial class StavefallJsonContext : JsonSerializerContext { }
+internal sealed partial class StavefallJsonContext : JsonSerializerContext
+{
+}
 
 /// <summary>Custom converter preserving non-zero defaults during partial JSON deserialization.</summary>
 internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
 {
     public override AppSettings Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.StartObject) { throw new JsonException("Expected JSON object for AppSettings."); }
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            throw new JsonException("Expected JSON object for AppSettings.");
+        }
         var d = new AppSettings();
         string? lastIn = d.LastInputDeviceName, lastOut = d.LastOutputDeviceName;
         string theme = d.Theme, rightColor = d.RightHandColor, leftColor = d.LeftHandColor;
@@ -70,27 +75,110 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                 };
             }
 
-            if (reader.TokenType != JsonTokenType.PropertyName) { throw new JsonException("Expected property name while reading AppSettings."); }
-            if (reader.ValueTextEquals("lastInputDeviceName"u8)) { ReadNext(ref reader); lastIn = ReadNullableString(ref reader); }
-            else if (reader.ValueTextEquals("lastOutputDeviceName"u8)) { ReadNext(ref reader); lastOut = ReadNullableString(ref reader); }
-            else if (reader.ValueTextEquals("outputMode"u8)) { ReadNext(ref reader); outputMode = ReadEnum<MidiOutputMode>(ref reader); }
-            else if (reader.ValueTextEquals("latencyOffsetMs"u8)) { ReadNext(ref reader); latency = ReadDouble(ref reader); }
-            else if (reader.ValueTextEquals("perfectMs"u8)) { ReadNext(ref reader); perfect = ReadInt32(ref reader); }
-            else if (reader.ValueTextEquals("goodMs"u8)) { ReadNext(ref reader); good = ReadInt32(ref reader); }
-            else if (reader.ValueTextEquals("okMs"u8)) { ReadNext(ref reader); ok = ReadInt32(ref reader); }
-            else if (reader.ValueTextEquals("splitPoint"u8)) { ReadNext(ref reader); split = ReadInt32(ref reader); }
-            else if (reader.ValueTextEquals("theme"u8)) { ReadNext(ref reader); theme = ReadNullableString(ref reader) ?? d.Theme; }
-            else if (reader.ValueTextEquals("fallSpeed"u8)) { ReadNext(ref reader); fallSpeed = ReadDouble(ref reader); }
-            else if (reader.ValueTextEquals("showNoteNames"u8)) { ReadNext(ref reader); showNames = ReadBoolean(ref reader); }
-            else if (reader.ValueTextEquals("rightHandColor"u8)) { ReadNext(ref reader); rightColor = ReadNullableString(ref reader) ?? d.RightHandColor; }
-            else if (reader.ValueTextEquals("leftHandColor"u8)) { ReadNext(ref reader); leftColor = ReadNullableString(ref reader) ?? d.LeftHandColor; }
-            else if (reader.ValueTextEquals("quantizationGrid"u8)) { ReadNext(ref reader); grid = ReadEnum<QuantizationGrid>(ref reader); }
-            else if (reader.ValueTextEquals("viewMode"u8)) { ReadNext(ref reader); viewMode = ReadEnum<PracticeViewMode>(ref reader); }
-            else if (reader.ValueTextEquals("practiceMode"u8)) { ReadNext(ref reader); practiceMode = ReadEnum<PracticeMode>(ref reader); }
-            else if (reader.ValueTextEquals("showAllPracticeControls"u8)) { ReadNext(ref reader); showAllPracticeControls = ReadBoolean(ref reader); }
-            else if (reader.ValueTextEquals("textScalePercent"u8)) { ReadNext(ref reader); textScalePercent = ReadInt32(ref reader); }
-            else if (reader.ValueTextEquals("starterSongsOffered"u8)) { ReadNext(ref reader); starterSongsOffered = ReadBoolean(ref reader); }
-            else { ReadNext(ref reader); reader.Skip(); }
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                throw new JsonException("Expected property name while reading AppSettings.");
+            }
+            if (reader.ValueTextEquals("lastInputDeviceName"u8))
+            {
+                ReadNext(ref reader);
+                lastIn = ReadNullableString(ref reader);
+            }
+            else if (reader.ValueTextEquals("lastOutputDeviceName"u8))
+            {
+                ReadNext(ref reader);
+                lastOut = ReadNullableString(ref reader);
+            }
+            else if (reader.ValueTextEquals("outputMode"u8))
+            {
+                ReadNext(ref reader);
+                outputMode = ReadEnum<MidiOutputMode>(ref reader);
+            }
+            else if (reader.ValueTextEquals("latencyOffsetMs"u8))
+            {
+                ReadNext(ref reader);
+                latency = ReadDouble(ref reader);
+            }
+            else if (reader.ValueTextEquals("perfectMs"u8))
+            {
+                ReadNext(ref reader);
+                perfect = ReadInt32(ref reader);
+            }
+            else if (reader.ValueTextEquals("goodMs"u8))
+            {
+                ReadNext(ref reader);
+                good = ReadInt32(ref reader);
+            }
+            else if (reader.ValueTextEquals("okMs"u8))
+            {
+                ReadNext(ref reader);
+                ok = ReadInt32(ref reader);
+            }
+            else if (reader.ValueTextEquals("splitPoint"u8))
+            {
+                ReadNext(ref reader);
+                split = ReadInt32(ref reader);
+            }
+            else if (reader.ValueTextEquals("theme"u8))
+            {
+                ReadNext(ref reader);
+                theme = ReadNullableString(ref reader) ?? d.Theme;
+            }
+            else if (reader.ValueTextEquals("fallSpeed"u8))
+            {
+                ReadNext(ref reader);
+                fallSpeed = ReadDouble(ref reader);
+            }
+            else if (reader.ValueTextEquals("showNoteNames"u8))
+            {
+                ReadNext(ref reader);
+                showNames = ReadBoolean(ref reader);
+            }
+            else if (reader.ValueTextEquals("rightHandColor"u8))
+            {
+                ReadNext(ref reader);
+                rightColor = ReadNullableString(ref reader) ?? d.RightHandColor;
+            }
+            else if (reader.ValueTextEquals("leftHandColor"u8))
+            {
+                ReadNext(ref reader);
+                leftColor = ReadNullableString(ref reader) ?? d.LeftHandColor;
+            }
+            else if (reader.ValueTextEquals("quantizationGrid"u8))
+            {
+                ReadNext(ref reader);
+                grid = ReadEnum<QuantizationGrid>(ref reader);
+            }
+            else if (reader.ValueTextEquals("viewMode"u8))
+            {
+                ReadNext(ref reader);
+                viewMode = ReadEnum<PracticeViewMode>(ref reader);
+            }
+            else if (reader.ValueTextEquals("practiceMode"u8))
+            {
+                ReadNext(ref reader);
+                practiceMode = ReadEnum<PracticeMode>(ref reader);
+            }
+            else if (reader.ValueTextEquals("showAllPracticeControls"u8))
+            {
+                ReadNext(ref reader);
+                showAllPracticeControls = ReadBoolean(ref reader);
+            }
+            else if (reader.ValueTextEquals("textScalePercent"u8))
+            {
+                ReadNext(ref reader);
+                textScalePercent = ReadInt32(ref reader);
+            }
+            else if (reader.ValueTextEquals("starterSongsOffered"u8))
+            {
+                ReadNext(ref reader);
+                starterSongsOffered = ReadBoolean(ref reader);
+            }
+            else
+            {
+                ReadNext(ref reader);
+                reader.Skip();
+            }
         }
 
         throw new JsonException("Unexpected end of JSON while reading AppSettings.");
@@ -121,7 +209,13 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         writer.WriteEndObject();
     }
 
-    private static void ReadNext(ref Utf8JsonReader reader) { if (!reader.Read()) { throw new JsonException("Unexpected end of JSON while reading AppSettings property value."); } }
+    private static void ReadNext(ref Utf8JsonReader reader)
+    {
+        if (!reader.Read())
+        {
+            throw new JsonException("Unexpected end of JSON while reading AppSettings property value.");
+        }
+    }
     private static string? ReadNullableString(ref Utf8JsonReader reader) => reader.TokenType switch { JsonTokenType.Null => null, JsonTokenType.String => reader.GetString(), _ => throw new JsonException($"Expected string or null, got {reader.TokenType}.") };
     private static int ReadInt32(ref Utf8JsonReader reader) => reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int v) ? v : throw new JsonException($"Expected 32-bit integer, got {reader.TokenType}.");
     private static double ReadDouble(ref Utf8JsonReader reader) => reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out double v) ? v : throw new JsonException($"Expected number, got {reader.TokenType}.");
@@ -145,7 +239,13 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
 
     private static void WriteEnum<TEnum>(Utf8JsonWriter writer, ReadOnlySpan<byte> prop, TEnum value) where TEnum : struct, Enum
     {
-        if (Enum.GetName(value) is { } name) { writer.WriteString(prop, name); }
-        else { writer.WriteNumber(prop, Unsafe.As<TEnum, int>(ref value)); }
+        if (Enum.GetName(value) is { } name)
+        {
+            writer.WriteString(prop, name);
+        }
+        else
+        {
+            writer.WriteNumber(prop, Unsafe.As<TEnum, int>(ref value));
+        }
     }
 }

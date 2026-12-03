@@ -10,7 +10,9 @@ public interface ITimerResolutionProvider
 /// <summary>Zero-allocation no-op implementation of <see cref="ITimerResolutionProvider"/>.</summary>
 public sealed class NullTimerResolutionProvider : ITimerResolutionProvider
 {
-    private NullTimerResolutionProvider() { }
+    private NullTimerResolutionProvider()
+    {
+    }
 
     /// <summary>Gets the singleton <see cref="NullTimerResolutionProvider"/> instance.</summary>
     public static NullTimerResolutionProvider Instance { get; } = new();
@@ -21,6 +23,8 @@ public sealed class NullTimerResolutionProvider : ITimerResolutionProvider
     private sealed class NoOpScope : IDisposable
     {
         public static readonly NoOpScope Instance = new();
-        public void Dispose() { }
+        public void Dispose()
+        {
+        }
     }
 }

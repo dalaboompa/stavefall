@@ -109,7 +109,10 @@ public sealed class M6Tier5AdversarialTests : IDisposable
         const int runCount = 50;
         for (int i = 0; i < runCount; i++)
         {
-            _ = await store.RecordRunAsync(template with { Id = $"r{i}" });
+            _ = await store.RecordRunAsync(template with
+            {
+                Id = $"r{i}"
+            });
         }
 
         // Simulate transient external reader lock released after 50ms -> bounded retry must succeed.
@@ -120,7 +123,10 @@ public sealed class M6Tier5AdversarialTests : IDisposable
             holdLock.Dispose();
         });
 
-        _ = await store.RecordRunAsync(template with { Id = "r_retry" });
+        _ = await store.RecordRunAsync(template with
+        {
+            Id = "r_retry"
+        });
         await releaseTask;
 
         var reloaded = new RunHistoryStore(histDir, lib);
@@ -363,14 +369,20 @@ public sealed class M6Tier5AdversarialTests : IDisposable
         while (true)
         {
             s.WriteByte((byte)buf);
-            if ((buf & 0x80) != 0) buf >>= 8;
-            else break;
+            if ((buf & 0x80) != 0)
+                buf >>= 8;
+            else
+                break;
         }
     }
 
     private sealed class NullClickPlayer : IMetronomeClickPlayer
     {
-        public void PlayClick(bool isDownbeat) { }
-        public void Dispose() { }
+        public void PlayClick(bool isDownbeat)
+        {
+        }
+        public void Dispose()
+        {
+        }
     }
 }

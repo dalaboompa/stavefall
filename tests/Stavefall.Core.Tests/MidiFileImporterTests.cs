@@ -792,7 +792,10 @@ public sealed class MidiFileImporterTests : IDisposable
         public override bool CanSeek => false;
         public override bool CanWrite => false;
         public override long Length => throw exceptionFactory();
-        public override long Position { get => throw exceptionFactory(); set => throw exceptionFactory(); }
+        public override long Position
+        {
+            get => throw exceptionFactory(); set => throw exceptionFactory();
+        }
         public override void Flush() => throw exceptionFactory();
         public override int Read(byte[] buffer, int offset, int count) => throw exceptionFactory();
         public override long Seek(long offset, SeekOrigin origin) => throw exceptionFactory();

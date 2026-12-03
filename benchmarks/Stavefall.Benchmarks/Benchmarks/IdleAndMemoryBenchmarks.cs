@@ -195,7 +195,11 @@ internal static class IdleAndMemoryBenchmarks
 
         if (!proc.WaitForExit(timeoutMs))
         {
-            try { proc.Kill(entireProcessTree: true); } catch { }
+            try
+            {
+                proc.Kill(entireProcessTree: true);
+            }
+            catch { }
             throw new TimeoutException($"Scenario '{scenario}' timed out after {timeoutMs} ms.");
         }
 

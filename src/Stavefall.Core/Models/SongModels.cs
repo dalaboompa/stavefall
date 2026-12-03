@@ -67,17 +67,35 @@ public sealed record SongModel(
     private readonly CachedSpanList<BarMarker> _bars = new(Bars);
 
     /// <summary>Ordered list of tracks found in the MIDI file.</summary>
-    public IReadOnlyList<SongTrack> Tracks { get => _tracks.List; init => _tracks = new(value); }
+    public IReadOnlyList<SongTrack> Tracks
+    {
+        get => _tracks.List; init => _tracks = new(value);
+    }
     /// <summary>All playable notes sorted by start tick, track index, and pitch.</summary>
-    public IReadOnlyList<SongNote> Notes { get => _notes.List; init => _notes = new(value); }
+    public IReadOnlyList<SongNote> Notes
+    {
+        get => _notes.List; init => _notes = new(value);
+    }
     /// <summary>Piecewise tempo map sorted ascending by tick, starting at tick 0.</summary>
-    public IReadOnlyList<TempoChange> TempoChanges { get => _tempoChanges.List; init => _tempoChanges = new(value); }
+    public IReadOnlyList<TempoChange> TempoChanges
+    {
+        get => _tempoChanges.List; init => _tempoChanges = new(value);
+    }
     /// <summary>Piecewise time signature changes sorted ascending by tick, starting at tick 0.</summary>
-    public IReadOnlyList<TimeSignatureChange> TimeSignatures { get => _timeSignatures.List; init => _timeSignatures = new(value); }
+    public IReadOnlyList<TimeSignatureChange> TimeSignatures
+    {
+        get => _timeSignatures.List; init => _timeSignatures = new(value);
+    }
     /// <summary>Deduplicated key signature changes sorted ascending by tick, starting at tick 0.</summary>
-    public IReadOnlyList<KeySignatureChange> KeySignatures { get => _keySignatures.List; init => _keySignatures = new(value); }
+    public IReadOnlyList<KeySignatureChange> KeySignatures
+    {
+        get => _keySignatures.List; init => _keySignatures = new(value);
+    }
     /// <summary>Measure boundaries covering from tick 0 through <see cref="TotalTicks"/>.</summary>
-    public IReadOnlyList<BarMarker> Bars { get => _bars.List; init => _bars = new(value); }
+    public IReadOnlyList<BarMarker> Bars
+    {
+        get => _bars.List; init => _bars = new(value);
+    }
 
     /// <inheritdoc />
     public bool Equals(SongModel? other)
@@ -99,26 +117,49 @@ public sealed record SongModel(
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        hash.Add(Id); hash.Add(Title); hash.Add(FilePath); hash.Add(MidiFormat); hash.Add(Ppqn);
-        hash.Add(DurationMs); hash.Add(TotalTicks); hash.Add(ExcludedDrumNoteCount);
-        hash.Add(_tracks.List); hash.Add(_notes.List); hash.Add(_tempoChanges.List);
-        hash.Add(_timeSignatures.List); hash.Add(_keySignatures.List); hash.Add(_bars.List);
+        hash.Add(Id);
+        hash.Add(Title);
+        hash.Add(FilePath);
+        hash.Add(MidiFormat);
+        hash.Add(Ppqn);
+        hash.Add(DurationMs);
+        hash.Add(TotalTicks);
+        hash.Add(ExcludedDrumNoteCount);
+        hash.Add(_tracks.List);
+        hash.Add(_notes.List);
+        hash.Add(_tempoChanges.List);
+        hash.Add(_timeSignatures.List);
+        hash.Add(_keySignatures.List);
+        hash.Add(_bars.List);
         return hash.ToHashCode();
     }
 
     /// <summary>Converts an absolute MIDI tick position to milliseconds using binary search over <see cref="TempoChanges"/>.</summary>
     public double TickToTimeMs(long tick)
     {
-        if (tick <= 0 || Ppqn <= 0) { return 0.0; }
+        if (tick <= 0 || Ppqn <= 0)
+        {
+            return 0.0;
+        }
         ReadOnlySpan<TempoChange> tempoChanges = TempoChangesSpan;
-        if (tempoChanges.Length == 0) { return (double)tick * 500_000.0 / (Ppqn * 1000.0); }
+        if (tempoChanges.Length == 0)
+        {
+            return (double)tick * 500_000.0 / (Ppqn * 1000.0);
+        }
 
         int lo = 0, hi = tempoChanges.Length - 1, index = 0;
         while (lo <= hi)
         {
             int mid = lo + ((hi - lo) >> 1);
-            if (tempoChanges[mid].Tick <= tick) { index = mid; lo = mid + 1; }
-            else { hi = mid - 1; }
+            if (tempoChanges[mid].Tick <= tick)
+            {
+                index = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
         }
 
         TempoChange segment = tempoChanges[index];
@@ -133,9 +174,15 @@ public sealed record SongModel(
         public ReadOnlySpan<T> Span => List is List<T> concrete ? CollectionsMarshal.AsSpan(concrete) : Array;
         private static T[] CopyToArray(IReadOnlyList<T> source)
         {
-            if (source.Count == 0) { return []; }
+            if (source.Count == 0)
+            {
+                return [];
+            }
             var arr = new T[source.Count];
-            for (int i = 0; i < arr.Length; i++) { arr[i] = source[i]; }
+            for (int i = 0; i < arr.Length; i++)
+            {
+                arr[i] = source[i];
+            }
             return arr;
         }
     }

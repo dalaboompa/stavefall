@@ -13,7 +13,10 @@ public sealed class SpeedTrainer
     public const double DefaultThresholdPercent = 90.0;
 
     /// <summary>Gets a value indicating whether speed training is currently enabled.</summary>
-    public bool IsEnabled { get; private set; }
+    public bool IsEnabled
+    {
+        get; private set;
+    }
     /// <summary>Gets the configured starting tempo percentage.</summary>
     public int StartTempoPercent { get; private set; } = MaxTempoPercent;
     /// <summary>Gets the current tracked tempo percentage.</summary>
@@ -21,11 +24,20 @@ public sealed class SpeedTrainer
     /// <summary>Gets the required accuracy threshold percentage (1–100) to step up tempo.</summary>
     public double ThresholdPercent { get; private set; } = DefaultThresholdPercent;
     /// <summary>Gets the total number of qualifying clean passes that met the accuracy threshold.</summary>
-    public int CleanPassCount { get; private set; }
+    public int CleanPassCount
+    {
+        get; private set;
+    }
     /// <summary>Gets the total number of evaluated passes while enabled.</summary>
-    public int EvaluatedPassCount { get; private set; }
+    public int EvaluatedPassCount
+    {
+        get; private set;
+    }
     /// <summary>Gets the accuracy percentage recorded on the most recently evaluated pass, if any.</summary>
-    public double? LastPassAccuracyPercent { get; private set; }
+    public double? LastPassAccuracyPercent
+    {
+        get; private set;
+    }
 
     /// <summary>Configures the speed trainer settings and resets pass counters.</summary>
     public void Configure(bool enabled, double thresholdPercent = DefaultThresholdPercent, int? startTempoPercent = null)
@@ -54,15 +66,27 @@ public sealed class SpeedTrainer
     public bool EvaluatePass(double passAccuracyPercent, int gradedNoteCount, int currentTempoPercent, out int nextTempoPercent)
     {
         CurrentTempoPercent = currentTempoPercent;
-        if (!IsEnabled || gradedNoteCount <= 0 || !double.IsFinite(passAccuracyPercent)) { nextTempoPercent = currentTempoPercent; return false; }
+        if (!IsEnabled || gradedNoteCount <= 0 || !double.IsFinite(passAccuracyPercent))
+        {
+            nextTempoPercent = currentTempoPercent;
+            return false;
+        }
 
         double clamped = Math.Clamp(passAccuracyPercent, 0.0, 100.0);
         LastPassAccuracyPercent = clamped;
         EvaluatedPassCount++;
-        if (clamped < ThresholdPercent) { nextTempoPercent = currentTempoPercent; return false; }
+        if (clamped < ThresholdPercent)
+        {
+            nextTempoPercent = currentTempoPercent;
+            return false;
+        }
 
         CleanPassCount++;
-        if (currentTempoPercent >= MaxTempoPercent) { nextTempoPercent = currentTempoPercent; return false; }
+        if (currentTempoPercent >= MaxTempoPercent)
+        {
+            nextTempoPercent = currentTempoPercent;
+            return false;
+        }
 
         int raised = Math.Min(MaxTempoPercent, currentTempoPercent + TempoStepPercent);
         CurrentTempoPercent = raised;

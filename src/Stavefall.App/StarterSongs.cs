@@ -14,7 +14,10 @@ internal static class StarterSongs
     private const string LogCategory = "Library";
 
     /// <summary>Gets the embedded starter song resource names, easiest first.</summary>
-    public static IReadOnlyList<string> ResourceNames { get; } =
+    public static IReadOnlyList<string> ResourceNames
+    {
+        get;
+    } =
         typeof(StarterSongs).Assembly.GetManifestResourceNames().Where(static n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>
@@ -25,7 +28,10 @@ internal static class StarterSongs
     {
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(settingsStore);
-        if (settingsStore.Load().StarterSongsOffered) { return 0; }
+        if (settingsStore.Load().StarterSongsOffered)
+        {
+            return 0;
+        }
 
         int added = 0;
         if (library.GetAll().Count == 0)
@@ -49,8 +55,14 @@ internal static class StarterSongs
 
                 foreach (SongImportResult result in library.ImportFiles(paths))
                 {
-                    if (result.IsSuccess) { added++; }
-                    else { AppLog.Warn(LogCategory, $"Starter song not added: {result.ErrorMessage}"); }
+                    if (result.IsSuccess)
+                    {
+                        added++;
+                    }
+                    else
+                    {
+                        AppLog.Warn(LogCategory, $"Starter song not added: {result.ErrorMessage}");
+                    }
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -59,7 +71,10 @@ internal static class StarterSongs
             }
             finally
             {
-                try { Directory.Delete(folder, recursive: true); }
+                try
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn(LogCategory, $"Could not remove '{folder}'.", ex); }
             }
         }

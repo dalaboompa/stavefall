@@ -11,7 +11,10 @@ namespace Stavefall.Core.Engine;
 public interface IPracticeOutputScheduler : IDisposable
 {
     /// <summary>Gets the lookahead horizon in clock ticks for pre-scheduling future output events.</summary>
-    long LookaheadTicks { get; }
+    long LookaheadTicks
+    {
+        get;
+    }
     /// <summary>Schedules a MIDI Note On message at <paramref name="targetTicks"/> under <paramref name="generation"/>.</summary>
     void ScheduleNoteOn(long targetTicks, int channel, int note, int velocity, long generation);
     /// <summary>Schedules a MIDI Note Off message at <paramref name="targetTicks"/> under <paramref name="generation"/>.</summary>
@@ -64,8 +67,14 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         IPracticeClock? clock, IMidiOutput? midiOutput, Action<MetronomeBeatEvent>? onMetronomeBeat,
         double lookaheadMs, bool startBackgroundThread, int capacity, ITimerResolutionProvider? timerResolutionProvider, bool prewarmTimerOnStart)
     {
-        if (capacity <= 0) { throw new ArgumentOutOfRangeException(nameof(capacity), "Scheduler capacity must be positive."); }
-        if (!double.IsFinite(lookaheadMs) || lookaheadMs < 0.0) { throw new ArgumentOutOfRangeException(nameof(lookaheadMs), "Lookahead must be a finite non-negative number."); }
+        if (capacity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(capacity), "Scheduler capacity must be positive.");
+        }
+        if (!double.IsFinite(lookaheadMs) || lookaheadMs < 0.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lookaheadMs), "Lookahead must be a finite non-negative number.");
+        }
 
         _clock = clock ?? StopwatchClock.Shared;
         _timerResolutionProvider = timerResolutionProvider ?? NullTimerResolutionProvider.Instance;
@@ -80,15 +89,31 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
             _wakeSignalRefCount = 2;
             using var workerReady = prewarmTimerOnStart ? new ManualResetEventSlim(false) : null;
             _workerThread = new Thread(state => WorkerLoop((ManualResetEventSlim?)state)) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "Stavefall.AudioOutputScheduler" };
-            try { _workerThread.Start(workerReady); workerReady?.Wait(); }
+            try
+            {
+                _workerThread.Start(workerReady);
+                workerReady?.Wait();
+            }
             catch { _wakeSignalRefCount = 0; _wakeSignal.Dispose(); throw; }
         }
     }
 
     /// <inheritdoc />
-    public long LookaheadTicks { get; }
+    public long LookaheadTicks
+    {
+        get;
+    }
     /// <summary>Gets the number of currently queued output events.</summary>
-    public int PendingCount { get { lock (_sync) { return _count; } } }
+    public int PendingCount
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _count;
+            }
+        }
+    }
     /// <summary>Updates the MIDI output sink used when dispatching scheduled events.</summary>
     public void SetMidiOutput(IMidiOutput? midiOutput) => Volatile.Write(ref _midiOutput, midiOutput);
     /// <summary>Updates the callback invoked when a scheduled metronome beat reaches its due time.</summary>
@@ -144,7 +169,16 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
             _lastDispatchedPlaybackBeatSongMs = double.NegativeInfinity;
         }
 
-        if (_wakeSignal is not null) { lock (_sync) { if (!_disposed) { _wakeSignal.Set(); } } }
+        if (_wakeSignal is not null)
+        {
+            lock (_sync)
+            {
+                if (!_disposed)
+                {
+                    _wakeSignal.Set();
+                }
+            }
+        }
         return nextGeneration;
     }
 
@@ -161,12 +195,21 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
             {
                 lock (_sync)
                 {
-                    if (_disposed || _count == 0 || _heap[0].TargetTicks > nowTicks) { break; }
+                    if (_disposed || _count == 0 || _heap[0].TargetTicks > nowTicks)
+                    {
+                        break;
+                    }
                     item = PopMinLocked();
-                    if (item.Generation != _generation) { continue; }
+                    if (item.Generation != _generation)
+                    {
+                        continue;
+                    }
                 }
 
-                if (item.Generation != Volatile.Read(ref _generation)) { continue; }
+                if (item.Generation != Volatile.Read(ref _generation))
+                {
+                    continue;
+                }
                 DispatchEvent(item);
                 dispatched++;
             }
@@ -182,19 +225,46 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         AutoResetEvent? wakeSignal;
         lock (_sync)
         {
-            if (_disposed) { return; }
-            _disposed = true; _count = 0; _activeClickNote = -1; _generation++;
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            _count = 0;
+            _activeClickNote = -1;
+            _generation++;
             Interlocked.Increment(ref _wakeEpoch);
             wakeSignal = _wakeSignal;
         }
 
         wakeSignal?.Set();
-        if (_workerThread is not null && _workerThread.IsAlive && Thread.CurrentThread != _workerThread) { _workerThread.Join(TimeSpan.FromMilliseconds(500)); }
-        if (_wakeSignal is not null && Interlocked.Decrement(ref _wakeSignalRefCount) == 0) { _wakeSignal.Dispose(); }
+        if (_workerThread is not null && _workerThread.IsAlive && Thread.CurrentThread != _workerThread)
+        {
+            _workerThread.Join(TimeSpan.FromMilliseconds(500));
+        }
+        if (_wakeSignal is not null && Interlocked.Decrement(ref _wakeSignalRefCount) == 0)
+        {
+            _wakeSignal.Dispose();
+        }
     }
 
-    internal int CapacityForTest { get { lock (_sync) { return _heap.Length; } } }
-    internal void CopyDispatchedNoteCounts(byte[] destination) { lock (_dispatchedStateLock) { Buffer.BlockCopy(_dispatchedChannelNoteRefCount, 0, destination, 0, _dispatchedChannelNoteRefCount.Length); } }
+    internal int CapacityForTest
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _heap.Length;
+            }
+        }
+    }
+    internal void CopyDispatchedNoteCounts(byte[] destination)
+    {
+        lock (_dispatchedStateLock)
+        {
+            Buffer.BlockCopy(_dispatchedChannelNoteRefCount, 0, destination, 0, _dispatchedChannelNoteRefCount.Length);
+        }
+    }
 
     internal void ResetDispatchedNoteTracking()
     {
@@ -211,15 +281,24 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
     internal void SilenceActiveMetronomeClick()
     {
         int prevClick = Interlocked.Exchange(ref _activeClickNote, -1);
-        if (prevClick >= 0) { Volatile.Read(ref _midiOutput)?.SendNoteOff(MetronomeScheduler.DrumChannel, prevClick); }
+        if (prevClick >= 0)
+        {
+            Volatile.Read(ref _midiOutput)?.SendNoteOff(MetronomeScheduler.DrumChannel, prevClick);
+        }
     }
 
     private void WaitForInFlightDispatches()
     {
-        if (t_inDispatchDepth > 0 || Volatile.Read(ref _inFlightDispatches) <= 0) { return; }
+        if (t_inDispatchDepth > 0 || Volatile.Read(ref _inFlightDispatches) <= 0)
+        {
+            return;
+        }
         long startTicks = Stopwatch.GetTimestamp(), timeoutTicks = (long)(Stopwatch.Frequency * (DispatchDrainTimeoutMs / 1000.0));
         var spin = default(SpinWait);
-        while (Volatile.Read(ref _inFlightDispatches) > 0 && Stopwatch.GetTimestamp() - startTicks < timeoutTicks) { spin.SpinOnce(); }
+        while (Volatile.Read(ref _inFlightDispatches) > 0 && Stopwatch.GetTimestamp() - startTicks < timeoutTicks)
+        {
+            spin.SpinOnce();
+        }
     }
 
     private void DispatchEvent(in ScheduledOutputEvent item)
@@ -232,8 +311,14 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                 lock (_dispatchedStateLock)
                 {
                     int key = (item.Channel << 7) | item.Note;
-                    if (_dispatchedChannelNoteRefCount[key] < byte.MaxValue) { _dispatchedChannelNoteRefCount[key]++; }
-                    if (item.SongNoteIndex > _lastDispatchedNoteIndex) { _lastDispatchedNoteIndex = item.SongNoteIndex; }
+                    if (_dispatchedChannelNoteRefCount[key] < byte.MaxValue)
+                    {
+                        _dispatchedChannelNoteRefCount[key]++;
+                    }
+                    if (item.SongNoteIndex > _lastDispatchedNoteIndex)
+                    {
+                        _lastDispatchedNoteIndex = item.SongNoteIndex;
+                    }
                 }
                 break;
 
@@ -242,7 +327,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                 lock (_dispatchedStateLock)
                 {
                     int key = (item.Channel << 7) | item.Note;
-                    if (_dispatchedChannelNoteRefCount[key] > 0) { _dispatchedChannelNoteRefCount[key]--; }
+                    if (_dispatchedChannelNoteRefCount[key] > 0)
+                    {
+                        _dispatchedChannelNoteRefCount[key]--;
+                    }
                 }
                 break;
 
@@ -250,7 +338,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                 if (item.TriggerMidiClick && midiOutput is not null)
                 {
                     int prevClick = Interlocked.Exchange(ref _activeClickNote, item.Note);
-                    if (prevClick >= 0) { midiOutput.SendNoteOff(MetronomeScheduler.DrumChannel, prevClick); }
+                    if (prevClick >= 0)
+                    {
+                        midiOutput.SendNoteOff(MetronomeScheduler.DrumChannel, prevClick);
+                    }
                     midiOutput.SendNoteOn(MetronomeScheduler.DrumChannel, item.Note, item.Velocity);
                 }
 
@@ -259,9 +350,15 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                     if (item.BeatEvent.IsCountIn)
                     {
                         int countInBeatIndex = item.BeatEvent.BeatInBar - 1;
-                        if (countInBeatIndex > _lastDispatchedCountInBeatIndex) { _lastDispatchedCountInBeatIndex = countInBeatIndex; }
+                        if (countInBeatIndex > _lastDispatchedCountInBeatIndex)
+                        {
+                            _lastDispatchedCountInBeatIndex = countInBeatIndex;
+                        }
                     }
-                    else if (item.BeatEvent.SongTimeMs > _lastDispatchedPlaybackBeatSongMs) { _lastDispatchedPlaybackBeatSongMs = item.BeatEvent.SongTimeMs; }
+                    else if (item.BeatEvent.SongTimeMs > _lastDispatchedPlaybackBeatSongMs)
+                    {
+                        _lastDispatchedPlaybackBeatSongMs = item.BeatEvent.SongTimeMs;
+                    }
                 }
 
                 Volatile.Read(ref _onMetronomeBeat)?.Invoke(item.BeatEvent);
@@ -280,13 +377,26 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
     {
         lock (_sync)
         {
-            if (_disposed || evt.Generation != _generation) { return; }
-            if (_count == _heap.Length) { Array.Resize(ref _heap, checked(_heap.Length * 2)); }
-            evt = evt with { Sequence = ++_sequence };
+            if (_disposed || evt.Generation != _generation)
+            {
+                return;
+            }
+            if (_count == _heap.Length)
+            {
+                Array.Resize(ref _heap, checked(_heap.Length * 2));
+            }
+            evt = evt with
+            {
+                Sequence = ++_sequence
+            };
             long prevTopTicks = _count > 0 ? _heap[0].TargetTicks : long.MaxValue;
             _heap[_count] = evt;
             SiftUpLocked(_count++);
-            if (_count == 1 || evt.TargetTicks < prevTopTicks) { Interlocked.Increment(ref _wakeEpoch); _wakeSignal?.Set(); }
+            if (_count == 1 || evt.TargetTicks < prevTopTicks)
+            {
+                Interlocked.Increment(ref _wakeEpoch);
+                _wakeSignal?.Set();
+            }
         }
     }
 
@@ -301,7 +411,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         {
             if (workerReady is not null)
             {
-                try { timerPeriodScope = AcquireTimerResolutionScope(); }
+                try
+                {
+                    timerPeriodScope = AcquireTimerResolutionScope();
+                }
                 finally { workerReady.Set(); }
             }
 
@@ -314,24 +427,37 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                     long nextTicks, localWakeEpoch;
                     lock (_sync)
                     {
-                        if (_disposed) { return; }
+                        if (_disposed)
+                        {
+                            return;
+                        }
                         hasNext = _count > 0;
                         nextTicks = hasNext ? _heap[0].TargetTicks : 0L;
                         localWakeEpoch = Volatile.Read(ref _wakeEpoch);
                     }
 
-                    if (dispatched > 0 || hasNext) { timerPeriodScope ??= AcquireTimerResolutionScope(); }
+                    if (dispatched > 0 || hasNext)
+                    {
+                        timerPeriodScope ??= AcquireTimerResolutionScope();
+                    }
 
                     if (!hasNext)
                     {
-                        consecutiveFailures = 0; faultBackoffMs = InitialFaultBackoffMs;
+                        consecutiveFailures = 0;
+                        faultBackoffMs = InitialFaultBackoffMs;
                         if (timerPeriodScope is not null)
                         {
                             if (!wakeSignal.WaitOne(TimerResolutionIdleReleaseMs))
                             {
                                 bool stillIdle;
-                                lock (_sync) { stillIdle = !_disposed && _count == 0; }
-                                if (stillIdle) { ReleaseTimerResolutionScope(ref timerPeriodScope); }
+                                lock (_sync)
+                                {
+                                    stillIdle = !_disposed && _count == 0;
+                                }
+                                if (stillIdle)
+                                {
+                                    ReleaseTimerResolutionScope(ref timerPeriodScope);
+                                }
                             }
                             continue;
                         }
@@ -341,23 +467,34 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                     }
 
                     double remainingMs = _clock.TicksToMilliseconds(nextTicks - _clock.NowTicks);
-                    if (remainingMs <= 0.0) { continue; }
+                    if (remainingMs <= 0.0)
+                    {
+                        continue;
+                    }
                     if (remainingMs > SpinThresholdMs)
                     {
-                        consecutiveFailures = 0; faultBackoffMs = InitialFaultBackoffMs;
+                        consecutiveFailures = 0;
+                        faultBackoffMs = InitialFaultBackoffMs;
                         wakeSignal.WaitOne(Math.Max(1, (int)Math.Floor(remainingMs - SleepSafetyMarginMs)));
                     }
                     else
                     {
                         var spin = default(SpinWait);
-                        while (!Volatile.Read(ref _disposed) && Volatile.Read(ref _wakeEpoch) == localWakeEpoch && _clock.NowTicks < nextTicks) { spin.SpinOnce(sleep1Threshold: -1); }
-                        consecutiveFailures = 0; faultBackoffMs = InitialFaultBackoffMs;
+                        while (!Volatile.Read(ref _disposed) && Volatile.Read(ref _wakeEpoch) == localWakeEpoch && _clock.NowTicks < nextTicks)
+                        {
+                            spin.SpinOnce(sleep1Threshold: -1);
+                        }
+                        consecutiveFailures = 0;
+                        faultBackoffMs = InitialFaultBackoffMs;
                     }
                 }
                 catch (Exception ex)
                 {
                     ReleaseTimerResolutionScope(ref timerPeriodScope);
-                    if (Volatile.Read(ref _disposed)) { return; }
+                    if (Volatile.Read(ref _disposed))
+                    {
+                        return;
+                    }
 
                     consecutiveFailures++;
                     long nowSw = Stopwatch.GetTimestamp();
@@ -370,7 +507,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                         lastFaultLogTicks = nowSw;
                         suppressedFaultLogs = 0;
                     }
-                    else { suppressedFaultLogs++; }
+                    else
+                    {
+                        suppressedFaultLogs++;
+                    }
 
                     int sleepMs = faultBackoffMs;
                     faultBackoffMs = Math.Min(MaxFaultBackoffMs, faultBackoffMs * 2);
@@ -378,7 +518,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                     if (wakeSignal.WaitOne(sleepMs) && !Volatile.Read(ref _disposed) && consecutiveFailures >= 2)
                     {
                         int remMs = sleepMs - (int)((Stopwatch.GetTimestamp() - backoffStart) * (1000.0 / Stopwatch.Frequency));
-                        if (remMs > 0) { Thread.Sleep(Math.Min(remMs, sleepMs)); }
+                        if (remMs > 0)
+                        {
+                            Thread.Sleep(Math.Min(remMs, sleepMs));
+                        }
                     }
                 }
             }
@@ -386,29 +529,45 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         finally
         {
             ReleaseTimerResolutionScope(ref timerPeriodScope);
-            if (_wakeSignal is not null && Interlocked.Decrement(ref _wakeSignalRefCount) == 0) { _wakeSignal.Dispose(); }
+            if (_wakeSignal is not null && Interlocked.Decrement(ref _wakeSignalRefCount) == 0)
+            {
+                _wakeSignal.Dispose();
+            }
         }
     }
 
     private IDisposable? AcquireTimerResolutionScope()
     {
-        try { return _timerResolutionProvider.AcquireHighResolution(1); }
+        try
+        {
+            return _timerResolutionProvider.AcquireHighResolution(1);
+        }
         catch (Exception ex) { AppLog.Warn(LogCategory, "Failed to acquire high-resolution timer period; continuing with default OS timer resolution.", ex); return null; }
     }
 
     private static void ReleaseTimerResolutionScope(ref IDisposable? scope)
     {
         IDisposable? active = scope;
-        if (active is null) { return; }
+        if (active is null)
+        {
+            return;
+        }
         scope = null;
-        try { active.Dispose(); }
+        try
+        {
+            active.Dispose();
+        }
         catch (Exception ex) { AppLog.Warn(LogCategory, "Failed to release high-resolution timer period scope.", ex); }
     }
 
     private ScheduledOutputEvent PopMinLocked()
     {
         ScheduledOutputEvent min = _heap[0];
-        if (--_count > 0) { _heap[0] = _heap[_count]; SiftDownLocked(0); }
+        if (--_count > 0)
+        {
+            _heap[0] = _heap[_count];
+            SiftDownLocked(0);
+        }
         return min;
     }
 
@@ -418,7 +577,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         while (index > 0)
         {
             int parent = (index - 1) >> 1;
-            if (CompareEvents(item, _heap[parent]) >= 0) { break; }
+            if (CompareEvents(item, _heap[parent]) >= 0)
+            {
+                break;
+            }
             _heap[index] = _heap[parent];
             index = parent;
         }
@@ -433,8 +595,14 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         while (index < half)
         {
             int child = (index << 1) + 1;
-            if (child + 1 < _count && CompareEvents(_heap[child + 1], _heap[child]) < 0) { child++; }
-            if (CompareEvents(item, _heap[child]) <= 0) { break; }
+            if (child + 1 < _count && CompareEvents(_heap[child + 1], _heap[child]) < 0)
+            {
+                child++;
+            }
+            if (CompareEvents(item, _heap[child]) <= 0)
+            {
+                break;
+            }
             _heap[index] = _heap[child];
             index = child;
         }
@@ -448,7 +616,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         return cmp != 0 ? cmp : a.Sequence.CompareTo(b.Sequence);
     }
 
-    private enum ScheduledEventKind : byte { NoteOn = 0, NoteOff = 1, MetronomeBeat = 2, MetronomeClickOff = 3 }
+    private enum ScheduledEventKind : byte
+    {
+        NoteOn = 0, NoteOff = 1, MetronomeBeat = 2, MetronomeClickOff = 3
+    }
 
     private readonly record struct ScheduledOutputEvent(
         long TargetTicks, long Sequence, long Generation, ScheduledEventKind Kind,

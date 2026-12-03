@@ -77,9 +77,15 @@ public interface IMidiInput : IDisposable
     /// <summary>Raised when <see cref="State"/> changes.</summary>
     event Action<MidiConnectionState, string?>? StateChanged;
     /// <summary>Gets the current connection state of this MIDI input.</summary>
-    MidiConnectionState State { get; }
+    MidiConnectionState State
+    {
+        get;
+    }
     /// <summary>Gets the currently selected or open MIDI input device, if any.</summary>
-    MidiDeviceInfo? CurrentDevice { get; }
+    MidiDeviceInfo? CurrentDevice
+    {
+        get;
+    }
     /// <summary>Enumerates all available MIDI input devices.</summary>
     IReadOnlyList<MidiDeviceInfo> GetDevices();
     /// <summary>Opens the MIDI input device at <paramref name="deviceIndex"/> and begins listening.</summary>
@@ -92,9 +98,15 @@ public interface IMidiInput : IDisposable
 public interface IMidiOutput : IDisposable
 {
     /// <summary>Gets the current connection state of this MIDI output.</summary>
-    MidiConnectionState State { get; }
+    MidiConnectionState State
+    {
+        get;
+    }
     /// <summary>Gets the currently selected or open MIDI output device, if any.</summary>
-    MidiDeviceInfo? CurrentDevice { get; }
+    MidiDeviceInfo? CurrentDevice
+    {
+        get;
+    }
     /// <summary>Enumerates all available MIDI output devices.</summary>
     IReadOnlyList<MidiDeviceInfo> GetDevices();
     /// <summary>Opens the MIDI output device at <paramref name="deviceIndex"/>.</summary>

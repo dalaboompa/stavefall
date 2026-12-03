@@ -700,7 +700,10 @@ public sealed class M2ConcurrencyAndPerfTests : IDisposable
 
         public List<MidiDeviceInfo> Devices { get; } = [];
         public MidiConnectionState State { get; private set; } = MidiConnectionState.Disconnected;
-        public MidiDeviceInfo? CurrentDevice { get; private set; }
+        public MidiDeviceInfo? CurrentDevice
+        {
+            get; private set;
+        }
         public int NoteOnCount => Volatile.Read(ref _noteOnCount);
         public int NoteOffCount => Volatile.Read(ref _noteOffCount);
 
@@ -725,9 +728,17 @@ public sealed class M2ConcurrencyAndPerfTests : IDisposable
 
         public void SendNoteOn(int channel, int note, int velocity) => Interlocked.Increment(ref _noteOnCount);
         public void SendNoteOff(int channel, int note) => Interlocked.Increment(ref _noteOffCount);
-        public void SendControlChange(int channel, int controller, int value) { }
-        public void SendAllNotesOff() { }
-        public void Close() { State = MidiConnectionState.Disconnected; CurrentDevice = null; }
+        public void SendControlChange(int channel, int controller, int value)
+        {
+        }
+        public void SendAllNotesOff()
+        {
+        }
+        public void Close()
+        {
+            State = MidiConnectionState.Disconnected;
+            CurrentDevice = null;
+        }
         public void Dispose() => Close();
     }
 }

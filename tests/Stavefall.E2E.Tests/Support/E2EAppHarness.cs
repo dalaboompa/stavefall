@@ -113,22 +113,67 @@ internal sealed class E2EAppHarness : IDisposable
             ClickPlayer);
     }
 
-    public IsolatedTempDir TempDir { get; }
-    public string LibraryDirectory { get; }
-    public string SettingsDirectory { get; }
-    public string HistoryDirectory { get; }
+    public IsolatedTempDir TempDir
+    {
+        get;
+    }
+    public string LibraryDirectory
+    {
+        get;
+    }
+    public string SettingsDirectory
+    {
+        get;
+    }
+    public string HistoryDirectory
+    {
+        get;
+    }
 
-    public FakePracticeClock Clock { get; }
-    public SettingsStore SettingsStore { get; }
-    public LibraryService LibraryService { get; }
-    public RunHistoryStore RunHistoryStore { get; }
-    public MockMidiInput MockInput { get; }
-    public MockMidiOutput MockOutput { get; }
-    public MidiDeviceManager DeviceManager { get; }
-    public PracticeEngine Engine { get; }
-    public KeyboardMidiMapper KeyboardMapper { get; }
-    public RecordingMetronomeClickPlayer ClickPlayer { get; }
-    public MainViewModel ViewModel { get; }
+    public FakePracticeClock Clock
+    {
+        get;
+    }
+    public SettingsStore SettingsStore
+    {
+        get;
+    }
+    public LibraryService LibraryService
+    {
+        get;
+    }
+    public RunHistoryStore RunHistoryStore
+    {
+        get;
+    }
+    public MockMidiInput MockInput
+    {
+        get;
+    }
+    public MockMidiOutput MockOutput
+    {
+        get;
+    }
+    public MidiDeviceManager DeviceManager
+    {
+        get;
+    }
+    public PracticeEngine Engine
+    {
+        get;
+    }
+    public KeyboardMidiMapper KeyboardMapper
+    {
+        get;
+    }
+    public RecordingMetronomeClickPlayer ClickPlayer
+    {
+        get;
+    }
+    public MainViewModel ViewModel
+    {
+        get;
+    }
 
     public MainWindow CreateWindow(double width = 1280, double height = 720, bool show = true)
     {

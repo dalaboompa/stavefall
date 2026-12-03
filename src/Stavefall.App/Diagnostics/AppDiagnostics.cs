@@ -22,10 +22,16 @@ internal static class AppDiagnostics
         string resolvedLogDirectory;
         lock (Sync)
         {
-            if (s_sink is not null) { return; }
+            if (s_sink is not null)
+            {
+                return;
+            }
             try
             {
-                if (s_crashReporter is { } prev) { AppDomain.CurrentDomain.UnhandledException -= prev.OnAppDomainUnhandledException; }
+                if (s_crashReporter is { } prev)
+                {
+                    AppDomain.CurrentDomain.UnhandledException -= prev.OnAppDomainUnhandledException;
+                }
                 var sink = new RollingFileLogSink(logDirectory ?? RollingFileLogSink.ResolveDefaultLogDirectory());
                 var crashReporter = new CrashReporter(sink.LogDirectory, sink);
                 var traceListener = new AppLogTraceListener(sink);
@@ -52,7 +58,10 @@ internal static class AppDiagnostics
     {
         lock (Sync)
         {
-            if (s_crashReporter is not { } reporter || s_uiThreadHandlerAttached) { return; }
+            if (s_crashReporter is not { } reporter || s_uiThreadHandlerAttached)
+            {
+                return;
+            }
             Dispatcher.UIThread.UnhandledException += reporter.OnDispatcherUnhandledException;
             s_uiThreadHandlerAttached = true;
         }
@@ -68,7 +77,10 @@ internal static class AppDiagnostics
         lock (Sync)
         {
             sink = s_sink;
-            if (sink is null) { return; }
+            if (sink is null)
+            {
+                return;
+            }
             if (s_crashReporter is { } reporter)
             {
                 TaskScheduler.UnobservedTaskException -= reporter.OnUnobservedTaskException;

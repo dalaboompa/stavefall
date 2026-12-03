@@ -798,16 +798,46 @@ public sealed class Fluent2ViewsRegressionTests : IDisposable
             ViewModel = viewModel;
         }
 
-        public FakePracticeClock Clock { get; }
-        public SettingsStore SettingsStore { get; }
-        public LibraryService LibraryService { get; }
-        public RunHistoryStore RunHistoryStore { get; }
-        public FakeMidiInput FakeInput { get; }
-        public FakeMidiOutput FakeOutput { get; }
-        public MidiDeviceManager DeviceManager { get; }
-        public PracticeEngine Engine { get; }
-        public RecordingMetronomeClickPlayer ClickPlayer { get; }
-        public MainViewModel ViewModel { get; }
+        public FakePracticeClock Clock
+        {
+            get;
+        }
+        public SettingsStore SettingsStore
+        {
+            get;
+        }
+        public LibraryService LibraryService
+        {
+            get;
+        }
+        public RunHistoryStore RunHistoryStore
+        {
+            get;
+        }
+        public FakeMidiInput FakeInput
+        {
+            get;
+        }
+        public FakeMidiOutput FakeOutput
+        {
+            get;
+        }
+        public MidiDeviceManager DeviceManager
+        {
+            get;
+        }
+        public PracticeEngine Engine
+        {
+            get;
+        }
+        public RecordingMetronomeClickPlayer ClickPlayer
+        {
+            get;
+        }
+        public MainViewModel ViewModel
+        {
+            get;
+        }
 
         public void Dispose()
         {

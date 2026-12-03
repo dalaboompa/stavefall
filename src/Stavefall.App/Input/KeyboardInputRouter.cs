@@ -54,7 +54,10 @@ public static class KeyboardInputRouter
     {
         for (Visual? current = focusedElement as Visual; current is not null; current = current.GetVisualParent())
         {
-            if (current is TextBox or NumericUpDown or ComboBoxItem || current is ComboBox { IsDropDownOpen: true }) { return true; }
+            if (current is TextBox or NumericUpDown or ComboBoxItem || current is ComboBox { IsDropDownOpen: true })
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -65,22 +68,43 @@ public static class KeyboardInputRouter
         bool isKeyboardPianoEnabled, bool isPracticeActive, bool isCalibrationOpen, bool isPostRunSummaryOpen,
         PhysicalKey physicalKey = PhysicalKey.None)
     {
-        if (isTextInputFocused) { return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false); }
+        if (isTextInputFocused)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
+        }
         GetModifierFlags(key, modifiers, out bool hasCtrl, out bool hasAlt, out bool hasShift, out bool isQuestionMark, out bool isF1);
 
-        if (isHelpOverlayOpen) { return RouteHelpOverlayKey(key, isF1, isQuestionMark, hasCtrl, hasAlt); }
+        if (isHelpOverlayOpen)
+        {
+            return RouteHelpOverlayKey(key, isF1, isQuestionMark, hasCtrl, hasAlt);
+        }
         if (isCalibrationOpen)
         {
-            if (key == Key.Escape && !hasCtrl && !hasAlt) { return new KeyboardRouteResult(KeyboardShortcutAction.DismissModal); }
-            if ((key == Key.Space || key == Key.Enter) && !hasCtrl && !hasAlt) { return new KeyboardRouteResult(KeyboardShortcutAction.CalibrationTap); }
-            if (isF1 || isQuestionMark) { return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay); }
+            if (key == Key.Escape && !hasCtrl && !hasAlt)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.DismissModal);
+            }
+            if ((key == Key.Space || key == Key.Enter) && !hasCtrl && !hasAlt)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.CalibrationTap);
+            }
+            if (isF1 || isQuestionMark)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay);
+            }
             return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: key != Key.Tab);
         }
 
         if (isPostRunSummaryOpen)
         {
-            if (key == Key.Escape && !hasCtrl && !hasAlt) { return new KeyboardRouteResult(KeyboardShortcutAction.DismissModal); }
-            if (isF1 || isQuestionMark) { return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay); }
+            if (key == Key.Escape && !hasCtrl && !hasAlt)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.DismissModal);
+            }
+            if (isF1 || isQuestionMark)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay);
+            }
             return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: !(key is Key.Tab or Key.Enter or Key.Space && !hasCtrl && !hasAlt));
         }
 
@@ -99,7 +123,10 @@ public static class KeyboardInputRouter
         Key key, KeyModifiers modifiers, bool isHelpOverlayOpen, bool isTextInputFocused, bool isKeyboardPianoEnabled,
         PhysicalKey physicalKey = PhysicalKey.None)
     {
-        if (isTextInputFocused) { return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false); }
+        if (isTextInputFocused)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
+        }
         GetModifierFlags(key, modifiers, out bool hasCtrl, out bool hasAlt, out bool hasShift, out bool isQuestionMark, out bool isF1);
         return isHelpOverlayOpen
             ? RouteHelpOverlayKey(key, isF1, isQuestionMark, hasCtrl, hasAlt)
@@ -109,9 +136,15 @@ public static class KeyboardInputRouter
     /// <summary>Routes a key-up event to release any matching held PC piano key or virtual sustain pedal.</summary>
     public static KeyboardRouteResult RouteKeyUp(Key key, bool isTextInputFocused, bool isKeyboardPianoEnabled = true, PhysicalKey physicalKey = PhysicalKey.None)
     {
-        if (!isKeyboardPianoEnabled) { return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false); }
+        if (!isKeyboardPianoEnabled)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
+        }
         bool handled = !isTextInputFocused;
-        if (IsSustainKey(key, physicalKey)) { return new KeyboardRouteResult(KeyboardShortcutAction.SustainHold, Handled: handled); }
+        if (IsSustainKey(key, physicalKey))
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.SustainHold, Handled: handled);
+        }
         return TryMapPianoKey(key, physicalKey, out MidiKeyboardKey pianoKey)
             ? new KeyboardRouteResult(KeyboardShortcutAction.PianoKey, pianoKey, Handled: handled)
             : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
@@ -120,7 +153,10 @@ public static class KeyboardInputRouter
     private static KeyboardRouteResult RoutePracticeKeyDown(
         Key key, PhysicalKey physicalKey, bool hasCtrl, bool hasAlt, bool hasShift, bool isQuestionMark, bool isF1, bool isKeyboardPianoEnabled)
     {
-        if (isF1 || isQuestionMark) { return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay); }
+        if (isF1 || isQuestionMark)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay);
+        }
 
         // With a known physical key, piano keys win over symbol shortcuts: on AZERTY the key in the US "6" position
         // types "-", which must play a note rather than lower the tempo. On QWERTY the two sets never overlap.
@@ -135,7 +171,10 @@ public static class KeyboardInputRouter
                 ? new KeyboardRouteResult(ctrlAction)
                 : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
         }
-        if (hasAlt) { return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false); }
+        if (hasAlt)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
+        }
 
         KeyboardShortcutAction global = (key, hasShift) switch
         {
@@ -146,7 +185,10 @@ public static class KeyboardInputRouter
             (Key.OemMinus or Key.Subtract, _) => KeyboardShortcutAction.TempoDown,
             _ => KeyboardShortcutAction.None
         };
-        if (global != KeyboardShortcutAction.None) { return new KeyboardRouteResult(global); }
+        if (global != KeyboardShortcutAction.None)
+        {
+            return new KeyboardRouteResult(global);
+        }
 
         if (!isKeyboardPianoEnabled)
         {
@@ -155,16 +197,31 @@ public static class KeyboardInputRouter
                 : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
         }
 
-        if (IsSustainKey(key, physicalKey)) { return new KeyboardRouteResult(KeyboardShortcutAction.SustainHold); }
-        if (key == Key.PageUp) { return new KeyboardRouteResult(KeyboardShortcutAction.OctaveUp); }
-        if (key == Key.PageDown) { return new KeyboardRouteResult(KeyboardShortcutAction.OctaveDown); }
-        if (!hasShift && TryMapPianoKey(key, physicalKey, out MidiKeyboardKey pianoKey)) { return new KeyboardRouteResult(KeyboardShortcutAction.PianoKey, pianoKey); }
+        if (IsSustainKey(key, physicalKey))
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.SustainHold);
+        }
+        if (key == Key.PageUp)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.OctaveUp);
+        }
+        if (key == Key.PageDown)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.OctaveDown);
+        }
+        if (!hasShift && TryMapPianoKey(key, physicalKey, out MidiKeyboardKey pianoKey))
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.PianoKey, pianoKey);
+        }
         return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
     }
 
     private static KeyboardRouteResult RouteHelpOverlayKey(Key key, bool isF1, bool isQuestionMark, bool hasCtrl, bool hasAlt)
     {
-        if (isF1 || isQuestionMark || key == Key.Escape) { return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay); }
+        if (isF1 || isQuestionMark || key == Key.Escape)
+        {
+            return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay);
+        }
         return new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: !(key is Key.Tab or Key.Enter or Key.Space && !hasCtrl && !hasAlt));
     }
 
@@ -220,7 +277,11 @@ public static class KeyboardInputRouter
     {
         for (int i = 0; i < PhysicalPianoKeyMap.Length; i++)
         {
-            if (PhysicalPianoKeyMap[i].Key == physicalKey) { pianoKey = PhysicalPianoKeyMap[i].PianoKey; return true; }
+            if (PhysicalPianoKeyMap[i].Key == physicalKey)
+            {
+                pianoKey = PhysicalPianoKeyMap[i].PianoKey;
+                return true;
+            }
         }
         pianoKey = default;
         return false;
@@ -230,7 +291,11 @@ public static class KeyboardInputRouter
     {
         for (int i = 0; i < PianoKeyMap.Length; i++)
         {
-            if (PianoKeyMap[i].Key == key) { pianoKey = PianoKeyMap[i].PianoKey; return true; }
+            if (PianoKeyMap[i].Key == key)
+            {
+                pianoKey = PianoKeyMap[i].PianoKey;
+                return true;
+            }
         }
         pianoKey = default;
         return false;

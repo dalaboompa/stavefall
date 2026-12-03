@@ -35,7 +35,10 @@ public sealed record MidiDeviceOption(int DeviceIndex, string DisplayName, bool 
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private const string LogCategory = "MainViewModel";
-    private enum WorkspaceTab { Library, Practice, Progress, Settings }
+    private enum WorkspaceTab
+    {
+        Library, Practice, Progress, Settings
+    }
 
     private readonly IPracticeClock _clock;
     private readonly SettingsStore _settingsStore;
@@ -85,7 +88,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _libraryService = libraryService ?? new LibraryService();
         _runHistoryStore = runHistoryStore ?? new RunHistoryStore(libraryService: _libraryService);
-        if (addStarterSongs) { StarterSongs.AddOnFirstLaunch(_libraryService, _settingsStore); }
+        if (addStarterSongs)
+        {
+            StarterSongs.AddOnFirstLaunch(_libraryService, _settingsStore);
+        }
         _ownsDeviceManager = deviceManager is null;
         _deviceManager = deviceManager ?? new MidiDeviceManager(_settingsStore, _clock, null, false, _settings, deferStartupWork);
         _ownsClickPlayer = clickPlayer is null;
@@ -95,7 +101,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ITimerResolutionProvider timerProvider = OperatingSystem.IsWindows() ? WinMmTimerResolutionProvider.Instance : NullTimerResolutionProvider.Instance;
         _ownsEngine = engine is null;
         _engine = engine ?? new PracticeEngine(_clock, _deviceManager.InputQueue, initialOutput, _settings, _runHistoryStore, _libraryService, timerResolutionProvider: timerProvider);
-        if (engine is not null && engine.CurrentSong is null) { _engine.SetDefaultSplitPoint(_settings.SplitPoint); }
+        if (engine is not null && engine.CurrentSong is null)
+        {
+            _engine.SetDefaultSplitPoint(_settings.SplitPoint);
+        }
         if (_clock is StopwatchClock)
         {
             _outputScheduler = StopwatchOutputScheduler.CreateWithoutStartupTimerWarmup(_clock, initialOutput, OnScheduledMetronomeBeat, lookaheadMs: 80.0, timerResolutionProvider: timerProvider);
@@ -140,21 +149,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     internal void CompleteDeferredStartupOnUiThread()
     {
-        if (_disposed || !_deferStartupWork) { return; }
+        if (_disposed || !_deferStartupWork)
+        {
+            return;
+        }
         if (UseAsyncBackgroundWork)
         {
-            if (Library.SelectedSong is not null && !Library.IsSelectedSongHydrated) { _ = Library.HydrateSelectedSongAsync(); }
+            if (Library.SelectedSong is not null && !Library.IsSelectedSongHydrated)
+            {
+                _ = Library.HydrateSelectedSongAsync();
+            }
         }
-        else { Library.EnsureSelectedSongHydrated(); }
+        else
+        {
+            Library.EnsureSelectedSongHydrated();
+        }
 
-        if (_initialAsyncDeviceSyncPending) { _initialDeviceRefreshTask = RunInitialDeviceRefreshAsync(); }
+        if (_initialAsyncDeviceSyncPending)
+        {
+            _initialDeviceRefreshTask = RunInitialDeviceRefreshAsync();
+        }
         ShowCrashNoticeIfNeeded(AppDiagnostics.Sink?.LogDirectory);
     }
 
     /// <summary>Shows a one-time Library notice when a crash report was written since the last launch.</summary>
     internal void ShowCrashNoticeIfNeeded(string? logDirectory)
     {
-        if (CrashReporter.TakeNewestUnseenCrash(logDirectory) is not DateTime crashedUtc) { return; }
+        if (CrashReporter.TakeNewestUnseenCrash(logDirectory) is not DateTime crashedUtc)
+        {
+            return;
+        }
         Library.ShowWarningBanner(
             $"Stavefall closed unexpectedly on {crashedUtc.ToLocalTime().ToString("f", CultureInfo.CurrentCulture)}. Your library, settings and practice history are saved. " +
             "If it happens again, please report it and attach the newest crash file from Settings > About > Open log folder.");
@@ -178,11 +202,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task RunInitialDeviceRefreshAsync()
     {
-        try { await Task.Run(() => { if (!_disposed) { _deviceManager.EnsureInitialDevicesRefreshed(); } }).ConfigureAwait(false); }
+        try
+        {
+            await Task.Run(() => { if (!_disposed) { _deviceManager.EnsureInitialDevicesRefreshed(); } }).ConfigureAwait(false);
+        }
         catch (Exception ex)
         {
             _initialAsyncDeviceSyncPending = false;
-            if (_disposed) { return; }
+            if (_disposed)
+            {
+                return;
+            }
             AppLog.Warn(LogCategory, "Initial background MIDI device refresh failed; devices can be rescanned via Retry.", ex);
             PostStatusNotice($"MIDI device scan failed ({ex.Message}). Use Retry to scan again.");
         }
@@ -190,19 +220,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void PostStatusNotice(string notice)
     {
-        if (_disposed) { return; }
-        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(() => ApplyStatusNotice(notice)); return; }
+        if (_disposed)
+        {
+            return;
+        }
+        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => ApplyStatusNotice(notice));
+            return;
+        }
         ApplyStatusNotice(notice);
     }
 
-    private void ApplyStatusNotice(string notice) { if (!_disposed) { StatusText = $"MIDI Backend: {MidiBackendInfo.BackendName} | {notice}"; } }
+    private void ApplyStatusNotice(string notice)
+    {
+        if (!_disposed)
+        {
+            StatusText = $"MIDI Backend: {MidiBackendInfo.BackendName} | {notice}";
+        }
+    }
 
-    internal bool UseAsyncBackgroundWork { get; }
+    internal bool UseAsyncBackgroundWork
+    {
+        get;
+    }
 
     /// <summary>Computes the earliest upcoming clock timestamp requiring a frame wake or lookahead feed.</summary>
     public bool TryGetNextWakeTicks(long nowTicks, out long nextWakeTicks)
     {
-        if (_disposed) { nextWakeTicks = 0L; return false; }
+        if (_disposed)
+        {
+            nextWakeTicks = 0L;
+            return false;
+        }
         return _engine.TryGetNextWakeTicks(nowTicks, out nextWakeTicks);
     }
 
@@ -212,17 +262,35 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Action? ThemeChanged;
 
     /// <summary>Gets the Library workspace view model.</summary>
-    public LibraryViewModel Library { get; }
+    public LibraryViewModel Library
+    {
+        get;
+    }
     /// <summary>Gets the Practice workspace view model.</summary>
-    public PracticeViewModel Practice { get; }
+    public PracticeViewModel Practice
+    {
+        get;
+    }
     /// <summary>Gets the Progress workspace view model.</summary>
-    public ProgressViewModel Progress { get; }
+    public ProgressViewModel Progress
+    {
+        get;
+    }
     /// <summary>Gets the Settings workspace view model.</summary>
-    public SettingsViewModel Settings { get; }
+    public SettingsViewModel Settings
+    {
+        get;
+    }
     /// <summary>Gets the Post-Run Summary modal view model.</summary>
-    public PostRunSummaryViewModel PostRunSummary { get; }
+    public PostRunSummaryViewModel PostRunSummary
+    {
+        get;
+    }
     /// <summary>Gets the Latency Calibration modal view model.</summary>
-    public CalibrationViewModel Calibration { get; }
+    public CalibrationViewModel Calibration
+    {
+        get;
+    }
     /// <summary>Gets the underlying <see cref="PracticeEngine"/> instance.</summary>
     public PracticeEngine Engine => _engine;
     /// <summary>Gets the underlying <see cref="MidiDeviceManager"/> instance.</summary>
@@ -290,9 +358,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Advances <see cref="PracticeEngine"/> to <paramref name="nowTicks"/> and syncs HUD observables.</summary>
     public void StepFrame(long nowTicks)
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         Interlocked.Exchange(ref _wakePending, 0);
-        if (IsCalibrationOpen) { Calibration.StepCalibration(); return; }
+        if (IsCalibrationOpen)
+        {
+            Calibration.StepCalibration();
+            return;
+        }
         _engine.Update(nowTicks);
         UpdatePassiveKeyActivity(nowTicks);
         Practice.SyncFromSnapshot();
@@ -305,65 +380,154 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PackHalf(snap.ActiveInputKeys, snap.ActivePlaybackKeys, 64, PracticeRenderSnapshot.MidiKeyCount, out ulong inHi, out ulong pbHi);
         if (inLo != _lastPassiveInputLo || inHi != _lastPassiveInputHi || pbLo != _lastPassivePlaybackLo || pbHi != _lastPassivePlaybackHi)
         {
-            _lastPassiveInputLo = inLo; _lastPassiveInputHi = inHi;
-            _lastPassivePlaybackLo = pbLo; _lastPassivePlaybackHi = pbHi;
+            _lastPassiveInputLo = inLo;
+            _lastPassiveInputHi = inHi;
+            _lastPassivePlaybackLo = pbLo;
+            _lastPassivePlaybackHi = pbHi;
             _hasPassiveKeyActivity = (inLo | inHi | pbLo | pbHi) != 0;
-            if (_hasPassiveKeyActivity) { _lastPassiveKeyChangeTicks = nowTicks; }
+            if (_hasPassiveKeyActivity)
+            {
+                _lastPassiveKeyChangeTicks = nowTicks;
+            }
         }
     }
 
     private static void PackHalf(ReadOnlySpan<bool> input, ReadOnlySpan<bool> playback, int start, int end, out ulong inMask, out ulong pbMask)
     {
-        inMask = 0; pbMask = 0;
+        inMask = 0;
+        pbMask = 0;
         for (int i = start; i < end; i++)
         {
             ulong bit = 1UL << (i - start);
-            if (input[i]) { inMask |= bit; }
-            if (playback[i]) { pbMask |= bit; }
+            if (input[i])
+            {
+                inMask |= bit;
+            }
+            if (playback[i])
+            {
+                pbMask |= bit;
+            }
         }
     }
 
     /// <summary>Returns <see langword="true"/> only while active work or flashes require animation frames.</summary>
     public bool ShouldContinueRendering()
     {
-        if (_disposed) { return false; }
-        if (IsCalibrationOpen && Calibration.IsActive) { return true; }
+        if (_disposed)
+        {
+            return false;
+        }
+        if (IsCalibrationOpen && Calibration.IsActive)
+        {
+            return true;
+        }
         PracticeRenderSnapshot snap = _engine.Snapshot;
-        if (snap.State is PracticeState.Playing or PracticeState.CountingIn || !_deviceManager.InputQueue.IsEmpty) { return true; }
-        if (!IsPracticeActive) { return false; }
-        if (_engine.TryGetNextWakeTicks(_clock.NowTicks, out _)) { return true; }
+        if (snap.State is PracticeState.Playing or PracticeState.CountingIn || !_deviceManager.InputQueue.IsEmpty)
+        {
+            return true;
+        }
+        if (!IsPracticeActive)
+        {
+            return false;
+        }
+        if (_engine.TryGetNextWakeTicks(_clock.NowTicks, out _))
+        {
+            return true;
+        }
         return _hasPassiveKeyActivity && _clock.TicksToMilliseconds(Math.Max(0L, _clock.NowTicks - _lastPassiveKeyChangeTicks)) < 250.0;
     }
 
     /// <summary>Notifies <see cref="MidiDeviceManager"/> that a Windows device change occurred.</summary>
-    public void NotifyMidiDeviceChanged() { if (!_disposed) { _deviceManager.NotifyDeviceChanged(); } }
+    public void NotifyMidiDeviceChanged()
+    {
+        if (!_disposed)
+        {
+            _deviceManager.NotifyDeviceChanged();
+        }
+    }
     /// <summary>Releases any currently held computer-keyboard piano notes and virtual sustain.</summary>
-    public void ReleaseKeyboardNotes() { _keyboardMapper.ReleaseAll(); RequestWake(); }
+    public void ReleaseKeyboardNotes()
+    {
+        _keyboardMapper.ReleaseAll();
+        RequestWake();
+    }
 
     /// <summary>Handles an Avalonia key-down event via <see cref="KeyboardInputRouter"/>.</summary>
     public bool HandleKeyDown(Key key, KeyModifiers modifiers, bool isTextInputFocused, PhysicalKey physicalKey = PhysicalKey.None)
     {
-        if (isTextInputFocused) { _keyboardMapper.ReleaseAll(); return false; }
+        if (isTextInputFocused)
+        {
+            _keyboardMapper.ReleaseAll();
+            return false;
+        }
         KeyboardRouteResult route = KeyboardInputRouter.RouteKeyDown(
             key, modifiers, IsHelpOverlayOpen, false, IsKeyboardPianoEnabled, IsPracticeActive, IsCalibrationOpen, IsPostRunSummaryOpen, physicalKey);
-        if (!route.Handled) { return false; }
+        if (!route.Handled)
+        {
+            return false;
+        }
         switch (route.Action)
         {
-            case KeyboardShortcutAction.ToggleHelpOverlay: IsHelpOverlayOpen = !IsHelpOverlayOpen; break;
-            case KeyboardShortcutAction.DismissModal: if (IsCalibrationOpen) { Calibration.Cancel(); } else if (IsPostRunSummaryOpen) { DismissPostRunSummary(); } break;
-            case KeyboardShortcutAction.CalibrationTap: if (IsCalibrationOpen && Calibration.IsActive) { Calibration.HandleTapKeyDown(key); break; } return false;
-            case KeyboardShortcutAction.PlayPause: Practice.TogglePlayPause(); break;
-            case KeyboardShortcutAction.Restart: Practice.Restart(); break;
-            case KeyboardShortcutAction.SetLoopStart: Practice.SetLoopStartToCurrentBar(); break;
-            case KeyboardShortcutAction.SetLoopEnd: Practice.SetLoopEndToCurrentBar(); break;
-            case KeyboardShortcutAction.TempoUp: Practice.TempoUp(); break;
-            case KeyboardShortcutAction.TempoDown: Practice.TempoDown(); break;
-            case KeyboardShortcutAction.ToggleWaitMode: Practice.ToggleWaitMode(); break;
-            case KeyboardShortcutAction.CycleHand: Practice.CycleHand(); break;
-            case KeyboardShortcutAction.SustainHold: _keyboardMapper.SetSustainHold(true); RequestWake(); break;
-            case KeyboardShortcutAction.OctaveUp: _keyboardMapper.ShiftOctave(1); UpdateKeyboardPianoLabels(); break;
-            case KeyboardShortcutAction.OctaveDown: _keyboardMapper.ShiftOctave(-1); UpdateKeyboardPianoLabels(); break;
-            case KeyboardShortcutAction.PianoKey when route.PianoKey.HasValue: _keyboardMapper.HandleKeyDown(route.PianoKey.Value); RequestWake(); break;
+            case KeyboardShortcutAction.ToggleHelpOverlay:
+                IsHelpOverlayOpen = !IsHelpOverlayOpen;
+                break;
+            case KeyboardShortcutAction.DismissModal:
+                if (IsCalibrationOpen)
+                {
+                    Calibration.Cancel();
+                }
+                else if (IsPostRunSummaryOpen)
+                {
+                    DismissPostRunSummary();
+                }
+                break;
+            case KeyboardShortcutAction.CalibrationTap:
+                if (IsCalibrationOpen && Calibration.IsActive)
+                {
+                    Calibration.HandleTapKeyDown(key);
+                    break;
+                }
+                return false;
+            case KeyboardShortcutAction.PlayPause:
+                Practice.TogglePlayPause();
+                break;
+            case KeyboardShortcutAction.Restart:
+                Practice.Restart();
+                break;
+            case KeyboardShortcutAction.SetLoopStart:
+                Practice.SetLoopStartToCurrentBar();
+                break;
+            case KeyboardShortcutAction.SetLoopEnd:
+                Practice.SetLoopEndToCurrentBar();
+                break;
+            case KeyboardShortcutAction.TempoUp:
+                Practice.TempoUp();
+                break;
+            case KeyboardShortcutAction.TempoDown:
+                Practice.TempoDown();
+                break;
+            case KeyboardShortcutAction.ToggleWaitMode:
+                Practice.ToggleWaitMode();
+                break;
+            case KeyboardShortcutAction.CycleHand:
+                Practice.CycleHand();
+                break;
+            case KeyboardShortcutAction.SustainHold:
+                _keyboardMapper.SetSustainHold(true);
+                RequestWake();
+                break;
+            case KeyboardShortcutAction.OctaveUp:
+                _keyboardMapper.ShiftOctave(1);
+                UpdateKeyboardPianoLabels();
+                break;
+            case KeyboardShortcutAction.OctaveDown:
+                _keyboardMapper.ShiftOctave(-1);
+                UpdateKeyboardPianoLabels();
+                break;
+            case KeyboardShortcutAction.PianoKey when route.PianoKey.HasValue:
+                _keyboardMapper.HandleKeyDown(route.PianoKey.Value);
+                RequestWake();
+                break;
         }
         return true;
     }
@@ -371,11 +535,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Handles an Avalonia key-up event via <see cref="KeyboardInputRouter"/>.</summary>
     public bool HandleKeyUp(Key key, bool isTextInputFocused, PhysicalKey physicalKey = PhysicalKey.None)
     {
-        if (IsCalibrationOpen) { ReleaseHeldMapperKey(key, physicalKey); Calibration.HandleTapKeyUp(key); return false; }
-        if (!IsPracticeActive || IsHelpOverlayOpen || IsPostRunSummaryOpen) { ReleaseHeldMapperKey(key, physicalKey); return false; }
+        if (IsCalibrationOpen)
+        {
+            ReleaseHeldMapperKey(key, physicalKey);
+            Calibration.HandleTapKeyUp(key);
+            return false;
+        }
+        if (!IsPracticeActive || IsHelpOverlayOpen || IsPostRunSummaryOpen)
+        {
+            ReleaseHeldMapperKey(key, physicalKey);
+            return false;
+        }
         KeyboardRouteResult route = KeyboardInputRouter.RouteKeyUp(key, isTextInputFocused, IsKeyboardPianoEnabled, physicalKey);
-        if (ApplyMapperKeyUp(route)) { return route.Handled; }
-        if (!IsKeyboardPianoEnabled) { ReleaseHeldMapperKey(key, physicalKey); }
+        if (ApplyMapperKeyUp(route))
+        {
+            return route.Handled;
+        }
+        if (!IsKeyboardPianoEnabled)
+        {
+            ReleaseHeldMapperKey(key, physicalKey);
+        }
         return false;
     }
 
@@ -391,12 +570,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (route.Action == KeyboardShortcutAction.SustainHold)
         {
-            if (_keyboardMapper.SetSustainHold(false).HasValue) { RequestWake(); }
+            if (_keyboardMapper.SetSustainHold(false).HasValue)
+            {
+                RequestWake();
+            }
             return true;
         }
         if (route.Action == KeyboardShortcutAction.PianoKey && route.PianoKey.HasValue)
         {
-            if (_keyboardMapper.HandleKeyUp(route.PianoKey.Value).HasValue) { RequestWake(); }
+            if (_keyboardMapper.HandleKeyUp(route.PianoKey.Value).HasValue)
+            {
+                RequestWake();
+            }
             return true;
         }
         return false;
@@ -406,17 +591,31 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void SyncEffectiveTheme(ThemeVariant? actualThemeVariant)
     {
         bool dark = actualThemeVariant == ThemeVariant.Dark || actualThemeVariant?.InheritVariant == ThemeVariant.Dark;
-        if (IsDarkTheme != dark) { IsDarkTheme = dark; ThemeChanged?.Invoke(); }
+        if (IsDarkTheme != dark)
+        {
+            IsDarkTheme = dark;
+            ThemeChanged?.Invoke();
+        }
     }
 
     private void SetActiveTab(WorkspaceTab tab)
     {
-        if (tab == WorkspaceTab.Practice) { _keyboardMapper.ReleaseAll(); } else { PauseActivePracticeWhenLeaving(); }
+        if (tab == WorkspaceTab.Practice)
+        {
+            _keyboardMapper.ReleaseAll();
+        }
+        else
+        {
+            PauseActivePracticeWhenLeaving();
+        }
         IsLibraryActive = tab == WorkspaceTab.Library;
         IsPracticeActive = tab == WorkspaceTab.Practice;
         IsProgressActive = tab == WorkspaceTab.Progress;
         IsSettingsActive = tab == WorkspaceTab.Settings;
-        if (tab == WorkspaceTab.Practice) { RequestWake(); }
+        if (tab == WorkspaceTab.Practice)
+        {
+            RequestWake();
+        }
     }
 
     /// <summary>Switches to the Library view.</summary>
@@ -426,7 +625,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Switches to the Progress view and refreshes run history.</summary>
     [RelayCommand] public void NavigateToProgress() => NavigateToProgressForSong(null);
     /// <summary>Switches to the Progress view optionally filtered to <paramref name="songId"/>.</summary>
-    public void NavigateToProgressForSong(string? songId) { SetActiveTab(WorkspaceTab.Progress); Progress.SelectSong(songId); }
+    public void NavigateToProgressForSong(string? songId)
+    {
+        SetActiveTab(WorkspaceTab.Progress);
+        Progress.SelectSong(songId);
+    }
 
     /// <summary>Switches to the Settings view and syncs current settings and devices.</summary>
     [RelayCommand]
@@ -452,9 +655,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Closes the latency calibration modal and clears buffered calibration taps.</summary>
-    public void CloseCalibration() { IsCalibrationOpen = false; _deviceManager.InputQueue.Clear(resetSustainState: false); RequestWake(); }
+    public void CloseCalibration()
+    {
+        IsCalibrationOpen = false;
+        _deviceManager.InputQueue.Clear(resetSustainState: false);
+        RequestWake();
+    }
     /// <summary>Dismisses the post-run summary overlay.</summary>
-    public void DismissPostRunSummary() { IsPostRunSummaryOpen = false; RequestWake(); }
+    public void DismissPostRunSummary()
+    {
+        IsPostRunSummaryOpen = false;
+        RequestWake();
+    }
 
     /// <summary>Atomically reloads, applies <paramref name="mutator"/>, persists, and propagates settings.</summary>
     public AppSettings ApplyAndPersistSettings(Func<AppSettings, AppSettings> mutator)
@@ -474,7 +686,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SyncDeviceState();
     }
 
-    [RelayCommand] private void ToggleKeyboardPiano() { _userToggledKeyboardPiano = true; IsKeyboardPianoEnabled = !IsKeyboardPianoEnabled; }
+    [RelayCommand]
+    private void ToggleKeyboardPiano()
+    {
+        _userToggledKeyboardPiano = true;
+        IsKeyboardPianoEnabled = !IsKeyboardPianoEnabled;
+    }
     [RelayCommand] private void RetryMidiConnection() => _deviceManager.RetryConnection();
     [RelayCommand] private void ToggleHelpOverlay() => IsHelpOverlayOpen = !IsHelpOverlayOpen;
     [RelayCommand] private void CloseHelpOverlay() => IsHelpOverlayOpen = false;
@@ -482,11 +699,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         _disposed = true;
         if (_initialDeviceRefreshTask is { IsCompleted: false } initRefresh)
         {
-            try { initRefresh.Wait(TimeSpan.FromSeconds(2)); } catch { }
+            try
+            {
+                initRefresh.Wait(TimeSpan.FromSeconds(2));
+            }
+            catch { }
         }
 
         _deviceManager.DevicesChanged -= OnDeviceManagerUpdated;
@@ -510,9 +734,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Progress.Dispose();
         FlushPersistence();
 
-        if (_ownsEngine) { DisposeSafely("practice engine", _engine); }
-        if (_ownsDeviceManager) { DisposeSafely("MIDI device manager", _deviceManager); }
-        if (_ownsClickPlayer) { DisposeSafely("metronome click player", _clickPlayer); }
+        if (_ownsEngine)
+        {
+            DisposeSafely("practice engine", _engine);
+        }
+        if (_ownsDeviceManager)
+        {
+            DisposeSafely("MIDI device manager", _deviceManager);
+        }
+        if (_ownsClickPlayer)
+        {
+            DisposeSafely("metronome click player", _clickPlayer);
+        }
         AppDiagnostics.Flush();
     }
 
@@ -527,36 +760,75 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private static void FlushSafely(string name, Action flush)
     {
-        try { flush(); } catch (Exception ex) { AppLog.Error(LogCategory, $"Flushing {name} failed; pending changes may be lost.", ex); }
+        try
+        {
+            flush();
+        }
+        catch (Exception ex) { AppLog.Error(LogCategory, $"Flushing {name} failed; pending changes may be lost.", ex); }
     }
 
     private static void DisposeSafely(string name, IDisposable resource)
     {
-        try { resource.Dispose(); } catch (Exception ex) { AppLog.Error(LogCategory, $"Disposing {name} failed during shutdown.", ex); }
+        try
+        {
+            resource.Dispose();
+        }
+        catch (Exception ex) { AppLog.Error(LogCategory, $"Disposing {name} failed during shutdown.", ex); }
     }
 
-    partial void OnSelectedInputDeviceChanged(MidiDeviceOption? value) { if (!_suppressDeviceSync && value is { IsPlaceholder: false }) { _deviceManager.SelectInputDevice(value.DeviceIndex, out _); } }
+    partial void OnSelectedInputDeviceChanged(MidiDeviceOption? value)
+    {
+        if (!_suppressDeviceSync && value is { IsPlaceholder: false })
+        {
+            _deviceManager.SelectInputDevice(value.DeviceIndex, out _);
+        }
+    }
 
     partial void OnSelectedOutputModeChanged(MidiOutputMode value)
     {
-        if (_suppressDeviceSync) { return; }
-        _settings = _settings with { OutputMode = value };
+        if (_suppressDeviceSync)
+        {
+            return;
+        }
+        _settings = _settings with
+        {
+            OutputMode = value
+        };
         _deviceManager.SetOutputMode(value);
         _engine.SetMidiOutput(value == MidiOutputMode.None ? null : _deviceManager.Output);
     }
 
     partial void OnIsKeyboardPianoEnabledChanged(bool value)
     {
-        if (!value) { _keyboardMapper.ReleaseAll(); RequestWake(); }
+        if (!value)
+        {
+            _keyboardMapper.ReleaseAll();
+            RequestWake();
+        }
         UpdateKeyboardPianoLabels();
         UpdateStatusText(_deviceManager.CurrentSnapshot);
     }
 
-    partial void OnIsHelpOverlayOpenChanged(bool value) { if (value && _keyboardMapper.ReleaseAll().Count > 0) { RequestWake(); } }
-    partial void OnSelectedThemeChanged(string value) { if (!_suppressThemeSync) { ApplyAndPersistSettings(s => s with { Theme = value }); } }
+    partial void OnIsHelpOverlayOpenChanged(bool value)
+    {
+        if (value && _keyboardMapper.ReleaseAll().Count > 0)
+        {
+            RequestWake();
+        }
+    }
+    partial void OnSelectedThemeChanged(string value)
+    {
+        if (!_suppressThemeSync)
+        {
+            ApplyAndPersistSettings(s => s with { Theme = value });
+        }
+    }
 
     /// <summary>Gets the active Windows contrast theme colours, or <see langword="null"/> when no contrast theme is on.</summary>
-    public ContrastColors? ActiveContrast { get; private set; }
+    public ContrastColors? ActiveContrast
+    {
+        get; private set;
+    }
 
     /// <summary>Gets a value indicating whether a Windows contrast theme is overriding the Theme and hand colour settings.</summary>
     public bool IsContrastThemeActive => ActiveContrast is not null;
@@ -567,7 +839,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void ApplyContrastColors(ContrastColors? colors)
     {
-        if (Equals(ActiveContrast, colors)) { return; }
+        if (Equals(ActiveContrast, colors))
+        {
+            return;
+        }
         ActiveContrast = colors;
         OnPropertyChanged(nameof(ActiveContrast));
         OnPropertyChanged(nameof(IsContrastThemeActive));
@@ -580,13 +855,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         ThemeVariant target = ActiveContrast is { } contrast && Application.Current is { } app
             ? ContrastThemeResources.Install(app, contrast)
-            : themeSetting switch { "Light" => ThemeVariant.Light, "Dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
+            : themeSetting switch
+            {
+                "Light" => ThemeVariant.Light,
+                "Dark" => ThemeVariant.Dark,
+                _ => ThemeVariant.Default
+            };
         if (Application.Current is not null)
         {
             Application.Current.RequestedThemeVariant = target;
             SyncEffectiveTheme(target == ThemeVariant.Default ? Application.Current.ActualThemeVariant : target);
         }
-        else { IsDarkTheme = target == ThemeVariant.Dark; ThemeChanged?.Invoke(); }
+        else
+        {
+            IsDarkTheme = target == ThemeVariant.Dark;
+            ThemeChanged?.Invoke();
+        }
     }
 
     private void UpdateKeyboardPianoLabels()
@@ -602,14 +886,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_initialAsyncDeviceSyncPending && snapshot.HasPerformedInitialRefresh)
         {
             _initialAsyncDeviceSyncPending = false;
-            if (!_userToggledKeyboardPiano) { IsKeyboardPianoEnabled = snapshot.InputState != MidiConnectionState.Connected; }
+            if (!_userToggledKeyboardPiano)
+            {
+                IsKeyboardPianoEnabled = snapshot.InputState != MidiConnectionState.Connected;
+            }
         }
 
         _suppressDeviceSync = true;
         try
         {
             SettingsViewModel.ReconcileDeviceOptions(_inputDeviceOptions, snapshot.InputDevices, snapshot.CurrentInputDevice?.DeviceIndex ?? -1, "No MIDI input detected", out MidiDeviceOption? selIn);
-            if (!Equals(SelectedInputDevice, selIn)) { SelectedInputDevice = selIn; }
+            if (!Equals(SelectedInputDevice, selIn))
+            {
+                SelectedInputDevice = selIn;
+            }
             SelectedOutputMode = snapshot.OutputMode;
         }
         finally { _suppressDeviceSync = false; }
@@ -631,8 +921,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         HasOutputWarning = !string.IsNullOrWhiteSpace(snapshot.WarningMessage);
         OutputWarningText = snapshot.WarningMessage ?? string.Empty;
 
-        _settings = reloadSettings ? _settingsStore.Load() : _settings with { OutputMode = snapshot.OutputMode };
-        if (syncSettingsVm) { Settings.SyncFromSettings(_settings); Settings.SyncFromDevices(); }
+        _settings = reloadSettings ? _settingsStore.Load() : _settings with
+        {
+            OutputMode = snapshot.OutputMode
+        };
+        if (syncSettingsVm)
+        {
+            Settings.SyncFromSettings(_settings);
+            Settings.SyncFromDevices();
+        }
         UpdateStatusText(snapshot);
     }
 
@@ -642,55 +939,137 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusText = $"MIDI Backend: {MidiBackendInfo.BackendName} | {snapshot.StatusMessage}{suffix} | Library songs: {Library.Songs.Count}";
     }
 
-    private void OnLibrarySongsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) { if (!_disposed) { UpdateStatusText(_deviceManager.CurrentSnapshot); } }
+    private void OnLibrarySongsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!_disposed)
+        {
+            UpdateStatusText(_deviceManager.CurrentSnapshot);
+        }
+    }
 
     private void OnDeviceManagerUpdated()
     {
-        if (_disposed) { return; }
-        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(_onDeviceManagerUpdatedUiAction); return; }
+        if (_disposed)
+        {
+            return;
+        }
+        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(_onDeviceManagerUpdatedUiAction);
+            return;
+        }
         OnDeviceManagerUpdatedOnUiThread();
     }
 
-    private void OnDeviceManagerUpdatedOnUiThread() { if (!_disposed) { SyncDeviceState(reloadSettings: false); RequestWake(); } }
-    private void OnHardwareMidiMessageReceived(MidiInputEvent evt) { if (evt.Kind != MidiEventKind.ControlChange || evt.IsSustain || evt.IsAllNotesOrSoundOff) { RequestWake(); } }
-    private void OnKeyboardMidiGenerated(MidiInputEvent evt) { _deviceManager.InputQueue.Enqueue(evt); RequestWake(); }
+    private void OnDeviceManagerUpdatedOnUiThread()
+    {
+        if (!_disposed)
+        {
+            SyncDeviceState(reloadSettings: false);
+            RequestWake();
+        }
+    }
+    private void OnHardwareMidiMessageReceived(MidiInputEvent evt)
+    {
+        if (evt.Kind != MidiEventKind.ControlChange || evt.IsSustain || evt.IsAllNotesOrSoundOff)
+        {
+            RequestWake();
+        }
+    }
+    private void OnKeyboardMidiGenerated(MidiInputEvent evt)
+    {
+        _deviceManager.InputQueue.Enqueue(evt);
+        RequestWake();
+    }
 
     private void OnVirtualPianoKeyTriggered(int pitch, bool isPressed)
     {
-        if (_disposed || pitch is < 0 or > 127) { return; }
+        if (_disposed || pitch is < 0 or > 127)
+        {
+            return;
+        }
         _deviceManager.InputQueue.Enqueue(new MidiInputEvent(_clock.NowTicks, isPressed ? (byte)0x90 : (byte)0x80, (byte)pitch, isPressed ? (byte)96 : (byte)0, isPressed ? MidiEventKind.NoteOn : MidiEventKind.NoteOff));
         MidiDeviceStateSnapshot s = _deviceManager.CurrentSnapshot;
         if (s.OutputMode != MidiOutputMode.None && s.OutputState == MidiConnectionState.Connected)
         {
-            if (isPressed) { _deviceManager.Output.SendNoteOn(0, pitch, 96); } else { _deviceManager.Output.SendNoteOff(0, pitch); }
+            if (isPressed)
+            {
+                _deviceManager.Output.SendNoteOn(0, pitch, 96);
+            }
+            else
+            {
+                _deviceManager.Output.SendNoteOff(0, pitch);
+            }
         }
         RequestWake();
     }
 
     private void OnScheduledMetronomeBeat(MetronomeBeatEvent beat)
     {
-        if (_disposed) { return; }
+        if (_disposed)
+        {
+            return;
+        }
         MidiDeviceStateSnapshot s = _deviceManager.CurrentSnapshot;
-        if (s.OutputMode == MidiOutputMode.None || s.OutputState != MidiConnectionState.Connected) { _clickPlayer.PlayClick(beat.IsDownbeat); }
+        if (s.OutputMode == MidiOutputMode.None || s.OutputState != MidiConnectionState.Connected)
+        {
+            _clickPlayer.PlayClick(beat.IsDownbeat);
+        }
         RequestWake();
     }
 
-    private void OnEngineMetronomeBeat(MetronomeBeatEvent beat) { if (_outputScheduler is null) { OnScheduledMetronomeBeat(beat); } else { RequestWake(); } }
+    private void OnEngineMetronomeBeat(MetronomeBeatEvent beat)
+    {
+        if (_outputScheduler is null)
+        {
+            OnScheduledMetronomeBeat(beat);
+        }
+        else
+        {
+            RequestWake();
+        }
+    }
 
     private void OnEngineRunCompleted(PracticeRunResult result)
     {
-        if (_disposed) { return; }
-        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(_onRunCompletedCallback, result); return; }
+        if (_disposed)
+        {
+            return;
+        }
+        if (Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(_onRunCompletedCallback, result);
+            return;
+        }
         HandleEngineRunCompletedOnUiThread(result);
     }
 
-    private void OnEngineRunCompletedUiCallback(object? state) { if (!_disposed && state is PracticeRunResult r) { HandleEngineRunCompletedOnUiThread(r); } }
+    private void OnEngineRunCompletedUiCallback(object? state)
+    {
+        if (!_disposed && state is PracticeRunResult r)
+        {
+            HandleEngineRunCompletedOnUiThread(r);
+        }
+    }
 
     private void HandleEngineRunCompletedOnUiThread(PracticeRunResult result)
     {
-        if (_disposed) { return; }
-        if (UseAsyncBackgroundWork) { _ = RefreshRunCompletionAsync(result); }
-        else { Library.RefreshSongEntry(result.SongId); if (IsProgressActive) { Progress.Refresh(); } }
+        if (_disposed)
+        {
+            return;
+        }
+        if (UseAsyncBackgroundWork)
+        {
+            _ = RefreshRunCompletionAsync(result);
+        }
+        else
+        {
+            Library.RefreshSongEntry(result.SongId);
+            if (IsProgressActive)
+            {
+                Progress.Refresh();
+            }
+        }
 
         if (_engine.Snapshot.State == PracticeState.Completed && result.Mode != PracticeMode.Listen)
         {
@@ -706,9 +1085,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             await _runHistoryStore.FlushAsync().ConfigureAwait(true);
-            if (_disposed) { return; }
-            if (!string.IsNullOrWhiteSpace(result.SongId) && await _libraryService.GetByIdAsync(result.SongId).ConfigureAwait(true) is { } updated && !_disposed) { Library.ApplyUpdatedEntry(updated); }
-            if (!_disposed && IsProgressActive) { await Progress.RefreshAsync().ConfigureAwait(true); }
+            if (_disposed)
+            {
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(result.SongId) && await _libraryService.GetByIdAsync(result.SongId).ConfigureAwait(true) is { } updated && !_disposed)
+            {
+                Library.ApplyUpdatedEntry(updated);
+            }
+            if (!_disposed && IsProgressActive)
+            {
+                await Progress.RefreshAsync().ConfigureAwait(true);
+            }
         }
         catch (Exception ex)
         {
@@ -733,26 +1121,59 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Practice.ApplyExternalSettings(_settings);
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
         _suppressThemeSync = true;
-        try { SelectedTheme = _settings.Theme; } finally { _suppressThemeSync = false; }
+        try
+        {
+            SelectedTheme = _settings.Theme;
+        }
+        finally { _suppressThemeSync = false; }
         ApplyThemeVariant(_settings.Theme);
         UiScale = SystemTextScale.Resolve(_settings.TextScalePercent);
         Settings.SyncFromSettings(_settings);
         RequestWake();
     }
 
-    private void PracticeAgainFromSummary() { IsPostRunSummaryOpen = false; NavigateToPractice(); Practice.Restart(); }
-    private void ViewProgressFromSummary(string songId) { IsPostRunSummaryOpen = false; NavigateToProgressForSong(string.IsNullOrWhiteSpace(songId) ? null : songId); }
-    private void BackToLibraryFromSummary() { IsPostRunSummaryOpen = false; NavigateToLibrary(); }
-    private void OnLibraryPracticeRequested(SongModel song, LibraryEntry entry) { Practice.LoadSong(song, entry.TrackHandOverrides, entry.SplitPoint); NavigateToPractice(); }
+    private void PracticeAgainFromSummary()
+    {
+        IsPostRunSummaryOpen = false;
+        NavigateToPractice();
+        Practice.Restart();
+    }
+    private void ViewProgressFromSummary(string songId)
+    {
+        IsPostRunSummaryOpen = false;
+        NavigateToProgressForSong(string.IsNullOrWhiteSpace(songId) ? null : songId);
+    }
+    private void BackToLibraryFromSummary()
+    {
+        IsPostRunSummaryOpen = false;
+        NavigateToLibrary();
+    }
+    private void OnLibraryPracticeRequested(SongModel song, LibraryEntry entry)
+    {
+        Practice.LoadSong(song, entry.TrackHandOverrides, entry.SplitPoint);
+        NavigateToPractice();
+    }
 
     private void OnLibraryPreferencesUpdated(string entryId, IReadOnlyDictionary<int, HandAssignment>? overrides, int? splitPoint)
     {
-        if (_engine.CurrentSong is not { } active || !string.Equals(active.Id, entryId, StringComparison.Ordinal)) { return; }
+        if (_engine.CurrentSong is not { } active || !string.Equals(active.Id, entryId, StringComparison.Ordinal))
+        {
+            return;
+        }
         _engine.SetTrackAssignments(overrides);
-        if (splitPoint.HasValue) { _engine.SetSplitPoint(splitPoint.Value); }
+        if (splitPoint.HasValue)
+        {
+            _engine.SetSplitPoint(splitPoint.Value);
+        }
         Practice.RefreshNotation();
         RequestWake();
     }
 
-    private void RequestWake() { if (!_disposed && Interlocked.CompareExchange(ref _wakePending, 1, 0) == 0) { WakeRequested?.Invoke(); } }
+    private void RequestWake()
+    {
+        if (!_disposed && Interlocked.CompareExchange(ref _wakePending, 1, 0) == 0)
+        {
+            WakeRequested?.Invoke();
+        }
+    }
 }

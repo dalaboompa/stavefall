@@ -17,7 +17,10 @@ internal static class SystemTextScale
     /// <summary>Returns the Windows text scale factor (1.0 to 2.25), or 1.0 when it cannot be read.</summary>
     public static double ReadWindowsFactor()
     {
-        if (!OperatingSystem.IsWindows()) { return 1.0; }
+        if (!OperatingSystem.IsWindows())
+        {
+            return 1.0;
+        }
         try
         {
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility");
