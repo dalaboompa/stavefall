@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -8,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Stavefall.App.Controls;
 using Stavefall.App.Views;
 using Xunit;
@@ -21,6 +23,22 @@ internal static class HeadlessUiProbe
         Point? origin = control.TranslatePoint(new Point(0, 0), window);
         Assert.NotNull(origin);
         return new Rect(origin!.Value, control.Bounds.Size);
+    }
+
+    /// <summary>Returns the part of <paramref name="control"/> inside every ancestor ScrollViewer's viewport, or null if none is.</summary>
+    public static Rect? GetVisibleRectInWindow(Control control, Window window)
+    {
+        Rect rect = GetControlRectInWindow(control, window);
+        foreach (ScrollContentPresenter presenter in control.GetVisualAncestors().OfType<ScrollContentPresenter>())
+        {
+            rect = rect.Intersect(GetControlRectInWindow(presenter, window));
+            if (rect.Width <= 0.5 || rect.Height <= 0.5)
+            {
+                return null;
+            }
+        }
+
+        return rect;
     }
 
     public static void AssertNoOverlapOrClipping(
@@ -40,6 +58,15 @@ internal static class HeadlessUiProbe
             Rect rect = GetControlRectInWindow(control, window);
             string label = string.IsNullOrWhiteSpace(control.Name) ? control.GetType().Name : control.Name!;
             Assert.True(rect.Width > 0 && rect.Height > 0, $"{label} had zero bounds at {windowWidth}x{windowHeight}.");
+
+            // A control scrolled out of a ScrollViewer is reachable by scrolling and is not drawn over anything; a control
+            // partly scrolled out only occupies its visible part.
+            if (GetVisibleRectInWindow(control, window) is not Rect visible)
+            {
+                continue;
+            }
+
+            rect = visible;
             Assert.True(
                 rect.Left >= -0.5 && rect.Right <= windowWidth + 0.5 &&
                 rect.Top >= -0.5 && rect.Bottom <= windowHeight + 0.5,

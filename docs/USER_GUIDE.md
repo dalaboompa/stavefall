@@ -117,7 +117,7 @@ On its first launch Stavefall adds eight starter songs to your library, numbered
 
 Select a song in the **Library** and click **Practice Song** (or **Practice**) to open the **Practice** workspace.
 
-The toolbar shows the essentials: **Play / Restart / Stop**, **Mode**, **Hand**, **Tempo** and **View**. Select **Options** (on the right) to show loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed and sheet-grid controls. Stavefall remembers whether Options is open, and remembers your last practice mode.
+The toolbar shows the essentials: **Play / Restart / Stop**, **Mode**, **Hand**, **Tempo** and **View**. Select **Options** (after **View**) to show loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed and sheet-grid controls. Stavefall remembers whether Options is open, and remembers your last practice mode. On a short window the toolbar shows three lines and scrolls for the rest.
 
 ### Practice Modes (`Mode`)
 New users start in **`Wait`**, the easiest way to learn a new piece.
@@ -157,7 +157,7 @@ Enable **Speed Trainer** (under **Options**) to build speed automatically over a
 
 ### Live Feedback & Timing Windows
 While practicing in `PlayAlong` or `Wait` mode:
-- The live HUD displays your current **`Combo`** streak and running **`Acc`** (accuracy %).
+- The song header (next to the bar number) shows your current **Combo** streak and running **Accuracy**.
 - Keys and note lanes flash on hits and misses. Every colour cue also has a shape, so you can read the feedback without telling red from green:
 
   | What you see | Falling notes and keyboard | Sheet music |

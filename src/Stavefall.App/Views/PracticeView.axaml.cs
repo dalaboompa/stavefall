@@ -15,6 +15,8 @@ public partial class PracticeView : UserControl
 {
     private PracticeViewModel? _boundVm;
     private FrameSignature _sig;
+    // Toolbar lines are 40 px touch targets plus spacing (about 43 px); below ShortViewHeight the toolbar shows three of them.
+    private const double ThreeToolbarLinesHeight = 129.0, ShortViewHeight = 600.0;
     private bool _handlersAttached, _isNarrowLayout, _isCompactToolbarScroll, _relaxCanvasMinHeights;
     private double _lastAppliedSheetMusicKbHeight = double.NaN, _lastAppliedSheetMusicSplitterMinHeight = double.NaN;
 
@@ -143,12 +145,7 @@ public partial class PracticeView : UserControl
             {
                 _isNarrowLayout = isNarrow;
                 PracticeRootGrid.Margin = new Thickness(4, 3, 4, 3);
-                PracticeTimelineHeaderGrid.ColumnDefinitions = new ColumnDefinitions(isNarrow ? "124,*,104" : "172,*,128");
-                PracticePrimaryRowGrid.ColumnDefinitions = new ColumnDefinitions(isNarrow ? "*" : "*,Auto");
-                PracticePrimaryRowGrid.RowDefinitions = new RowDefinitions(isNarrow ? "Auto,Auto" : "Auto");
-                Grid.SetRow(PracticeTelemetryHud, isNarrow ? 1 : 0);
-                Grid.SetColumn(PracticeTelemetryHud, isNarrow ? 0 : 1);
-                PracticeTelemetryHud.HorizontalAlignment = isNarrow ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;
+                PracticeTimelineHeaderGrid.ColumnDefinitions = new ColumnDefinitions(isNarrow ? "124,*,Auto,104" : "172,*,Auto,128");
                 if (_boundVm is not null)
                 {
                     ApplyViewMode(_boundVm.SelectedViewMode.Mode);
@@ -159,9 +156,11 @@ public partial class PracticeView : UserControl
         if (double.IsFinite(width) && width > 0 && double.IsFinite(height) && height > 0)
         {
             bool isCompactScroll = width < 760.0 && height < 480.0;
-            if (isCompactScroll)
+            if (isCompactScroll || height < ShortViewHeight)
             {
-                double maxToolbarH = Math.Clamp(height * 0.28, 64.0, 114.0);
+                // Tiny windows: a share of the height. Short windows: three toolbar lines (essentials, then options), so
+                // the sheet music and falling notes keep their minimum heights with every option shown.
+                double maxToolbarH = isCompactScroll ? Math.Clamp(height * 0.28, 64.0, 114.0) : ThreeToolbarLinesHeight;
                 if (!_isCompactToolbarScroll || Math.Abs(PracticeToolbarScrollViewer.MaxHeight - maxToolbarH) > 0.5)
                 {
                     _isCompactToolbarScroll = true;
