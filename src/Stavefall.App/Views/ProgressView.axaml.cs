@@ -1,11 +1,17 @@
+using System.Globalization;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Stavefall.App.Diagnostics;
 using Stavefall.App.Input;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
+using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.App.Views;
 
@@ -164,6 +170,40 @@ public partial class ProgressView : UserControl
         if (_boundVm is not null) { _boundVm.ChartDataChanged += OnChartDataChanged; OnChartDataChanged(); }
         else { AccuracyChart.SetRuns([], null); }
     }
+
+    private async void OnExportCsvClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } provider } topLevel || topLevel.DataContext is not MainViewModel vm) { return; }
+        try
+        {
+            IStorageFile? file = await provider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export practice history",
+                SuggestedFileName = $"Stavefall practice history {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv",
+                DefaultExtension = "csv",
+                FileTypeChoices = [new FilePickerFileType("CSV (comma separated)") { Patterns = ["*.csv"] }],
+                ShowOverwritePrompt = true,
+            });
+            if (file is null) { return; }
+            int runs;
+            await using (Stream stream = await file.OpenWriteAsync())
+            {
+                if (stream.CanSeek) { stream.SetLength(0); }
+                // UTF-8 with a byte order mark, so spreadsheet apps read song titles with accents correctly.
+                await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+                runs = vm.WriteHistoryCsv(writer);
+            }
+
+            ShowExportStatus($"Exported {runs.ToString(CultureInfo.CurrentCulture)} practice runs to {file.Name}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn("Progress", "CSV export failed.", ex);
+            ShowExportStatus("Could not export the history. Choose another folder and try again.");
+        }
+    }
+
+    private void ShowExportStatus(string text) { ProgressExportStatusTextBlock.Text = text; ProgressExportStatusTextBlock.IsVisible = true; }
 
     private void OnChartDataChanged() { if (_boundVm is not null) { AccuracyChart.SetRuns(_boundVm.ChronologicalRuns, _boundVm.BestScoreValue); } }
 

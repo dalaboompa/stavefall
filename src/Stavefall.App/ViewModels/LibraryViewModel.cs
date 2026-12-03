@@ -283,6 +283,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         else if (importedCount > 0) { SetBanner(importedCount == 1 ? "Imported 1 song into your library." : $"Imported {importedCount} songs into your library.", isError: false, isWarning: false); }
     }
 
+    /// <summary>Shows a dismissible warning banner at the top of the Library page.</summary>
+    public void ShowWarningBanner(string message) => SetBanner(message, isError: false, isWarning: true);
+
     private void SetBanner(string msg, bool isError, bool isWarning) { IsBannerError = isError; IsBannerWarning = isWarning; BannerMessage = msg; HasBanner = true; }
 
     [RelayCommand] private void DismissBanner() { HasBanner = false; BannerMessage = string.Empty; IsBannerError = false; IsBannerWarning = false; }

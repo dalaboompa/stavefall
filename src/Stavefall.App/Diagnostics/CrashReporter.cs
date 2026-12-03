@@ -167,6 +167,36 @@ internal sealed class CrashReporter
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { return "Stavefall.App"; }
     }
 
+    internal const string SeenMarkerFileName = "crash-seen.txt";
+
+    /// <summary>
+    /// Returns the time of the newest crash report written since the last call, or <see langword="null"/> when there is
+    /// none, and records it as seen so the notice appears once per crash.
+    /// </summary>
+    internal static DateTime? TakeNewestUnseenCrash(string? logDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(logDirectory) || !Directory.Exists(logDirectory)) { return null; }
+        try
+        {
+            FileInfo? newest = new DirectoryInfo(logDirectory).GetFiles(CrashFilePrefix + "*").Where(static f => f.Name != SeenMarkerFileName)
+                .MaxBy(static f => f.LastWriteTimeUtc);
+            if (newest is null) { return null; }
+            string marker = Path.Combine(logDirectory, SeenMarkerFileName);
+            if (File.Exists(marker) && long.TryParse(File.ReadAllText(marker).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long seenTicks)
+                && newest.LastWriteTimeUtc.Ticks <= seenTicks)
+            {
+                return null;
+            }
+
+            File.WriteAllText(marker, newest.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+            return newest.LastWriteTimeUtc;
+        }
+        catch (Exception ex) when (RollingFileLogSink.IsRecoverableIoFailure(ex))
+        {
+            return null;
+        }
+    }
+
     private string? WriteReportFile(string report, DateTimeOffset now)
     {
         try

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Settings > About > Back up my data...** writes the library, practice history and settings to one `.zip` with restore instructions (`README.txt`); temporary and quarantined files are left out.
+- **Progress > Export CSV...** saves every practice run as CSV (UTF-8 with BOM, invariant numbers, UTC timestamps; titles that look like formulas are neutralised).
+- After a crash, the Library page shows a one-time notice on the next launch pointing to the crash report.
 - Windows contrast themes: when Windows reports a contrast theme, the window chrome, the stock Fluent controls and all four canvases (falling notes, keyboard, sheet music, timeline, accuracy chart) switch to its system colours, and switch back when it is turned off. Piano keys keep their real-world shading (white keys take the lighter system colour); right and left hands use the two accent system colours. Settings shows a notice while a contrast theme overrides Theme and Hand Colors.
 - **Settings > Display > Text size**: follows the Windows text size setting by default, or 100 %, 125 % or 150 %. The whole window scales, canvases included, capped so the layout never drops below the window's minimum size (`textScalePercent` in `settings.json`).
 - MSIX packaging for the Microsoft Store: `packaging/msix/AppxManifest.xml` (full trust, no other capabilities), `identity.json` for the Partner Center identity, and `scripts/build-msix.ps1` (folder publish, MakePri, MakeAppx bundle, optional local-test signing and WACK). CI builds the bundle on every push.

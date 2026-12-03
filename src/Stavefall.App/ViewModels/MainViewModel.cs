@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -146,6 +147,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         else { Library.EnsureSelectedSongHydrated(); }
 
         if (_initialAsyncDeviceSyncPending) { _initialDeviceRefreshTask = RunInitialDeviceRefreshAsync(); }
+        ShowCrashNoticeIfNeeded(AppDiagnostics.Sink?.LogDirectory);
+    }
+
+    /// <summary>Shows a one-time Library notice when a crash report was written since the last launch.</summary>
+    internal void ShowCrashNoticeIfNeeded(string? logDirectory)
+    {
+        if (CrashReporter.TakeNewestUnseenCrash(logDirectory) is not DateTime crashedUtc) { return; }
+        Library.ShowWarningBanner(
+            $"Stavefall closed unexpectedly on {crashedUtc.ToLocalTime().ToString("f", CultureInfo.CurrentCulture)}. Your library, settings and practice history are saved. " +
+            "If it happens again, please report it and attach the newest crash file from Settings > About > Open log folder.");
+    }
+
+    /// <summary>Saves pending changes, then writes a zip backup of the library, practice history and settings. Returns the number of files.</summary>
+    public int WriteDataBackup(Stream destination)
+    {
+        FlushPersistence();
+        return DataExport.WriteBackup(destination, _settingsStore.SettingsFilePath, _libraryService.LibraryDirectory, _runHistoryStore.HistoryDirectory);
+    }
+
+    /// <summary>Saves pending changes, then writes all practice runs as CSV. Returns the number of runs.</summary>
+    public int WriteHistoryCsv(TextWriter writer)
+    {
+        FlushPersistence();
+        IReadOnlyList<PracticeRunResult> runs = _runHistoryStore.GetAll();
+        DataExport.WriteHistoryCsv(writer, runs);
+        return runs.Count;
     }
 
     private async Task RunInitialDeviceRefreshAsync()

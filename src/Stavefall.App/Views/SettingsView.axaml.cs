@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -6,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Stavefall.App.Diagnostics;
 using Stavefall.App.Input;
+using Stavefall.App.ViewModels;
 using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.App.Views;
@@ -124,6 +126,38 @@ public partial class SettingsView : UserControl
         // Loaded on first expand: the notices are ~15 KB of text that most users never open.
         if (string.IsNullOrEmpty(AboutNoticesTextBlock.Text)) { AboutNoticesTextBlock.Text = AppLinks.ReadThirdPartyNotices(); }
     }
+
+    private async void OnBackupClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } provider } topLevel || topLevel.DataContext is not MainViewModel vm) { return; }
+        try
+        {
+            IStorageFile? file = await provider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Back up Stavefall data",
+                SuggestedFileName = $"Stavefall backup {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.zip",
+                DefaultExtension = "zip",
+                FileTypeChoices = [new FilePickerFileType("Zip archive") { Patterns = ["*.zip"] }],
+                ShowOverwritePrompt = true,
+            });
+            if (file is null) { return; }
+            int count;
+            await using (Stream stream = await file.OpenWriteAsync())
+            {
+                if (stream.CanSeek) { stream.SetLength(0); }
+                count = vm.WriteDataBackup(stream);
+            }
+
+            ShowBackupStatus($"Saved a backup of {count.ToString(CultureInfo.CurrentCulture)} files to {file.Name}. To restore it, see README.txt inside.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            AppLog.Warn("Settings", "Backup failed.", ex);
+            ShowBackupStatus("Could not save the backup. Choose another folder and try again.");
+        }
+    }
+
+    private void ShowBackupStatus(string text) { AboutBackupStatusTextBlock.Text = text; AboutBackupStatusTextBlock.IsVisible = true; }
 
     private void OnOpenLogFolderClick(object? sender, RoutedEventArgs e)
     {

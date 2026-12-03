@@ -6,10 +6,12 @@
         <StackPanel Grid.Column="0" Grid.Row="0" Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="Practice Progress" Classes="title-large" />
           <TextBlock Text="Review accuracy trends, personal bests, and persisted session history." Classes="secondary" TextWrapping="Wrap" />
+          <TextBlock Name="ProgressExportStatusTextBlock" Classes="secondary" TextWrapping="Wrap" IsVisible="False" />
         </StackPanel>
         <StackPanel Grid.Column="1" Grid.Row="0" Name="ProgressFilterControlsStack" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="Song" Classes="caption-strong" VerticalAlignment="Center" />
           <ComboBox Name="ProgressSongFilterComboBox" Width="230" AutomationProperties.Name="Filter by Song" ItemsSource="{Binding SongFilters}" SelectedItem="{Binding SelectedSongFilter}" />
+          <Button Name="ProgressExportCsvButton" Click="OnExportCsvClick" Padding="12,8" Content="Export CSV..." ToolTip.Tip="Save every practice run as a spreadsheet file" AutomationProperties.Name="Export practice history as CSV" />
           <Button Name="ProgressRefreshButton" Command="{Binding RefreshCommand}" Padding="12,8">
             <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IconRefresh}" Width="16" Height="16" Foreground="{DynamicResource FluentTextSecondaryBrush}" /><TextBlock Text="Refresh" VerticalAlignment="Center" /></StackPanel>
           </Button>

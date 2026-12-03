@@ -88,6 +88,11 @@ Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mod
 - Stavefall is 100% offline and never uploads telemetry. If you encounter an unexpected issue, local diagnostic logs are stored in:
   - `%LOCALAPPDATA%\Stavefall\logs\stavefall-YYYYMMDD.log` (rolling log, automatically capped and pruned)
   - `%LOCALAPPDATA%\Stavefall\logs\crash-*.log` (written automatically if an unhandled error occurs)
+- If Stavefall closed unexpectedly, the **Library** page says so the next time you start it. Your library, settings and practice history are saved as you go. **Settings** > **About** > **Open log folder** opens the folder with the crash report to attach to a support request.
+
+### (f) Backing Up or Moving to a New PC
+- **Settings** > **About** > **Back up my data...** saves your songs, practice history and settings in one `.zip` file.
+- To restore it, close Stavefall, copy the contents of the `.zip` into `%LOCALAPPDATA%\Stavefall` (replace the files there), then start Stavefall. `README.txt` in the backup repeats these steps.
 
 ---
 
@@ -170,6 +175,7 @@ While practicing in `PlayAlong` or `Wait` mode:
 - Finishing a graded run opens the **Practice Run Complete** overlay showing **Accuracy**, **Max Combo**, counts for **Perfect / Good / OK / Miss / Wrong**, and **Bars With Most Mistakes** (up to top 5 bars), with buttons for **Back to Library**, **View Progress**, and **Practice Again**.
 - Every graded run is saved automatically as JSON in:
   - `%LOCALAPPDATA%\Stavefall\History\runs.json`
+- **Export CSV...** on the **Progress** tab saves every practice run (date, song, mode, hand, section, tempo, accuracy and grade counts) as a file Excel or Google Sheets opens directly, for example to share with a teacher.
 - Open the **Progress** tab anytime to filter by song, view KPI cards (**Total Runs**, **Best Score**, **Latest Score**, **Average Accuracy**, **Best Combo**), inspect the **Accuracy Over Time** chart, and browse your **Run History (Newest First)**.
 
 ---
