@@ -1,0 +1,3 @@
+# Whitespace-only reformatting; use with: git blame --ignore-revs-file .git-blame-ignore-revs
+# Reformat compressed code: one statement per line, blocks expanded
+44b9af4e796e6ddea97cf3031ad3af7a1402fecf
