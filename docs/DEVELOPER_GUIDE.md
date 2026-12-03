@@ -50,6 +50,8 @@ Useful `build.ps1` switches:
 - `-SkipTests` — Skip both `Stavefall.Core.Tests` and `Stavefall.E2E.Tests`.
 - `-SkipE2E` — Skip `Stavefall.E2E.Tests` only.
 - `-SkipFormat` — Skip `dotnet format Stavefall.sln --verify-no-changes` (not recommended).
+- `-IncludePerformanceTests` — Make `Category=PerformanceTarget` tests blocking (see [Performance targets](#performance-targets)).
+- `-SkipPerformanceTests` — Do not run `Category=PerformanceTarget` tests.
 - `-IncludeArm64VmTests` — Force-run `Category=Arm64Vm` E2E tests (`T3_R5_04`) even if QEMU/ARM64 VM is not detected.
 - `-VerifyArm64` — After publishing, execute `scripts\verify-arm64.ps1` inside a prepared Windows 11 ARM64 QEMU VM and write `dist\arm64_smoke_telemetry.json`.
 - `-EnableBenchmarkHook` — Opt-in switch (`-p:EnableBenchmarkHook=true`, default `$false`) for benchmark or ARM64 smoke verification builds only. **Never use for end-user release distribution.**
@@ -144,7 +146,11 @@ GitHub Actions runs on `windows-latest` for pushes and pull requests to `main`:
 3. Verifies formatting (`dotnet format Stavefall.sln --verify-no-changes --no-restore`).
 4. Builds `Stavefall.sln` in `Release` with `TreatWarningsAsErrors=true`, `AnalysisMode=Recommended`, `EnforceCodeStyleInBuild=true`, and `ContinuousIntegrationBuild=true`.
 5. Fails the pipeline if `dotnet list Stavefall.sln package --vulnerable --include-transitive` reports any vulnerability.
-6. Runs `Stavefall.Core.Tests`, publishes hook-free `win-x64` & `win-arm64` archives via `./build.ps1 -SkipTests -SkipFormat`, runs `Stavefall.E2E.Tests --filter "Category!=Arm64Vm"`, and uploads `.trx` test results and both release zips.
+6. Runs `Stavefall.Core.Tests`, publishes hook-free `win-x64` & `win-arm64` archives via `./build.ps1 -SkipTests -SkipFormat`, runs `Stavefall.E2E.Tests --filter "Category!=Arm64Vm&Category!=PerformanceTarget"`, and uploads `.trx` test results and both release zips.
+7. Runs the `PerformanceTarget` tests in a separate, non-blocking step: a miss shows as a warning on the run.
+
+### Performance targets
+Tests that assert wall-clock timing or throughput (frame budgets, scheduler jitter, import speed, memory under load) carry `[Trait("Category", "PerformanceTarget")]`. Their result depends on how busy the machine is, so they do not block a build: `build.ps1` and CI run them after the blocking suites and report a miss as a warning. Deterministic checks (zero allocations, handle counts, bounded waits that only guard against hangs) stay in the blocking suites. Run the targets on an idle machine before a release, and make them blocking with `.\build.ps1 -IncludePerformanceTests` when you want a gate.
 
 ### Application Logging & Crash Diagnostics
 - **Default log directory:** `%LOCALAPPDATA%\Stavefall\logs\` (or `%STAVEFALL_DATA_DIR%\logs\` when `STAVEFALL_DATA_DIR` is set for isolated testing).

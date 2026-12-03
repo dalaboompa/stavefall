@@ -73,6 +73,7 @@ jobs:
         run: >-
           dotnet test tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj
           -c ${{ env.CONFIGURATION }} --no-build
+          --filter "Category!=PerformanceTarget"
           --logger "trx;LogFileName=core-tests.trx"
           --results-directory TestResults/core
 
@@ -85,9 +86,19 @@ jobs:
         run: >-
           dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj
           -c ${{ env.CONFIGURATION }} --no-build
-          --filter "Category!=Arm64Vm"
+          --filter "Category!=Arm64Vm&Category!=PerformanceTarget"
           --logger "trx;LogFileName=e2e-tests.trx"
           --results-directory TestResults/e2e
+
+      # Wall-clock budgets depend on the shared runner's load, so a miss is reported, not a failed build.
+      - name: Performance targets (non-blocking)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet test tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj -c ${{ env.CONFIGURATION }} --no-build --filter "Category=PerformanceTarget" --logger "trx;LogFileName=core-perf.trx" --results-directory TestResults/perf
+          $core = $LASTEXITCODE
+          dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c ${{ env.CONFIGURATION }} --no-build --filter "Category=PerformanceTarget&Category!=Arm64Vm" --logger "trx;LogFileName=e2e-perf.trx" --results-directory TestResults/perf
+          if ($core -ne 0 -or $LASTEXITCODE -ne 0) { Write-Output "::warning::Performance targets missed; see TestResults/perf."; exit 1 }
 
       - name: Upload test results
         if: always()

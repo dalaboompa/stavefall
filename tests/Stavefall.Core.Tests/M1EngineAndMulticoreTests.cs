@@ -361,6 +361,8 @@ public sealed class M1EngineAndMulticoreTests : IDisposable
     }
 
     [Fact]
+    // Wall-clock budget (25 ms jitter): reported, but not a release gate; see docs/DEVELOPER_GUIDE.md "Performance targets".
+    [Trait("Category", "PerformanceTarget")]
     public async Task P0_8_StopwatchOutputScheduler_BackgroundThreadFiresOnTimeAndIdlesCleanly()
     {
         var clock = StopwatchClock.Shared;

@@ -31,6 +31,15 @@
 .PARAMETER SkipFormat
     Skip the `dotnet format --verify-no-changes` gate (not recommended).
 
+.PARAMETER IncludePerformanceTests
+    Make tests in the PerformanceTarget category (wall-clock timing and throughput
+    budgets) part of the blocking gates. By default they run after the blocking
+    suites and a miss is reported as a warning, because their result depends on
+    the machine's load rather than on the code alone.
+
+.PARAMETER SkipPerformanceTests
+    Do not run the PerformanceTarget tests at all.
+
 .PARAMETER IncludeArm64VmTests
     Always run E2E tests in the Arm64Vm category even when QEMU is not detected.
 
@@ -55,6 +64,8 @@ param(
     [switch]$SkipE2E,
     [switch]$SkipFormat,
     [switch]$IncludeArm64VmTests,
+    [switch]$IncludePerformanceTests,
+    [switch]$SkipPerformanceTests,
     [switch]$VerifyArm64,
     [switch]$EnableBenchmarkHook
 )
@@ -66,6 +77,9 @@ Set-StrictMode -Version 3.0
 $Arm64VmTestCategory = "Arm64Vm"
 # Trait used by Stavefall.E2E.Tests for tests that need freshly published dist/*.zip archives.
 $PublishedArtifactsTestCategory = "PublishedArtifacts"
+# Trait for wall-clock timing and throughput budgets; non-blocking unless -IncludePerformanceTests.
+$PerformanceTestCategory = "PerformanceTarget"
+$BlockingPerformanceFilter = if ($IncludePerformanceTests) { "" } else { "Category!=$PerformanceTestCategory" }
 
 function Get-RequiredSdkVersion {
     param([string]$RepoRoot)
@@ -355,6 +369,10 @@ function Get-E2ETestFilter {
         $clauses.Add("Category!=$PublishedArtifactsTestCategory")
     }
 
+    if (-not [string]::IsNullOrWhiteSpace($BlockingPerformanceFilter)) {
+        $clauses.Add($BlockingPerformanceFilter)
+    }
+
     return ($clauses -join "&")
 }
 
@@ -391,9 +409,14 @@ try {
 
     # --- Unit tests --------------------------------------------------------------
     if (-not $SkipTests) {
-        Invoke-DotNet -Description "Running Stavefall.Core.Tests (Release)" -Arguments @(
+        $coreArgs = @(
             "test", "tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj", "-c", "Release", "--no-build",
             "-m:1", "--disable-build-servers", "--verbosity", "normal")
+        if (-not [string]::IsNullOrWhiteSpace($BlockingPerformanceFilter)) {
+            $coreArgs += @("--filter", $BlockingPerformanceFilter)
+        }
+
+        Invoke-DotNet -Description "Running Stavefall.Core.Tests (Release)" -Arguments $coreArgs
     }
 
     # --- Publish user-facing release archives ----------------------------------
@@ -503,6 +526,24 @@ try {
         }
 
         Invoke-DotNet -Description "Running Stavefall.E2E.Tests (Release)" -Arguments $e2eArgs
+    }
+
+    # --- Performance targets (non-blocking by default) ---------------------------
+    if (-not $SkipTests -and -not $IncludePerformanceTests -and -not $SkipPerformanceTests) {
+        $missedTargets = New-Object System.Collections.Generic.List[string]
+        foreach ($project in @("tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj", "tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj")) {
+            if ($SkipE2E -and $project -like "*E2E*") { continue }
+            Write-Host ""
+            Write-Host "=== Performance targets: $project (non-blocking) ===" -ForegroundColor Cyan
+            $perfFilter = "Category=$PerformanceTestCategory&Category!=$Arm64VmTestCategory"
+            if ($SkipPublish) { $perfFilter += "&Category!=$PublishedArtifactsTestCategory" }
+            & $script:dotnet test $project -c Release --no-build -m:1 --disable-build-servers --verbosity normal --filter $perfFilter
+            if ($LASTEXITCODE -ne 0) { $missedTargets.Add($project) }
+        }
+
+        if ($missedTargets.Count -gt 0) {
+            Write-Warning "Performance targets missed in: $($missedTargets -join ', '). Re-run on an idle machine, or pass -IncludePerformanceTests to make them blocking."
+        }
     }
 
     $stopwatch.Stop()
