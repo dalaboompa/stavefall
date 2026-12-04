@@ -31,7 +31,9 @@ public sealed class MemoryRegressionTests
             new AppSettings
             {
                 ViewMode = PracticeViewMode.SplitView,
-                OutputMode = MidiOutputMode.None
+                OutputMode = MidiOutputMode.None,
+                // New users start in Wait mode, which holds at the first chord; these tests measure a song that plays on.
+                PracticeMode = PracticeMode.PlayAlong
             },
             seededMidiPath);
 
