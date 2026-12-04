@@ -65,6 +65,8 @@ internal static class ContrastThemeResources
         }
 
         d["FluentTextOnAccentBrush"] = new SolidColorBrush(highlightText);
+        d["FluentFocusStrokeOuterBrush"] = new SolidColorBrush(text);
+        d["FluentFocusStrokeInnerBrush"] = new SolidColorBrush(window);
         d["FluentSmokeOverlayBrush"] = new SolidColorBrush(Color.FromArgb(0xB3, window.R, window.G, window.B));
         d["FluentCardShadow"] = default(BoxShadows);
         d["FluentDialogShadow"] = default(BoxShadows);

@@ -27,3 +27,4 @@ First public release, for the Microsoft Store and GitHub. Replace "Unreleased" w
 - Output scheduler CPU spin on repeated failures; `PracticeEngine` disposal.
 - Avalonia 11.3.12 automation peer clean-up (`UiaPeerCleanupHelper`) and falling-notes touch state under `_drawSync`.
 - No hard GC heap cap (`ConserveMemory = 9` only): a cap turned allocation spikes into crashes.
+- The keyboard focus ring did not show: it sat outside the control and was clipped to it. It is now the Windows 11 two-tone ring, unclipped, on every focusable control.

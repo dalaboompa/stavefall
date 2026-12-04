@@ -95,11 +95,13 @@
   <Style Selector="ListBox.fluent-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource FluentAccentSubtleHoverBrush}" /></Style>
   <Style Selector="ListBox.fluent-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource FluentSubtleSelectedBrush}" /></Style>
   <Style Selector="ListBox.fluent-list ListBoxItem:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Opacity" Value="0.5" /></Style>
-  <Style Selector="Button:focus-visible, ToggleButton:focus-visible, ComboBox:focus-visible, TextBox:focus-visible, NumericUpDown:focus-visible, ListBox.fluent-list ListBoxItem:focus-visible">
-    <Setter Property="FocusAdorner"><FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource FluentAccentBrush}" CornerRadius="{StaticResource FluentControlRadius}" Margin="-2" /></FocusAdornerTemplate></Setter>
+  <!-- Two-tone focus visual (outer 2 px, inner 1 px), as in Windows 11: visible on any fill, the accent one included.
+       It sits outside the control, so it must not be clipped to the control's bounds (AdornerLayer.IsClipEnabled). -->
+  <Style Selector="Button:focus-visible, ToggleButton:focus-visible, CheckBox:focus-visible, RadioButton:focus-visible, ToggleSwitch:focus-visible, Slider:focus-visible, ComboBox:focus-visible, TextBox:focus-visible, NumericUpDown:focus-visible, ListBoxItem:focus-visible">
+    <Setter Property="FocusAdorner"><FocusAdornerTemplate><Border AdornerLayer.IsClipEnabled="False" BorderThickness="2" BorderBrush="{DynamicResource FluentFocusStrokeOuterBrush}" CornerRadius="{StaticResource FluentFocusOuterRadius}" Margin="-3"><Border BorderThickness="1" BorderBrush="{DynamicResource FluentFocusStrokeInnerBrush}" CornerRadius="{StaticResource FluentFocusInnerRadius}" /></Border></FocusAdornerTemplate></Setter>
   </Style>
   <Style Selector="Button.swatch-chip:focus-visible">
-    <Setter Property="FocusAdorner"><FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource FluentAccentBrush}" CornerRadius="{StaticResource FluentPillRadius}" Margin="-2" /></FocusAdornerTemplate></Setter>
+    <Setter Property="FocusAdorner"><FocusAdornerTemplate><Border AdornerLayer.IsClipEnabled="False" BorderThickness="2" BorderBrush="{DynamicResource FluentFocusStrokeOuterBrush}" CornerRadius="{StaticResource FluentPillRadius}" Margin="-3"><Border BorderThickness="1" BorderBrush="{DynamicResource FluentFocusStrokeInnerBrush}" CornerRadius="{StaticResource FluentPillRadius}" /></Border></FocusAdornerTemplate></Setter>
   </Style>
   <Style Selector="PathIcon.nav-icon"><Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
   <Style Selector="PathIcon.toolbar-icon"><Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /><Setter Property="Foreground" Value="{DynamicResource FluentTextSecondaryBrush}" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
