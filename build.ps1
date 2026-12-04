@@ -283,8 +283,32 @@ function Assert-NoBenchmarkHook {
     Write-Host "[$Rid] Verified release assembly contains no BenchmarkHook code or STAVEFALL_BENCHMARK_* hooks."
 }
 
+# RuntimeInformation.OSArchitecture is not available in Windows PowerShell 5.1, so fall back to the
+# environment, then to WMI (which reports the real CPU even under x64 emulation on ARM64).
+function Test-IsArm64Host {
+    try {
+        $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+        if ($null -ne $osArch) {
+            return ("$osArch" -eq "Arm64")
+        }
+    } catch {
+        Write-Verbose "RuntimeInformation.OSArchitecture is unavailable; checking the environment instead."
+    }
+    foreach ($arch in @($env:PROCESSOR_ARCHITEW6432, $env:PROCESSOR_ARCHITECTURE)) {
+        if ("$arch" -eq "ARM64") {
+            return $true
+        }
+    }
+    try {
+        $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        return ($null -ne $cpu -and $cpu.Architecture -eq 12)
+    } catch {
+        return $false
+    }
+}
+
 function Test-Arm64VmAvailable {
-    if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) {
+    if (Test-IsArm64Host) {
         return $true
     }
 

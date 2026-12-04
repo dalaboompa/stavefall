@@ -48,11 +48,35 @@ $msixSource = Join-Path $repoRoot "packaging\msix"
 $outDir = Join-Path $repoRoot "dist\msix"
 $workDir = Join-Path $repoRoot "artifacts\msix"
 
+# RuntimeInformation.OSArchitecture is not available in Windows PowerShell 5.1, so fall back to the
+# environment, then to WMI (which reports the real CPU even under x64 emulation on ARM64).
+function Test-IsArm64Host {
+    try {
+        $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+        if ($null -ne $osArch) {
+            return ("$osArch" -eq "Arm64")
+        }
+    } catch {
+        Write-Verbose "RuntimeInformation.OSArchitecture is unavailable; checking the environment instead."
+    }
+    foreach ($arch in @($env:PROCESSOR_ARCHITEW6432, $env:PROCESSOR_ARCHITECTURE)) {
+        if ("$arch" -eq "ARM64") {
+            return $true
+        }
+    }
+    try {
+        $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        return ($null -ne $cpu -and $cpu.Architecture -eq 12)
+    } catch {
+        return $false
+    }
+}
+
 function Find-WindowsSdkTool {
     param([string]$Name)
     $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
     if (-not (Test-Path $kits)) { throw "Windows SDK not found at '$kits'. Install the Windows 10/11 SDK (it provides $Name)." }
-    $hostArch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq "Arm64") { "arm64" } else { "x64" }
+    $hostArch = if (Test-IsArm64Host) { "arm64" } else { "x64" }
     $candidates = Get-ChildItem -Path $kits -Directory |
         Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
         Sort-Object { [version]$_.Name } -Descending |
