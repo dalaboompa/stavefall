@@ -1103,6 +1103,7 @@ public sealed class M1EngineAndMulticoreTests : IDisposable
         Assert.True(engine.Snapshot.CountInProgress >= 0.0);
     }
 
+    [Trait("Category", "PerformanceTarget")]
     [Fact]
     public void M1_Fix5_StopwatchOutputScheduler_Sub2500UsJitterOnWindowsAndDynamicCapacityAbove1024()
     {

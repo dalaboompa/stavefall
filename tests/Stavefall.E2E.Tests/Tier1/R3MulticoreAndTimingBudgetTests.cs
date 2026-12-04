@@ -21,6 +21,7 @@ namespace Stavefall.E2E.Tests.Tier1;
 [Collection("MemoryAndPackagingSerial")]
 public sealed class R3MulticoreAndTimingBudgetTests
 {
+    [Trait("Category", "PerformanceTarget")]
     [AvaloniaFact]
     public async Task T1_R3_01_MC1_BatchMidiLibraryImport_ParallelFasterThanSequentialAndPositiveControl()
     {
@@ -347,6 +348,7 @@ public sealed class R3MulticoreAndTimingBudgetTests
         }
     }
 
+    [Trait("Category", "PerformanceTarget")]
     [Fact]
     public async Task T1_R3_05_MC5_BackgroundAsyncPersistence_NonBlockingEnqueueAndCausalFlush()
     {
