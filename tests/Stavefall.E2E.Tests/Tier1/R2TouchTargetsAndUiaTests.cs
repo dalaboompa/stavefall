@@ -12,7 +12,9 @@ using Stavefall.App;
 using Stavefall.App.Controls;
 using Stavefall.App.Input;
 using Stavefall.App.ViewModels;
+using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
+using Stavefall.Core.Storage;
 using Stavefall.E2E.Tests.Support;
 using Xunit;
 
@@ -839,7 +841,15 @@ public sealed class R2LiveUiaAutomationTests
         using var sandbox = new IsolatedTempDir("t1_r2_04_live_uia");
         string exePath = LiveProcessProbe.ResolveAppExecutable(sandbox);
         string dataDir = sandbox.GetPath("data");
-        LiveProcessProbe.SeedDataDirectory(dataDir, settings: null, E2ERepoPaths.GetSamplePath("simple_two_hands.mid"));
+        // Hidden controls are not in the UI Automation tree. The Practice options start collapsed, so open them;
+        // otherwise the four loop and Speed Trainer inputs this test counts are not there to name.
+        var settings = new AppSettings
+        {
+            ViewMode = PracticeViewMode.SplitView,
+            OutputMode = MidiOutputMode.None,
+            ShowAllPracticeControls = true
+        };
+        LiveProcessProbe.SeedDataDirectory(dataDir, settings, E2ERepoPaths.GetSamplePath("simple_two_hands.mid"));
 
         using LiveProcessSession session = LiveProcessProbe.Launch(exePath, dataDir);
         var failures = new List<string>();
