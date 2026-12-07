@@ -347,6 +347,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public event Action? WakeRequested;
     /// <summary>Raised when the active theme or dark-mode state changes.</summary>
     public event Action? ThemeChanged;
+    /// <summary>Raised once after the active workspace tab changes cleanly.</summary>
+    internal event Action? ActiveTabChanged;
+    /// <summary>Raised when the user chooses a song from the Library to practice.</summary>
+    internal event Action? LibrarySongPracticeStarted;
 
     /// <summary>Gets the Library workspace view model.</summary>
     public LibraryViewModel Library
@@ -422,14 +426,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         HasStatusNotice = false;
         StatusNoticeMessage = string.Empty;
     }
-    /// <summary>Gets or sets whether the Library workspace is active.</summary>
-    [ObservableProperty] private bool _isLibraryActive = true;
-    /// <summary>Gets or sets whether the Practice workspace is active.</summary>
-    [ObservableProperty] private bool _isPracticeActive;
-    /// <summary>Gets or sets whether the Progress workspace is active.</summary>
-    [ObservableProperty] private bool _isProgressActive;
-    /// <summary>Gets or sets whether the Settings workspace is active.</summary>
-    [ObservableProperty] private bool _isSettingsActive;
+    private WorkspaceTab _activeTab = WorkspaceTab.Library;
+    /// <summary>Gets a value indicating whether the Library workspace is active.</summary>
+    public bool IsLibraryActive => _activeTab == WorkspaceTab.Library;
+    /// <summary>Gets a value indicating whether the Practice workspace is active.</summary>
+    public bool IsPracticeActive => _activeTab == WorkspaceTab.Practice;
+    /// <summary>Gets a value indicating whether the Progress workspace is active.</summary>
+    public bool IsProgressActive => _activeTab == WorkspaceTab.Progress;
+    /// <summary>Gets a value indicating whether the Settings workspace is active.</summary>
+    public bool IsSettingsActive => _activeTab == WorkspaceTab.Settings;
     /// <summary>Gets or sets whether the post-run summary overlay is open.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAnyModalOpen))] private bool _isPostRunSummaryOpen;
     /// <summary>Gets or sets whether the latency calibration modal is open.</summary>
@@ -728,15 +733,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             PauseActivePracticeWhenLeaving();
         }
-        IsLibraryActive = tab == WorkspaceTab.Library;
-        IsPracticeActive = tab == WorkspaceTab.Practice;
-        IsProgressActive = tab == WorkspaceTab.Progress;
-        IsSettingsActive = tab == WorkspaceTab.Settings;
+        WorkspaceTab previous = _activeTab;
+        if (previous != tab)
+        {
+            // Commit the single active tab before raising notifications so listeners never observe a
+            // transient all-false tab state that would bounce NavigationView.SelectedItem mid-animation.
+            _activeTab = tab;
+            OnPropertyChanged(GetTabPropertyName(previous));
+            OnPropertyChanged(GetTabPropertyName(tab));
+            ActiveTabChanged?.Invoke();
+        }
         if (tab == WorkspaceTab.Practice)
         {
             RequestWake();
         }
     }
+
+    private static string GetTabPropertyName(WorkspaceTab tab) => tab switch
+    {
+        WorkspaceTab.Practice => nameof(IsPracticeActive),
+        WorkspaceTab.Progress => nameof(IsProgressActive),
+        WorkspaceTab.Settings => nameof(IsSettingsActive),
+        _ => nameof(IsLibraryActive)
+    };
 
     /// <summary>Switches to the Library view.</summary>
     [RelayCommand] public void NavigateToLibrary() => SetActiveTab(WorkspaceTab.Library);
@@ -1411,6 +1430,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OnLibraryPracticeRequested(SongModel song, LibraryEntry entry)
     {
         Practice.LoadSong(song, entry.TrackHandOverrides, entry.SplitPoint);
+        LibrarySongPracticeStarted?.Invoke();
         NavigateToPractice();
     }
 

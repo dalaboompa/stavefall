@@ -51,6 +51,7 @@ public sealed class Fluent2WinUiContractTests
         Assert.Contains("<MicaBackdrop", content, StringComparison.Ordinal);
         Assert.Contains("<NavigationView", content, StringComparison.Ordinal);
         Assert.Contains("PaneDisplayMode=\"Left\"", content, StringComparison.Ordinal);
+        Assert.Contains("SelectionChanged=\"OnNavSelectionChanged\"", content, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"AppTitleBar\"", content, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"AppTitleBarIcon\"", content, StringComparison.Ordinal);
         Assert.Contains("ms-appx:///Assets/stavefall-256.png", content, StringComparison.Ordinal);
@@ -59,6 +60,7 @@ public sealed class Fluent2WinUiContractTests
         string mainCs = File.ReadAllText(Path.Combine(TestRepoPaths.GetRepoRoot(), "src", "Stavefall.App", "MainWindow.xaml.cs"));
         Assert.Contains("TitleBarHeightOption.Tall", mainCs, StringComparison.Ordinal);
         Assert.Contains("DisableSplitViewPaneTransitions", mainCs, StringComparison.Ordinal);
+        Assert.Contains("LibrarySongPracticeStarted", mainCs, StringComparison.Ordinal);
 
         string tokensXaml = File.ReadAllText(Path.Combine(TestRepoPaths.GetRepoRoot(), "src", "Stavefall.App", "Styles", "Fluent2Tokens.xaml"));
         Assert.Contains("x:Key=\"NavigationViewDefaultPaneBackground\" Color=\"Transparent\"", tokensXaml, StringComparison.Ordinal);

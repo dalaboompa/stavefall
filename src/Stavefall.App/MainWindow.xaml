@@ -200,6 +200,7 @@
             OpenPaneLength="216"
             CompactPaneLength="48"
             IsPaneToggleButtonVisible="True"
+            SelectionChanged="OnNavSelectionChanged"
             ItemInvoked="OnNavItemInvoked">
             <NavigationView.MenuItems>
                 <NavigationViewItem

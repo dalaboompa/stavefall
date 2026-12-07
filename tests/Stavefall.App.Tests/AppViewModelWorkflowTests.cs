@@ -358,6 +358,66 @@ public sealed class AppViewModelWorkflowTests : IDisposable
         Assert.Equal(AppSettings.DefaultTheme, h.Vm.Settings.SelectedTheme);
     }
 
+    [Fact]
+    public void WorkspaceTabNavigation_UpdatesBooleansAtomically_AndOnlyLibrarySongLaunchRequestsAutoCollapse()
+    {
+        using TestHarness h = CreateHarness("nav_atomic");
+        string midiPath = Path.Combine(TestRepoPaths.GetRepoRoot(), "samples", "c_major_scale.mid");
+        Assert.Equal(1, h.Vm.Library.ImportFiles([midiPath]));
+        h.Vm.Library.SelectedSong = h.Vm.Library.Songs.First();
+
+        int tabChangedCount = 0;
+        int libraryPracticeStartedCount = 0;
+        var eventOrder = new List<string>();
+        bool sawAllFalseState = false;
+
+        h.Vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.IsLibraryActive)
+                or nameof(MainViewModel.IsPracticeActive)
+                or nameof(MainViewModel.IsProgressActive)
+                or nameof(MainViewModel.IsSettingsActive))
+            {
+                int activeCount =
+                    (h.Vm.IsLibraryActive ? 1 : 0) +
+                    (h.Vm.IsPracticeActive ? 1 : 0) +
+                    (h.Vm.IsProgressActive ? 1 : 0) +
+                    (h.Vm.IsSettingsActive ? 1 : 0);
+                if (activeCount != 1)
+                {
+                    sawAllFalseState = true;
+                }
+            }
+        };
+        h.Vm.ActiveTabChanged += () =>
+        {
+            tabChangedCount++;
+            eventOrder.Add("tab");
+        };
+        h.Vm.LibrarySongPracticeStarted += () =>
+        {
+            libraryPracticeStartedCount++;
+            eventOrder.Add("library-practice");
+        };
+
+        h.Vm.NavigateToPracticeCommand.Execute(null);
+        h.Vm.NavigateToProgressCommand.Execute(null);
+        h.Vm.NavigateToSettingsCommand.Execute(null);
+        h.Vm.NavigateToLibraryCommand.Execute(null);
+
+        Assert.False(sawAllFalseState);
+        Assert.Equal(4, tabChangedCount);
+        Assert.Equal(0, libraryPracticeStartedCount);
+
+        eventOrder.Clear();
+        h.Vm.Library.PracticeSelectedSongCommand.Execute(null);
+
+        Assert.False(sawAllFalseState);
+        Assert.True(h.Vm.IsPracticeActive);
+        Assert.Equal(1, libraryPracticeStartedCount);
+        Assert.Equal(["library-practice", "tab"], eventOrder);
+    }
+
     private TestHarness CreateHarness(string tag, bool withDevices = false)
     {
         string dir = Path.Combine(_scratchRoot, tag);

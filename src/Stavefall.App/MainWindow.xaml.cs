@@ -68,6 +68,8 @@ public sealed partial class MainWindow : Window
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.WakeRequested += OnWakeRequested;
         _viewModel.ThemeChanged += OnViewModelThemeChanged;
+        _viewModel.ActiveTabChanged += OnActiveTabChanged;
+        _viewModel.LibrarySongPracticeStarted += OnLibrarySongPracticeStarted;
         _themeService.SystemTextScaleChanged += OnSystemTextScaleChanged;
         _themeService.SystemContrastChanged += OnSystemContrastChanged;
         _themeService.SystemColorsChanged += OnSystemColorsChanged;
@@ -293,31 +295,6 @@ public sealed partial class MainWindow : Window
                 Title = _viewModel.Title;
                 break;
 
-            case nameof(MainViewModel.IsLibraryActive):
-            case nameof(MainViewModel.IsPracticeActive):
-            case nameof(MainViewModel.IsProgressActive):
-            case nameof(MainViewModel.IsSettingsActive):
-                SyncNavigationSelection();
-                if (_viewModel.IsPracticeActive && RootNavView.IsPaneOpen)
-                {
-                    RootNavView.IsPaneOpen = false;
-                }
-                if (!_viewModel.IsPracticeActive)
-                {
-                    PracticeViewControl.ReleaseTouchKeys();
-                    PracticeViewControl.ReleaseOffscreenCaches();
-                }
-                if (!_viewModel.IsProgressActive)
-                {
-                    ProgressViewControl.ReleaseOffscreenCaches();
-                }
-                else
-                {
-                    ProgressViewControl.InvalidateChart();
-                }
-                UpdateRenderLoopState();
-                break;
-
             case nameof(MainViewModel.IsCalibrationOpen):
             case nameof(MainViewModel.IsPostRunSummaryOpen):
             case nameof(MainViewModel.IsHelpOverlayOpen):
@@ -328,6 +305,51 @@ public sealed partial class MainWindow : Window
                 }
                 UpdateRenderLoopState();
                 break;
+        }
+    }
+
+    private void OnActiveTabChanged()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        SyncNavigationSelection();
+        if (!_viewModel.IsPracticeActive)
+        {
+            PracticeViewControl.ReleaseTouchKeys();
+        }
+        if (_viewModel.IsProgressActive)
+        {
+            ProgressViewControl.InvalidateChart();
+        }
+        UpdateRenderLoopState();
+
+        // Defer offscreen cache disposal past the navigation frame so WinUI's selection indicator
+        // slides smoothly without a synchronous cache-teardown stall.
+        _ = _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (_closed)
+            {
+                return;
+            }
+            if (!_viewModel.IsPracticeActive)
+            {
+                PracticeViewControl.ReleaseOffscreenCaches();
+            }
+            if (!_viewModel.IsProgressActive)
+            {
+                ProgressViewControl.ReleaseOffscreenCaches();
+            }
+        });
+    }
+
+    private void OnLibrarySongPracticeStarted()
+    {
+        if (!_closed && RootNavView.IsPaneOpen)
+        {
+            RootNavView.IsPaneOpen = false;
         }
     }
 
@@ -347,26 +369,46 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        string? tag = args.InvokedItemContainer?.Tag as string;
+        if (args.SelectedItemContainer?.Tag is not string tag)
+        {
+            return;
+        }
         switch (tag)
         {
             case "Library":
-                _viewModel.NavigateToLibraryCommand.Execute(null);
+                if (!_viewModel.IsLibraryActive)
+                {
+                    _viewModel.NavigateToLibraryCommand.Execute(null);
+                }
                 break;
             case "Practice":
-                _viewModel.NavigateToPracticeCommand.Execute(null);
+                if (!_viewModel.IsPracticeActive)
+                {
+                    _viewModel.NavigateToPracticeCommand.Execute(null);
+                }
                 break;
             case "Progress":
-                _viewModel.NavigateToProgressCommand.Execute(null);
+                if (!_viewModel.IsProgressActive)
+                {
+                    _viewModel.NavigateToProgressCommand.Execute(null);
+                }
                 break;
             case "Settings":
-                _viewModel.NavigateToSettingsCommand.Execute(null);
+                if (!_viewModel.IsSettingsActive)
+                {
+                    _viewModel.NavigateToSettingsCommand.Execute(null);
+                }
                 break;
-            case "Help":
-                _viewModel.ToggleHelpOverlayCommand.Execute(null);
-                break;
+        }
+    }
+
+    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (string.Equals(args.InvokedItemContainer?.Tag as string, "Help", StringComparison.Ordinal))
+        {
+            _viewModel.ToggleHelpOverlayCommand.Execute(null);
         }
     }
 
@@ -788,6 +830,8 @@ public sealed partial class MainWindow : Window
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.WakeRequested -= OnWakeRequested;
         _viewModel.ThemeChanged -= OnViewModelThemeChanged;
+        _viewModel.ActiveTabChanged -= OnActiveTabChanged;
+        _viewModel.LibrarySongPracticeStarted -= OnLibrarySongPracticeStarted;
         _themeService.SystemTextScaleChanged -= OnSystemTextScaleChanged;
         _themeService.SystemContrastChanged -= OnSystemContrastChanged;
         _themeService.SystemColorsChanged -= OnSystemColorsChanged;
