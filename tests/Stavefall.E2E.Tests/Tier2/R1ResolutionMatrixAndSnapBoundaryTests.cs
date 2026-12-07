@@ -275,7 +275,7 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
         XDocument mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
         XElement? navView = HeadlessUiProbe.FindXamlElementByName(mainXaml, "RootNavView");
         Assert.NotNull(navView);
-        Assert.Equal("LeftCompact", navView!.Attribute("PaneDisplayMode")?.Value);
+        Assert.Equal("Left", navView!.Attribute("PaneDisplayMode")?.Value);
 
         string[] mainControls =
         [

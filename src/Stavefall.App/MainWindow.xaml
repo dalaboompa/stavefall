@@ -23,7 +23,7 @@
             KeyUp="OnRootKeyUp"
             ActualThemeChanged="OnRootActualThemeChanged">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition x:Name="TitleBarRow" Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -41,20 +41,17 @@
                 Padding="14,0,12,0"
                 Background="Transparent">
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Border
-                        Width="24"
-                        Height="24"
-                        CornerRadius="6"
-                        Background="{ThemeResource FluentAccentSubtleFillBrush}"
-                        BorderBrush="{ThemeResource FluentAccentSubtleBorderBrush}"
-                        BorderThickness="1">
-                        <FontIcon
-                            Glyph="&#xE8D6;"
-                            FontSize="13"
-                            Foreground="{ThemeResource FluentAccentBrush}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center" />
-                    </Border>
+                    <Image
+                        x:Name="AppTitleBarIcon"
+                        Width="20"
+                        Height="20"
+                        Stretch="Uniform"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AccessibilityView="Raw">
+                        <Image.Source>
+                            <BitmapImage UriSource="ms-appx:///Assets/stavefall-256.png" DecodePixelWidth="48" />
+                        </Image.Source>
+                    </Image>
                     <TextBlock
                         Text="{x:Bind loc:LocalizationService.Instance.AppBrandName, Mode=OneWay}"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -74,9 +71,10 @@
                 IsHitTestVisible="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}">
                 <Button
                     x:Name="InputBadgeBorder"
-                    Height="36"
-                    MinHeight="36"
+                    Height="32"
+                    MinHeight="32"
                     Padding="10,0"
+                    VerticalAlignment="Center"
                     TabIndex="99"
                     CornerRadius="{StaticResource FluentControlRadius}"
                     Background="{ThemeResource FluentCardBackgroundBrush}"
@@ -190,14 +188,14 @@
             </StackPanel>
         </Grid>
 
-        <!-- Compact 48px Left Icon Rail NavigationView Shell -->
+        <!-- Inline Left NavigationView Shell (collapses to 48px icon rail and resizes content inline) -->
         <NavigationView
             x:Name="RootNavView"
             Grid.Row="1"
             IsHitTestVisible="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
-            PaneDisplayMode="LeftCompact"
+            PaneDisplayMode="Left"
             IsPaneOpen="False"
             OpenPaneLength="216"
             CompactPaneLength="48"

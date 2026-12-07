@@ -53,6 +53,17 @@ internal sealed class Win32WindowSubclass : IDisposable
 
     internal IntPtr Hwnd => _hwnd;
 
+    internal static double GetWindowScale(Window window)
+    {
+        IntPtr hwnd = WindowNative.GetWindowHandle(window);
+        if (hwnd == IntPtr.Zero)
+        {
+            return 1.0;
+        }
+        uint dpi = GetDpiForWindow(hwnd);
+        return dpi > 0 ? dpi / 96.0 : 1.0;
+    }
+
     internal static void ConfigureInitialWindowBounds(Window window)
     {
         IntPtr hwnd = WindowNative.GetWindowHandle(window);

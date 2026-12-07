@@ -216,7 +216,7 @@ public sealed class AudioFallbackAndMidiTests : IDisposable
             input,
             output,
             store,
-            hotplugRetryDelays: [TimeSpan.FromMilliseconds(25), TimeSpan.FromMilliseconds(80), TimeSpan.FromMilliseconds(220)]);
+            hotplugRetryDelays: [TimeSpan.FromMilliseconds(25), TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1000)]);
 
         Assert.Equal(MidiConnectionState.Disconnected, manager.InputState);
 
@@ -231,17 +231,21 @@ public sealed class AudioFallbackAndMidiTests : IDisposable
 
         // Trigger hotplug while USB driver hasn't surfaced device yet (stage 1 at 25ms sees empty).
         manager.NotifyDeviceChanged();
-        await Task.Delay(45);
+        DateTime stage1Deadline = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        while (manager.HotplugExecutedStageCountForTest < 1 && DateTime.UtcNow < stage1Deadline)
+        {
+            await Task.Delay(10);
+        }
         Assert.Equal(1, manager.HotplugExecutedStageCountForTest);
         Assert.Equal(MidiConnectionState.Disconnected, manager.InputState);
 
-        // Device finishes enumerating before stage 2 (80ms). Stage 2 connects and cancels stage 3!
+        // Device finishes enumerating before stage 2 (500ms). Stage 2 connects and cancels stage 3!
         input.Devices.Add(new MidiDeviceInfo(0, "Yamaha P-125", false));
-        Task completed = await Task.WhenAny(connectedTcs.Task, Task.Delay(TimeSpan.FromSeconds(3)));
+        Task completed = await Task.WhenAny(connectedTcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
         Assert.Same(connectedTcs.Task, completed);
 
-        // Wait well past stage 3 (220ms) to prove stage 3 was cancelled once stage 2 connected.
-        await Task.Delay(250);
+        // Wait well past stage 3 (1000ms total; 500ms after stage 2) to prove stage 3 was cancelled once stage 2 connected.
+        await Task.Delay(700);
         Assert.Equal(MidiConnectionState.Connected, manager.InputState);
         Assert.Equal(2, manager.HotplugExecutedStageCountForTest);
 

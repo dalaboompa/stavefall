@@ -27,6 +27,7 @@
     <CornerRadius x:Key="FluentBadgeRadius">4</CornerRadius>
     <x:Double x:Key="FluentControlHeight">36</x:Double>
     <FontFamily x:Key="FluentMonoFontFamily">Cascadia Mono, Consolas, Courier New</FontFamily>
+    <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
 
     <!-- Fluent 2 Semantic & Surface Theme Dictionaries (Light, Dark, HighContrast) -->
     <ResourceDictionary.ThemeDictionaries>
@@ -59,6 +60,10 @@
             <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="#38005FB8" />
             <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="#24000000" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="{ThemeResource LayerFillColorDefault}" />
@@ -89,6 +94,10 @@
             <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="#4860CDFF" />
             <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="#383838" />
             <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="#28FFFFFF" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -119,6 +128,10 @@
             <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="{ThemeResource SystemColorHotlightColor}" />
             <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

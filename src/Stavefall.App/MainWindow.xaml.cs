@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
     private bool _deferredStartupDone;
     private bool _closed;
     private ContrastColors? _activeContrast;
+    private XamlRoot? _subscribedXamlRoot;
 
     /// <summary>Initializes a new instance of <see cref="MainWindow"/>.</summary>
     internal MainWindow(MainViewModel viewModel, WinUiThemeService themeService, string? initialOpenFilePath = null)
@@ -48,6 +49,10 @@ public sealed partial class MainWindow : Window
         Title = _viewModel.Title;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        }
         Win32WindowSubclass.ConfigureInitialWindowBounds(this);
         _windowSubclass = new Win32WindowSubclass(this, OnWin32MidiDeviceChanged, () => _themeService.RefreshFromSystemNotification());
 
@@ -110,6 +115,11 @@ public sealed partial class MainWindow : Window
     private void OnRootLoaded(object sender, RoutedEventArgs e)
     {
         RootLayoutGrid.Loaded -= OnRootLoaded;
+        if (RootLayoutGrid.XamlRoot is { } xamlRoot && !ReferenceEquals(_subscribedXamlRoot, xamlRoot))
+        {
+            _subscribedXamlRoot = xamlRoot;
+            _subscribedXamlRoot.Changed += OnXamlRootChanged;
+        }
         ApplyThemeAndContrast();
         UpdateTitleBarInsets();
         UpdateContentBorderForFlowDirection();
@@ -429,14 +439,26 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        double scale = RootLayoutGrid.XamlRoot?.RasterizationScale ?? 1.0;
+        double scale = RootLayoutGrid.XamlRoot?.RasterizationScale ?? Win32WindowSubclass.GetWindowScale(this);
         if (!double.IsFinite(scale) || scale <= 0.1)
         {
             scale = 1.0;
         }
+
+        double captionHeightDips = AppWindow.TitleBar.Height > 0
+            ? Math.Round(AppWindow.TitleBar.Height / scale)
+            : 48.0;
+        if (captionHeightDips >= 32.0)
+        {
+            TitleBarRow.Height = new GridLength(captionHeightDips);
+            double badgeHeight = captionHeightDips < 40.0 ? 28.0 : 32.0;
+            InputBadgeBorder.Height = badgeHeight;
+            InputBadgeBorder.MinHeight = badgeHeight;
+        }
+
         double rightInsetDips = AppWindow.TitleBar.RightInset > 0
-            ? (AppWindow.TitleBar.RightInset / scale) + 6.0
-            : 138.0;
+            ? (AppWindow.TitleBar.RightInset / scale) + 8.0
+            : 146.0;
         double leftInsetDips = AppWindow.TitleBar.LeftInset > 0
             ? (AppWindow.TitleBar.LeftInset / scale) + 6.0
             : 0.0;
@@ -454,6 +476,8 @@ public sealed partial class MainWindow : Window
             TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(rightInsetDips), 0);
         }
     }
+
+    private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateTitleBarInsets();
 
     private void UpdateContentBorderForFlowDirection()
     {
@@ -702,6 +726,11 @@ public sealed partial class MainWindow : Window
         Activated -= OnWindowActivated;
         Closed -= OnWindowClosed;
         RootLayoutGrid.SizeChanged -= OnRootSizeChanged;
+        if (_subscribedXamlRoot is not null)
+        {
+            _subscribedXamlRoot.Changed -= OnXamlRootChanged;
+            _subscribedXamlRoot = null;
+        }
 
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.WakeRequested -= OnWakeRequested;
