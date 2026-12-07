@@ -1,6 +1,6 @@
 # Stavefall Architecture
 
-Stavefall separates UI-free, P/Invoke-free music, timing, grading, and storage logic (`Stavefall.Core`) from Windows MIDI and multimedia timer interop (`Stavefall.Midi`) and the WinUI 3 / Windows App SDK Fluent 2 desktop shell (`Stavefall.App`). Every timing decision is driven by a monotonic `Stopwatch` clock rather than UI frame timers, and real-time Skia controls (`SkiaSharp.Views.WinUI` via `SKSwapChainPanel` / `SKXamlCanvas`) read pre-allocated buffers so active practice runs without per-frame heap allocations.
+Stavefall separates UI-free, P/Invoke-free music, timing, grading, and storage logic (`Stavefall.Core`) from Windows MIDI and multimedia timer interop (`Stavefall.Midi`) and the WinUI 3 / Windows App SDK Fluent 2 desktop shell (`Stavefall.App`). Every timing decision is driven by a monotonic `Stopwatch` clock rather than UI frame timers, and real-time Skia controls (`SkiaSharp.Views.WinUI` via XAML-synchronized `SKXamlCanvas` with opt-in GPU `SKSwapChainPanel`) read pre-allocated buffers so active practice runs without per-frame heap allocations.
 
 ---
 
@@ -46,7 +46,7 @@ flowchart TB
     Core["Stavefall.Core (Models, MidiFileImporter, MusicXmlImporter, PracticeEngine, SheetMusicQuantizer, DataExport, Storage, Diagnostics)"]
 
     WinAppSdk["Microsoft.WindowsAppSDK (WinUI 3, MicaBackdrop, NavigationView, Windows.Devices.Midi WinRT)"]
-    Skia["SkiaSharp.Views.WinUI (SKSwapChainPanel GPU / SKXamlCanvas CPU) & SkiaSharp"]
+    Skia["SkiaSharp.Views.WinUI (SKXamlCanvas / opt-in SKSwapChainPanel) & SkiaSharp"]
     Mvvm["CommunityToolkit.Mvvm"]
     Audio["BuiltInPianoSynth / AudioMixer / WasapiAudioOutput (WASAPI + waveOut fallback)"]
     Bravura["Assets/Fonts/Bravura.otf (SIL OFL 1.1)"]

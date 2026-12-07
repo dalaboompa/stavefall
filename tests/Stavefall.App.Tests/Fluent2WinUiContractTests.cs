@@ -58,6 +58,7 @@ public sealed class Fluent2WinUiContractTests
 
         string mainCs = File.ReadAllText(Path.Combine(TestRepoPaths.GetRepoRoot(), "src", "Stavefall.App", "MainWindow.xaml.cs"));
         Assert.Contains("TitleBarHeightOption.Tall", mainCs, StringComparison.Ordinal);
+        Assert.Contains("DisableSplitViewPaneTransitions", mainCs, StringComparison.Ordinal);
 
         string tokensXaml = File.ReadAllText(Path.Combine(TestRepoPaths.GetRepoRoot(), "src", "Stavefall.App", "Styles", "Fluent2Tokens.xaml"));
         Assert.Contains("x:Key=\"NavigationViewDefaultPaneBackground\" Color=\"Transparent\"", tokensXaml, StringComparison.Ordinal);

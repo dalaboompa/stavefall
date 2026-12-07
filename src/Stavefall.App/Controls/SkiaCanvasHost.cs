@@ -8,17 +8,20 @@ using SkiaSharp.Views.Windows;
 namespace Stavefall.App.Controls;
 
 /// <summary>
-/// Shared WinUI 3 SkiaSharp canvas host backed by GPU-accelerated <see cref="SKSwapChainPanel"/> (ANGLE / VSync) with
-/// automatic fallback to CPU <see cref="SKXamlCanvas"/> when <c>STAVEFALL_SOFTWARE_CANVAS=1</c> or GPU init fails.
+/// Shared WinUI 3 SkiaSharp canvas host backed by XAML-synchronized <see cref="SKXamlCanvas"/> for tear-free,
+/// glitch-free layout/view-mode transitions (with opt-in GPU <see cref="SKSwapChainPanel"/> via
+/// <c>STAVEFALL_GPU_CANVAS=1</c>).
 /// </summary>
 public abstract class SkiaCanvasHost : UserControl
 {
-    private static readonly bool PreferSoftwareCanvas =
-        string.Equals(Environment.GetEnvironmentVariable("STAVEFALL_SOFTWARE_CANVAS"), "1", StringComparison.Ordinal);
+    private static readonly bool UseGpuSwapChain =
+        string.Equals(Environment.GetEnvironmentVariable("STAVEFALL_GPU_CANVAS"), "1", StringComparison.Ordinal)
+        && !string.Equals(Environment.GetEnvironmentVariable("STAVEFALL_SOFTWARE_CANVAS"), "1", StringComparison.Ordinal);
 
     private readonly Grid _hostGrid = new() { Background = new SolidColorBrush(Colors.Transparent) };
     private SKSwapChainPanel? _gpuPanel;
     private SKXamlCanvas? _cpuCanvas;
+    private bool _pendingPostResizeInvalidate;
     private bool _disposed;
 
     /// <summary>Initializes a new instance of <see cref="SkiaCanvasHost"/>.</summary>
@@ -61,7 +64,7 @@ public abstract class SkiaCanvasHost : UserControl
 
     private void InitializeSurfaceHost()
     {
-        if (!PreferSoftwareCanvas)
+        if (UseGpuSwapChain)
         {
             try
             {
@@ -73,6 +76,7 @@ public abstract class SkiaCanvasHost : UserControl
                     VerticalAlignment = VerticalAlignment.Stretch
                 };
                 panel.PaintSurface += OnGpuPaintSurface;
+                panel.SizeChanged += OnGpuPanelSizeChanged;
                 _gpuPanel = panel;
                 _hostGrid.Children.Add(panel);
                 return;
@@ -118,23 +122,65 @@ public abstract class SkiaCanvasHost : UserControl
         {
             return;
         }
-        float scale = (float)(XamlRoot?.RasterizationScale ?? 1.0);
+        double rawScale = _gpuPanel is not null && _gpuPanel.ContentsScale > 0.1
+            ? _gpuPanel.ContentsScale
+            : _cpuCanvas is not null && _cpuCanvas.Dpi > 0.1
+                ? _cpuCanvas.Dpi
+                : (XamlRoot?.RasterizationScale ?? 1.0);
+        float scale = (float)rawScale;
         if (!float.IsFinite(scale) || scale <= 0.1f)
         {
             scale = 1f;
         }
-        float logicalW = (float)ActualWidth > 1f ? (float)ActualWidth : pixelWidth / scale;
-        float logicalH = (float)ActualHeight > 1f ? (float)ActualHeight : pixelHeight / scale;
+
+        // Always derive logical coordinates uniformly from the backing surface size and DPI scale so
+        // transient layout/swapchain resizes never distort or stretch the frame anamorphically.
+        float logicalW = pixelWidth / scale;
+        float logicalH = pixelHeight / scale;
 
         canvas.Save();
-        canvas.Scale(pixelWidth / logicalW, pixelHeight / logicalH);
+        canvas.Scale(scale, scale);
         OnDrawSkiaFrame(canvas, logicalW, logicalH, grContext);
         canvas.Restore();
+
+        if (_gpuPanel is not null && ActualWidth > 1.0 && ActualHeight > 1.0)
+        {
+            int expectedW = (int)Math.Round(ActualWidth * scale);
+            int expectedH = (int)Math.Round(ActualHeight * scale);
+            if ((Math.Abs(pixelWidth - expectedW) > 2 || Math.Abs(pixelHeight - expectedH) > 2)
+                && !_pendingPostResizeInvalidate
+                && DispatcherQueue is { } queue)
+            {
+                _pendingPostResizeInvalidate = true;
+                _ = queue.TryEnqueue(() =>
+                {
+                    _pendingPostResizeInvalidate = false;
+                    InvalidateVisual();
+                });
+            }
+        }
     }
 
     private void OnHostLoaded(object sender, RoutedEventArgs e) => InvalidateVisual();
 
-    private void OnHostSizeChanged(object sender, SizeChangedEventArgs e) => InvalidateVisual();
+    private void OnHostSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // For SKSwapChainPanel, let the panel's own SizeChanged handler resize its ANGLE EGL surface first
+        // instead of painting prematurely into the previous swapchain buffer.
+        if (_cpuCanvas is not null)
+        {
+            _cpuCanvas.Invalidate();
+        }
+    }
+
+    private void OnGpuPanelSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_disposed || _gpuPanel is null || e.NewSize.Width <= 1.0 || e.NewSize.Height <= 1.0)
+        {
+            return;
+        }
+        _gpuPanel.Invalidate();
+    }
 
     private void OnHostUnloaded(object sender, RoutedEventArgs e) => OnHostCleanup();
 
@@ -152,6 +198,7 @@ public abstract class SkiaCanvasHost : UserControl
         if (_gpuPanel is not null)
         {
             _gpuPanel.PaintSurface -= OnGpuPaintSurface;
+            _gpuPanel.SizeChanged -= OnGpuPanelSizeChanged;
         }
         if (_cpuCanvas is not null)
         {

@@ -123,6 +123,7 @@ public sealed partial class MainWindow : Window
         ApplyThemeAndContrast();
         UpdateTitleBarInsets();
         UpdateContentBorderForFlowDirection();
+        DisableSplitViewPaneTransitions();
         _ = RootNavView.Focus(FocusState.Pointer);
 
 #if STAVEFALL_BENCHMARK_HOOK
@@ -488,6 +489,58 @@ public sealed partial class MainWindow : Window
         bool isRtl = LocalizationService.Instance.IsRightToLeft;
         NavContentBorder.CornerRadius = isRtl ? new CornerRadius(0, 8, 0, 0) : new CornerRadius(8, 0, 0, 0);
         NavContentBorder.BorderThickness = isRtl ? new Thickness(0, 1, 1, 0) : new Thickness(1, 1, 0, 0);
+    }
+
+    private void DisableSplitViewPaneTransitions()
+    {
+        // WinUI 3 SplitView's default CompactInline VisualTransitions snap the pane column width immediately while
+        // translating ContentRoot by +/-168 DIP over 200ms, causing a visible gap/clipping glitch during collapse and
+        // expand. Clearing DisplayModeStates transitions makes inline pane toggling resize content atomically.
+        ClearVisualStateTransitions(RootNavView, "PaneOverlayGroup");
+        SplitView? splitView = FindVisualDescendant<SplitView>(RootNavView);
+        if (splitView is not null)
+        {
+            _ = splitView.ApplyTemplate();
+            ClearVisualStateTransitions(splitView, "DisplayModeStates");
+        }
+    }
+
+    private static void ClearVisualStateTransitions(FrameworkElement control, string groupName)
+    {
+        if (VisualTreeHelper.GetChildrenCount(control) <= 0)
+        {
+            return;
+        }
+        if (VisualTreeHelper.GetChild(control, 0) is not FrameworkElement templateRoot)
+        {
+            return;
+        }
+        foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(templateRoot))
+        {
+            if (string.Equals(group.Name, groupName, StringComparison.Ordinal))
+            {
+                group.Transitions.Clear();
+            }
+        }
+    }
+
+    private static T? FindVisualDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                return match;
+            }
+            T? nested = FindVisualDescendant<T>(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+        return null;
     }
 
     private void OnLocalizationLanguageChanged()

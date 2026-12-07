@@ -180,22 +180,24 @@ public sealed partial class PracticeView : UserControl
         {
             case PracticeViewMode.SheetMusic:
                 SheetControl.Visibility = Visibility.Visible;
-                SheetControl.ShowsWaitingPill = true;
                 SplitViewDivider.Visibility = Visibility.Collapsed;
                 NotesControl.Visibility = Visibility.Visible;
-                NotesControl.IsKeyboardOnly = true;
                 SheetRowDef.Height = new GridLength(1, GridUnitType.Star);
                 SplitterRowDef.Height = new GridLength(0);
                 NotesRowDef.Height = new GridLength(112);
+                PracticeCanvasStage.UpdateLayout();
+                SheetControl.ShowsWaitingPill = true;
+                NotesControl.IsKeyboardOnly = true;
                 break;
 
             case PracticeViewMode.SplitView:
                 SheetControl.Visibility = Visibility.Visible;
-                SheetControl.ShowsWaitingPill = false;
                 SplitViewDivider.Visibility = Visibility.Visible;
                 NotesControl.Visibility = Visibility.Visible;
-                NotesControl.IsKeyboardOnly = false;
                 ApplySplitHeights();
+                PracticeCanvasStage.UpdateLayout();
+                SheetControl.ShowsWaitingPill = false;
+                NotesControl.IsKeyboardOnly = false;
                 break;
 
             default:
@@ -203,14 +205,19 @@ public sealed partial class PracticeView : UserControl
                 SheetControl.ReleaseCachedPictures();
                 SplitViewDivider.Visibility = Visibility.Collapsed;
                 NotesControl.Visibility = Visibility.Visible;
-                NotesControl.IsKeyboardOnly = false;
                 SheetRowDef.Height = new GridLength(0);
                 SplitterRowDef.Height = new GridLength(0);
                 NotesRowDef.Height = new GridLength(1, GridUnitType.Star);
+                PracticeCanvasStage.UpdateLayout();
+                NotesControl.IsKeyboardOnly = false;
                 break;
         }
 
         InvalidateCanvases();
+        if (DispatcherQueue is { } queue)
+        {
+            _ = queue.TryEnqueue(InvalidateCanvases);
+        }
     }
 
     private void ApplySplitHeights()
