@@ -1,5 +1,4 @@
-using Avalonia.Threading;
-using Stavefall.App;
+using Stavefall.App.Controls;
 using Stavefall.App.ViewModels;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
@@ -29,9 +28,6 @@ internal sealed class E2EAppHarness : IDisposable
             withStandardDevices: withStandardDevices,
             portBusyInitially: portBusyInitially,
             includeGsSynth: includeGsSynth,
-            // Unless a test supplies its own settings, exercise the full Practice toolbar in PlayAlong mode: most E2E
-            // tests check layout, hit-testing and automation of every control. Fresh-user defaults (Wait mode,
-            // options collapsed) are covered by tests that pass `new AppSettings()` explicitly.
             initialSettings: initialSettings ?? FullToolbarPlayAlongSettings)
     {
     }
@@ -129,7 +125,6 @@ internal sealed class E2EAppHarness : IDisposable
     {
         get;
     }
-
     public FakePracticeClock Clock
     {
         get;
@@ -175,23 +170,11 @@ internal sealed class E2EAppHarness : IDisposable
         get;
     }
 
-    public MainWindow CreateWindow(double width = 1280, double height = 720, bool show = true)
+    public E2ERendererHost CreateRenderers()
     {
-        var window = new MainWindow
-        {
-            DataContext = ViewModel,
-            Width = width,
-            Height = height
-        };
-
-        if (show)
-        {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-        }
-
-        return window;
+        var host = new E2ERendererHost(ViewModel);
+        host.SyncFromViewModel();
+        return host;
     }
 
     public LibrarySongItemViewModel ImportSample(string sampleFileName, bool selectInLibrary = true)
@@ -240,7 +223,6 @@ internal sealed class E2EAppHarness : IDisposable
         }
 
         ViewModel.StepFrame(Clock.NowTicks);
-        Dispatcher.UIThread.RunJobs();
     }
 
     public E2EAppHarness RecreateForRestart(
@@ -282,5 +264,96 @@ internal sealed class E2EAppHarness : IDisposable
         {
             TempDir.Dispose();
         }
+    }
+}
+
+internal sealed class E2ERendererHost : IDisposable
+{
+    private readonly MainViewModel _viewModel;
+    private SongModel? _lastSong;
+    private Stavefall.Core.Notation.QuantizedScore? _lastScore;
+
+    public E2ERendererHost(MainViewModel viewModel)
+    {
+        _viewModel = viewModel;
+        FallingNotes = new FallingNotesRenderer();
+        SheetMusic = new SheetMusicRenderer();
+        TopTimeline = new TopTimelineRenderer();
+        AccuracyChart = new AccuracyChartRenderer();
+
+        FallingNotes.SetEngine(viewModel.Practice.Engine);
+        SheetMusic.SetEngine(viewModel.Practice.Engine);
+        TopTimeline.SetEngine(viewModel.Practice.Engine);
+
+        FallingNotes.PianoKeyTouched += (pitch, isPressed) => _viewModel.Practice.HandleVirtualPianoKey(pitch, isPressed);
+        TopTimeline.SeekRequested += songMs => _viewModel.Practice.SeekToMs(songMs);
+        TopTimeline.LoopRangeSelected += (startBar, endBar) => _viewModel.Practice.SetLoopFromTimeline(startBar, endBar);
+    }
+
+    public FallingNotesRenderer FallingNotes
+    {
+        get;
+    }
+    public SheetMusicRenderer SheetMusic
+    {
+        get;
+    }
+    public TopTimelineRenderer TopTimeline
+    {
+        get;
+    }
+    public AccuracyChartRenderer AccuracyChart
+    {
+        get;
+    }
+
+    public void SyncFromViewModel()
+    {
+        PracticeViewModel p = _viewModel.Practice;
+        bool dark = _viewModel.IsDarkTheme;
+        Stavefall.App.Theming.ContrastColors? contrast = _viewModel.ActiveContrast;
+
+        if (!ReferenceEquals(_lastSong, p.Engine.CurrentSong))
+        {
+            _lastSong = p.Engine.CurrentSong;
+            FallingNotes.NotifySongChanged(_lastSong);
+            TopTimeline.NotifySongChanged(_lastSong);
+        }
+
+        if (!ReferenceEquals(_lastScore, p.CurrentQuantizedScore))
+        {
+            _lastScore = p.CurrentQuantizedScore;
+            SheetMusic.NotifyScoreChanged(_lastScore);
+        }
+
+        FallingNotes.FallSpeed = p.FallSpeed;
+        FallingNotes.ShowNoteNames = p.ShowNoteNames;
+        FallingNotes.IsKeyboardOnly = p.SelectedViewMode.Mode == PracticeViewMode.SheetMusic;
+        FallingNotes.RightHandHexColor = p.RightHandColor;
+        FallingNotes.LeftHandHexColor = p.LeftHandColor;
+        FallingNotes.IsDarkTheme = dark;
+        FallingNotes.Contrast = contrast;
+
+        SheetMusic.ShowsWaitingPill = p.SelectedViewMode.Mode == PracticeViewMode.SheetMusic;
+        SheetMusic.ShowNoteNames = p.ShowNoteNames;
+        SheetMusic.RightHandHexColor = p.RightHandColor;
+        SheetMusic.LeftHandHexColor = p.LeftHandColor;
+        SheetMusic.IsDarkTheme = dark;
+        SheetMusic.Contrast = contrast;
+
+        TopTimeline.IsDarkTheme = dark;
+        TopTimeline.Contrast = contrast;
+
+        AccuracyChart.IsDarkTheme = dark;
+        AccuracyChart.Contrast = contrast;
+        AccuracyChart.SetRuns(_viewModel.Progress.ChronologicalRuns, _viewModel.Progress.BestScoreValue);
+    }
+
+    public void Dispose()
+    {
+        FallingNotes.Dispose();
+        SheetMusic.Dispose();
+        TopTimeline.Dispose();
+        AccuracyChart.Dispose();
     }
 }

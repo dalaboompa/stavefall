@@ -37,6 +37,9 @@ public sealed record TimeSignatureChange(long Tick, double TimeMs, int Numerator
 /// <summary>Represents a key signature active from <see cref="Tick"/> onward.</summary>
 public sealed record KeySignatureChange(long Tick, double TimeMs, sbyte Fifths, bool IsMinor);
 
+/// <summary>Represents a MIDI Control Change event (such as CC 64 sustain pedal) with resolved metric timing.</summary>
+public sealed record SongControlChange(long Tick, double TimeMs, int Channel, byte Controller, byte Value);
+
 /// <summary>Result wrapper returned by MIDI import operations without throwing on invalid user files.</summary>
 public sealed record SongImportResult(bool IsSuccess, SongModel? Song, string? ErrorMessage, string? WarningMessage)
 {
@@ -58,6 +61,7 @@ public sealed record SongModel(
     internal ReadOnlySpan<TimeSignatureChange> TimeSignaturesSpan => _timeSignatures.Span;
     internal ReadOnlySpan<KeySignatureChange> KeySignaturesSpan => _keySignatures.Span;
     internal ReadOnlySpan<BarMarker> BarsSpan => _bars.Span;
+    internal ReadOnlySpan<SongControlChange> ControlChangesSpan => _controlChanges.Span;
 
     private readonly CachedSpanList<SongTrack> _tracks = new(Tracks);
     private readonly CachedSpanList<SongNote> _notes = new(Notes);
@@ -65,6 +69,7 @@ public sealed record SongModel(
     private readonly CachedSpanList<TimeSignatureChange> _timeSignatures = new(TimeSignatures);
     private readonly CachedSpanList<KeySignatureChange> _keySignatures = new(KeySignatures);
     private readonly CachedSpanList<BarMarker> _bars = new(Bars);
+    private readonly CachedSpanList<SongControlChange> _controlChanges = new([]);
 
     /// <summary>Ordered list of tracks found in the MIDI file.</summary>
     public IReadOnlyList<SongTrack> Tracks
@@ -96,6 +101,16 @@ public sealed record SongModel(
     {
         get => _bars.List; init => _bars = new(value);
     }
+    /// <summary>Chronologically ordered MIDI Control Change events (such as CC 64 sustain pedal) in the song.</summary>
+    public IReadOnlyList<SongControlChange> ControlChanges
+    {
+        get => _controlChanges.List; init => _controlChanges = new(value ?? []);
+    }
+    /// <summary>Optional per-note piano fingerings (<c>1..5</c>) keyed by zero-based index in <see cref="Notes"/>.</summary>
+    public IReadOnlyDictionary<int, byte>? NoteFingerings
+    {
+        get; init;
+    }
 
     /// <inheritdoc />
     public bool Equals(SongModel? other)
@@ -111,7 +126,9 @@ public sealed record SongModel(
             && EqualityComparer<IReadOnlyList<TempoChange>>.Default.Equals(_tempoChanges.List, other._tempoChanges.List)
             && EqualityComparer<IReadOnlyList<TimeSignatureChange>>.Default.Equals(_timeSignatures.List, other._timeSignatures.List)
             && EqualityComparer<IReadOnlyList<KeySignatureChange>>.Default.Equals(_keySignatures.List, other._keySignatures.List)
-            && EqualityComparer<IReadOnlyList<BarMarker>>.Default.Equals(_bars.List, other._bars.List));
+            && EqualityComparer<IReadOnlyList<BarMarker>>.Default.Equals(_bars.List, other._bars.List)
+            && EqualityComparer<IReadOnlyList<SongControlChange>>.Default.Equals(_controlChanges.List, other._controlChanges.List)
+            && EqualityComparer<IReadOnlyDictionary<int, byte>?>.Default.Equals(NoteFingerings, other.NoteFingerings));
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -131,6 +148,8 @@ public sealed record SongModel(
         hash.Add(_timeSignatures.List);
         hash.Add(_keySignatures.List);
         hash.Add(_bars.List);
+        hash.Add(_controlChanges.List);
+        hash.Add(NoteFingerings);
         return hash.ToHashCode();
     }
 
@@ -142,7 +161,7 @@ public sealed record SongModel(
             return 0.0;
         }
         ReadOnlySpan<TempoChange> tempoChanges = TempoChangesSpan;
-        if (tempoChanges.Length == 0)
+        if (tempoChanges.Length == 0 || tick < tempoChanges[0].Tick)
         {
             return (double)tick * 500_000.0 / (Ppqn * 1000.0);
         }

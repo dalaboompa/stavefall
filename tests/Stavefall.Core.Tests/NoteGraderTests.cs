@@ -221,6 +221,119 @@ public sealed class NoteGraderTests
         Assert.Equal(NoteGrade.Pending, grader.NoteGrades[1]);
     }
 
+    [Fact]
+    public void ProcessNoteOn_EarliestPendingWithinOkMsWins_WithoutRepeatedNoteStealing()
+    {
+        // Beat 1 C4 at 0ms, Beat 2 C4 at 100ms (both within OkMs=150ms when input arrives at 60ms).
+        SongModel song = new(
+            Id: "no-steal",
+            Title: "No Stealing",
+            FilePath: "no-steal.mid",
+            MidiFormat: 0,
+            Ppqn: 480,
+            DurationMs: 2000.0,
+            TotalTicks: 1920,
+            ExcludedDrumNoteCount: 0,
+            Tracks: [new SongTrack(0, "Piano", 2, 0, 60, 60, 60, HandAssignment.Right)],
+            Notes:
+            [
+                new SongNote(0, 0, 0, 60, 80, 0, 96, 0.0, 100.0, HandAssignment.Right),
+                new SongNote(1, 0, 0, 60, 80, 96, 96, 100.0, 100.0, HandAssignment.Right)
+            ],
+            TempoChanges: [new TempoChange(0, 0.0, 500_000, 120.0)],
+            TimeSignatures: [new TimeSignatureChange(0, 0.0, 4, 4)],
+            KeySignatures: [new KeySignatureChange(0, 0.0, 0, false)],
+            Bars: [new BarMarker(1, 0, 1920, 0.0, 2000.0, 4, 4)]);
+        HandAssignment[] hands = [HandAssignment.Right, HandAssignment.Right];
+        var grader = new NoteGrader();
+        grader.Reset(2, 1);
+        int searchIdx = 0;
+
+        // Input at 60ms is 60ms late for note 0 (Good) and 40ms early for note 1 -> MUST match earliest pending note 0!
+        Assert.True(grader.ProcessNoteOn(song, hands, PracticeHand.Both, 60, 60.0, 0.0, 1.0, false, 0, 0, 1, ref searchIdx, out int idx0, out NoteGrade g0));
+        Assert.Equal(0, idx0);
+        Assert.Equal(NoteGrade.Good, g0);
+
+        // Second press at 110ms matches note 1 cleanly as Perfect.
+        Assert.True(grader.ProcessNoteOn(song, hands, PracticeHand.Both, 60, 110.0, 0.0, 1.0, false, 0, 0, 1, ref searchIdx, out int idx1, out NoteGrade g1));
+        Assert.Equal(1, idx1);
+        Assert.Equal(NoteGrade.Perfect, g1);
+        Assert.Equal(0, grader.MissCount);
+        Assert.Equal(0, grader.WrongNoteCount);
+    }
+
+    [Fact]
+    public void ProcessNoteOn_SlightlyLatePressForSamePitch_DoesNotDoublePenalizeMissAndWrongNote()
+    {
+        SongModel song = CreateTestSong([60, 64]);
+        HandAssignment[] hands = [HandAssignment.Right, HandAssignment.Right];
+        var grader = new NoteGrader();
+        grader.Reset(2, 1);
+        int searchIdx = 0;
+
+        // Note 0 (60 @ 0ms) expires at 160ms (> OkMs=150ms) -> MissCount=1, BarMistake[1]=1.
+        Assert.True(grader.TryExpireNextMissedNote(song, hands, PracticeHand.Both, 160.0, 0.0, 1.0, false, 0, 0, ref searchIdx, out int expIdx, out _));
+        Assert.Equal(0, expIdx);
+
+        // Slightly late NoteOn(60) at 165ms is absorbed once by the missed note -> NO extra WrongNoteCount or BarMistake.
+        Assert.False(grader.ProcessNoteOn(song, hands, PracticeHand.Both, 60, 165.0, 0.0, 1.0, false, 0, 0, 1, ref searchIdx, out _, out _));
+        Assert.Equal(1, grader.MissCount);
+        Assert.Equal(0, grader.WrongNoteCount);
+
+        // A second mashing press of 60 at 175ms for the same missed note IS penalized as a wrong note.
+        Assert.False(grader.ProcessNoteOn(song, hands, PracticeHand.Both, 60, 175.0, 0.0, 1.0, false, 0, 0, 1, ref searchIdx, out _, out _));
+        Assert.Equal(1, grader.WrongNoteCount);
+
+        PracticeRunResult result = grader.BuildResult(song, PracticeMode.PlayAlong, PracticeHand.Both, SectionLoop.Disabled, 100, DateTime.UtcNow);
+        Assert.Equal(2, result.BarMistakeCounts[1]);
+    }
+
+    [Fact]
+    public void ProcessNoteOn_PlayAlongCoOnsetUnisonAcrossHands_SatisfiesBothWithoutPhantomMiss()
+    {
+        // Invariant: When two active-hand notes share the same MIDI pitch within PlayAlongUnisonToleranceMs (20ms),
+        // a single matching NoteOn grades the primary note and absorbs/grades the co-onset unison duplicate with
+        // the same NoteGrade (incrementing hit counts for both notes while advancing Combo once per physical press).
+        SongModel song = new(
+            Id: "unison-test",
+            Title: "Unison Test",
+            FilePath: "unison.mid",
+            MidiFormat: 1,
+            Ppqn: 480,
+            DurationMs: 2000.0,
+            TotalTicks: 1920,
+            ExcludedDrumNoteCount: 0,
+            Tracks:
+            [
+                new SongTrack(0, "RH", 1, 0, 60, 60, 60, HandAssignment.Right),
+                new SongTrack(1, "LH", 1, 1, 60, 60, 60, HandAssignment.Left)
+            ],
+            Notes:
+            [
+                new SongNote(0, 0, 0, 60, 80, 0, 480, 0.0, 500.0, HandAssignment.Right),
+                new SongNote(1, 1, 1, 60, 80, 10, 480, 10.0, 500.0, HandAssignment.Left)
+            ],
+            TempoChanges: [new TempoChange(0, 0.0, 500_000, 120.0)],
+            TimeSignatures: [new TimeSignatureChange(0, 0.0, 4, 4)],
+            KeySignatures: [new KeySignatureChange(0, 0.0, 0, false)],
+            Bars: [new BarMarker(1, 0, 1920, 0.0, 2000.0, 4, 4)]);
+        HandAssignment[] hands = [HandAssignment.Right, HandAssignment.Left];
+        var grader = new NoteGrader();
+        grader.Reset(2, 1);
+        int searchIdx = 0;
+
+        Assert.True(grader.ProcessNoteOn(song, hands, PracticeHand.Both, 60, 5.0, 0.0, 1.0, false, 0, 0, 1, ref searchIdx, out int matchedIdx, out NoteGrade grade));
+        Assert.Equal(0, matchedIdx);
+        Assert.Equal(NoteGrade.Perfect, grade);
+        Assert.Equal(NoteGrade.Perfect, grader.NoteGrades[0]);
+        Assert.Equal(NoteGrade.Perfect, grader.NoteGrades[1]);
+        Assert.Equal(2, grader.PerfectCount);
+        Assert.Equal(0, grader.MissCount);
+        Assert.Equal(1, grader.Combo);
+        Assert.Equal(100.0, grader.AccuracyPercent, precision: 2);
+        Assert.False(grader.TryExpireNextMissedNote(song, hands, PracticeHand.Both, 1000.0, 0.0, 1.0, false, 0, 0, ref searchIdx, out _, out _));
+    }
+
     private static SongModel CreateTestSong(int[] pitches)
     {
         var notes = new List<SongNote>(pitches.Length);

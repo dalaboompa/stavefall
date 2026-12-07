@@ -1,12 +1,7 @@
-using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Threading;
+using System.Xml.Linq;
 using SkiaSharp;
-using Stavefall.App;
 using Stavefall.App.Audio;
 using Stavefall.App.Controls;
 using Stavefall.App.Input;
@@ -315,7 +310,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         library.Flush();
 
         var clock = new FakePracticeClock();
-        var engine = new PracticeEngine(
+        using var engine = new PracticeEngine(
             clock,
             runHistoryStore: history,
             libraryService: library,
@@ -356,7 +351,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
             $"Expected CurrentSongMs ({engine.Snapshot.CurrentSongMs:F2}) clamped within loop [{engine.Loop.StartTimeMs:F2}, {engine.Loop.EndTimeMs:F2}).");
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task T2_R3_05_P2_6_LibraryImportErrorHandlingAndStartupResilience_MixedCorruptAndLockedFiles()
     {
         using var harness = new E2EAppHarness("t2_r3_05");
@@ -405,28 +400,23 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         Assert.True(harness.ViewModel.Library.IsBannerError);
         harness.ViewModel.NavigateToLibrary();
 
-        // Verify LibraryView drop flow handles mixed valid + corrupt drops safely on the UI dispatcher.
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var libraryView = window.FindControl<UserControl>("LibraryWorkspace")!;
-            string thirdValidPath = badDir.WriteBytes("valid_drop.mid", MidiFixtureBuilder.BuildSimpleSingleNoteType0(62));
-            await HeadlessUiProbe.DropFilesAsync(window, libraryView, thirdValidPath, corruptPath);
-            Dispatcher.UIThread.RunJobs();
+        // Verify WinUI drag-and-drop XAML contract and mixed valid + corrupt drop import pipeline.
+        XDocument mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
+        XDocument libraryXaml = HeadlessUiProbe.LoadAppXaml("Views/LibraryView.xaml");
+        Assert.Contains(mainXaml.Descendants(), e => string.Equals(e.Attribute("AllowDrop")?.Value, "True", StringComparison.Ordinal));
+        Assert.Equal("True", libraryXaml.Root?.Attribute("AllowDrop")?.Value);
 
-            Assert.True(harness.ViewModel.Library.Songs.Count >= 3);
-            Assert.True(harness.ViewModel.Library.HasBanner);
-            Assert.True(harness.ViewModel.Library.IsBannerError);
-        }
-        finally
-        {
-            window.Close();
-        }
+        string thirdValidPath = badDir.WriteBytes("valid_drop.mid", MidiFixtureBuilder.BuildSimpleSingleNoteType0(62));
+        int droppedImported = await harness.ViewModel.Library.ImportFilesAsync([thirdValidPath, corruptPath]);
+        Assert.Equal(1, droppedImported);
+        Assert.True(harness.ViewModel.Library.Songs.Count >= 3);
+        Assert.True(harness.ViewModel.Library.HasBanner);
+        Assert.True(harness.ViewModel.Library.IsBannerError);
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
-    public async Task T2_R3_06_P2_8_SeekToMsAllocs_1PxResizeChurnOnControls_AndBoundedCaches()
+    public void T2_R3_06_P2_8_SeekToMsAllocs_1PxResizeChurnOnControls_AndBoundedCaches()
     {
         using var harness = new E2EAppHarness("t2_r3_06");
         harness.ImportFixture("dense_60.mid", MidiFixtureBuilder.BuildDenseRepertoireMidi(60, 16, 2));
@@ -450,15 +440,15 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
             });
         Assert.Equal(0L, seekAlloc);
 
-        // Part B: 1px resize churn on TopTimelineControl, FallingNotesControl, AccuracyChartControl
+        // Part B: 1px resize churn on TopTimelineRenderer, FallingNotesRenderer, AccuracyChartRenderer
         SongModel song = Assert.IsType<SongModel>(harness.Engine.CurrentSong);
-        var falling = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var falling = new FallingNotesRenderer { ShowNoteNames = true, IsDarkTheme = true };
         falling.SetEngine(harness.Engine);
 
-        var timeline = new TopTimelineControl { IsDarkTheme = true };
+        using var timeline = new TopTimelineRenderer { IsDarkTheme = true };
         timeline.SetEngine(harness.Engine);
 
-        var chart = new AccuracyChartControl { IsDarkTheme = true };
+        using var chart = new AccuracyChartRenderer { IsDarkTheme = true };
         DateTime baseUtc = new(2026, 11, 27, 8, 0, 0, DateTimeKind.Utc);
         chart.SetRuns(
             Enumerable.Range(0, 20)
@@ -471,36 +461,36 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
 
         using SKSurface sharedSurface = PerformanceProbe.CreateOffscreenSurface(1320, 400);
 
-        // Warm up each control at baseline sizes before measuring 1px resize churn.
-        await PerformanceProbe.RenderControlOnSurfaceAsync(timeline, sharedSurface, 1280, 44);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(falling, sharedSurface, 1280, 300);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(chart, sharedSurface, 900, 200);
+        // Warm up each renderer at baseline sizes before measuring 1px resize churn.
+        _ = PerformanceProbe.RenderOnSurface(timeline.DrawFrame, sharedSurface, 1280, 44);
+        _ = PerformanceProbe.RenderOnSurface(falling.DrawFrame, sharedSurface, 1280, 300);
+        _ = PerformanceProbe.RenderOnSurface(chart.DrawFrame, sharedSurface, 900, 200);
 
         const long maxOverlayCallBytes = 4096L;
         long resizeDelta = PerformanceProbe.MeasureHeapDeltaBytes(() =>
         {
             for (int step = 0; step < 20; step++)
             {
-                (_, long tlAlloc) = PerformanceProbe.RenderControlOnSurfaceAsync(timeline, sharedSurface, 1280 + step, 44 + (step % 4)).GetAwaiter().GetResult();
-                Assert.True(tlAlloc <= maxOverlayCallBytes, $"TopTimelineControl 1px resize step {step} allocated {tlAlloc} B.");
+                (_, long tlAlloc) = PerformanceProbe.RenderOnSurface(timeline.DrawFrame, sharedSurface, 1280 + step, 44 + (step % 4));
+                Assert.True(tlAlloc <= maxOverlayCallBytes, $"TopTimelineRenderer 1px resize step {step} allocated {tlAlloc} B.");
 
-                (_, long fnAlloc) = PerformanceProbe.RenderControlOnSurfaceAsync(falling, sharedSurface, 1280, 300 + step).GetAwaiter().GetResult();
-                Assert.True(fnAlloc <= maxOverlayCallBytes, $"FallingNotesControl 1px resize step {step} allocated {fnAlloc} B.");
+                (_, long fnAlloc) = PerformanceProbe.RenderOnSurface(falling.DrawFrame, sharedSurface, 1280, 300 + step);
+                Assert.True(fnAlloc <= maxOverlayCallBytes, $"FallingNotesRenderer 1px resize step {step} allocated {fnAlloc} B.");
 
-                (_, long chAlloc) = PerformanceProbe.RenderControlOnSurfaceAsync(chart, sharedSurface, 900, 200 + step).GetAwaiter().GetResult();
-                Assert.True(chAlloc <= maxOverlayCallBytes, $"AccuracyChartControl 1px resize step {step} allocated {chAlloc} B.");
+                (_, long chAlloc) = PerformanceProbe.RenderOnSurface(chart.DrawFrame, sharedSurface, 900, 200 + step);
+                Assert.True(chAlloc <= maxOverlayCallBytes, $"AccuracyChartRenderer 1px resize step {step} allocated {chAlloc} B.");
             }
         });
         Assert.True(
             resizeDelta < 512L * 1024,
             $"Expected 1px resize churn across TopTimeline/FallingNotes/AccuracyChart to retain < 512 KB, got {resizeDelta} bytes.");
 
-        // Part C: ReleaseCachedImages / ReleaseCachedPictures and repeated dense song loads stay bounded.
+        // Part C: ReleaseCachedImages and repeated dense song loads stay bounded.
         timeline.ReleaseCachedImages();
         falling.ReleaseCachedImages();
         chart.ReleaseCachedImages();
 
-        OffscreenRenderResult postRelease = await PerformanceProbe.RenderControlOffscreenAsync(falling, 1280, 320);
+        OffscreenRenderResult postRelease = PerformanceProbe.RenderOffscreen(falling.DrawFrame, 1280, 320);
         Assert.True(postRelease.HasNonUniformPixels);
 
         LibrarySongItemViewModel songB = harness.ImportFixture("dense_80.mid", MidiFixtureBuilder.BuildDenseRepertoireMidi(80, 16, 2));
@@ -518,7 +508,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
             $"Expected bounded cache/score retention across 12 song loads (< 4 MB), got {loadDelta} bytes.");
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public void T2_R3_07a_P2_9_IdleRawNonCc64Filtered_AndCc64PositiveControlWakes()
     {
@@ -554,7 +544,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public void T2_R3_07b_P2_9_IdleNonCc64MidiInputEvent_SuppressesWake()
     {
@@ -576,13 +566,13 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         long routeAlloc = PerformanceProbe.MeasureSteadyStateAllocations(
             warmup: () =>
             {
-                _ = KeyboardInputRouter.RouteKeyDown(Key.Z, KeyModifiers.None, false, false, true, true, false, false);
+                _ = KeyboardInputRouter.RouteKeyDown(AppKey.Z, AppKeyModifiers.None, false, false, true, true, false, false);
             },
             measuredIteration: () =>
             {
                 for (int i = 0; i < 20; i++)
                 {
-                    _ = KeyboardInputRouter.RouteKeyDown(Key.Z, KeyModifiers.None, false, false, true, true, false, false);
+                    _ = KeyboardInputRouter.RouteKeyDown(AppKey.Z, AppKeyModifiers.None, false, false, true, true, false, false);
                 }
             });
         Assert.Equal(0L, routeAlloc);
@@ -615,7 +605,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         Assert.Equal(0L, parseOemAlloc);
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public void T2_R3_07e_P2_9_UnchangedDeviceSyncAndRunCompletion_ZeroCollectionChurn()
     {
@@ -644,7 +634,6 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         PracticeRunResult? completed = harness.Engine.CompleteRun();
         Assert.NotNull(completed);
         Assert.True(completed!.TotalExpectedNotes > 0);
-        Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(0, songCollectionEvents);
         Assert.NotNull(harness.ViewModel.Library.Songs[0].Entry.LastPracticedUtc);
@@ -761,6 +750,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         public void Dispose()
         {
             ViewModel.Dispose();
+            Engine.Dispose();
             ClickPlayer.Dispose();
             DeviceManager.Dispose();
             Output.Dispose();

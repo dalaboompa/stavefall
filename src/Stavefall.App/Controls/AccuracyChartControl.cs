@@ -1,20 +1,17 @@
 using System.Globalization;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media;
 using SkiaSharp;
 using Stavefall.App.Theming;
 using Stavefall.Core.Models;
 
 namespace Stavefall.App.Controls;
 
-/// <summary>Zero-per-frame-allocation Skia line and area chart displaying practice accuracy percentages over time.</summary>
-public sealed class AccuracyChartControl : Control, IDisposable
+/// <summary>Pure Skia zero-per-frame-allocation line and area chart renderer displaying practice accuracy over time.</summary>
+public sealed class AccuracyChartRenderer : IDisposable
 {
     private static readonly float[] GridPercents = [0f, 25f, 50f, 75f, 100f];
     private static readonly string[] GridLabels = ["0%", "25%", "50%", "75%", "100%"];
 
-    private readonly SkiaRenderCache.SkiaDrawOperation _drawOp;
+    private readonly Action? _onInvalidate;
     private readonly SkiaRenderCache.SkiaSurfaceCache _surfaceCache = new();
     private readonly SkiaRenderCache.SurfaceRecorder _recordChart;
     private readonly Lock _drawSync = new();
@@ -24,7 +21,7 @@ public sealed class AccuracyChartControl : Control, IDisposable
     private int _pointCount, _dataVersion, _cachedPathVersion = -1;
     private float _cachedPathW = -1f, _cachedPathH = -1f;
     private double? _bestScore;
-    private string? _firstDateLabel, _lastDateLabel, _bestLabelText;
+    private string? _firstDateLabel, _lastDateLabel;
     private bool _isDarkTheme, _resourcesReady;
     private CanvasTheme _theme = CanvasTheme.Light;
     private ContrastColors? _contrast;
@@ -35,15 +32,16 @@ public sealed class AccuracyChartControl : Control, IDisposable
     private SKPathEffect? _bestDashEffect;
     private SKPath? _linePath, _areaPath;
     private SkiaRenderCache.CachedTextBlob[] _yAxisBlobs = [];
-    private SkiaRenderCache.CachedTextBlob _emptyBlob, _firstDateBlob, _lastDateBlob, _bestLabelBlob;
+    private SkiaRenderCache.CachedTextBlob _emptyBlob, _firstDateBlob, _lastDateBlob;
 
-    /// <summary>Initializes a new instance of <see cref="AccuracyChartControl"/>.</summary>
-    public AccuracyChartControl()
+    /// <summary>Initializes a new instance of <see cref="AccuracyChartRenderer"/>.</summary>
+    public AccuracyChartRenderer(Action? onInvalidate = null)
     {
-        _drawOp = new SkiaRenderCache.SkiaDrawOperation(DrawFrame);
+        _onInvalidate = onInvalidate;
         _recordChart = RecordChartSurface;
-        ClipToBounds = true;
     }
+
+    private void InvalidateVisual() => _onInvalidate?.Invoke();
 
     /// <summary>Gets or sets a value indicating whether the chart renders using dark theme colors.</summary>
     public bool IsDarkTheme
@@ -128,9 +126,8 @@ public sealed class AccuracyChartControl : Control, IDisposable
             _dataVersion++;
             _surfaceCache.InvalidateImageOnly();
             _bestScore = bestScore.HasValue ? Math.Clamp(bestScore.Value, 0.0, 100.0) : null;
-            _firstDateLabel = count > 0 ? chronologicalRuns[0].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.InvariantCulture) : null;
-            _lastDateLabel = count > 1 ? chronologicalRuns[count - 1].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.InvariantCulture) : null;
-            _bestLabelText = _bestScore.HasValue ? $"Best {_bestScore.Value.ToString("F1", CultureInfo.InvariantCulture)}%" : null;
+            _firstDateLabel = count > 0 ? chronologicalRuns[0].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.CurrentCulture) : null;
+            _lastDateLabel = count > 1 ? chronologicalRuns[count - 1].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.CurrentCulture) : null;
             RebuildDataBlobsIfReady();
         }
 
@@ -144,20 +141,6 @@ public sealed class AccuracyChartControl : Control, IDisposable
         {
             _surfaceCache.Invalidate();
         }
-    }
-
-    /// <inheritdoc />
-    public override void Render(DrawingContext context)
-    {
-        _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height));
-        context.Custom(_drawOp);
-    }
-
-    /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        DisposeResources();
     }
 
     /// <inheritdoc />
@@ -226,11 +209,6 @@ public sealed class AccuracyChartControl : Control, IDisposable
             float bestY = plotBottom - ((float)(_bestScore.Value / 100.0) * plotHeight);
             _bestLinePaint!.Color = _theme.Color(0xBE6CCB5F, 0xB40F7B0F);
             canvas.DrawLine(plotLeft, bestY, plotRight, bestY, _bestLinePaint);
-            if (_bestLabelBlob.Blob is not null && plotWidth > _bestLabelBlob.Width + 18f && height >= 48f)
-            {
-                p.FillAa.Color = _theme.Color(0xFF6CCB5F, 0xFF0F7B0F);
-                canvas.DrawText(_bestLabelBlob.Blob, plotRight - _bestLabelBlob.Width - 10f, bestY - 6f, p.FillAa);
-            }
         }
 
         if (_cachedPathVersion != _dataVersion || Math.Abs(_cachedPathW - width) > 0.01f || Math.Abs(_cachedPathH - height) > 0.01f)
@@ -238,8 +216,8 @@ public sealed class AccuracyChartControl : Control, IDisposable
             _cachedPathVersion = _dataVersion;
             _cachedPathW = width;
             _cachedPathH = height;
-            _linePath!.Rewind();
-            _areaPath!.Rewind();
+            using var lineBuilder = new SKPathBuilder();
+            using var areaBuilder = new SKPathBuilder();
             for (int i = 0; i < _pointCount; i++)
             {
                 float px = _pointCount == 1 ? plotLeft + (plotWidth * 0.5f) : plotLeft + (i * (plotWidth / (_pointCount - 1)));
@@ -248,20 +226,24 @@ public sealed class AccuracyChartControl : Control, IDisposable
                 _pointsY[i] = py;
                 if (i == 0)
                 {
-                    _linePath.MoveTo(px, py);
-                    _areaPath.MoveTo(px, plotBottom);
+                    lineBuilder.MoveTo(px, py);
+                    areaBuilder.MoveTo(px, plotBottom);
                 }
                 else
                 {
-                    _linePath.LineTo(px, py);
+                    lineBuilder.LineTo(px, py);
                 }
-                _areaPath.LineTo(px, py);
+                areaBuilder.LineTo(px, py);
                 if (i == _pointCount - 1)
                 {
-                    _areaPath.LineTo(px, plotBottom);
-                    _areaPath.Close();
+                    areaBuilder.LineTo(px, plotBottom);
+                    areaBuilder.Close();
                 }
             }
+            _linePath?.Dispose();
+            _areaPath?.Dispose();
+            _linePath = lineBuilder.Detach();
+            _areaPath = areaBuilder.Detach();
         }
 
         SKColor accent = _theme.Color(0xFF60CDFF, 0xFF005FB8);
@@ -330,7 +312,6 @@ public sealed class AccuracyChartControl : Control, IDisposable
         }
         SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
         SkiaRenderCache.DisposeBlob(ref _lastDateBlob);
-        SkiaRenderCache.DisposeBlob(ref _bestLabelBlob);
         if (_firstDateLabel is not null)
         {
             _firstDateBlob = SkiaRenderCache.CreateTextBlob(_firstDateLabel, _axisFont);
@@ -338,10 +319,6 @@ public sealed class AccuracyChartControl : Control, IDisposable
         if (_lastDateLabel is not null)
         {
             _lastDateBlob = SkiaRenderCache.CreateTextBlob(_lastDateLabel, _axisFont);
-        }
-        if (_bestLabelText is not null)
-        {
-            _bestLabelBlob = SkiaRenderCache.CreateTextBlob(_bestLabelText, _axisFont);
         }
     }
 
@@ -362,7 +339,6 @@ public sealed class AccuracyChartControl : Control, IDisposable
             SkiaRenderCache.DisposeBlob(ref _emptyBlob);
             SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
             SkiaRenderCache.DisposeBlob(ref _lastDateBlob);
-            SkiaRenderCache.DisposeBlob(ref _bestLabelBlob);
             SkiaRenderCache.DisposeAndNull(ref _linePath);
             SkiaRenderCache.DisposeAndNull(ref _areaPath);
             SkiaRenderCache.DisposeAndNull(ref _bestDashEffect);

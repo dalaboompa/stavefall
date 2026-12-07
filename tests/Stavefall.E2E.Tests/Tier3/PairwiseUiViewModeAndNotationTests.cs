@@ -1,14 +1,7 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Stavefall.App;
-using Stavefall.App.Controls;
+using System.Xml.Linq;
+using SkiaSharp;
+using Stavefall.App.Input;
 using Stavefall.App.ViewModels;
-using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -19,7 +12,7 @@ namespace Stavefall.E2E.Tests.Tier3;
 
 public sealed class PairwiseUiViewModeAndNotationTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T3_04_SplitView_LightDarkThemes_Shortcuts_AndTextBoxSuppression()
     {
         using var harness = new E2EAppHarness("t3_04");
@@ -29,47 +22,55 @@ public sealed class PairwiseUiViewModeAndNotationTests
         harness.ViewModel.Practice.SelectedViewMode =
             harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
-            var sheetCanvas = practiceView.FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            var fallingCanvas = practiceView.FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-            var loopStartInput = practiceView.FindControl<NumericUpDown>("LoopStartInput")!;
+        using E2ERendererHost renderers = harness.CreateRenderers();
 
-            harness.ViewModel.SelectedTheme = "Light";
-            using WriteableBitmap lightFrame = HeadlessUiProbe.CaptureFrame(window);
-            harness.ViewModel.SelectedTheme = "Dark";
-            using WriteableBitmap darkFrame = HeadlessUiProbe.CaptureFrame(window);
+        harness.ViewModel.SelectedTheme = "Light";
+        renderers.SyncFromViewModel();
+        using SKBitmap lightSheet = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            260);
+        using SKBitmap lightFalling = HeadlessUiProbe.CaptureRendererFrame(
+            renderers.FallingNotes.DrawFrame,
+            1240,
+            300);
 
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(lightFrame, darkFrame, HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window)) > 1000);
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(lightFrame, darkFrame, HeadlessUiProbe.GetControlRectInWindow(fallingCanvas, window)) > 1000);
+        harness.ViewModel.SelectedTheme = "Dark";
+        renderers.SyncFromViewModel();
+        using SKBitmap darkSheet = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            260);
+        using SKBitmap darkFalling = HeadlessUiProbe.CaptureRendererFrame(
+            renderers.FallingNotes.DrawFrame,
+            1240,
+            300);
 
-            // Shortcuts work when canvas/window is focused
-            window.Focus();
-            Dispatcher.UIThread.RunJobs();
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.True(harness.ViewModel.Practice.IsPlaying);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.OemPlus, RawInputModifiers.None, PhysicalKey.Equal, "+");
-            Assert.Equal(105, harness.ViewModel.Practice.TempoPercent);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(lightSheet, darkSheet) > 1000);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(lightFalling, darkFalling) > 1000);
 
-            // Focusing NumericUpDown suppresses shortcuts without breaking SplitView
-            loopStartInput.Focus();
-            Dispatcher.UIThread.RunJobs();
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.OemMinus, RawInputModifiers.None, PhysicalKey.Minus, "-");
-            Assert.True(harness.ViewModel.Practice.IsPlaying);
-            Assert.Equal(105, harness.ViewModel.Practice.TempoPercent);
-            Assert.True(sheetCanvas.IsVisible);
-            Assert.False(fallingCanvas.IsKeyboardOnly);
-        }
-        finally
-        {
-            window.Close();
-        }
+        // Shortcuts work when canvas/window is focused
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Space));
+        harness.ViewModel.HandleKeyUp(AppKey.Space, isTextInputFocused: false, AppPhysicalKey.Space);
+        Assert.True(harness.ViewModel.Practice.IsPlaying);
+
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.OemPlus, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Equal));
+        harness.ViewModel.HandleKeyUp(AppKey.OemPlus, isTextInputFocused: false, AppPhysicalKey.Equal);
+        Assert.Equal(105, harness.ViewModel.Practice.TempoPercent);
+
+        // Confirm WinUI 3 PracticeView exposes LoopStartNumberBox and focusing a text/number input suppresses shortcuts
+        XDocument practiceXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Views", "PracticeView.xaml"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "LoopStartNumberBox"));
+
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: true, AppPhysicalKey.Space));
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.OemMinus, AppKeyModifiers.None, isTextInputFocused: true));
+        Assert.True(harness.ViewModel.Practice.IsPlaying);
+        Assert.Equal(105, harness.ViewModel.Practice.TempoPercent);
+        Assert.Equal(PracticeViewMode.SplitView, harness.ViewModel.Practice.SelectedViewMode.Mode);
+        Assert.False(renderers.FallingNotes.IsKeyboardOnly);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_06_PitchSplitOverride_ReflectedInGrandStaffNotationAndRender()
     {
         using var harness = new E2EAppHarness("t3_06");
@@ -89,32 +90,28 @@ public sealed class PairwiseUiViewModeAndNotationTests
         Assert.Contains(highSplitScore.Measures, m => m.BassEvents.Any(e => !e.IsRest));
         Assert.Contains(highSplitScore.Measures, m => m.TrebleEvents.Any(e => !e.IsRest));
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var sheetCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            Rect sheetRect = HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window);
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        renderers.SyncFromViewModel();
+        using SKBitmap highSplitFrame = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            400);
 
-            using WriteableBitmap highSplitFrame = HeadlessUiProbe.CaptureFrame(window);
+        // Reset split point back to Middle C (60) -> live preference callback updates Practice notation & pixels
+        harness.ViewModel.Library.SplitPoint = 60;
+        renderers.SyncFromViewModel();
 
-            // Reset split point back to Middle C (60) -> live preference callback updates Practice notation & pixels
-            harness.ViewModel.Library.SplitPoint = 60;
-            Dispatcher.UIThread.RunJobs();
+        QuantizedScore c4SplitScore = harness.ViewModel.Practice.CurrentQuantizedScore!;
+        Assert.DoesNotContain(c4SplitScore.Measures, m => m.BassEvents.Any(e => !e.IsRest));
 
-            QuantizedScore c4SplitScore = harness.ViewModel.Practice.CurrentQuantizedScore!;
-            Assert.DoesNotContain(c4SplitScore.Measures, m => m.BassEvents.Any(e => !e.IsRest));
-
-            using WriteableBitmap c4SplitFrame = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(highSplitFrame, c4SplitFrame, sheetRect) > 100);
-        }
-        finally
-        {
-            window.Close();
-        }
+        using SKBitmap c4SplitFrame = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            400);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(highSplitFrame, c4SplitFrame) > 100);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_12_WrongNotes_ComboReset_AndSheetMusicWrongNoteHighlight()
     {
         using var harness = new E2EAppHarness("t3_12");
@@ -125,41 +122,38 @@ public sealed class PairwiseUiViewModeAndNotationTests
         harness.ViewModel.Practice.SelectedViewMode =
             harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SheetMusic);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var sheetCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            Rect sheetRect = HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window);
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        renderers.SyncFromViewModel();
 
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            harness.StepAndPump();
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        harness.StepAndPump();
 
-            // Hit C4 (60) -> Combo = 1
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 60, 100, MidiEventKind.NoteOn));
-            harness.StepAndPump();
-            Assert.Equal(1, harness.Engine.Snapshot.Combo);
-            Assert.Equal("1x", harness.ViewModel.Practice.ComboText);
+        // Hit C4 (60) -> Combo = 1
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 60, 100, MidiEventKind.NoteOn));
+        harness.StepAndPump();
+        Assert.Equal(1, harness.Engine.Snapshot.Combo);
+        Assert.Equal("1x", harness.ViewModel.Practice.ComboText);
 
-            using WriteableBitmap beforeWrongFrame = HeadlessUiProbe.CaptureFrame(window);
+        using SKBitmap beforeWrongFrame = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            400);
 
-            // Inject wrong note C#4 (61) -> Combo resets to 0, WrongNoteCount = 1, SheetMusic renders highlight
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 61, 100, MidiEventKind.NoteOn));
-            harness.StepAndPump();
-            Assert.Equal(0, harness.Engine.Snapshot.Combo);
-            Assert.Equal("0x", harness.ViewModel.Practice.ComboText);
-            Assert.Equal(1, harness.Engine.Snapshot.WrongNoteCount);
+        // Inject wrong note C#4 (61) -> Combo resets to 0, WrongNoteCount = 1, SheetMusic renders highlight
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 61, 100, MidiEventKind.NoteOn));
+        harness.StepAndPump();
+        Assert.Equal(0, harness.Engine.Snapshot.Combo);
+        Assert.Equal("0x", harness.ViewModel.Practice.ComboText);
+        Assert.Equal(1, harness.Engine.Snapshot.WrongNoteCount);
 
-            using WriteableBitmap afterWrongFrame = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(beforeWrongFrame, afterWrongFrame, sheetRect) > 15);
-        }
-        finally
-        {
-            window.Close();
-        }
+        using SKBitmap afterWrongFrame = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            400);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(beforeWrongFrame, afterWrongFrame) > 15);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_13_QuantizationGridSwitch_SplitView_At50PercentTempo()
     {
         using var harness = new E2EAppHarness("t3_13");
@@ -171,36 +165,30 @@ public sealed class PairwiseUiViewModeAndNotationTests
         harness.ViewModel.Practice.SelectedViewMode =
             harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
 
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        harness.StepAndPump(100.0);
+
+        foreach (QuantizationOption option in harness.ViewModel.Practice.AvailableQuantizations)
         {
-            var sheetCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            Rect sheetRect = HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window);
+            harness.ViewModel.Practice.SelectedQuantization = option;
+            harness.StepAndPump(80.0);
+            renderers.SyncFromViewModel();
 
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            harness.StepAndPump(100.0);
+            Assert.Equal(option.Grid, harness.ViewModel.Practice.CurrentQuantizedScore!.Grid);
+            Assert.Equal(50, harness.Engine.TempoPercent);
+            Assert.Equal(PracticeState.Playing, harness.Engine.Snapshot.State);
 
-            foreach (QuantizationOption option in harness.ViewModel.Practice.AvailableQuantizations)
-            {
-                harness.ViewModel.Practice.SelectedQuantization = option;
-                harness.StepAndPump(80.0);
-
-                Assert.Equal(option.Grid, harness.ViewModel.Practice.CurrentQuantizedScore!.Grid);
-                Assert.Equal(50, harness.Engine.TempoPercent);
-                Assert.Equal(PracticeState.Playing, harness.Engine.Snapshot.State);
-
-                using WriteableBitmap frame = HeadlessUiProbe.CaptureFrame(window);
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(frame, sheetRect));
-            }
-        }
-        finally
-        {
-            window.Close();
+            using SKBitmap frame = HeadlessUiProbe.CaptureRendererFrame(
+                (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+                1240,
+                260);
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(frame));
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_14_CustomHandColors_NoteNamesToggle_AcrossLightAndDarkThemes()
     {
         using var harness = new E2EAppHarness("t3_14");
@@ -210,68 +198,99 @@ public sealed class PairwiseUiViewModeAndNotationTests
         harness.ViewModel.Practice.SelectedViewMode =
             harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
-            var sheetCanvas = practiceView.FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            var fallingCanvas = practiceView.FindControl<FallingNotesControl>("FallingNotesCanvas")!;
+        using E2ERendererHost renderers = harness.CreateRenderers();
 
-            harness.ViewModel.Settings.RightHandColor = "#E11D48";
-            harness.ViewModel.Settings.LeftHandColor = "#0284C7";
-            harness.ViewModel.Practice.ShowNoteNames = true;
-            harness.ViewModel.SelectedTheme = "Light";
-            Dispatcher.UIThread.RunJobs();
+        harness.ViewModel.Settings.RightHandColor = "#E11D48";
+        harness.ViewModel.Settings.LeftHandColor = "#0284C7";
+        harness.ViewModel.Practice.ShowNoteNames = true;
+        harness.ViewModel.SelectedTheme = "Light";
+        renderers.SyncFromViewModel();
 
-            Assert.Equal("#E11D48", fallingCanvas.RightHandHexColor);
-            Assert.Equal("#0284C7", fallingCanvas.LeftHandHexColor);
-            Assert.Equal("#E11D48", sheetCanvas.RightHandHexColor);
-            Assert.Equal("#0284C7", sheetCanvas.LeftHandHexColor);
-            using WriteableBitmap lightNamesOn = HeadlessUiProbe.CaptureFrame(window);
+        Assert.Equal("#E11D48", renderers.FallingNotes.RightHandHexColor);
+        Assert.Equal("#0284C7", renderers.FallingNotes.LeftHandHexColor);
+        Assert.Equal("#E11D48", renderers.SheetMusic.RightHandHexColor);
+        Assert.Equal("#0284C7", renderers.SheetMusic.LeftHandHexColor);
 
-            harness.ViewModel.Practice.ShowNoteNames = false;
-            harness.ViewModel.SelectedTheme = "Dark";
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(sheetCanvas.ShowNoteNames);
-            Assert.False(fallingCanvas.ShowNoteNames);
+        using SKBitmap lightFalling = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1240, 320);
+        using SKBitmap lightSheet = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            260);
 
-            using WriteableBitmap darkNamesOff = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(lightNamesOn, darkNamesOff) > 10_000);
-        }
-        finally
-        {
-            window.Close();
-        }
+        harness.ViewModel.Practice.ShowNoteNames = false;
+        harness.ViewModel.SelectedTheme = "Dark";
+        renderers.SyncFromViewModel();
+        Assert.False(renderers.SheetMusic.ShowNoteNames);
+        Assert.False(renderers.FallingNotes.ShowNoteNames);
+
+        using SKBitmap darkFalling = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1240, 320);
+        using SKBitmap darkSheet = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            1240,
+            260);
+
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(lightFalling, darkFalling) > 10_000);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(lightSheet, darkSheet) > 10_000);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_17_Resize1280x720And1024x640_HelpOverlay_AndNoClipping()
     {
         using var harness = new E2EAppHarness("t3_17");
-        MainWindow window = harness.CreateWindow(1280, 720);
-        try
+        harness.ImportSample("simple_two_hands.mid");
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
+
+        // Toggle help overlay via F1 and Esc
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.F1, AppKeyModifiers.None, isTextInputFocused: false));
+        Assert.True(harness.ViewModel.IsHelpOverlayOpen);
+
+        // Verify WinUI 3 ShortcutsHelpOverlay XAML bounds and scroll container fit both 1280x720 and 1024x640
+        XDocument helpXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Views", "ShortcutsHelpOverlay.xaml"));
+        XElement? dialogBorder = helpXaml.Descendants()
+            .FirstOrDefault(e => e.Name.LocalName == "Border" && e.Attribute("MaxWidth") is not null && e.Attribute("MaxHeight") is not null);
+        Assert.NotNull(dialogBorder);
+        Assert.True(double.Parse(dialogBorder!.Attribute("MaxWidth")!.Value) <= 1024.0);
+        Assert.True(double.Parse(dialogBorder.Attribute("MaxHeight")!.Value) <= 720.0);
+
+        XElement? scrollViewer = helpXaml.Descendants().FirstOrDefault(e => e.Name.LocalName == "ScrollViewer");
+        Assert.NotNull(scrollViewer);
+        Assert.Equal("Auto", scrollViewer!.Attribute("VerticalScrollBarVisibility")?.Value);
+
+        XElement? closeButton = helpXaml.Descendants()
+            .FirstOrDefault(e => e.Name.LocalName == "Button" &&
+                                 string.Equals(e.Attribute("AutomationProperties.AutomationId")?.Value, "CloseHelpOverlayButton", StringComparison.Ordinal));
+        Assert.NotNull(closeButton);
+        Assert.DoesNotContain(closeButton, scrollViewer.Descendants());
+
+        List<XElement> shortcutGrids = scrollViewer.Descendants()
+            .Where(e => e.Name.LocalName == "Grid" && e.Elements().Any(c => c.Name.LocalName == "Grid.RowDefinitions"))
+            .ToList();
+        Assert.True(shortcutGrids.Count >= 2, "Expected Practice Transport and PC Keyboard Piano shortcut grids.");
+
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Escape, AppKeyModifiers.None, isTextInputFocused: false));
+        Assert.False(harness.ViewModel.IsHelpOverlayOpen);
+
+        // Render SplitView canvases at both 1280x720 and 1024x640 proportions
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        renderers.SyncFromViewModel();
+        foreach ((int w, int sheetH, int fallingH) in new[] { (1200, 240, 260), (960, 180, 200) })
         {
-            harness.ViewModel.IsHelpOverlayOpen = true;
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            AssertHelpOverlayFitsWindow(window, 1280, 720);
-
-            // Resize down to MinWidth x MinHeight (1024 x 640) while overlay is open
-            window.Width = 1024;
-            window.Height = 640;
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            AssertHelpOverlayFitsWindow(window, 1024, 640);
-        }
-        finally
-        {
-            window.Close();
+            using SKBitmap sheetFrame = HeadlessUiProbe.CaptureRendererFrame(
+                (canvas, width, height) => renderers.SheetMusic.DrawFrame(canvas, width, height),
+                w,
+                sheetH);
+            using SKBitmap fallingFrame = HeadlessUiProbe.CaptureRendererFrame(
+                renderers.FallingNotes.DrawFrame,
+                w,
+                fallingH);
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(sheetFrame));
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(fallingFrame));
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_21_HandCycleShortcutH_AutoPlayInactive_AndFallingNotes()
     {
         using var harness = new E2EAppHarness("t3_21");
@@ -281,67 +300,36 @@ public sealed class PairwiseUiViewModeAndNotationTests
         harness.ViewModel.Practice.AutoPlayInactiveHand = true;
         harness.ViewModel.IsKeyboardPianoEnabled = false;
 
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        renderers.SyncFromViewModel();
+
+        Assert.Equal(PracticeHand.Both, harness.Engine.Hand);
+        using SKBitmap bothFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1240, 480);
+
+        // H cycles Both -> Right -> Left -> Both
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.H, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.H));
+        harness.ViewModel.HandleKeyUp(AppKey.H, isTextInputFocused: false, AppPhysicalKey.H);
+        Assert.Equal(PracticeHand.Right, harness.Engine.Hand);
+
+        using SKBitmap rightFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1240, 480);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(bothFrame, rightFrame) > 10);
+
+        // Playing in Right mode with AutoPlayInactiveHand auto-plays Left-hand notes to MockOutput
+        harness.ViewModel.SelectedOutputMode = MidiOutputMode.PianoMidiOut;
+        harness.MockOutput.ClearRecorded();
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        for (int i = 0; i < 30; i++)
         {
-            var fallingCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-            Rect canvasRect = HeadlessUiProbe.GetControlRectInWindow(fallingCanvas, window);
-
-            window.Focus();
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(PracticeHand.Both, harness.Engine.Hand);
-            using WriteableBitmap bothFrame = HeadlessUiProbe.CaptureFrame(window);
-
-            // H cycles Both -> Right -> Left -> Both
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.H, RawInputModifiers.None, PhysicalKey.H, "h");
-            Assert.Equal(PracticeHand.Right, harness.Engine.Hand);
-
-            using WriteableBitmap rightFrame = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(bothFrame, rightFrame, canvasRect) > 10);
-
-            // Playing in Right mode with AutoPlayInactiveHand auto-plays Left-hand notes to MockOutput
-            harness.MockOutput.ClearRecorded();
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            for (int i = 0; i < 30; i++)
-            {
-                harness.StepAndPump(40.0);
-            }
-            Assert.NotEmpty(harness.MockOutput.NoteOns);
-
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.H, RawInputModifiers.None, PhysicalKey.H, "h");
-            Assert.Equal(PracticeHand.Left, harness.Engine.Hand);
-
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.H, RawInputModifiers.None, PhysicalKey.H, "h");
-            Assert.Equal(PracticeHand.Both, harness.Engine.Hand);
+            harness.StepAndPump(40.0);
         }
-        finally
-        {
-            window.Close();
-        }
-    }
+        Assert.NotEmpty(harness.MockOutput.NoteOns);
 
-    private static void AssertHelpOverlayFitsWindow(Window window, double width, double height)
-    {
-        var overlay = window.FindControl<UserControl>("HelpOverlay")!;
-        var card = overlay.FindControl<Border>("HelpOverlayCard")!;
-        var practiceGrid = overlay.FindControl<Grid>("PracticeShortcutsGrid")!;
-        var pcGrid = overlay.FindControl<Grid>("PcPianoShortcutsGrid")!;
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.H, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.H));
+        harness.ViewModel.HandleKeyUp(AppKey.H, isTextInputFocused: false, AppPhysicalKey.H);
+        Assert.Equal(PracticeHand.Left, harness.Engine.Hand);
 
-        Rect cardRect = HeadlessUiProbe.GetControlRectInWindow(card, window);
-        Assert.True(cardRect.Left >= -0.5 && cardRect.Right <= width + 0.5 && cardRect.Top >= -0.5 && cardRect.Bottom <= height + 0.5);
-
-        foreach (Grid grid in new[] { practiceGrid, pcGrid })
-        {
-            foreach (IGrouping<int, TextBlock> row in grid.GetVisualDescendants().OfType<TextBlock>().GroupBy(Grid.GetRow))
-            {
-                TextBlock? keyBlock = row.FirstOrDefault(tb => Grid.GetColumn(tb) == 0);
-                TextBlock? descBlock = row.FirstOrDefault(tb => Grid.GetColumn(tb) == 1);
-                Assert.NotNull(keyBlock);
-                Assert.NotNull(descBlock);
-                HeadlessUiProbe.AssertTextNotClipped(keyBlock!);
-                HeadlessUiProbe.AssertTextNotClipped(descBlock!);
-            }
-        }
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.H, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.H));
+        harness.ViewModel.HandleKeyUp(AppKey.H, isTextInputFocused: false, AppPhysicalKey.H);
+        Assert.Equal(PracticeHand.Both, harness.Engine.Hand);
     }
 }

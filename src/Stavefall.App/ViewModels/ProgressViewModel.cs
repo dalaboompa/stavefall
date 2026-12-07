@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Stavefall.App.Localization;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Models;
 using Stavefall.Core.Storage;
@@ -23,14 +24,29 @@ public sealed class ProgressRunItemViewModel
     {
         ArgumentNullException.ThrowIfNull(run);
         Run = run;
-        DateText = run.CompletedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        DateText = run.CompletedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
         SongTitle = run.SongTitle;
-        ModeText = run.Mode.ToString();
-        HandText = run.Hand.ToString();
-        SectionText = run.IsLoop ? $"Bars {run.LoopStartBar}–{run.LoopEndBar}" : "Full Song";
-        TempoText = $"{run.TempoPercent}%";
-        AccuracyText = $"{run.AccuracyPercent.ToString("F1", CultureInfo.InvariantCulture)}%";
-        DetailsText = $"P:{run.PerfectCount}  G:{run.GoodCount}  O:{run.OkCount}  M:{run.MissCount}  |  Wrong: {run.WrongNoteCount}  |  Max: {run.MaxCombo}x";
+        ModeText = run.Mode switch
+        {
+            PracticeMode.PlayAlong => LocalizationService.GetString("ProgressModePlayAlong"),
+            PracticeMode.Wait => LocalizationService.GetString("ProgressModeWaitMode"),
+            PracticeMode.Listen => LocalizationService.GetString("ProgressModeListen"),
+            _ => run.Mode.ToString()
+        };
+        HandText = PracticeHandDisplayConverter.Format(run.Hand);
+        SectionText = run.IsLoop
+            ? LocalizationService.Format("Summary_BarsRangeFormat", run.LoopStartBar ?? 1, run.LoopEndBar ?? 1)
+            : LocalizationService.GetString("ProgressScopeFullSong");
+        TempoText = string.Create(CultureInfo.CurrentCulture, $"{run.TempoPercent}%");
+        AccuracyText = $"{run.AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%";
+        DetailsText = LocalizationService.Format(
+            "Progress_RunDetailsFormat",
+            run.PerfectCount,
+            run.GoodCount,
+            run.OkCount,
+            run.MissCount,
+            run.WrongNoteCount,
+            run.MaxCombo);
     }
 
     /// <summary>Gets the underlying run result.</summary>
@@ -83,7 +99,6 @@ public sealed class ProgressRunItemViewModel
 /// <summary>View model for the Progress workspace, providing song filtering, KPI summaries, chart series, and run history.</summary>
 public sealed partial class ProgressViewModel : ObservableObject, IDisposable
 {
-    private const string DefaultEmptyText = "Complete a Play-Along or Wait mode practice run to see your history and accuracy trend.";
     private readonly RunHistoryStore _runHistoryStore;
     private readonly LibraryService _libraryService;
     private readonly BatchObservableCollection<ProgressSongFilterItem> _songFilters = [];
@@ -147,10 +162,40 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _averageScoreText = "—";
     /// <summary>Gets the formatted best combo KPI string.</summary>
     [ObservableProperty] private string _bestComboText = "—";
+    /// <summary>Gets the localized best-accuracy benchmark label for the Accuracy Trend header.</summary>
+    [ObservableProperty] private string _bestChartLabel = string.Empty;
+    /// <summary>Gets a value indicating whether <see cref="BestChartLabel"/> should be shown in the Accuracy Trend header.</summary>
+    [ObservableProperty] private bool _hasBestChartLabel;
     /// <summary>Gets a value indicating whether any runs match the active filter.</summary>
     [ObservableProperty] private bool _hasRuns;
     /// <summary>Gets the empty-state guidance message when no runs match.</summary>
-    [ObservableProperty] private string _emptyStateText = DefaultEmptyText;
+    [ObservableProperty] private string _emptyStateText = LocalizationService.GetString("Progress_EmptyDefault");
+
+    /// <summary>Refreshes localized labels and culture-formatted KPIs, run history rows, and chart series after a runtime language change.</summary>
+    public void RefreshLocalizedStrings()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (HasLoaded)
+        {
+            string? selectedSongId = SelectedSongFilter?.SongId;
+            if (UseAsyncBackgroundWork)
+            {
+                _ = RefreshAsync(selectedSongId);
+            }
+            else
+            {
+                RefreshCore(selectedSongId);
+            }
+        }
+        else
+        {
+            EmptyStateText = LocalizationService.GetString("Progress_EmptyDefault");
+            ChartDataChanged?.Invoke();
+        }
+    }
 
     /// <summary>Reloads songs and persisted run history from disk.</summary>
     [RelayCommand]
@@ -336,6 +381,22 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         LatestScoreText = summary.LatestScoreText;
         AverageScoreText = summary.AverageScoreText;
         BestComboText = summary.BestComboText;
+        if (summary.BestScoreValue.HasValue)
+        {
+            double clampedBest = Math.Clamp(summary.BestScoreValue.Value, 0.0, 100.0);
+            string fmt = LocalizationService.GetString("ProgressChartBestFormat");
+            if (string.IsNullOrWhiteSpace(fmt) || string.Equals(fmt, "ProgressChartBestFormat", StringComparison.Ordinal))
+            {
+                fmt = "Best {0}%";
+            }
+            BestChartLabel = string.Format(CultureInfo.CurrentCulture, fmt, clampedBest.ToString("F1", CultureInfo.CurrentCulture));
+            HasBestChartLabel = true;
+        }
+        else
+        {
+            BestChartLabel = string.Empty;
+            HasBestChartLabel = false;
+        }
         if (!HasRuns)
         {
             EmptyStateText = summary.EmptyStateText;
@@ -346,7 +407,10 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     private static List<ProgressSongFilterItem> BuildSongFilterItems(IReadOnlyList<LibraryEntry> libraryEntries, IReadOnlyList<PracticeRunResult> allRuns)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var items = new List<ProgressSongFilterItem>(libraryEntries.Count + 1) { new(null, "All Songs") };
+        var items = new List<ProgressSongFilterItem>(libraryEntries.Count + 1)
+        {
+            new(null, LocalizationService.GetString("ProgressFilterAllSongs"))
+        };
         for (int i = 0; i < libraryEntries.Count; i++)
         {
             if (seen.Add(libraryEntries[i].Id))
@@ -385,7 +449,18 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     {
         if (runs.Count == 0)
         {
-            return new(runs, [], null, "0", "—", "—", "—", "—", string.IsNullOrWhiteSpace(songId) ? DefaultEmptyText : "No graded runs recorded for this song yet.");
+            return new(
+                runs,
+                [],
+                null,
+                "0",
+                "—",
+                "—",
+                "—",
+                "—",
+                string.IsNullOrWhiteSpace(songId)
+                    ? LocalizationService.GetString("Progress_EmptyDefault")
+                    : LocalizationService.GetString("Progress_EmptyForSong"));
         }
 
         double maxAcc = double.MinValue, sumAcc = 0.0;
@@ -407,11 +482,11 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         }
 
         return new(
-            runs, runItems, maxAcc, runs.Count.ToString(CultureInfo.InvariantCulture),
-            $"{maxAcc.ToString("F1", CultureInfo.InvariantCulture)}%",
-            $"{runs[^1].AccuracyPercent.ToString("F1", CultureInfo.InvariantCulture)}%",
-            $"{(sumAcc / runs.Count).ToString("F1", CultureInfo.InvariantCulture)}%",
-            $"{bestCombo}x", string.Empty);
+            runs, runItems, maxAcc, runs.Count.ToString(CultureInfo.CurrentCulture),
+            $"{maxAcc.ToString("F1", CultureInfo.CurrentCulture)}%",
+            $"{runs[^1].AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%",
+            $"{(sumAcc / runs.Count).ToString("F1", CultureInfo.CurrentCulture)}%",
+            string.Create(CultureInfo.CurrentCulture, $"{bestCombo}x"), string.Empty);
     }
 
     private readonly record struct ComputedRunSummary(

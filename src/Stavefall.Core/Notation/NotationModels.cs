@@ -76,6 +76,11 @@ public sealed record QuantizedNotehead(int SongNoteIndex, int MidiNoteNumber, Ha
     {
         get; init;
     }
+    /// <summary>Gets the optional piano fingering (<c>1..5</c>) for this notehead, if available.</summary>
+    public byte? Fingering
+    {
+        get; init;
+    }
 }
 
 /// <summary>Describes a contiguous beat-grouped beam connecting two or more flagged rhythmic events on a staff.</summary>

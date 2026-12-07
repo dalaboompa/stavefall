@@ -4,5 +4,5 @@ namespace Stavefall.Midi.Devices;
 public static class MidiBackendInfo
 {
     /// <summary>Gets the display name of the native Windows MIDI backend.</summary>
-    public static string BackendName => "WinMM (winmm.dll)";
+    public static string BackendName => "WinRT MIDI + WinMM (winmm.dll)";
 }

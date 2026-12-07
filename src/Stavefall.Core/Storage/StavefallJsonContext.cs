@@ -46,6 +46,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         bool showAllPracticeControls = d.ShowAllPracticeControls;
         int textScalePercent = d.TextScalePercent;
         bool starterSongsOffered = d.StarterSongsOffered;
+        bool midiThruEnabled = d.MidiThruEnabled;
+        string? languageTag = d.LanguageTag;
 
         while (reader.Read())
         {
@@ -71,7 +73,9 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                     PracticeMode = practiceMode,
                     ShowAllPracticeControls = showAllPracticeControls,
                     TextScalePercent = textScalePercent,
-                    StarterSongsOffered = starterSongsOffered
+                    StarterSongsOffered = starterSongsOffered,
+                    MidiThruEnabled = midiThruEnabled,
+                    LanguageTag = languageTag
                 };
             }
 
@@ -174,6 +178,16 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                 ReadNext(ref reader);
                 starterSongsOffered = ReadBoolean(ref reader);
             }
+            else if (reader.ValueTextEquals("midiThruEnabled"u8))
+            {
+                ReadNext(ref reader);
+                midiThruEnabled = ReadBoolean(ref reader);
+            }
+            else if (reader.ValueTextEquals("languageTag"u8))
+            {
+                ReadNext(ref reader);
+                languageTag = ReadNullableString(ref reader);
+            }
             else
             {
                 ReadNext(ref reader);
@@ -206,6 +220,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         writer.WriteBoolean("showAllPracticeControls"u8, value.ShowAllPracticeControls);
         writer.WriteNumber("textScalePercent"u8, value.TextScalePercent);
         writer.WriteBoolean("starterSongsOffered"u8, value.StarterSongsOffered);
+        writer.WriteBoolean("midiThruEnabled"u8, value.MidiThruEnabled);
+        writer.WriteString("languageTag"u8, value.LanguageTag);
         writer.WriteEndObject();
     }
 

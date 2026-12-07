@@ -1,7 +1,7 @@
 {
   "_comment": "Copy these three values from Partner Center > (your app) > Product management > Product identity after reserving the name, then set isPlaceholder to false.",
-  "name": "Stavefall.Development",
-  "publisher": "CN=Stavefall Development",
-  "publisherDisplayName": "Stavefall Development",
-  "isPlaceholder": true
+  "name": "dalaboompa.Stavefall",
+  "publisher": "CN=A5706C59-8E62-4792-8C8B-A769CE5A0D09",
+  "publisherDisplayName": "dalaboompa",
+  "isPlaceholder": false
 }

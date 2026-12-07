@@ -73,6 +73,7 @@ internal sealed class StoragePathCoordinator
 {
     private const string LogCategory = AtomicFileHelper.LogCategory;
     private static readonly StoragePathTable<StoragePathCoordinator> Coordinators = new();
+    private static readonly AsyncLocal<ActiveCoordinatorNode?> ActiveWorkerNodes = new();
     private readonly Channel<Func<Task>> _channel = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false, AllowSynchronousContinuations = false });
     private readonly AsyncGate _execGate = new();
     private readonly Lock _workerLock = new();
@@ -120,7 +121,7 @@ internal sealed class StoragePathCoordinator
             _execGate.Wait();
             try
             {
-                if (Volatile.Read(ref _pendingOrActiveCount) == 0)
+                if (Volatile.Read(ref _pendingOrActiveCount) == 0 || IsReentrantCall())
                 {
                     Volatile.Write(ref _ownerThreadId, tid);
                     try
@@ -199,7 +200,7 @@ internal sealed class StoragePathCoordinator
 
     internal bool Flush(TimeSpan timeout)
     {
-        if (Volatile.Read(ref _pendingOrActiveCount) == 0)
+        if (Volatile.Read(ref _pendingOrActiveCount) == 0 || IsReentrantCall())
         {
             return true;
         }
@@ -215,7 +216,7 @@ internal sealed class StoragePathCoordinator
 
     internal Task FlushAsync(CancellationToken cancellationToken = default)
     {
-        if (Volatile.Read(ref _pendingOrActiveCount) == 0)
+        if (Volatile.Read(ref _pendingOrActiveCount) == 0 || IsReentrantCall())
         {
             return Task.CompletedTask;
         }
@@ -256,29 +257,56 @@ internal sealed class StoragePathCoordinator
 
     private async Task RunWorkerAsync()
     {
-        while (true)
+        ActiveCoordinatorNode? prevNode = ActiveWorkerNodes.Value;
+        ActiveWorkerNodes.Value = new ActiveCoordinatorNode(this, null);
+        try
         {
-            while (_channel.Reader.TryRead(out Func<Task>? item))
+            while (true)
             {
-                try
+                while (_channel.Reader.TryRead(out Func<Task>? item))
                 {
-                    await item().ConfigureAwait(false);
+                    try
+                    {
+                        await item().ConfigureAwait(false);
+                    }
+                    catch (Exception ex) { AppLog.Error(LogCategory, $"Storage worker item for '{Path.GetFileName(CanonicalPath)}' faulted.", ex); }
+                    finally { Interlocked.Decrement(ref _pendingOrActiveCount); }
                 }
-                catch (Exception ex) { AppLog.Error(LogCategory, $"Storage worker item for '{Path.GetFileName(CanonicalPath)}' faulted.", ex); }
-                finally { Interlocked.Decrement(ref _pendingOrActiveCount); }
-            }
 
-            lock (_workerLock)
-            {
-                if (_channel.Reader.TryPeek(out _))
+                lock (_workerLock)
                 {
-                    continue;
+                    if (_channel.Reader.TryPeek(out _))
+                    {
+                        continue;
+                    }
+                    _workerRunning = false;
+                    return;
                 }
-                _workerRunning = false;
-                return;
             }
         }
+        finally
+        {
+            ActiveWorkerNodes.Value = prevNode;
+        }
     }
+
+    private bool IsReentrantCall()
+    {
+        if (Volatile.Read(ref _ownerThreadId) == Environment.CurrentManagedThreadId)
+        {
+            return true;
+        }
+        for (ActiveCoordinatorNode? node = ActiveWorkerNodes.Value; node is not null; node = node.Parent)
+        {
+            if (ReferenceEquals(node.Coordinator, this))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private sealed record ActiveCoordinatorNode(StoragePathCoordinator Coordinator, ActiveCoordinatorNode? Parent);
 
     private sealed class AsyncGate
     {
@@ -345,7 +373,7 @@ internal sealed class StoragePathCoordinator
 
         private static async Task WaitWithCancellationAsync(TaskCompletionSource<bool> tcs, CancellationToken cancellationToken)
         {
-            using CancellationTokenRegistration reg = cancellationToken.Register(static (state, token) => ((TaskCompletionSource<bool>)state!).TrySetCanceled(token), tcs);
+            using CancellationTokenRegistration cancellationRegistration = cancellationToken.Register(static (state, token) => ((TaskCompletionSource<bool>)state!).TrySetCanceled(token), tcs);
             _ = await tcs.Task.ConfigureAwait(false);
         }
     }

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Threading;
 using SkiaSharp;
 using Stavefall.App.Audio;
 using Stavefall.App.Controls;
@@ -17,7 +16,6 @@ internal static class LiveLoopBenchmarks
     internal static LiveLoopReport Run(string syntheticMidiPath, string scratchRoot)
     {
         Console.WriteLine("[Suite 7] Live UI Loop (live_loop: StepFrame + Dispatcher + SplitView 3-Control Composite)...");
-        BenchmarkAvaloniaHost.EnsureSetup();
 
         string runDir = Path.Combine(scratchRoot, $"live_loop_{Guid.NewGuid():N}");
         string libraryDir = Path.Combine(runDir, "Library");
@@ -80,14 +78,14 @@ internal static class LiveLoopBenchmarks
                 vm.Practice.TogglePlayPause();
             }
 
-            var timeline = new TopTimelineControl { IsDarkTheme = true };
+            using var timeline = new TopTimelineRenderer { IsDarkTheme = true };
             timeline.SetEngine(vm.Engine);
 
-            var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+            using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
             sheet.SetEngine(vm.Engine);
             sheet.NotifyScoreChanged(vm.Practice.CurrentQuantizedScore);
 
-            var falling = new FallingNotesControl { ShowNoteNames = true, FallSpeed = 1.0, IsDarkTheme = true };
+            using var falling = new FallingNotesRenderer { ShowNoteNames = true, FallSpeed = 1.0, IsDarkTheme = true };
             falling.SetEngine(vm.Engine);
 
             using var surface720 = SKSurface.Create(new SKImageInfo(1280, 720, SKColorType.Bgra8888, SKAlphaType.Premul))
@@ -100,7 +98,7 @@ internal static class LiveLoopBenchmarks
             {
                 clock.AdvanceMs(16.6667);
                 vm.StepFrame(clock.NowTicks);
-                Dispatcher.UIThread.RunJobs();
+
                 DrawSplitComposite720(surface720.Canvas, timeline, sheet, falling);
                 DrawSplitComposite1080(surface1080.Canvas, timeline, sheet, falling);
             }
@@ -111,7 +109,7 @@ internal static class LiveLoopBenchmarks
             {
                 clock.AdvanceMs(16.6667);
                 vm.StepFrame(clock.NowTicks);
-                Dispatcher.UIThread.RunJobs();
+
                 DrawSplitComposite720(surface720.Canvas, timeline, sheet, falling);
                 DrawSplitComposite1080(surface1080.Canvas, timeline, sheet, falling);
             }
@@ -119,7 +117,7 @@ internal static class LiveLoopBenchmarks
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            Dispatcher.UIThread.RunJobs();
+
 
             const int frames = 240;
             var stepTimesUs = new double[frames];
@@ -158,7 +156,7 @@ internal static class LiveLoopBenchmarks
 
                 a0 = GC.GetAllocatedBytesForCurrentThread();
                 t0 = Stopwatch.GetTimestamp();
-                Dispatcher.UIThread.RunJobs();
+
                 t1 = Stopwatch.GetTimestamp();
                 a1 = GC.GetAllocatedBytesForCurrentThread();
                 long pumpAlloc = Math.Max(0L, a1 - a0);
@@ -232,9 +230,9 @@ internal static class LiveLoopBenchmarks
 
     private static void DrawSplitComposite720(
         SKCanvas canvas,
-        TopTimelineControl timeline,
-        SheetMusicControl sheet,
-        FallingNotesControl falling)
+        TopTimelineRenderer timeline,
+        SheetMusicRenderer sheet,
+        FallingNotesRenderer falling)
     {
         timeline.DrawFrame(canvas, 1280f, 44f);
         canvas.Save();
@@ -250,9 +248,9 @@ internal static class LiveLoopBenchmarks
 
     private static void DrawSplitComposite1080(
         SKCanvas canvas,
-        TopTimelineControl timeline,
-        SheetMusicControl sheet,
-        FallingNotesControl falling)
+        TopTimelineRenderer timeline,
+        SheetMusicRenderer sheet,
+        FallingNotesRenderer falling)
     {
         timeline.DrawFrame(canvas, 1920f, 44f);
         canvas.Save();

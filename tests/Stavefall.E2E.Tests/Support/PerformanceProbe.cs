@@ -1,8 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Skia.Helpers;
 using SkiaSharp;
 using Xunit;
 
@@ -81,33 +78,6 @@ internal static class PerformanceProbe
         return Summarize(samplesUs);
     }
 
-    public static async Task<LatencyStats> MeasureLatencyMicrosecondsAsync(
-        int warmupRuns,
-        int sampleRuns,
-        Func<Task> body)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(warmupRuns);
-        ArgumentOutOfRangeException.ThrowIfLessThan(sampleRuns, 1);
-        ArgumentNullException.ThrowIfNull(body);
-
-        for (int i = 0; i < warmupRuns; i++)
-        {
-            await body().ConfigureAwait(false);
-        }
-
-        double[] samplesUs = new double[sampleRuns];
-        double ticksToUs = 1_000_000.0 / Stopwatch.Frequency;
-        for (int i = 0; i < sampleRuns; i++)
-        {
-            long t0 = Stopwatch.GetTimestamp();
-            await body().ConfigureAwait(false);
-            long t1 = Stopwatch.GetTimestamp();
-            samplesUs[i] = (t1 - t0) * ticksToUs;
-        }
-
-        return Summarize(samplesUs);
-    }
-
     public static long MeasureHeapDeltaBytes(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -130,25 +100,20 @@ internal static class PerformanceProbe
             ?? throw new InvalidOperationException($"Failed to create SKSurface of size {surfaceW}x{surfaceH}.");
     }
 
-    public static async Task<(double ElapsedUs, long AllocBytes)> RenderControlOnSurfaceAsync(
-        Control control,
+    public static (double ElapsedUs, long AllocBytes) RenderOnSurface(
+        Action<SKCanvas, float, float> draw,
         SKSurface surface,
         int width,
         int height)
     {
-        ArgumentNullException.ThrowIfNull(control);
+        ArgumentNullException.ThrowIfNull(draw);
         ArgumentNullException.ThrowIfNull(surface);
-
-        double layoutW = Math.Max(0, width);
-        double layoutH = Math.Max(0, height);
-        control.Measure(new Size(layoutW, layoutH));
-        control.Arrange(new Rect(0, 0, layoutW, layoutH));
 
         surface.Canvas.Clear(SKColors.Transparent);
 
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
         long t0 = Stopwatch.GetTimestamp();
-        await DrawingContextHelper.RenderAsync(surface.Canvas, control);
+        draw(surface.Canvas, width, height);
         surface.Canvas.Flush();
         long t1 = Stopwatch.GetTimestamp();
         long allocAfter = GC.GetAllocatedBytesForCurrentThread();
@@ -196,12 +161,12 @@ internal static class PerformanceProbe
             PixelHash: hash);
     }
 
-    public static async Task<OffscreenRenderResult> RenderControlOffscreenAsync(Control control, int width, int height)
+    public static OffscreenRenderResult RenderOffscreen(Action<SKCanvas, float, float> draw, int width, int height)
     {
-        ArgumentNullException.ThrowIfNull(control);
+        ArgumentNullException.ThrowIfNull(draw);
 
         using SKSurface surface = CreateOffscreenSurface(width, height);
-        (double elapsedUs, long allocBytes) = await RenderControlOnSurfaceAsync(control, surface, width, height);
+        (double elapsedUs, long allocBytes) = RenderOnSurface(draw, surface, width, height);
         SurfacePixelStats pixels = InspectSurfacePixels(surface);
 
         return new OffscreenRenderResult(
@@ -212,15 +177,15 @@ internal static class PerformanceProbe
             PixelHash: pixels.PixelHash);
     }
 
-    public static async Task<RenderBenchmarkResult> BenchmarkControlRenderAsync(
-        Control control,
+    public static RenderBenchmarkResult BenchmarkRender(
+        Action<SKCanvas, float, float> draw,
         int width,
         int height,
         int warmupRuns,
         int sampleRuns,
         Action? beforeFrame = null)
     {
-        ArgumentNullException.ThrowIfNull(control);
+        ArgumentNullException.ThrowIfNull(draw);
         ArgumentOutOfRangeException.ThrowIfNegative(warmupRuns);
         ArgumentOutOfRangeException.ThrowIfLessThan(sampleRuns, 1);
 
@@ -229,7 +194,7 @@ internal static class PerformanceProbe
         for (int i = 0; i < warmupRuns; i++)
         {
             beforeFrame?.Invoke();
-            await RenderControlOnSurfaceAsync(control, surface, width, height);
+            _ = RenderOnSurface(draw, surface, width, height);
         }
 
         double[] samplesUs = new double[sampleRuns];
@@ -242,7 +207,7 @@ internal static class PerformanceProbe
         {
             long t0 = Stopwatch.GetTimestamp();
             beforeFrame?.Invoke();
-            await RenderControlOnSurfaceAsync(control, surface, width, height);
+            _ = RenderOnSurface(draw, surface, width, height);
             long t1 = Stopwatch.GetTimestamp();
             samplesUs[i] = (t1 - t0) * ticksToUs;
 
@@ -311,6 +276,12 @@ internal static class PerformanceProbe
         psi.Environment["APPDATA"] = isolatedDataDir;
         psi.Environment["STAVEFALL_DATA_DIR"] = isolatedDataDir;
 
+        string? dotnetRoot = LiveProcessProbe.ResolveDotNet10Root();
+        if (!string.IsNullOrEmpty(dotnetRoot))
+        {
+            psi.Environment["DOTNET_ROOT"] = dotnetRoot;
+        }
+
         long launchStart = Stopwatch.GetTimestamp();
         using var proc = Process.Start(psi)
             ?? throw new InvalidOperationException($"Failed to start '{exePath}'.");
@@ -325,7 +296,7 @@ internal static class PerformanceProbe
             }
             catch (InvalidOperationException)
             {
-                // Process may not have a graphical message loop yet; polling below handles readiness.
+                // Window polling below covers startup.
             }
 
             double? startupMs = null;
@@ -340,10 +311,10 @@ internal static class PerformanceProbe
                 }
 
                 proc.Refresh();
-                if (proc.MainWindowHandle != IntPtr.Zero &&
-                    proc.MainWindowTitle.Contains("Stavefall", StringComparison.Ordinal))
+                IntPtr candidate = UiaAutomationProbe.FindVisibleStavefallWindow(proc.Id);
+                if (candidate != IntPtr.Zero)
                 {
-                    mainWindowHandle = proc.MainWindowHandle;
+                    mainWindowHandle = candidate;
                     startupMs = (Stopwatch.GetTimestamp() - launchStart) * (1000.0 / Stopwatch.Frequency);
                     break;
                 }
@@ -355,7 +326,7 @@ internal static class PerformanceProbe
             {
                 proc.Refresh();
                 throw new TimeoutException(
-                    $"Timed out waiting {readinessTimeoutMs} ms for Stavefall MainWindow readiness (Handle={proc.MainWindowHandle}, Title='{proc.MainWindowTitle}').");
+                    $"Timed out waiting {readinessTimeoutMs} ms for Stavefall WinUI 3 MainWindow readiness (Handle={proc.MainWindowHandle}, Title='{proc.MainWindowTitle}').");
             }
 
             if (settleMs > 0)
@@ -400,7 +371,7 @@ internal static class PerformanceProbe
                 }
 
                 proc.Refresh();
-                closeDiag = $"sentClose={sentClose}, targetHandle={mainWindowHandle}, responding={proc.Responding}, hasExitedAfterWait={proc.HasExited}, currentHandle={proc.MainWindowHandle}, title='{proc.MainWindowTitle}'";
+                closeDiag = $"sentClose={sentClose}, targetHandle={mainWindowHandle}, responding={proc.Responding}, hasExitedAfterWait={proc.HasExited}";
             }
             else
             {
@@ -441,7 +412,7 @@ internal static class PerformanceProbe
             }
             catch
             {
-                // Best-effort process cleanup.
+                // Best-effort cleanup.
             }
         }
     }

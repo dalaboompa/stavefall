@@ -1,10 +1,5 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media;
-using Avalonia.Platform;
-using Avalonia.Rendering.SceneGraph;
-using Avalonia.Skia;
 using SkiaSharp;
+using Stavefall.App.Theming;
 
 namespace Stavefall.App.Controls;
 
@@ -39,29 +34,6 @@ internal static class SkiaRenderCache
             FillAa.Dispose();
             StrokeSharp.Dispose();
             StrokeAa.Dispose();
-        }
-    }
-
-    internal sealed class SkiaDrawOperation(Action<SKCanvas, float, float> draw, Action<GRContext?>? onLease = null) : ICustomDrawOperation
-    {
-        private Rect _bounds;
-        public Rect Bounds => _bounds;
-        public void UpdateBounds(Rect bounds) => _bounds = bounds;
-        public bool HitTest(Point p) => _bounds.Contains(p);
-        public bool Equals(ICustomDrawOperation? other) => false;
-        public void Dispose()
-        {
-        }
-
-        public void Render(ImmediateDrawingContext context)
-        {
-            if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature leaseFeature)
-            {
-                return;
-            }
-            using ISkiaSharpApiLease lease = leaseFeature.Lease();
-            onLease?.Invoke(lease.GrContext);
-            draw(lease.SkCanvas, (float)_bounds.Width, (float)_bounds.Height);
         }
     }
 
@@ -145,7 +117,7 @@ internal static class SkiaRenderCache
         return $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}";
     }
 
-    public static void SetHexColorLocked(Lock sync, ref SKColor field, string value, Control owner)
+    public static void SetHexColorLocked(Lock sync, ref SKColor field, string value, Action? invalidate)
     {
         if (!SKColor.TryParse(value, out SKColor parsed))
         {
@@ -162,7 +134,7 @@ internal static class SkiaRenderCache
         }
         if (changed)
         {
-            owner.InvalidateVisual();
+            invalidate?.Invoke();
         }
     }
 
@@ -253,12 +225,12 @@ internal static class SkiaRenderCache
             canvas.Save();
             canvas.ResetMatrix();
             canvas.Translate(MathF.Round(m.TransX + destX * m.ScaleX), MathF.Round(m.TransY + destY * m.ScaleY));
-            canvas.DrawImage(image, 0f, 0f);
+            canvas.DrawImage(image, 0f, 0f, SKSamplingOptions.Default);
             canvas.Restore();
             return;
         }
 
-        canvas.DrawImage(image, new SKRect(0f, 0f, logicalW * scaleX, logicalH * scaleY), new SKRect(destX, destY, destX + logicalW, destY + logicalH));
+        canvas.DrawImage(image, new SKRect(0f, 0f, logicalW * scaleX, logicalH * scaleY), new SKRect(destX, destY, destX + logicalW, destY + logicalH), SKSamplingOptions.Default);
     }
 
     public static void DrawSnappedVerticalBar(SKCanvas canvas, float logicalX, float logicalTop, float logicalBottom, int strokePx, SKPaint fillPaint)
@@ -321,6 +293,9 @@ internal static class SkiaRenderCache
         float lum = (0.2126f * SrgbToLinearLut[c.Red]) + (0.7152f * SrgbToLinearLut[c.Green]) + (0.0722f * SrgbToLinearLut[c.Blue]);
         return lum > 0.17912878f ? new SKColor(0x00, 0x00, 0x00, inkAlpha) : new SKColor(0xFF, 0xFF, 0xFF, inkAlpha);
     }
+
+    public static SKColor EnsureMinimumContrast(SKColor foreground, SKColor background, double minRatio = 4.5) =>
+        ContrastColors.EnsureMinimumContrast(foreground, background, minRatio);
 
     private static bool[] CreateBlackKeyTable()
     {

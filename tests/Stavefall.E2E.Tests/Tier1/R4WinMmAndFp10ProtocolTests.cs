@@ -1,11 +1,6 @@
 using System.Collections.Specialized;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Stavefall.App;
 using Stavefall.App.Audio;
 using Stavefall.App.ViewModels;
-using Stavefall.App.Views;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
@@ -22,7 +17,7 @@ public sealed class R4WinMmAndFp10ProtocolTests
     private static uint PackShortMidi(byte status, byte data1, byte data2)
         => (uint)(status | (data1 << 8) | (data2 << 16));
 
-    [AvaloniaFact]
+    [Fact]
     public void T1_R4_01_P1_2_MidiOutputSendFailure_PropagatesErrorWarningAndEngagesPcmMetronomeFallback()
     {
         using var harness = R4MainHarness.Create("t1_r4_01", initialDevices: ["Roland FP-10"]);
@@ -33,7 +28,6 @@ public sealed class R4WinMmAndFp10ProtocolTests
         harness.ViewModel.Practice.CountInEnabled = false;
         harness.ViewModel.Practice.MetronomeEnabled = true;
         harness.ViewModel.SelectedOutputMode = MidiOutputMode.PianoMidiOut;
-        Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(MidiConnectionState.Connected, harness.DeviceManager.OutputState);
         Assert.False(harness.ViewModel.HasOutputWarning);
@@ -72,6 +66,16 @@ public sealed class R4WinMmAndFp10ProtocolTests
         Assert.False(string.IsNullOrWhiteSpace(harness.DeviceManager.WarningMessage));
         Assert.True(harness.ViewModel.HasOutputWarning);
         Assert.Contains("fallback", harness.ViewModel.OutputWarningText, StringComparison.OrdinalIgnoreCase);
+        Assert.True(harness.ViewModel.IsOutputAutoFallbackActive);
+        Assert.Equal(MidiConnectionState.Connected, harness.ViewModel.BuiltInPianoOutput.State);
+
+        // Switching explicitly to None engages the PCM metronome click fallback.
+        harness.ViewModel.SelectedOutputMode = MidiOutputMode.None;
+        harness.ClickPlayer.Reset();
+        for (int i = 0; i < 6; i++)
+        {
+            harness.StepAndPump(120.0);
+        }
         Assert.True(harness.ClickPlayer.PlayCount >= 1);
 
         if (OperatingSystem.IsWindows())
@@ -81,70 +85,50 @@ public sealed class R4WinMmAndFp10ProtocolTests
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T1_R4_02_P1_3_HotplugIndexShift_UpdatesInputOutputIndicesAndComboBoxSelectionsWithoutReopening()
     {
         MidiDeviceInfo initialFp10 = FaultyMidiMocks.CreateRolandFp10Info(deviceIndex: 0, name: "Roland FP-10");
         using var harness = R4MainHarness.Create(
             "t1_r4_02",
             initialInputInfos: [initialFp10],
-            initialOutputInfos: [initialFp10]);
+            initialOutputInfos: [initialFp10],
+            outputMode: MidiOutputMode.PianoMidiOut);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            harness.ViewModel.NavigateToSettingsCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
+        harness.ViewModel.NavigateToSettingsCommand.Execute(null);
 
-            ComboBox? headerInputCombo = window.FindControl<ComboBox>("InputDeviceComboBox");
-            SettingsView? settingsView = window.FindControl<SettingsView>("SettingsWorkspace");
-            Assert.NotNull(settingsView);
-            ComboBox? settingsInputCombo = settingsView!.FindControl<ComboBox>("SettingsInputDeviceComboBox");
-            ComboBox? settingsOutputCombo = settingsView.FindControl<ComboBox>("SettingsOutputDeviceComboBox");
-            Assert.NotNull(headerInputCombo);
-            Assert.NotNull(settingsInputCombo);
-            Assert.NotNull(settingsOutputCombo);
+        Assert.Equal(0, harness.DeviceManager.CurrentInputDevice?.DeviceIndex);
+        Assert.Equal(0, harness.DeviceManager.CurrentOutputDevice?.DeviceIndex);
+        Assert.Equal(0, harness.ViewModel.SelectedInputDevice?.DeviceIndex);
+        Assert.Equal(0, harness.ViewModel.Settings.SelectedInputDevice?.DeviceIndex);
+        Assert.Equal(0, harness.ViewModel.Settings.SelectedOutputDevice?.DeviceIndex);
 
-            Assert.Equal(0, harness.DeviceManager.CurrentInputDevice?.DeviceIndex);
-            Assert.Equal(0, harness.DeviceManager.CurrentOutputDevice?.DeviceIndex);
-            Assert.Equal(0, (headerInputCombo!.SelectedItem as MidiDeviceOption)?.DeviceIndex);
-            Assert.Equal(0, (settingsInputCombo!.SelectedItem as MidiDeviceOption)?.DeviceIndex);
-            Assert.Equal(0, (settingsOutputCombo!.SelectedItem as MidiDeviceOption)?.DeviceIndex);
+        int opensInBefore = harness.Input.OpenCount;
+        int opensOutBefore = harness.Output.OpenCount;
+        int closesInBefore = harness.Input.CloseCount;
+        int closesOutBefore = harness.Output.CloseCount;
 
-            int opensInBefore = harness.Input.OpenCount;
-            int opensOutBefore = harness.Output.OpenCount;
-            int closesInBefore = harness.Input.CloseCount;
-            int closesOutBefore = harness.Output.CloseCount;
+        var loopback = new MidiDeviceInfo(0, "Virtual Loopback MIDI", false, 0x1234, 0x0001, 0x0100);
+        MidiDeviceInfo shiftedFp10 = FaultyMidiMocks.CreateRolandFp10Info(deviceIndex: 1, name: "Roland FP-10");
+        harness.Input.ShiftDevices(loopback, shiftedFp10);
+        harness.Output.SetDeviceInfos(loopback, shiftedFp10);
 
-            var loopback = new MidiDeviceInfo(0, "Virtual Loopback MIDI", false, 0x1234, 0x0001, 0x0100);
-            MidiDeviceInfo shiftedFp10 = FaultyMidiMocks.CreateRolandFp10Info(deviceIndex: 1, name: "Roland FP-10");
-            harness.Input.ShiftDevices(loopback, shiftedFp10);
-            harness.Output.SetDeviceInfos(loopback, shiftedFp10);
+        harness.DeviceManager.RefreshDevices();
 
-            harness.DeviceManager.RefreshDevices();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
+        Assert.Equal(MidiConnectionState.Connected, harness.DeviceManager.InputState);
+        Assert.Equal(MidiConnectionState.Connected, harness.DeviceManager.OutputState);
+        Assert.Equal(1, harness.DeviceManager.CurrentInputDevice?.DeviceIndex);
+        Assert.Equal(1, harness.DeviceManager.CurrentOutputDevice?.DeviceIndex);
+        Assert.Equal(1, harness.InputAdapter.CurrentDevice?.DeviceIndex);
+        Assert.Equal(1, harness.OutputAdapter.CurrentDevice?.DeviceIndex);
+        Assert.Equal(opensInBefore, harness.Input.OpenCount);
+        Assert.Equal(opensOutBefore, harness.Output.OpenCount);
+        Assert.Equal(closesInBefore, harness.Input.CloseCount);
+        Assert.Equal(closesOutBefore, harness.Output.CloseCount);
 
-            Assert.Equal(MidiConnectionState.Connected, harness.DeviceManager.InputState);
-            Assert.Equal(MidiConnectionState.Connected, harness.DeviceManager.OutputState);
-            Assert.Equal(1, harness.DeviceManager.CurrentInputDevice?.DeviceIndex);
-            Assert.Equal(1, harness.DeviceManager.CurrentOutputDevice?.DeviceIndex);
-            Assert.Equal(1, harness.InputAdapter.CurrentDevice?.DeviceIndex);
-            Assert.Equal(1, harness.OutputAdapter.CurrentDevice?.DeviceIndex);
-            Assert.Equal(opensInBefore, harness.Input.OpenCount);
-            Assert.Equal(opensOutBefore, harness.Output.OpenCount);
-            Assert.Equal(closesInBefore, harness.Input.CloseCount);
-            Assert.Equal(closesOutBefore, harness.Output.CloseCount);
-
-            Assert.Equal(1, (headerInputCombo.SelectedItem as MidiDeviceOption)?.DeviceIndex);
-            Assert.Equal(1, (settingsInputCombo.SelectedItem as MidiDeviceOption)?.DeviceIndex);
-            Assert.Equal(1, (settingsOutputCombo.SelectedItem as MidiDeviceOption)?.DeviceIndex);
-        }
-        finally
-        {
-            window.Close();
-        }
+        Assert.Equal(1, harness.ViewModel.SelectedInputDevice?.DeviceIndex);
+        Assert.Equal(1, harness.ViewModel.Settings.SelectedInputDevice?.DeviceIndex);
+        Assert.Equal(1, harness.ViewModel.Settings.SelectedOutputDevice?.DeviceIndex);
     }
 
     [Fact]
@@ -274,7 +258,7 @@ public sealed class R4WinMmAndFp10ProtocolTests
         Assert.True(engine.Snapshot.ActiveInputKeys[60]);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T1_R4_04_P2_12_IdenticalNameDevices_DisambiguatesHardwareIdsAndOrdinalsAcrossShiftAndUnplug()
     {
         // Part A: Identical Name with distinct wMid/wPid.
@@ -328,42 +312,26 @@ public sealed class R4WinMmAndFp10ProtocolTests
             initialInputInfos: [dup1, dup2],
             initialOutputInfos: [dup1, dup2]);
 
-        MainWindow window = dupHarness.CreateWindow();
-        try
-        {
-            dupHarness.ViewModel.NavigateToSettingsCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+        dupHarness.ViewModel.NavigateToSettingsCommand.Execute(null);
+        Assert.Equal(2, dupHarness.ViewModel.InputDeviceOptions.Count);
+        Assert.Equal("USB MIDI Interface", dupHarness.ViewModel.InputDeviceOptions[0].DisplayName);
+        Assert.Equal("USB MIDI Interface (#2)", dupHarness.ViewModel.InputDeviceOptions[1].DisplayName);
 
-            SettingsView? settingsView = window.FindControl<SettingsView>("SettingsWorkspace");
-            Assert.NotNull(settingsView);
-            ComboBox? settingsInputCombo = settingsView!.FindControl<ComboBox>("SettingsInputDeviceComboBox");
-            Assert.NotNull(settingsInputCombo);
-            Assert.Equal(2, dupHarness.ViewModel.InputDeviceOptions.Count);
-            Assert.Equal("USB MIDI Interface", dupHarness.ViewModel.InputDeviceOptions[0].DisplayName);
-            Assert.Equal("USB MIDI Interface (#2)", dupHarness.ViewModel.InputDeviceOptions[1].DisplayName);
+        Assert.True(dupHarness.DeviceManager.SelectInputDevice(1, out string? dupErr));
+        Assert.Null(dupErr);
 
-            Assert.True(dupHarness.DeviceManager.SelectInputDevice(1, out string? dupErr));
-            Assert.Null(dupErr);
-            Dispatcher.UIThread.RunJobs();
+        Assert.Contains("USB MIDI Interface (#2)", dupHarness.ViewModel.InputBadgeText, StringComparison.Ordinal);
+        Assert.Equal(1, dupHarness.ViewModel.Settings.SelectedInputDevice?.DeviceIndex);
 
-            Assert.Contains("USB MIDI Interface (#2)", dupHarness.ViewModel.InputBadgeText, StringComparison.Ordinal);
-            Assert.Equal(1, (settingsInputCombo!.SelectedItem as MidiDeviceOption)?.DeviceIndex);
+        // Unplugging #2 while #1 stays connected must NOT silently hijack #1.
+        dupHarness.Input.ShiftDevices(dup1);
+        dupHarness.DeviceManager.RefreshDevices();
 
-            // Unplugging #2 while #1 stays connected must NOT silently hijack #1.
-            dupHarness.Input.ShiftDevices(dup1);
-            dupHarness.DeviceManager.RefreshDevices();
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal(MidiConnectionState.Disconnected, dupHarness.DeviceManager.InputState);
-            Assert.Null(dupHarness.DeviceManager.CurrentInputDevice);
-        }
-        finally
-        {
-            window.Close();
-        }
+        Assert.Equal(MidiConnectionState.Disconnected, dupHarness.DeviceManager.InputState);
+        Assert.Null(dupHarness.DeviceManager.CurrentInputDevice);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T1_R4_05_P2_13_MidSessionUnplug_DoesNotFalselyClaimKeyboardFallbackWhenDisabled()
     {
         using var harness = R4MainHarness.Create("t1_r4_05", initialDevices: ["Roland FP-10"]);
@@ -374,7 +342,6 @@ public sealed class R4WinMmAndFp10ProtocolTests
         harness.Input.SetDevices();
         harness.Input.SimulateMimClose(raiseOffThread: false);
         harness.DeviceManager.RefreshDevices();
-        Dispatcher.UIThread.RunJobs();
 
         Assert.False(harness.ViewModel.IsMidiInputConnected);
         Assert.False(harness.ViewModel.IsKeyboardPianoEnabled);
@@ -383,12 +350,10 @@ public sealed class R4WinMmAndFp10ProtocolTests
 
         // Positive control: explicitly enabling keyboard fallback displays the suffix, and disabling removes it.
         harness.ViewModel.ToggleKeyboardPianoCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
         Assert.True(harness.ViewModel.IsKeyboardPianoEnabled);
         Assert.Contains("computer keyboard fallback active", harness.ViewModel.StatusText, StringComparison.OrdinalIgnoreCase);
 
         harness.ViewModel.ToggleKeyboardPianoCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
         Assert.False(harness.ViewModel.IsKeyboardPianoEnabled);
         Assert.DoesNotContain("keyboard fallback", harness.ViewModel.StatusText, StringComparison.OrdinalIgnoreCase);
     }
@@ -455,7 +420,6 @@ public sealed class R4WinMmAndFp10ProtocolTests
         {
             harness.DeviceManager.RefreshDevices();
             harness.ViewModel.Settings.SyncFromDevices();
-            Dispatcher.UIThread.RunJobs();
         }
 
         Assert.Equal(0, collectionChanges);
@@ -651,11 +615,16 @@ public sealed class R4WinMmAndFp10ProtocolTests
             string prefix,
             string[]? initialDevices = null,
             MidiDeviceInfo[]? initialInputInfos = null,
-            MidiDeviceInfo[]? initialOutputInfos = null)
+            MidiDeviceInfo[]? initialOutputInfos = null,
+            MidiOutputMode? outputMode = null)
         {
             var tempDir = new IsolatedTempDir(prefix);
             var clock = new FakePracticeClock();
             var settingsStore = new SettingsStore(tempDir.GetPath("Settings"));
+            if (outputMode.HasValue)
+            {
+                settingsStore.Save(new AppSettings { OutputMode = outputMode.Value });
+            }
             var libraryService = new LibraryService(tempDir.GetPath("Library"));
             var historyStore = new RunHistoryStore(tempDir.GetPath("History"), libraryService);
 
@@ -723,20 +692,6 @@ public sealed class R4WinMmAndFp10ProtocolTests
                 vm);
         }
 
-        public MainWindow CreateWindow(double width = 1280, double height = 720)
-        {
-            var window = new MainWindow
-            {
-                DataContext = ViewModel,
-                Width = width,
-                Height = height
-            };
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            return window;
-        }
-
         public void ImportSample(string sampleFileName)
         {
             int count = ViewModel.Library.ImportFiles([E2ERepoPaths.GetSamplePath(sampleFileName)]);
@@ -752,7 +707,6 @@ public sealed class R4WinMmAndFp10ProtocolTests
             }
 
             ViewModel.StepFrame(Clock.NowTicks);
-            Dispatcher.UIThread.RunJobs();
         }
 
         public void Dispose()

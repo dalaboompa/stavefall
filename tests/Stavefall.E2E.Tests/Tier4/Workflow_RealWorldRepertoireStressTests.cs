@@ -1,10 +1,4 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using Stavefall.App;
-using Stavefall.App.Controls;
-using Stavefall.Core.Engine;
+using SkiaSharp;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -15,7 +9,7 @@ namespace Stavefall.E2E.Tests.Tier4;
 
 public sealed class Workflow_RealWorldRepertoireStressTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T4_07_RealWorldRepertoireStress_SampleBaselineAndConditionalRootMidiFiles()
     {
         // Always exercise deterministic self-generated sample baseline first (never skipped).
@@ -53,55 +47,46 @@ public sealed class Workflow_RealWorldRepertoireStressTests
         using var harness = new E2EAppHarness($"t4_07_{tag}");
         Assert.Equal(1, harness.ViewModel.Library.ImportFiles([midiPath]));
 
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.CountInEnabled = false;
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
+        renderers.SyncFromViewModel();
+
+        QuantizedScore? score = harness.ViewModel.Practice.CurrentQuantizedScore;
+        Assert.NotNull(score);
+        Assert.Equal(QuantizationGrid.Sixteenth, score!.Grid);
+        Assert.Equal(song.Bars.Count, score.Measures.Count);
+        Assert.True(score.TotalNoteheadCount > 0);
+
+        // Run Listen mode across opening section (up to 6 seconds) in SplitView without crashing or leaking
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        double maxSampleMs = Math.Min(6000.0, song.DurationMs);
+        for (double elapsed = 0.0; elapsed < maxSampleMs; elapsed += 500.0)
         {
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.CountInEnabled = false;
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
-            harness.ViewModel.Practice.SelectedViewMode =
-                harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            QuantizedScore? score = harness.ViewModel.Practice.CurrentQuantizedScore;
-            Assert.NotNull(score);
-            Assert.Equal(QuantizationGrid.Sixteenth, score!.Grid);
-            Assert.Equal(song.Bars.Count, score.Measures.Count);
-            Assert.True(score.TotalNoteheadCount > 0);
-
-            var sheetCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            var fallingCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-
-            // Run Listen mode across opening section (up to 6 seconds) in SplitView without crashing or leaking
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            double maxSampleMs = Math.Min(6000.0, song.DurationMs);
-            for (double elapsed = 0.0; elapsed < maxSampleMs; elapsed += 500.0)
-            {
-                harness.StepAndPump(500.0);
-            }
-
-            using (WriteableBitmap frame = HeadlessUiProbe.CaptureFrame(window))
-            {
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    frame,
-                    HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window)));
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    frame,
-                    HeadlessUiProbe.GetControlRectInWindow(fallingCanvas, window)));
-            }
-
-            // Also switch to PlayAlong and finish gracefully cleanly
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
-            harness.ViewModel.Practice.StopCommand.Execute(null);
-            harness.StepAndPump(200.0);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
+            harness.StepAndPump(500.0);
         }
-        finally
+
+        using (SKBitmap sheetFrame = HeadlessUiProbe.CaptureRendererFrame(
+                   (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+                   1240,
+                   260))
+        using (SKBitmap fallingFrame = HeadlessUiProbe.CaptureRendererFrame(
+                   renderers.FallingNotes.DrawFrame,
+                   1240,
+                   300))
         {
-            window.Close();
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(sheetFrame));
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(fallingFrame));
         }
+
+        // Also switch to PlayAlong and finish gracefully cleanly
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
+        harness.ViewModel.Practice.StopCommand.Execute(null);
+        harness.StepAndPump(200.0);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 }

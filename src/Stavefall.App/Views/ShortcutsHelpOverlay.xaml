@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Stavefall.App.Views.ShortcutsHelpOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:Stavefall.App.Localization">
+
+    <Grid Background="{ThemeResource FluentSmokeOverlayBrush}">
+        <Border
+            x:Name="HelpOverlayCard"
+            TabFocusNavigation="Cycle"
+            Style="{StaticResource FluentDialogBorderStyle}"
+            Shadow="{StaticResource FluentDialogShadow}"
+            Translation="0,0,32"
+            MaxWidth="620"
+            MaxHeight="680"
+            Margin="20"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer x:Name="HelpOverlayScrollViewer" Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="24,20" Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock
+                                Text="{x:Bind loc:LocalizationService.Instance.HelpSubtitle, Mode=OneWay}"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Practice Transport -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Practice Transport &amp; Controls" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
+                            <Grid ColumnSpacing="12" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Space" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Play / Pause song" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + R" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="Restart from beginning or loop start bar" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="[  /  ]" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Set section loop start / end at current bar" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="-  /  +" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Decrease / increase tempo by 5%" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + W" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Toggle Wait Mode vs. Play Along" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + H" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="Cycle active hand (Both → Right → Left)" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="F1  /  Esc" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="6" Grid.Column="1" Text="Toggle this help sheet / close active dialog" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
+
+                        <!-- PC Keyboard Piano -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="PC Keyboard Piano (when enabled)" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
+                            <TextBlock
+                                Text="Uses physical key positions so AZERTY, QWERTZ, and QWERTY layouts all play the same two-octave layout:"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                            <Grid ColumnSpacing="12" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Z X C V B N M" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Lower octave white keys (S D G H J for black keys)" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Q W E R T Y U I O P" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="Upper octave white keys (2 3 5 6 7 9 0 for black keys)" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="PageUp / PageDown" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Shift PC piano range up / down one octave" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="\" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Hold virtual sustain pedal (CC 64)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
+
+                        <!-- Touch, Pen & Mouse Gestures -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Touch, Pen &amp; Mouse Gestures" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
+                            <TextBlock Text="• Timeline: Click/drag to seek; Shift+drag, right-drag, or touch/pen press-and-hold (0.4 s) to loop bars." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="• Sheet Music: Drag or Shift+wheel to pan; pinch or Ctrl+wheel to zoom." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="• Piano Keyboard: Multi-touch, pen, or mouse click/glissando plays live notes." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Border Grid.Row="1" Style="{StaticResource FluentDialogFooterStyle}">
+                    <Button
+                        x:Name="CloseHelpOverlayButton"
+                        Style="{StaticResource FluentAccentTouchButtonStyle}"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.AutomationId="CloseHelpOverlayButton"
+                        AutomationProperties.Name="Close shortcuts help overlay"
+                        Command="{Binding CloseHelpOverlayCommand}"
+                        Content="{x:Bind loc:LocalizationService.Instance.HelpClose, Mode=OneWay}" />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

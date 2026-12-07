@@ -1,258 +1,249 @@
 # Stavefall User Guide
 
-Stavefall helps you learn and practice piano pieces using a USB MIDI keyboard (such as the Roland FP-10) or your computer keyboard. All song files, settings, and practice history stay locally on your Windows PC.
+Stavefall is a native Windows (WinUI 3 & Fluent 2) piano practice app. Play with a USB MIDI keyboard, a Bluetooth LE (BLE) MIDI piano, or your computer keyboard (**PC Piano**)—with built-in piano sound out of the box. All song files, settings, and practice history stay locally on your Windows PC.
 
 ---
 
-## 1. Connecting Your Piano (USB MIDI)
+## 1. Connecting Your Piano & Audio Output
 
-### Automatic Connection & Device Selection
-Stavefall uses Windows MIDI (`winmm.dll`) to detect class-compliant USB MIDI keyboards and digital pianos (Yamaha, Casio, Kawai, Roland, Korg and others) with no extra drivers required:
+### Automatic Connection & Device Selection (USB & BLE MIDI)
+Stavefall uses **Windows MIDI Services (`WinRT`)** alongside **WinMM (`winmm.dll`)** to detect class-compliant USB MIDI keyboards and **Bluetooth Low Energy (BLE) MIDI** pianos with no extra drivers required:
 
-1. Connect your keyboard to your PC using a USB cable and turn it on.
-2. Launch Stavefall (or plug the keyboard in while Stavefall is already running).
-3. Stavefall automatically chooses a MIDI device in this order:
-   1. The device you chose last time (saved in settings)
-   2. A device whose name contains **`FP-10`**, then any device whose name contains **`Roland`**
-   3. On first launch, the first connected keyboard. If your saved device is unplugged, Stavefall uses another keyboard only when exactly one is connected, and keeps your saved choice for next time.
-4. Check the status badge next to **In:** in the top bar:
+1. **USB MIDI:** Connect your keyboard to your PC with a data-capable USB cable and turn it on.
+   **Bluetooth MIDI:** Pair your BLE MIDI keyboard in Windows **Settings → Bluetooth & devices**, then launch Stavefall or click **Refresh Devices**.
+2. Stavefall automatically chooses a physical MIDI input device in this order:
+   1. The device you chose last time (saved in settings).
+   2. On first launch (or when only one physical keyboard is connected), the connected physical keyboard. Virtual loopback/soft-synth ports (such as `loopMIDI`, `LoopBe`, `MIDI Yoke`, `Maple`, `Microsoft GS Wavetable`, or `VirtualMIDISynth`) are filtered out of automatic selection.
+   3. If multiple physical MIDI devices are present and your saved device is absent, Stavefall prompts you to pick one.
+3. Check the **MIDI & Audio Input** badge in the top-right title bar (click it to open the quick flyout):
    - **`Connected: <name>`** — Ready to play.
-   - **`Choose Your Piano`** — Keyboards are connected but none was picked automatically; choose one in the **In:** list.
-   - **`No Piano Connected`** — No MIDI input device is available.
-   - **`Port Busy (Retry)`** — Another program is holding the MIDI port (click **Retry** after closing the other app).
+   - **`Choose Your Piano`** — Multiple keyboards are connected; choose yours in **MIDI Input Keyboard**.
+   - **`No Piano Connected`** — No physical MIDI input is available (**PC Piano** activates automatically).
+   - **`Port Busy (Retry)`** — Another program holds the MIDI port exclusively (click **Retry MIDI Connection** after closing it). On Windows 11 with WinRT multi-client MIDI, multiple apps can share supported ports automatically.
 
-You can also switch devices manually using the **In:** dropdown in the top bar or in **Settings** → **MIDI Devices & Audio Output**.
+You can also configure MIDI devices anytime in **Settings → MIDI & Audio**.
 
 ### Live Keyboard & Sustain Pedal Feedback
 - Pressing keys on your piano lights up the matching keys on the on-screen 88-key keyboard (A0–C8).
-- Pressing your sustain pedal (MIDI CC 64) displays the **`CC64 Sustain`** badge on the right side of the Practice toolbar.
+- Pressing your sustain pedal (MIDI `CC64`) displays the **`Sustain`** badge in the Practice header and sustains notes smoothly in **Built-in Piano** audio.
 
 ### Hotplug Support
-If you plug in or unplug your USB cable while Stavefall is open, Windows notifies the app (`WM_DEVICECHANGE`), refreshes the device list, and automatically reconnects your piano when it reappears.
+If you plug in or unplug a USB MIDI cable while Stavefall is open, Windows notifies the app (`WM_DEVICECHANGE`) and Stavefall runs staged reconnection retries (**`250 ms` → `1000 ms` → `2500 ms`**) to reconnect your keyboard automatically once its driver finishes enumerating.
 
-### Playback Output Modes (`Out:`)
-Use the **Out:** dropdown in the top bar (or in **Settings**) to choose where Stavefall plays accompaniment and count-in/metronome audio:
+### Playback Audio Output Modes
+Use **Playback Audio Output** in the top-right title-bar flyout (or in **Settings → MIDI & Audio**) to choose where Stavefall plays accompaniment, demonstration (`Listen`), count-in, and MIDI-thru audio:
 
 | Output Mode | What It Does |
 |---|---|
-| **`PianoMidiOut`** | Sends accompaniment and metronome notes back to your digital piano so you hear them through your piano's speakers or headphones. |
-| **`GsWavetableSynth`** | Plays audio through Windows' built-in **Microsoft GS Wavetable Synth** (PC speakers/headphones). If unavailable on your PC, a **`!`** warning badge appears and Stavefall continues safely without MIDI audio. |
-| **`None`** | Disables MIDI output. Visual practice continues normally, and the metronome uses a built-in low-latency PC click sound. |
+| **`Built-in Piano` (`BuiltInPiano`)** *(Default)* | Uses Stavefall's embedded low-latency WASAPI piano synthesizer (`BuiltInPianoSynth`) with `CC64` sustain pedal support and **MIDI-thru**. Produces responsive piano audio out of the box for **PC Piano**, on-screen keyboard taps, `Listen` mode, and silent USB MIDI controllers. |
+| **`Piano speakers (MIDI Out)` (`PianoMidiOut`)** | Sends accompaniment and metronome notes back to your digital piano's speakers or headphones. If no external MIDI output port is connected, Stavefall **automatically falls back to Built-in Piano** and displays a status notice instead of silence. Hardware echo suppression prevents MIDI-thru feedback loops on the same physical device. |
+| **`PC synth (GS Wavetable)` (`GsWavetableSynth`)** | Plays audio through Windows' **Microsoft GS Wavetable Synth**. |
+| **`Muted (No MIDI Out)` (`None`)** | Disables playback audio intentionally. Visual practice continues normally. |
 
 ### Computer-Keyboard Fallback (`PC Piano`)
-When no physical MIDI keyboard is connected, Stavefall automatically switches **PC Piano: ON** in the top bar so you can play notes on your QWERTY keyboard:
-- **Two-octave layout** (default `C3–E5`). Keys are matched by **position**, shown here with US (QWERTY) labels, so the piano keeps the same shape on AZERTY, QWERTZ and other layouts:
+When no physical MIDI keyboard is connected, Stavefall turns on **PC Piano** automatically so you can play notes on your computer keyboard through the **Built-in Piano** sound engine:
+- **Two-octave layout** (default `C3–E5`). Keys are matched by **physical key position** so AZERTY, QWERTZ, and QWERTY layouts keep the same piano shape:
   - Lower row (`C3–E4`): `Z S X D C V G B H N J M , L . ; /`
   - Upper row (`C4–E5`): `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P`
-- **Octave shift:** Press **`PageUp`** (+1 octave) or **`PageDown`** (−1 octave). The current range is shown in the bottom status bar.
-- **Virtual sustain pedal (CC 64):** Hold **`\`** (Backslash).
+- **Octave shift:** Press **`PageUp`** (+1 octave) or **`PageDown`** (−1 octave).
+- **Virtual sustain pedal (`CC64`):** Hold **`\`** (Backslash).
 
-Click **PC Piano: ON / OFF** in the top bar anytime to toggle keyboard piano mode.
+Toggle **PC Piano** anytime from the top-right title-bar flyout.
 
 ---
 
 ## 2. Troubleshooting
 
 ### (a) Device Not Listed
-- Make sure the piano is powered on and plugged directly into a working USB port on your PC (try avoiding unpowered USB hubs).
-- Confirm you are using a **data-capable** USB cable (not a charge-only cable).
-- Open **Settings** → **MIDI Devices & Audio Output** and click **Refresh Devices**.
-- Check Windows **Device Manager** under *Sound, video and game controllers* to confirm Windows sees your piano.
-- Note: Stavefall supports USB MIDI only; Bluetooth MIDI is not supported.
+- **USB:** Plug the piano directly into a working PC USB port with a **data-capable** USB cable (avoid unpowered hubs or charge-only cables).
+- **Bluetooth LE (BLE) MIDI:** Ensure the keyboard is paired in Windows **Settings → Bluetooth & devices**, then click **Refresh Devices** in Stavefall.
+- Check Windows **Device Manager** under *Sound, video and game controllers* or *Bluetooth* to verify Windows detects the device.
 
 ### (b) Port Busy (`Port Busy (Retry)`)
-- On Windows, standard WinMM MIDI ports often allow only one application to open a device at a time (`MMSYSERR_ALLOCATED`).
-- If another program (such as a DAW, browser WebMIDI tab, notation editor, or synth utility) already has your piano open, Stavefall shows **`Port Busy (Retry)`** in the top bar and a **`Retry`** button.
-- Close the other program using the MIDI device, then click **Retry** (or **Retry Connection** in **Settings**).
+- Legacy WinMM ports often allow only one application at a time (`MMSYSERR_ALLOCATED`). Close any DAW, browser WebMIDI tab, or notation editor using the port, then click **Retry MIDI Connection**.
+- On Windows 11 systems with Windows MIDI Services (`WinRT`) multi-client support, Stavefall prefers WinRT endpoints so ports can often be shared simultaneously.
 
 ### (c) No Sound
-- Check the **Out:** dropdown in the top bar:
-  - If set to **`None`**, change it to **`PianoMidiOut`** (for piano speakers) or **`GsWavetableSynth`** (for PC speakers).
-  - If a **`!`** warning icon appears next to **Out:**, hover over it to read the message (for example, if Microsoft GS Wavetable Synth is not present on your system).
-- When using **`PianoMidiOut`**, check your digital piano's physical volume knob and ensure MIDI input playback is enabled on the piano.
-- When using **`GsWavetableSynth`**, verify your Windows volume mixer is not muted.
-- Note that in **`PlayAlong`** or **`Wait`** mode with **Auto-Play Other** turned off, Stavefall expects *you* to play the active hand(s) and will not play those notes for you unless you switch **Mode** to **`Listen`**.
+- Check **Playback Audio Output** in the title-bar flyout or **Settings**:
+  - **`Built-in Piano`** works immediately through your default Windows audio output device. Check Windows Volume Mixer and ensure your speakers/headphones are not muted.
+  - **`Piano speakers (MIDI Out)`** uses your piano's speakers/headphones—check the keyboard's volume knob and Local Control / MIDI Receive settings. (If disconnected, Stavefall auto-falls back to **Built-in Piano**.)
+  - **`Muted (No MIDI Out)`** silences playback intentionally.
+- Remember that in **`Wait`** or **`Play Along`** mode, Stavefall expects *you* to play the active hand(s). Enable **Auto-Play Other Hand** (under **Options**) to hear the inactive hand, or switch **Mode** to **`Listen`** to hear the full piece.
 
 ### (d) Latency / Timing Offset
-- Wireless headphones, Bluetooth speakers, or PC audio drivers can delay sound slightly, making on-beat notes register as early or late.
-- Most setups need no calibration: with a USB cable and the keyboard's speakers or wired headphones, keep the default `0 ms`.
-- **Fix (only if on-time notes are graded late or early):** Go to **Settings** → **Latency & Grading Timing Windows** and click **Calibrate...**.
-  1. Press **Start Calibration** (default 100 BPM: 4 lead-in beats + 8 target beats).
-  2. Listen to the 4 lead-in beats, then tap any piano key (or **`Space`** / **`Tap Beat (Space)`**) cleanly on each of the 8 target beats.
-  3. Stavefall filters out accidental bounce/outliers and shows your **Measured Offset** in milliseconds (e.g. `+18.0 ms`).
+- Wireless headphones, Bluetooth speakers, or some audio drivers can delay sound slightly, causing on-time notes to register as early or late.
+- Most wired USB setups need no calibration (keep `0.0 ms`).
+- **To calibrate:** Go to **Settings → Timing & Grading** and click **Calibrate**:
+  1. Press **Start Calibration** (100 BPM: 4 lead-in beats + 8 target beats).
+  2. Listen to the 4 lead-in beats, then tap any piano key (or press **`Space`** / **`Enter`** / click **Tap Beat**) cleanly on each of the 8 target beats.
+  3. Stavefall filters outliers and computes your **Measured Offset** in milliseconds.
   4. Click **Save & Apply**.
-- You can also fine-tune **Latency (ms)** manually (`-500.0` to `+500.0 ms`) or click **Reset 0 ms** to clear it.
-- Prefer wired headphones plugged directly into your piano (with **`PianoMidiOut`**) for the lowest possible latency.
+- You can also enter **Audio / MIDI Latency Offset (ms)** manually (`-500.0` to `+500.0 ms`) or click **Reset**.
 
 ### (e) Diagnostic Logs & Crash Reports
-- Stavefall is 100% offline and never uploads telemetry. If you encounter an unexpected issue, local diagnostic logs are stored in:
-  - `%LOCALAPPDATA%\Stavefall\logs\stavefall-YYYYMMDD.log` (rolling log, automatically capped and pruned)
-  - `%LOCALAPPDATA%\Stavefall\logs\crash-*.log` (written automatically if an unhandled error occurs)
-- If Stavefall closed unexpectedly, the **Library** page says so the next time you start it. Your library, settings and practice history are saved as you go. **Settings** > **About** > **Open log folder** opens the folder with the crash report to attach to a support request.
+- Stavefall is 100% offline and never uploads telemetry. Local diagnostic logs are stored at:
+  - **Microsoft Store (MSIX) builds:** `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalCache\Local\Stavefall\logs\`
+  - **Portable / unpackaged builds:** `%LOCALAPPDATA%\Stavefall\logs\`
+  - Files: `stavefall-YYYYMMDD.log` (rolling log, capped and rotated) and `crash-*.log` (written automatically on unhandled errors).
+- Because MSIX desktop apps virtualize `%LOCALAPPDATA%` writes to `LocalCache\Local`, **Settings → Data & About → Open Logs** automatically resolves and opens the real physical `LocalCache\Local\Stavefall\logs` folder in Windows File Explorer when running as a packaged Store app.
 
-### (f) Backing Up or Moving to a New PC
-- **Settings** > **About** > **Back up my data...** saves your songs, practice history and settings in one `.zip` file.
-- To restore it, close Stavefall, copy the contents of the `.zip` into `%LOCALAPPDATA%\Stavefall` (replace the files there), then start Stavefall. `README.txt` in the backup repeats these steps.
+### (f) Backing Up & Restoring Your Data
+- **Export Backup:** Open **Settings → Data & About → Export Backup** to save your song library (`Library`), practice history (`History`), and settings (`settings.json`) into a single `.zip` archive.
+- **Restore Backup (In-App):** Open **Settings → Data & About → Restore Backup**, select your `.zip` backup file, and confirm. Stavefall validates the archive off the UI thread and atomically restores your songs, history, and settings without requiring manual file copying.
+- **Manual Restore (Alternative):** Close Stavefall, extract the `.zip` contents into `%LOCALAPPDATA%\Stavefall` (for portable builds) or `%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalCache\Local\Stavefall` (for MSIX Store builds), replacing existing files, and restart Stavefall.
 
 ---
 
-## 3. Importing Songs
+## 3. Importing & Opening Songs
 
-On its first launch Stavefall adds eight starter songs to your library, numbered from easiest (**1. Mary Had a Little Lamb**) to hardest (**8. Für Elise**). Each has the tune in the right hand and a slow left hand, so you can practise the tune alone (**Hand: Right**), then add the left hand. Delete any you do not want; they will not come back.
+### 48 Graded Starter Pieces
+On first launch into an empty library, Stavefall adds **48 graded public-domain piano pieces** organized across four difficulty tiers (**Beginner**, **Elementary**, **Intermediate**, and **Advanced**)—from *Mary Had a Little Lamb* and *Ode to Joy* up to *Für Elise*, Bach's *Invention No. 1*, and Chopin's *Waltz Op. 64 No. 2*. Delete any pieces you do not want; they will not be re-added.
 
-1. Open the **Library** tab.
-2. Click **Import MIDI...** and select one or more `.mid` or `.midi` files, **or** drag and drop MIDI files directly onto the Library window.
-3. Stavefall validates each file (Standard MIDI File Type 0 or Type 1), parses tempo changes, time signatures, and key signatures, and copies valid files into:
-   - `%LOCALAPPDATA%\Stavefall\Library` (with metadata saved in `library.json`).
-4. Each song displays its **Title**, **Duration**, **Tracks**, **Last Practiced** date, and **Best Score**.
+### Supported Formats & Import Methods
+Stavefall supports:
+- **Standard MIDI Files:** `.mid`, `.midi` (Type 0 or Type 1; supports UTF-8 and Latin-1 track titles such as *Für Elise*, plus `CC64` sustain pedal events).
+- **MusicXML Scores:** `.musicxml`, compressed `.mxl`, and MusicXML `.xml` (including key/time signatures, tempo, clefs/grand-staff mapping, ties, and **`1–5` fingerings**).
+
+You can bring songs into Stavefall in three ways:
+1. **Library Import Button:** Open **Library** and click **Import Song**, then select one or more `.mid`, `.midi`, `.musicxml`, `.mxl`, or `.xml` files.
+2. **Drag and Drop:** Drag and drop supported MIDI or MusicXML files directly onto the Stavefall window from File Explorer.
+3. **Open from File Explorer (File Associations & CLI):** Double-click `.mid`, `.midi`, `.musicxml`, or `.mxl` files associated with Stavefall (or pass a file path on the command line) to import and open the piece directly in **Practice**.
+
+Each imported song displays its **Title**, **Duration**, **Tracks**, **Notes**, **Last Practiced** date, and **Best Score**.
 
 ### Drum Exclusion, Size Limits & Error Handling
-- **Channel 10 drums excluded:** Percussion notes on MIDI channel 10 are automatically left out of piano practice by default. When drum notes are excluded, a warning banner tells you how many drum notes were skipped.
-- **Resource limits:** To protect memory and responsiveness, MIDI imports enforce upper bounds of **2 MiB** file size, **256** tracks, **250,000** MIDI events, and **100,000** playable notes.
-- **Invalid or oversized files:** Corrupted files, empty (0-byte) files, Format 2 MIDI files, files exceeding resource limits, or files with only channel 10 drums display a clear dismissible error banner and never crash the app.
+- **Channel 10 drums excluded:** Percussion notes on MIDI channel 10 are automatically excluded from piano practice by default, with a banner noting how many drum notes were skipped.
+- **Resource limits:** MIDI imports enforce upper bounds of **2 MiB** file size, **256** tracks, **250,000** MIDI events, and **100,000** playable notes.
+- **Invalid or unrelated files:** Corrupted files, empty (0-byte) files, Format 2 MIDI files, non-score `.xml` files, or oversized files show a clear dismissible banner and never crash the app.
 
 ---
 
 ## 4. Practice Modes & Hand Configuration
 
-Select a song in the **Library** and click **Practice Song** (or **Practice**) to open the **Practice** workspace.
+Select a song in **Library** and click **Start Practice** (or the row Play button) to open the **Practice** workspace.
 
-The toolbar shows the essentials: **Play / Restart / Stop**, **Mode**, **Hand**, **Tempo** and **View**. Select **Options** (after **View**) to show loop, Speed Trainer, count-in, metronome, auto-play, note names, fall speed and sheet-grid controls. Stavefall remembers whether Options is open, and remembers your last practice mode. On a short window the toolbar shows three lines and scrolls for the rest.
+The control deck displays essentials: **Play / Pause**, **Restart**, **Stop**, **Mode**, **Hand**, **View**, **Tempo**, and **Options**. Toggle **Options** to reveal bar loops, **Speed Trainer**, **Quantization Grid**, **Count-In**, **Metronome**, **Auto-Play Other Hand**, **Note Names**, and **Fall Speed**.
 
 ### Practice Modes (`Mode`)
-New users start in **`Wait`**, the easiest way to learn a new piece.
-- **`Listen`:** Plays the song through your selected MIDI output while you watch the falling notes or sheet music. Notes are not graded.
-- **`PlayAlong`:** Plays continuously at your chosen tempo and grades every note you play on the active hand(s). Wrong or extra keys are counted without stopping playback.
-- **`Wait`:** Pauses the playhead at each upcoming active-hand note or chord until you press all required keys (in any order). Only **new** key presses count—holding a key down before the chord arrives does not trigger it.
+New users start in **`Wait`**, the easiest way to learn a new piece:
+- **`Wait`:** Pauses playback at each upcoming active-hand note or chord until you press all required keys simultaneously:
+  - Slightly early anticipated notes pressed just before the beat count cleanly toward the upcoming chord.
+  - Block chords require all chord notes to be held together before advancing.
+  - Re-striking an already-satisfied key inside the same Wait chord refreshes the hold without a wrong-note penalty.
+- **`Play Along`:** Plays continuously at your chosen tempo and grades every note you play on the active hand(s). Wrong or extra keys count against accuracy without stopping playback.
+- **`Listen`:** Plays the full piece (including `CC64` sustain pedal) through your selected output while you watch the falling notes or sheet music.
 
 ### Hands, Track Assignment & Pitch Split
-- **Hand (`Both`, `Right`, `Left`):** Choose whether to practice both hands or focus on one hand.
-- **Auto-play other hand** (under **Options**): When practicing `Right` or `Left` alone, check it so Stavefall plays the inactive hand's notes for you.
-- **Configuring Tracks or Split Point (in Library → *Song Setup & Hands*):**
-  - **Multi-track songs:** Stavefall assigns tracks automatically (higher median pitch = Right, lower = Left), and you can change any track to **`Right`**, **`Left`**, or **`Ignored`** under **Track-to-Hand Assignment**.
-  - **Single-track songs:** Adjust the **Single-Track Pitch Split** slider (MIDI `21`–`108`, default **`C4 (MIDI 60)`** / click **Reset C4**). Notes at or above the split point go to the Right hand; notes below go to the Left hand.
+- **Hand (`Both`, `Right`, `Left`):** Practice both hands together or isolate one hand.
+- **Auto-Play Other Hand** (under **Options**): Plays the inactive hand automatically when practicing `Right` or `Left` alone.
+- **Song Setup (in Library inspector):**
+  - **Multi-track songs:** Tracks are assigned automatically by pitch, and you can reassign any track to **`Right`**, **`Left`**, or **`Ignored`**.
+  - **Single-track songs:** Adjust **Single-Track Pitch Split** (`21` A0 – `108` C8, default `C4 (MIDI 60)`).
 
 ### Transport, Tempo, Count-In & Metronome
-- **Play / Pause / Restart / Stop:** Start, pause, restart from bar 1 (or loop start), or stop and silence all notes.
-- **Tempo (`-` / `+`):** Adjust speed from **`25%`** to **`150%`** in **`5%`** steps without interrupting playback.
-- **Count-in** (under **Options**): Plays a one-bar count-in at the starting bar's time signature and current tempo before playback begins.
-- **Metronome** (under **Options**): Displays a flashing beat indicator next to the checkbox and plays an audible click (via MIDI channel 9 when `PianoMidiOut` or `GsWavetableSynth` is connected, or a built-in PC click when `Out:` is `None` or disconnected).
+- **Play / Pause / Restart / Stop:** Control playback cleanly; **Stop** sends per-note `NoteOff` and resets sustain (`CC64 = 0`) so notes never hang.
+- **Tempo (`-5%` / Slider / `+5%`):** Adjust speed from **`25%`** to **`150%`** without interrupting playback.
+- **Count-In & Metronome** (under **Options**): One-bar count-in and visual beat pulse + audible metronome click.
 
 ---
 
 ## 5. Sections, Loops & Speed Trainer
 
 ### Selecting a Loop Section
-- **On the top timeline (`TopTimelineControl`):** Hold **`Shift+Drag`** (or **right-drag**) across the timeline to select a bar range. Left-click or drag to seek anywhere in the piece.
-- **In the toolbar:** Select **Options**, check **Loop bars**, type start and end bar numbers, and click **Set** (or press **`[`** and **`]`** while playing to mark the loop start and end at the current bar). Click **Clear** to exit the loop while keeping your current position.
+- **On the top timeline:** Hold **`Shift+Drag`**, **right-drag**, or **touch/pen press-and-hold (0.4 s)** across the timeline to select a bar range. Left-click or drag to seek anywhere.
+- **In Options:** Check **Loop**, set start and end bar numbers, or press **`[`** and **`]`** while playing to mark the current bar. Click **Clear** to exit the loop.
+- **From Post-Run Summary:** After finishing a run with mistakes, click **Loop this bar** to automatically enable a loop on your highest-mistake bar and seek straight to it.
 
 ### Speed Trainer
 Enable **Speed Trainer** (under **Options**) to build speed automatically over a looped section:
-1. Set **from** (start tempo, `25%`–`100%`, 5% steps) and **goal** accuracy (`1%`–`100%`, default **`90%`**).
-2. Each time you finish a loop pass at or above your Goal accuracy, Stavefall increases the tempo by **`+5%`** automatically until you reach **`100%`**.
+1. Set **Start %** (`25%`–`100%`) and **Goal %** accuracy (`1%`–`100%`, default `90%`).
+2. Each time you complete a loop pass at or above your Goal accuracy, Stavefall raises the tempo by **`+5%`** automatically until you reach **`100%`**.
 
 ---
 
 ## 6. Reading Scores & Tracking Progress
 
 ### Live Feedback & Timing Windows
-While practicing in `PlayAlong` or `Wait` mode:
-- The song header (next to the bar number) shows your current **Combo** streak and running **Accuracy**.
-- Keys and note lanes flash on hits and misses. Every colour cue also has a shape, so you can read the feedback without telling red from green:
+While practicing in **`Play Along`** or **`Wait`** mode:
+- The Practice header displays your current **Combo** and running **Accuracy**.
+- Every colour cue pairs with a shape (WCAG 1.4.1):
 
-  | What you see | Falling notes and keyboard | Sheet music |
+  | Feedback | Falling Notes & Keyboard | Sheet Music |
   |---|---|---|
-  | Note to play now (`Wait`) | Ring on the key (amber) | Ring around the notehead (amber) |
-  | Note held or hit | Dot on the key while you hold it in `Wait`; outlined block (green or gold) | Glow behind the notehead (green) |
-  | Missed note | Cross at the bottom of the block (red) | Slashed ring around the notehead (red) |
-  | Wrong key | Cross on the key and above it (red) | Cross on the staff (red) |
-- Timing is evaluated in real milliseconds after subtracting your saved **Latency** offset. Default grading windows are:
-  - **Perfect:** within **±50 ms** (weight 1.0)
-  - **Good:** within **±100 ms** (weight 0.75)
-  - **OK:** within **±150 ms** (weight 0.5)
-  - **Miss:** outside **±150 ms** (weight 0.0)
-- Wrong or extra key presses reset your combo and count in **Wrong**, without stopping playback.
+  | Note to play now (`Wait`) | Amber ring on the key | Amber ring around the notehead |
+  | Note held or hit | Dot on held key in `Wait`; outlined hit block | Green glow behind the notehead |
+  | Missed note | Red cross on the block | Slashed red ring around the notehead |
+  | Wrong key | Red cross on and above the key | Red cross on the staff |
+
+- Default grading windows (after subtracting your **Latency** offset):
+  - **Perfect:** ±50 ms (weight 1.0)
+  - **Good:** ±100 ms (weight 0.75)
+  - **OK:** ±150 ms (weight 0.5)
+  - **Miss:** outside ±150 ms (weight 0.0)
 
 ### Post-Run Summary & Progress Page
-- Finishing a graded run opens the **Practice Run Complete** overlay showing **Accuracy**, **Max Combo**, counts for **Perfect / Good / OK / Miss / Wrong**, and **Bars With Most Mistakes** (up to top 5 bars), with buttons for **Back to Library**, **View Progress**, and **Practice Again**.
-- Every graded run is saved automatically as JSON in:
-  - `%LOCALAPPDATA%\Stavefall\History\runs.json`
-- **Export CSV...** on the **Progress** tab saves every practice run (date, song, mode, hand, section, tempo, accuracy and grade counts) as a file Excel or Google Sheets opens directly, for example to share with a teacher.
-- Open the **Progress** tab anytime to filter by song, view KPI cards (**Total Runs**, **Best Score**, **Latest Score**, **Average Accuracy**, **Best Combo**), inspect the **Accuracy Over Time** chart, and browse your **Run History (Newest First)**.
+- Finishing a graded run opens the **Run Complete** overlay with **Overall Accuracy**, **Max Combo**, **Perfect / Good / OK / Missed / Wrong** counts, **Bars to Practice Next**, and actions for **Practice Again**, **Loop this bar** (when mistakes occurred), **View Progress**, **Back to Library**, and **Close**.
+- Open the **Progress** workspace anytime to filter by song, inspect KPI cards, review the **Accuracy Over Time** chart, browse **Run History**, or click **Export CSV** for spreadsheets.
 
 ---
 
-## 7. Sheet Music & Split View
+## 7. Sheet Music, Fingerings & Split View
 
-Use the **View** dropdown in the Practice toolbar to switch layouts at any time without stopping playback:
-- **`Falling Notes`:** Full-height falling note blocks above the 88-key keyboard with bar lines, bar numbers, and optional note names (`Note Names` checkbox) and **Speed** slider (`0.25x`–`4.00x`).
-- **`Sheet Music`:** Grand staff (Treble + Bass) rendered with the **Bravura** SMuFL music font, displaying key signatures, time signatures, stems, flags/beams, rests, barline ties, a moving playback cursor, hit/miss highlights, and wrong-note indicators above a compact 88-key strip.
-- **`Split View`:** Grand-staff sheet music on top and falling notes + 88-key keyboard below.
+Use the **View** dropdown in Practice to switch layouts live:
+- **`Falling Notes`:** Full-height falling blocks above the interactive 88-key keyboard (supports mouse, pen, and multi-touch glissando), with bar lines and optional note names.
+- **`Sheet Music`:** Grand staff (Treble + Bass) engraved with the **Bravura** SMuFL music font, displaying key signatures (including cancellation naturals on key changes and minor-key enharmonic spelling), time signatures, stems, beams, rests, barline ties, **`1–5` fingerings** (from MusicXML), a moving playback cursor, and WCAG AA high-contrast pitch labels. Drag or `Shift+Wheel` to pan; pinch or `Ctrl+Wheel` to zoom.
+- **`Split View`:** Grand-staff sheet music on top with a draggable divider above falling notes and the 88-key keyboard.
 
-Use the **Grid** dropdown (**`1/4`**, **`1/8`**, **`1/16`** default, **`1/32`**) to adjust how tightly MIDI note timings snap to rhythmic notation values.
+Use the **Grid** dropdown under **Options** (`1/4`, `1/8`, `1/16` default, `1/32`) to control rhythmic quantization snapping.
 
 ---
 
-## 8. Settings
+## 8. Settings & Localization
 
-Open the **Settings** tab (saved automatically to `%LOCALAPPDATA%\Stavefall\settings.json`) to configure:
+Open **Settings** from the left navigation rail to configure:
 
-| Section | Setting | Default & Range |
+| Section | Setting | Default & Notes |
 |---|---|---|
-| **MIDI Devices & Audio Output** | **MIDI Input Device** | Last used, then `FP-10` / `Roland`, then the first connected keyboard |
-| | **Output Mode** | `PianoMidiOut` (`PianoMidiOut`, `GsWavetableSynth`, `None`) |
-| | **MIDI Output Device** | Last used, then `FP-10` / `Roland`, then the first connected keyboard |
-| **Latency & Grading Timing Windows** | **Latency (ms)** | `0.0 ms` (`-500.0` to `+500.0 ms`) + **Calibrate...** / **Reset 0 ms** |
-| | **Perfect (± ms)** | `50 ms` (`1`–`500 ms`) |
-| | **Good (± ms)** | `100 ms` (`Perfect`–`1000 ms`) |
-| | **OK (± ms)** | `150 ms` (`Good`–`2000 ms`) |
-| **Appearance & Practice Defaults** | **Theme** | `System` (`System`, `Light`, `Dark`) |
-| | **Fall Speed** | `1.00x` (`0.25x`–`4.00x`) |
-| | **Note Names** | Checked (`true`) — pitch names on keys & blocks |
-| | **Default Split Point** | `C4 (MIDI 60)` (`21` A0 – `108` C8) |
-| **Hand Colors** | **Right Hand** | `#2563EB` (hex `#RRGGBB` / `#AARRGGBB` + presets) |
-| | **Left Hand** | `#16A34A` (hex `#RRGGBB` / `#AARRGGBB` + presets) |
-| **Display** | **Text size** | `Windows setting` (follows Settings > Accessibility > Text size), `100%`, `125%`, `150%`. Scales the whole window at once; on a small window Stavefall uses the largest size that still fits. |
+| **MIDI & Audio** | **MIDI Input Device** | Last used, or connected physical keyboard (virtual loopback ports filtered) |
+| | **Playback Output Mode** | **`Built-in Piano`** (`BuiltInPiano`, `PianoMidiOut`, `GsWavetableSynth`, `None`) |
+| | **MIDI Output Port** | Physical MIDI Out port when `PianoMidiOut` is selected |
+| | **MIDI Thru** | Enabled (`true`) — routes live input to local synth with echo suppression |
+| | **Device Discovery** | **Refresh Devices** & **Retry Connection** |
+| **Timing & Grading** | **Audio / MIDI Latency Offset (ms)** | `0.0 ms` (`-500.0` to `+500.0 ms`) + **Calibrate** / **Reset** |
+| | **Timing Tolerance Windows (ms)** | **Perfect** `50 ms`, **Good** `100 ms`, **OK** `150 ms` |
+| **Appearance & Display** | **Language** | System default or explicit locale (includes Right-to-Left RTL support, e.g., `ar-SA`) |
+| | **App Theme** | `System` (`System`, `Light`, `Dark`) |
+| | **Interface Text Size** | Follows Windows Accessibility Text size, or `100%`, `125%`, `150%` |
+| | **Default Fall Speed** | `1.00x` (`0.25x`–`4.00x`) |
+| | **Note Names** | On (`true`) |
+| | **Default Single-Track Split Point** | `C4 (MIDI 60)` (`21` A0 – `108` C8) |
+| **Hand Colors** | **Right Hand / Left Hand Color** | `#2563EB` / `#16A34A` (custom hex or preset chips) |
+| **Data & About** | **Backup & Logs** | **Export Backup**, **Restore Backup**, **Open Logs**, **Reset Defaults** |
+| | **About Stavefall** | App version, active MIDI backend (`WinRT + WinMM`), **Privacy Policy**, **Help & Support**, **GitHub Repository**, and **Third-Party Notices** |
 
-**Contrast themes:** when a Windows contrast theme is on (Settings > Accessibility > Contrast themes), Stavefall uses its colours everywhere, including the falling notes, keyboard and sheet music, and ignores **Theme** and **Hand Colors** until you turn it off. Hits, misses and keys to play keep their shapes (see the table in section 6), so feedback stays readable with any palette.
-
-Click **Reset to Defaults** at the top-right of Settings to restore all factory defaults.
+**Windows Contrast Themes:** When a Windows contrast theme is enabled, Stavefall automatically adopts system contrast palette colors across all Fluent 2 surfaces and Skia canvases, keeping WCAG AA contrast and shape cues intact.
 
 ---
 
-## 9. Keyboard Shortcuts
+## 9. Keyboard Shortcuts & Accessibility
 
-Press **`?`** (`Shift+/`) or **`F1`** anywhere in Stavefall to open the built-in Shortcuts Help overlay.
+Press **`F1`** or **`?`** (`Shift+/`) anywhere in Stavefall to open the Shortcuts Help overlay.
 
-### Practice Shortcuts
+### Practice & Modal Shortcuts
 
 | Key | Action | Notes |
 |---|---|---|
-| `Space` | Play / Pause | Works in Practice workspace (also taps beat during Calibration) |
-| `R` or `Ctrl+R` | Restart from start / loop | Use `Ctrl+R` when **PC Piano: ON** |
-| `[` | Set loop start to current bar | Enables/updates section loop |
-| `]` | Set loop end to current bar | Enables/updates section loop |
-| `+` or `=` | Increase tempo (`+5%`) | Clamped at `150%` |
-| `-` | Decrease tempo (`-5%`) | Clamped at `25%` |
-| `W` or `Ctrl+W` | Toggle `Wait` mode | Switches between `Wait` and `PlayAlong`; use `Ctrl+W` when **PC Piano: ON** |
-| `H` or `Ctrl+H` | Cycle hand (`Both` → `Right` → `Left`) | Use `Ctrl+H` when **PC Piano: ON** |
-| `?` or `F1` | Toggle Shortcuts Help overlay | Available in all workspaces |
-| `Esc` | Dismiss active overlay / dialog | Closes Help, Calibration, or Post-Run Summary |
-| `Space` or `Enter` | Tap beat (Calibration dialog open) | Recorded with repeat suppression |
+| `Space` | Play / Pause | Taps beat during active Latency Calibration (without restarting) |
+| `Ctrl+R` (or `R`) | Restart from start / loop | Use `Ctrl+R` when **PC Piano** is enabled |
+| `[` / `]` | Set loop start / end bar | Marks loop range at the current bar |
+| `+` / `-` | Tempo `+5%` / `-5%` | Clamped between `25%` and `150%` |
+| `Ctrl+W` (or `W`) | Toggle `Wait` vs `Play Along` | Use `Ctrl+W` when **PC Piano** is enabled |
+| `Ctrl+H` (or `H`) | Cycle hand (`Both` → `Right` → `Left`) | Use `Ctrl+H` when **PC Piano** is enabled |
+| `PageUp` / `PageDown` / `Up` / `Down` | Scroll modal dialogs | Scrolls active modal content even when footer buttons have focus |
+| `F1` or `?` | Toggle Shortcuts Help | Available in all workspaces |
+| `Esc` | Close active overlay / dialog | Closes Help, Calibration, or Post-Run Summary |
+| `Space` or `Enter` | Tap beat (Calibration active) | Recorded with key-repeat suppression |
 
-### Computer-Keyboard Piano (`PC Piano: ON`)
-Keys are listed by their position on a US keyboard; on other layouts press the key in the same place.
-
-| Key(s) | Function | Default Mapping (`BaseOctave = 3`) |
-|---|---|---|
-| `Z S X D C V G B H N J M` | Lower octave white & black keys | `C3`–`B3` |
-| `, L . ; /` | Lower row upper extension | `C4`–`E4` |
-| `Q 2 W 3 E R 5 T 6 Y 7 U` | Upper octave white & black keys | `C4`–`B4` |
-| `I 9 O 0 P` | Upper row upper extension | `C5`–`E5` |
-| `\` (Backslash) | Hold virtual Sustain pedal (`CC64`) | Press & hold to sustain |
-| `PageUp` / `PageDown` | Shift PC Piano range `+1` / `-1` octave | Range `-4` to `+6` octaves |
-
-> **Shortcut Arbitration & Text Input:**  
-> - When **PC Piano: ON** is active, unmodified `W`, `R`, `H`, and `/` play piano notes so you never restart by mistake mid-phrase. Use **`Ctrl+W`**, **`Ctrl+R`**, and **`Ctrl+H`** for those shortcuts, or toggle **PC Piano: OFF** to use `W`, `R`, and `H` directly.  
-> - **`Shift+/` (`?`)** always toggles Help.  
-> - When typing inside any text box, numeric input, or open dropdown (`TextBox`, `NumericUpDown`, open `ComboBox`), both shortcuts and PC Piano keys are suppressed.
+### Accessibility
+- Custom **UI Automation (`AutomationPeer`)** providers expose live state on all four Skia canvases (**Falling Notes**, **Sheet Music**, **Timeline**, and **Accuracy Chart**), alongside `LiveSetting` announcements and distinct per-song Play button names in **Library**.
+- **Culture & RTL Support:** Numeric, percentage, and date displays adapt to the active locale, and RTL languages (such as Arabic `ar-SA`) mirror the navigation shell and dialogs cleanly while keeping musical staff notation left-to-right.

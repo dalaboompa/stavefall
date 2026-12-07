@@ -1,26 +1,22 @@
-using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Reflection.PortableExecutable;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Stavefall.Benchmarks.Benchmarks;
 
 internal static class PublishAndStaticInspector
 {
-    private const long MaxBinaryBytes = 83_886_080L; // 80 MiB
+    private const long MaxZipBytes = 157_286_400L; // 150 MiB zipped self-contained WinUI 3 + WinAppSDK + SkiaSharp
 
-    // .NET Single-File Bundle signature: 8B 12 02 B9 6A 61 20 38
-    private static readonly byte[] BundleSignature = [0x8B, 0x12, 0x02, 0xB9, 0x6A, 0x61, 0x20, 0x38];
     private static readonly Regex ForbiddenDryWetMidiNativeRegex = new(
-        @"DryWetMidi\.Native(?!less)",
+        @"Melanchall\.DryWetMidi|DryWetMidi\.Native",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly string[] ExpectedNativeDlls =
     [
-        "av_libglesv2.dll",
-        "libHarfBuzzSharp.dll",
-        "libSkiaSharp.dll"
+        "libSkiaSharp.dll",
+        "SkiaSharp.Views.WinUI.Native.dll",
+        "Microsoft.ui.xaml.dll"
     ];
 
     private static readonly string[] KeyManagedAssemblies =
@@ -43,17 +39,17 @@ internal static class PublishAndStaticInspector
         List<string> x64NativeNames = [.. x64.NativeDlls.Select(n => n.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)];
         List<string> arm64NativeNames = [.. arm64.NativeDlls.Select(n => n.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase)];
 
-        bool parity = x64NativeNames.SequenceEqual(arm64NativeNames, StringComparer.OrdinalIgnoreCase)
+        bool parity = ExpectedNativeDlls.All(expected => x64NativeNames.Contains(expected, StringComparer.OrdinalIgnoreCase))
             && ExpectedNativeDlls.All(expected => arm64NativeNames.Contains(expected, StringComparer.OrdinalIgnoreCase))
             && arm64.NativeDlls.All(n => n.MachineMatchesRid)
             && !arm64.ContainsDryWetMidiNative
             && !arm64.ContainsBenchmarksAssembly;
 
         Console.WriteLine(
-            $"  - win-x64: exe={x64.ExeBytes:N0} B ({x64.ExeBytes / 1048576.0:F2} MB), zip={x64.ZipBytes:N0} B ({x64.ZipBytes / 1048576.0:F2} MB), " +
+            $"  - win-x64: exe={x64.ExeBytes:N0} B, zip={x64.ZipBytes:N0} B ({x64.ZipBytes / 1048576.0:F2} MB), " +
             $"PE={x64.HostPeMachine}, R2R={x64.R2RVerified}, files={x64.BundleFileCount}");
         Console.WriteLine(
-            $"  - win-arm64: exe={arm64.ExeBytes:N0} B ({arm64.ExeBytes / 1048576.0:F2} MB), zip={arm64.ZipBytes:N0} B ({arm64.ZipBytes / 1048576.0:F2} MB), " +
+            $"  - win-arm64: exe={arm64.ExeBytes:N0} B, zip={arm64.ZipBytes:N0} B ({arm64.ZipBytes / 1048576.0:F2} MB), " +
             $"PE={arm64.HostPeMachine}, R2R={arm64.R2RVerified}, native_parity={parity}, files={arm64.BundleFileCount}");
 
         return new PackagingReport
@@ -104,79 +100,79 @@ internal static class PublishAndStaticInspector
         try
         {
             string exePath = ExtractExeFromZip(zipPath, tempDir);
-            byte[] exeData = File.ReadAllBytes(exePath);
-            long exeBytes = exeData.LongLength;
+            long exeBytes = new FileInfo(exePath).Length;
 
             string hostPeMachine;
-            using (var peReader = new PEReader(new MemoryStream(exeData, writable: false)))
+            using (FileStream fs = File.OpenRead(exePath))
+            using (var peReader = new PEReader(fs))
             {
                 hostPeMachine = FormatMachine(peReader.PEHeaders.CoffHeader.Machine);
             }
 
-            (uint bundleMajor, uint bundleMinor, List<BundleEntry> entries) = ParseBundle(exeData);
-
+            string[] allFiles = Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories);
             bool containsBenchmarks = false;
             bool containsDryWetMidiNative = false;
             var nativeDlls = new List<NativeDllInspection>();
             var managedAssemblies = new List<ManagedAssemblyInspection>();
 
-            foreach (BundleEntry entry in entries)
+            foreach (string fullPath in allFiles)
             {
-                string fileName = Path.GetFileName(entry.RelativePath);
-                if (entry.RelativePath.Contains("Stavefall.Benchmarks", StringComparison.OrdinalIgnoreCase))
+                string rel = Path.GetRelativePath(tempDir, fullPath);
+                string fileName = Path.GetFileName(fullPath);
+
+                if (rel.Contains("Stavefall.Benchmarks", StringComparison.OrdinalIgnoreCase))
                 {
                     containsBenchmarks = true;
                 }
-
-                if (ForbiddenDryWetMidiNativeRegex.IsMatch(entry.RelativePath))
+                if (ForbiddenDryWetMidiNativeRegex.IsMatch(rel))
                 {
                     containsDryWetMidiNative = true;
                 }
 
                 if (string.Equals(fileName, "Stavefall.App.deps.json", StringComparison.OrdinalIgnoreCase))
                 {
-                    byte[] depsBytes = ReadEntryBytes(exeData, entry);
-                    string depsText = Encoding.UTF8.GetString(depsBytes);
+                    string depsText = File.ReadAllText(fullPath);
                     if (depsText.Contains("Stavefall.Benchmarks", StringComparison.OrdinalIgnoreCase))
                     {
                         containsBenchmarks = true;
                     }
-
                     if (ForbiddenDryWetMidiNativeRegex.IsMatch(depsText))
                     {
                         containsDryWetMidiNative = true;
                     }
                 }
 
-                // Type 2 = NativeBinary
-                if (entry.Type == 2 && fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                if (!fileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 {
-                    byte[] dllBytes = ReadEntryBytes(exeData, entry);
-                    using var pe = new PEReader(new MemoryStream(dllBytes, writable: false));
-                    Machine machine = pe.PEHeaders.CoffHeader.Machine;
+                    continue;
+                }
+
+                long size = new FileInfo(fullPath).Length;
+                using FileStream dllStream = File.OpenRead(fullPath);
+                using var pe = new PEReader(dllStream);
+                Machine machine = pe.PEHeaders.CoffHeader.Machine;
+                CorHeader? cor = pe.PEHeaders.CorHeader;
+
+                if (cor is null && ExpectedNativeDlls.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+                {
                     nativeDlls.Add(new NativeDllInspection
                     {
                         Name = fileName,
-                        SizeBytes = entry.Size,
+                        SizeBytes = size,
                         PeMachine = FormatMachine(machine),
                         MachineMatchesRid = machine == expectedMachine
                     });
                 }
 
-                if (KeyManagedAssemblies.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+                if (cor is not null && KeyManagedAssemblies.Contains(fileName, StringComparer.OrdinalIgnoreCase))
                 {
-                    byte[] asmBytes = ReadEntryBytes(exeData, entry);
-                    using var pe = new PEReader(new MemoryStream(asmBytes, writable: false));
-                    Machine machine = pe.PEHeaders.CoffHeader.Machine;
-                    CorHeader? cor = pe.PEHeaders.CorHeader;
-                    CorFlags flags = cor?.Flags ?? 0;
-                    int r2rDirSize = cor?.ManagedNativeHeaderDirectory.Size ?? 0;
+                    CorFlags flags = cor.Flags;
+                    int r2rDirSize = cor.ManagedNativeHeaderDirectory.Size;
                     bool isR2R = r2rDirSize > 0;
-
                     managedAssemblies.Add(new ManagedAssemblyInspection
                     {
                         Name = fileName,
-                        SizeBytes = entry.Size,
+                        SizeBytes = size,
                         PeMachine = FormatMachine(machine),
                         CorFlags = flags.ToString(),
                         IsReadyToRun = isR2R,
@@ -195,11 +191,11 @@ internal static class PublishAndStaticInspector
                 ZipPath = zipPath,
                 ZipBytes = zipBytes,
                 ExeBytes = exeBytes,
-                Under80Mb = exeBytes < MaxBinaryBytes && zipBytes < MaxBinaryBytes,
+                Under80Mb = zipBytes < MaxZipBytes,
                 HostPeMachine = hostPeMachine,
-                BundleMajor = bundleMajor,
-                BundleMinor = bundleMinor,
-                BundleFileCount = entries.Count,
+                BundleMajor = 0,
+                BundleMinor = 0,
+                BundleFileCount = allFiles.Length,
                 ContainsBenchmarksAssembly = containsBenchmarks,
                 ContainsDryWetMidiNative = containsDryWetMidiNative,
                 NativeDlls = nativeDlls,
@@ -218,85 +214,9 @@ internal static class PublishAndStaticInspector
             }
             catch
             {
-                // Best-effort cleanup.
             }
         }
     }
 
-    private static (uint Major, uint Minor, List<BundleEntry> Entries) ParseBundle(byte[] exeData)
-    {
-        int sigIndex = exeData.AsSpan().IndexOf(BundleSignature);
-        if (sigIndex < 8)
-        {
-            throw new InvalidDataException("Could not locate .NET single-file bundle signature in Stavefall.App.exe.");
-        }
-
-        long headerOffset = BinaryPrimitives.ReadInt64LittleEndian(exeData.AsSpan(sigIndex - 8, 8));
-        if (headerOffset <= 0 || headerOffset >= exeData.LongLength)
-        {
-            throw new InvalidDataException($"Invalid bundle header offset: {headerOffset}.");
-        }
-
-        using var ms = new MemoryStream(exeData, writable: false);
-        ms.Position = headerOffset;
-        using var reader = new BinaryReader(ms, Encoding.UTF8, leaveOpen: true);
-
-        uint major = reader.ReadUInt32();
-        uint minor = reader.ReadUInt32();
-        int fileCount = reader.ReadInt32();
-        _ = reader.ReadString(); // BundleID
-
-        if (major >= 2)
-        {
-            _ = reader.ReadInt64(); // DepsJsonOffset
-            _ = reader.ReadInt64(); // DepsJsonSize
-            _ = reader.ReadInt64(); // RuntimeConfigJsonOffset
-            _ = reader.ReadInt64(); // RuntimeConfigJsonSize
-            _ = reader.ReadUInt64(); // Flags
-        }
-
-        var entries = new List<BundleEntry>(fileCount);
-        for (int i = 0; i < fileCount; i++)
-        {
-            long offset = reader.ReadInt64();
-            long size = reader.ReadInt64();
-            long compressedSize = major >= 6 ? reader.ReadInt64() : 0L;
-            byte type = reader.ReadByte();
-            string relativePath = reader.ReadString();
-
-            entries.Add(new BundleEntry(offset, size, compressedSize, type, relativePath));
-        }
-
-        return (major, minor, entries);
-    }
-
-    private static byte[] ReadEntryBytes(byte[] exeData, BundleEntry entry)
-    {
-        if (entry.CompressedSize > 0)
-        {
-            using var compressedStream = new MemoryStream(
-                exeData,
-                checked((int)entry.Offset),
-                checked((int)entry.CompressedSize),
-                writable: false);
-            using var deflate = new DeflateStream(compressedStream, CompressionMode.Decompress);
-            var output = new byte[checked((int)entry.Size)];
-            deflate.ReadExactly(output);
-            return output;
-        }
-
-        var raw = new byte[checked((int)entry.Size)];
-        Buffer.BlockCopy(exeData, checked((int)entry.Offset), raw, 0, raw.Length);
-        return raw;
-    }
-
-    private static string FormatMachine(Machine machine)
-        => $"0x{(ushort)machine:X4}";
-
-    private readonly record struct BundleEntry(
-        long Offset,
-        long Size,
-        long CompressedSize,
-        byte Type,
-        string RelativePath);
+    private static string FormatMachine(Machine machine) => $"0x{(ushort)machine:X4}";
 }

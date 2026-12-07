@@ -23,7 +23,7 @@ public class MidiDeviceManagerTests : IDisposable
     }
 
     [Fact]
-    public void SelectPreferredDevice_PrioritizesSavedThenFp10ThenRolandThenGenericFallback()
+    public void SelectPreferredDevice_PrioritizesSavedThenFirstEligibleNeutralDevice()
     {
         var devices = new List<MidiDeviceInfo>
         {
@@ -33,29 +33,44 @@ public class MidiDeviceManagerTests : IDisposable
         };
 
         // The user's saved choice always wins when it is plugged in.
-        MidiDeviceInfo? saved = MidiDeviceManager.SelectPreferredDevice(devices, "yamaha usb midi");
-        Assert.Equal("Yamaha USB MIDI", saved?.Name);
+        MidiDeviceInfo? saved = MidiDeviceManager.SelectPreferredDevice(devices, "roland fp-10");
+        Assert.Equal("Roland FP-10", saved?.Name);
 
-        // Without a saved device (or with an unplugged one): FP-10, then any Roland.
-        Assert.Equal("Roland FP-10", MidiDeviceManager.SelectPreferredDevice(devices, savedDeviceName: null)?.Name);
-        Assert.Equal("Roland FP-10", MidiDeviceManager.SelectPreferredDevice(devices, "Unplugged Piano")?.Name);
-        var withoutFp10 = devices.Take(2).ToList();
-        Assert.Equal("Roland Digital Piano", MidiDeviceManager.SelectPreferredDevice(withoutFp10, "Unplugged Piano")?.Name);
+        // Without a saved device, selection is neutral: the first eligible physical device connects (no Roland/FP-10 bias).
+        Assert.Equal("Yamaha USB MIDI", MidiDeviceManager.SelectPreferredDevice(devices, savedDeviceName: null)?.Name);
 
-        // First launch with non-Roland keyboards: the first eligible device connects.
+        // When a saved device is unplugged and multiple candidates exist, never switch silently.
+        Assert.Null(MidiDeviceManager.SelectPreferredDevice(devices, "Unplugged Piano"));
+
+        // First launch with multiple non-Roland keyboards: the first eligible device connects.
         var genericOnly = new List<MidiDeviceInfo>
         {
             new(0, "Digital Piano-1", false),
             new(1, "Digital Piano-2", false)
         };
         Assert.Equal("Digital Piano-1", MidiDeviceManager.SelectPreferredDevice(genericOnly, savedDeviceName: null)?.Name);
-
-        // Saved device unplugged and several candidates: never switch silently.
         Assert.Null(MidiDeviceManager.SelectPreferredDevice(genericOnly, "Unplugged Piano"));
 
         // Saved device unplugged and exactly one candidate: use it.
         var singleYamaha = new List<MidiDeviceInfo> { new(0, "Yamaha USB MIDI", false) };
         Assert.Equal("Yamaha USB MIDI", MidiDeviceManager.SelectPreferredDevice(singleYamaha, "Unplugged Piano")?.Name);
+    }
+
+    [Theory]
+    [InlineData("loopMIDI Port", true)]
+    [InlineData("LoopBe Internal MIDI", true)]
+    [InlineData("In From MIDI Yoke:  1", true)]
+    [InlineData("Maple Midi Out: Port 1", true)]
+    [InlineData("Microsoft GS Wavetable Synth", true)]
+    [InlineData("VirtualMIDISynth #1", true)]
+    [InlineData("Default App Loopback (A)", true)]
+    [InlineData("", true)]
+    [InlineData("Yamaha P-125", false)]
+    [InlineData("Roland FP-10", false)]
+    [InlineData("Kawai ES120 BLE MIDI", false)]
+    public void IsVirtualOrLoopbackPort_DetectsVirtualDriversCaseInsensitively(string name, bool expectedVirtual)
+    {
+        Assert.Equal(expectedVirtual, MidiDeviceManager.IsVirtualOrLoopbackPort(name));
     }
 
     [Fact]
@@ -84,6 +99,7 @@ public class MidiDeviceManagerTests : IDisposable
         output.Devices.Add(new MidiDeviceInfo(1, "Yamaha P-125", false));
 
         var store = new SettingsStore(_tempDir);
+        store.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
         using var manager = new MidiDeviceManager(input, output, store);
 
         Assert.Equal(MidiConnectionState.Connected, manager.InputState);
@@ -110,27 +126,30 @@ public class MidiDeviceManagerTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_AutoSelectsFp10AndPersistsLastUsedDevices()
+    public void Constructor_SelectsFirstPhysicalDeviceNeutrallyAndPersistsLastUsedDevices()
     {
         var input = new FakeMidiInput();
-        input.Devices.Add(new MidiDeviceInfo(0, "USB MIDI Interface", false));
-        input.Devices.Add(new MidiDeviceInfo(1, "FP-10", true));
+        input.Devices.Add(new MidiDeviceInfo(0, "loopMIDI Port", false));
+        input.Devices.Add(new MidiDeviceInfo(1, "USB MIDI Interface", false));
+        input.Devices.Add(new MidiDeviceInfo(2, "FP-10", true));
 
         var output = new FakeMidiOutput();
         output.Devices.Add(new MidiDeviceInfo(0, "Microsoft GS Wavetable Synth", false));
-        output.Devices.Add(new MidiDeviceInfo(1, "FP-10", true));
+        output.Devices.Add(new MidiDeviceInfo(1, "USB MIDI Interface", false));
+        output.Devices.Add(new MidiDeviceInfo(2, "FP-10", true));
 
         var store = new SettingsStore(_tempDir);
+        store.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
         using var manager = new MidiDeviceManager(input, output, store);
 
         Assert.Equal(MidiConnectionState.Connected, manager.InputState);
-        Assert.Equal("FP-10", manager.CurrentInputDevice?.Name);
+        Assert.Equal("USB MIDI Interface", manager.CurrentInputDevice?.Name);
         Assert.Equal(MidiConnectionState.Connected, manager.OutputState);
-        Assert.Equal("FP-10", manager.CurrentOutputDevice?.Name);
+        Assert.Equal("USB MIDI Interface", manager.CurrentOutputDevice?.Name);
 
         AppSettings persisted = store.Load();
-        Assert.Equal("FP-10", persisted.LastInputDeviceName);
-        Assert.Equal("FP-10", persisted.LastOutputDeviceName);
+        Assert.Equal("USB MIDI Interface", persisted.LastInputDeviceName);
+        Assert.Equal("USB MIDI Interface", persisted.LastOutputDeviceName);
         Assert.Equal(MidiOutputMode.PianoMidiOut, persisted.OutputMode);
     }
 
@@ -143,6 +162,7 @@ public class MidiDeviceManagerTests : IDisposable
         output.Devices.Add(new MidiDeviceInfo(1, "Roland FP-10", true));
 
         var store = new SettingsStore(_tempDir);
+        store.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
         using var manager = new MidiDeviceManager(input, output, store);
 
         // Starts in PianoMidiOut -> selects Roland FP-10, excluding GS Synth.
@@ -163,6 +183,17 @@ public class MidiDeviceManagerTests : IDisposable
         manager.SetOutputMode(MidiOutputMode.GsWavetableSynth);
         Assert.Equal(MidiConnectionState.Disconnected, manager.OutputState);
         Assert.False(string.IsNullOrWhiteSpace(manager.WarningMessage));
+
+        // BuiltInPiano closes external MIDI out without opening physical hardware ports.
+        manager.SetOutputMode(MidiOutputMode.PianoMidiOut);
+        Assert.Equal("Roland FP-10", manager.CurrentOutputDevice?.Name);
+        int notesOffBeforeBuiltIn = output.SendAllNotesOffCount;
+        manager.SetOutputMode(MidiOutputMode.BuiltInPiano);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, manager.OutputMode);
+        Assert.Equal(MidiConnectionState.Disconnected, manager.OutputState);
+        Assert.Null(manager.CurrentOutputDevice);
+        Assert.Null(manager.WarningMessage);
+        Assert.True(output.SendAllNotesOffCount > notesOffBeforeBuiltIn);
     }
 
     [Fact]
@@ -286,6 +317,7 @@ public class MidiDeviceManagerTests : IDisposable
         output.Devices.Add(new MidiDeviceInfo(1, "Microsoft GS Wavetable Synth", false));
         output.Devices.Add(new MidiDeviceInfo(2, "USB Audio MIDI", false));
         var store = new SettingsStore(_tempDir);
+        store.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
 
         using var manager = new MidiDeviceManager(input, output, store);
         Assert.Equal(MidiConnectionState.Connected, manager.OutputState);
@@ -401,7 +433,8 @@ public class MidiDeviceManagerTests : IDisposable
         AppSettings initialSettings = store.Save(new AppSettings
         {
             Theme = "System",
-            FallSpeed = 1.0
+            FallSpeed = 1.0,
+            OutputMode = MidiOutputMode.PianoMidiOut
         });
 
         using var manager = new MidiDeviceManager(
@@ -446,6 +479,7 @@ public class MidiDeviceManagerTests : IDisposable
             {
                 Theme = "System",
                 FallSpeed = 1.0,
+                OutputMode = MidiOutputMode.PianoMidiOut,
                 LastInputDeviceName = null,
                 LastOutputDeviceName = null
             });

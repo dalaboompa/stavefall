@@ -2,9 +2,11 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Stavefall.App.Localization;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
+using Stavefall.Core.Notation;
 using Stavefall.Core.Storage;
 
 namespace Stavefall.App.ViewModels;
@@ -25,18 +27,33 @@ public sealed partial class LibrarySongItemViewModel : ObservableObject
     public string Id => Entry.Id;
     /// <summary>Gets the display title of the song.</summary>
     public string Title => Entry.Title;
+    /// <summary>Gets the accessible label for the inline practice button including the song title.</summary>
+    public string PracticeSongTitleLabel => LocalizationService.Format("Library_PracticeSongFormat", Title);
     /// <summary>Gets the formatted duration (<c>mm:ss</c>).</summary>
     public string DurationText => FormatDuration(Entry.DurationMs);
     /// <summary>Gets the formatted playable track count text.</summary>
-    public string TrackCountText => Entry.TrackCount == 1 ? "1 track" : $"{Entry.TrackCount} tracks";
+    public string TrackCountText => Entry.TrackCount == 1
+        ? LocalizationService.GetString("Library_TrackSingle")
+        : LocalizationService.Format("Library_TracksFormat", Entry.TrackCount.ToString(CultureInfo.CurrentCulture));
     /// <summary>Gets the formatted note count text.</summary>
-    public string NoteCountText => $"{Entry.NoteCount} notes";
+    public string NoteCountText => LocalizationService.Format("Library_NotesFormat", Entry.NoteCount.ToString(CultureInfo.CurrentCulture));
     /// <summary>Gets the formatted last practiced timestamp or <c>"Not practiced yet"</c>.</summary>
     public string LastPracticedText => Entry.LastPracticedUtc.HasValue
-        ? Entry.LastPracticedUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-        : "Not practiced yet";
+        ? Entry.LastPracticedUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+        : LocalizationService.GetString("Library_NotPracticedYet");
     /// <summary>Gets the formatted best accuracy percentage or <c>"—"</c> when unpracticed.</summary>
-    public string BestScoreText => Entry.BestScore.HasValue ? $"{Entry.BestScore.Value:F1}%" : "—";
+    public string BestScoreText => Entry.BestScore.HasValue ? $"{Entry.BestScore.Value.ToString("F1", CultureInfo.CurrentCulture)}%" : "—";
+
+    /// <summary>Refreshes culture-sensitive and localized display properties for this row.</summary>
+    public void RefreshLocalizedLabels()
+    {
+        OnPropertyChanged(nameof(PracticeSongTitleLabel));
+        OnPropertyChanged(nameof(DurationText));
+        OnPropertyChanged(nameof(TrackCountText));
+        OnPropertyChanged(nameof(NoteCountText));
+        OnPropertyChanged(nameof(LastPracticedText));
+        OnPropertyChanged(nameof(BestScoreText));
+    }
 
     /// <summary>Updates this view item from a refreshed <see cref="LibraryEntry"/>.</summary>
     public void UpdateFrom(LibraryEntry entry)
@@ -45,6 +62,7 @@ public sealed partial class LibrarySongItemViewModel : ObservableObject
         Entry = entry;
         OnPropertyChanged(nameof(Entry));
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(PracticeSongTitleLabel));
         OnPropertyChanged(nameof(DurationText));
         OnPropertyChanged(nameof(TrackCountText));
         OnPropertyChanged(nameof(NoteCountText));
@@ -67,6 +85,7 @@ public sealed partial class LibrarySongItemViewModel : ObservableObject
 public sealed partial class TrackHandItemViewModel : ObservableObject
 {
     private readonly Action _onChanged;
+    private bool _suppressNotify;
 
     /// <summary>Initializes a new instance of <see cref="TrackHandItemViewModel"/>.</summary>
     public TrackHandItemViewModel(SongTrack track, HandAssignment initialHand, Action onChanged)
@@ -95,18 +114,42 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
     {
         get;
     }
+    /// <summary>Gets the localized formatted note count text for this track.</summary>
+    public string NoteCountText => LocalizationService.Format("Library_NotesFormat", NoteCount.ToString(CultureInfo.CurrentCulture));
     /// <summary>Gets the formatted pitch span of the track.</summary>
     public string PitchRangeText
     {
         get;
     }
     /// <summary>Gets the list of selectable hand assignments.</summary>
-    public IReadOnlyList<HandAssignment> AvailableHands { get; } = [HandAssignment.Right, HandAssignment.Left, HandAssignment.Ignored];
+    public IReadOnlyList<HandAssignment> AvailableHands { get; private set; } = [HandAssignment.Right, HandAssignment.Left, HandAssignment.Ignored];
 
     /// <summary>Gets or sets the user-selected hand assignment for this track.</summary>
     [ObservableProperty] private HandAssignment _selectedHand;
 
-    partial void OnSelectedHandChanged(HandAssignment value) => _onChanged();
+    /// <summary>Refreshes localized display labels for this track row.</summary>
+    public void RefreshLocalizedLabels()
+    {
+        HandAssignment currentHand = SelectedHand;
+        _suppressNotify = true;
+        try
+        {
+            AvailableHands = [HandAssignment.Right, HandAssignment.Left, HandAssignment.Ignored];
+            OnPropertyChanged(nameof(AvailableHands));
+            SelectedHand = currentHand;
+            OnPropertyChanged(nameof(SelectedHand));
+        }
+        finally { _suppressNotify = false; }
+        OnPropertyChanged(nameof(NoteCountText));
+    }
+
+    partial void OnSelectedHandChanged(HandAssignment value)
+    {
+        if (!_suppressNotify)
+        {
+            _onChanged();
+        }
+    }
 }
 
 /// <summary>View model managing song import, library listing, error banners, and per-song hand preferences.</summary>
@@ -114,6 +157,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
     private readonly LibraryService _libraryService;
     private readonly MidiFileImporter _importer;
+    private readonly MusicXmlImporter _musicXmlImporter = new();
     private readonly BatchObservableCollection<LibrarySongItemViewModel> _songs = [];
     private readonly BatchObservableCollection<TrackHandItemViewModel> _trackConfigs = [];
     private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint;
@@ -187,6 +231,33 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     /// <summary>Reloads all entries from <see cref="LibraryService"/> while preserving selection when possible.</summary>
     public void RefreshSongs(string? selectEntryId = null) => RefreshSongsInternal(selectEntryId, hydrateSelection: true);
+
+    /// <summary>Asynchronously reloads all entries from <see cref="LibraryService"/> while preserving selection when possible.</summary>
+    public async Task RefreshSongsAsync(string? selectEntryId = null, CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        IReadOnlyList<LibraryEntry> entries = await _libraryService.GetAllAsync(cancellationToken).ConfigureAwait(true);
+        if (!_disposed)
+        {
+            ApplyLoadedEntries(entries, selectEntryId ?? SelectedSong?.Id, hydrateSelection: true);
+        }
+    }
+
+    /// <summary>Refreshes culture-sensitive and localized labels across library items.</summary>
+    public void RefreshLocalizedStrings()
+    {
+        for (int i = 0; i < _songs.Count; i++)
+        {
+            _songs[i].RefreshLocalizedLabels();
+        }
+        for (int i = 0; i < _trackConfigs.Count; i++)
+        {
+            _trackConfigs[i].RefreshLocalizedLabels();
+        }
+    }
 
     /// <summary>Hydrates track metadata and hand split configuration for <see cref="SelectedSong"/> if deferred.</summary>
     public void EnsureSelectedSongHydrated()
@@ -406,7 +477,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             if (syncSong is null)
             {
                 string syncPath = _libraryService.GetSongFilePath(item.Entry);
-                SongImportResult parsed = _importer.Import(syncPath);
+                SongImportResult parsed = ParseSongForHydration(syncPath);
                 if (!parsed.IsSuccess || parsed.Song is null)
                 {
                     ReportImportError(parsed.ErrorMessage ?? "Could not load the selected MIDI file.");
@@ -446,7 +517,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             if (song is null || !string.Equals(song.Id, item.Entry.Id, StringComparison.Ordinal))
             {
                 string path = _libraryService.GetSongFilePath(item.Entry);
-                Task<SongImportResult> io = Task.Run(() => { ct.ThrowIfCancellationRequested(); return _importer.Import(path); }, ct);
+                Task<SongImportResult> io = Task.Run(() => { ct.ThrowIfCancellationRequested(); return ParseSongForHydration(path); }, ct);
                 _backgroundIoTask = io;
                 SongImportResult parsed = await io.ConfigureAwait(true);
                 if (_disposed || ct.IsCancellationRequested || version != _practiceVersion || !ReferenceEquals(SelectedSong, item))
@@ -555,7 +626,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             Task<(SongImportResult, SongModel?, HandSplitResult?, TrackHandItemViewModel[]?)> io = Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                SongImportResult imp = _importer.Import(path);
+                SongImportResult imp = ParseSongForHydration(path);
                 if (!imp.IsSuccess || imp.Song is null)
                 {
                     return (imp, (SongModel?)null, (HandSplitResult?)null, (TrackHandItemViewModel[]?)null);
@@ -618,7 +689,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         _isSelectedSongHydrated = true;
         string path = _libraryService.GetSongFilePath(value.Entry);
-        SongImportResult importResult = _importer.Import(path);
+        SongImportResult importResult = ParseSongForHydration(path);
         if (!importResult.IsSuccess || importResult.Song is null)
         {
             ApplyHydrationResult(value, importResult, null, null, null);
@@ -632,6 +703,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         HandSplitResult split = HandSplitter.Split(model, value.Entry.TrackHandOverrides, value.Entry.SplitPoint ?? _defaultSplitPoint);
         ApplyHydrationResult(value, importResult, model, split, BuildTrackHandRows(model, split));
     }
+
+    private SongImportResult ParseSongForHydration(string path)
+        => LibraryService.IsMusicXmlFile(path) ? _musicXmlImporter.ImportFile(path) : _importer.Import(path);
 
     private TrackHandItemViewModel[] BuildTrackHandRows(SongModel song, HandSplitResult splitResult)
     {

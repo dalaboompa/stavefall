@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using Avalonia;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Storage;
@@ -14,8 +13,8 @@ internal readonly record struct LiveProcessSample(
     long PrivateMemoryBytes,
     double CpuPercentOfOneCore,
     double CpuPercentSystem,
-    Rect OuterWindowRectDips,
-    Rect WorkingAreaDips);
+    UiRect OuterWindowRectDips,
+    UiRect WorkingAreaDips);
 
 internal static class LiveProcessProbe
 {
@@ -27,8 +26,9 @@ internal static class LiveProcessProbe
         string distZip = Path.Combine(repoRoot, "dist", "Stavefall-win-x64.zip");
         string distExe = Path.Combine(repoRoot, "dist", "Stavefall.App.exe");
         string baseDirExe = Path.Combine(AppContext.BaseDirectory, "Stavefall.App.exe");
-        string debugExe = Path.Combine(repoRoot, "src", "Stavefall.App", "bin", "Debug", "net10.0", "Stavefall.App.exe");
-        string releaseExe = Path.Combine(repoRoot, "src", "Stavefall.App", "bin", "Release", "net10.0", "Stavefall.App.exe");
+        string releaseRidExe = Path.Combine(repoRoot, "src", "Stavefall.App", "bin", "x64", "Release", "net10.0-windows10.0.19041.0", "win-x64", "Stavefall.App.exe");
+        string releaseExe = Path.Combine(repoRoot, "src", "Stavefall.App", "bin", "x64", "Release", "net10.0-windows10.0.19041.0", "Stavefall.App.exe");
+        string debugExe = Path.Combine(repoRoot, "src", "Stavefall.App", "bin", "x64", "Debug", "net10.0-windows10.0.19041.0", "Stavefall.App.exe");
 
         if (preferPublishedZip)
         {
@@ -52,10 +52,11 @@ internal static class LiveProcessProbe
 
         string[] candidates =
         [
-            baseDirExe,
-            distExe,
+            releaseRidExe,
+            releaseExe,
             debugExe,
-            releaseExe
+            baseDirExe,
+            distExe
         ];
 
         foreach (string candidate in candidates)
@@ -72,7 +73,7 @@ internal static class LiveProcessProbe
         }
 
         throw new FileNotFoundException(
-            $"Could not locate Stavefall.App.exe in AppContext.BaseDirectory, dist/, or src/Stavefall.App/bin/ (checked '{baseDirExe}', '{distExe}', '{debugExe}', '{releaseExe}').");
+            $"Could not locate Stavefall.App.exe (checked '{releaseRidExe}', '{releaseExe}', '{debugExe}', '{baseDirExe}', '{distExe}').");
     }
 
     public static string? ResolveDotNet10Root()
@@ -243,7 +244,7 @@ internal static class LiveProcessProbe
             }
             catch (InvalidOperationException)
             {
-                // Window handle polling below covers early startup before the message loop stabilizes.
+                // Window polling below covers early startup.
             }
 
             IntPtr mainWindowHandle = IntPtr.Zero;
@@ -258,19 +259,10 @@ internal static class LiveProcessProbe
                         $"Process '{exePath}' exited prematurely during startup with ExitCode={proc.ExitCode}.");
                 }
 
-                string title = proc.MainWindowTitle;
-                if (proc.MainWindowHandle != IntPtr.Zero &&
-                    !string.IsNullOrWhiteSpace(title) &&
-                    title.StartsWith("Stavefall", StringComparison.Ordinal) &&
-                    !title.Contains(".exe", StringComparison.OrdinalIgnoreCase))
+                IntPtr candidate = UiaAutomationProbe.FindVisibleStavefallWindow(proc.Id);
+                if (candidate != IntPtr.Zero)
                 {
-                    if (proc.HasExited)
-                    {
-                        throw new InvalidOperationException(
-                            $"Process '{exePath}' exited prematurely during startup with ExitCode={proc.ExitCode}.");
-                    }
-
-                    mainWindowHandle = proc.MainWindowHandle;
+                    mainWindowHandle = candidate;
                     startupMs = (Stopwatch.GetTimestamp() - launchStart) * (1000.0 / Stopwatch.Frequency);
                     break;
                 }
@@ -282,7 +274,7 @@ internal static class LiveProcessProbe
             {
                 proc.Refresh();
                 throw new TimeoutException(
-                    $"Timed out waiting {readinessTimeoutMs} ms for Stavefall MainWindow readiness (Handle={proc.MainWindowHandle}, Title='{proc.MainWindowTitle}').");
+                    $"Timed out waiting {readinessTimeoutMs} ms for Stavefall WinUI 3 MainWindow readiness (Handle={proc.MainWindowHandle}, Title='{proc.MainWindowTitle}').");
             }
 
             var session = new LiveProcessSession(
@@ -291,7 +283,7 @@ internal static class LiveProcessProbe
                 startupMs.Value,
                 fullDataDir,
                 ProcessLaunchLock);
-            proc = null; // Ownership transferred to session.
+            proc = null;
             return session;
         }
         catch
@@ -308,7 +300,7 @@ internal static class LiveProcessProbe
                 }
                 catch
                 {
-                    // Best-effort process cleanup on failed launch.
+                    // Best-effort cleanup.
                 }
 
                 proc.Dispose();
@@ -346,17 +338,14 @@ internal sealed partial class LiveProcessSession : IDisposable
     {
         get;
     }
-
     public IntPtr MainWindowHandle
     {
         get;
     }
-
     public double StartupMs
     {
         get;
     }
-
     public string DataDirectory
     {
         get;
@@ -533,7 +522,7 @@ internal sealed partial class LiveProcessSession : IDisposable
         }
         catch
         {
-            // Best-effort cleanup of target process tree.
+            // Best-effort cleanup.
         }
         finally
         {

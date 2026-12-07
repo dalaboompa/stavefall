@@ -20,7 +20,7 @@
     <DisplayName>Stavefall</DisplayName>
     <PublisherDisplayName>$PUBLISHER_DISPLAY_NAME$</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
-    <Description>Offline piano practice with falling notes, sheet music, Wait mode, loops and a Speed Trainer for USB MIDI keyboards.</Description>
+    <Description>Offline piano practice with falling notes, Bravura sheet music with fingerings, Built-in Piano audio, Wait mode, loops, and a Speed Trainer for USB and Bluetooth LE MIDI keyboards.</Description>
   </Properties>
 
   <Dependencies>
@@ -35,7 +35,7 @@
     <Application Id="Stavefall" Executable="Stavefall.App.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Stavefall"
-        Description="Offline piano practice for USB MIDI keyboards"
+        Description="Offline piano practice for USB, Bluetooth LE MIDI, and PC Piano with Built-in Piano audio and MusicXML support"
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
         Square44x44Logo="Images\Square44x44Logo.png">
@@ -46,11 +46,37 @@
           ShortName="Stavefall" />
         <uap:SplashScreen Image="Images\SplashScreen.png" BackgroundColor="#0B1426" />
       </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="stavefall.midi">
+            <uap:DisplayName>MIDI Sequence</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.mid</uap:FileType>
+              <uap:FileType>.midi</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="stavefall.musicxml">
+            <uap:DisplayName>MusicXML Score</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.musicxml</uap:FileType>
+              <uap:FileType>.mxl</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
     </Application>
   </Applications>
 
   <Capabilities>
-    <!-- Required for every packaged Win32 desktop app; Stavefall uses no other capability (no internet, no microphone). -->
+    <!--
+      runFullTrust justification: Required for this WinUI 3 / Win32 desktop application to:
+        1. Access WinMM MIDI hardware ports (winmm.dll) and shared-mode WASAPI audio endpoints.
+        2. Resolve and launch the physical LocalCache\Local\Stavefall\logs directory in Windows File Explorer.
+        3. Open user-selected or Explorer-activated .mid, .midi, .musicxml, and .mxl files from desktop paths.
+      Stavefall uses no other capabilities (no internetClient, no microphone, no telemetry).
+    -->
     <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 </Package>

@@ -28,12 +28,15 @@ public sealed record GradingWindows(int PerfectMs = 50, int GoodMs = 100, int Ok
 public sealed class NoteGrader
 {
     private const int DefaultWrongNoteHistoryCapacity = 128, MaxWrongNoteHistoryCapacity = 65_536;
+    /// <summary>Maximum onset spread in song milliseconds for two same-pitch notes to be absorbed as a Play-Along unison (20 ms).</summary>
+    public const double PlayAlongUnisonToleranceMs = 20.0;
     private readonly record struct WrongNoteEntry(double SongTimeMs, int BarNumber, long Sequence);
     private readonly record struct ComboReplayEvent(long Sequence, bool IsHit);
 
     private NoteGrade[] _noteGrades = [];
     private long[] _noteGradeSequence = [];
     private bool[] _skipExpiration = [];
+    private bool[] _latePressAbsorbed = [];
     private int[] _barMistakeCounts = [];
     private WrongNoteEntry[] _wrongNoteHistory = new WrongNoteEntry[DefaultWrongNoteHistoryCapacity];
     private ComboReplayEvent[] _comboReplayBuffer = new ComboReplayEvent[256];
@@ -108,6 +111,7 @@ public sealed class NoteGrader
             _noteGrades = [];
             _noteGradeSequence = [];
             _skipExpiration = [];
+            _latePressAbsorbed = [];
         }
         else
         {
@@ -115,9 +119,11 @@ public sealed class NoteGrader
             EnsureCapacity(ref _noteGrades, _noteCount, maxKeepNotes);
             EnsureCapacity(ref _noteGradeSequence, _noteCount, maxKeepNotes);
             EnsureCapacity(ref _skipExpiration, _noteCount, maxKeepNotes);
+            EnsureCapacity(ref _latePressAbsorbed, _noteCount, maxKeepNotes);
             Array.Fill(_noteGrades, NoteGrade.Pending, 0, _noteCount);
             Array.Clear(_noteGradeSequence, 0, _noteCount);
             Array.Clear(_skipExpiration, 0, _noteCount);
+            Array.Clear(_latePressAbsorbed, 0, _noteCount);
         }
 
         int requiredBars = _barCount + 1;
@@ -165,23 +171,24 @@ public sealed class NoteGrader
         return totalExpected == 0 || denom <= 0.0 ? 0.0 : Math.Clamp((p + g * 0.75 + o * 0.5) * 100.0 / denom, 0.0, 100.0);
     }
 
-    /// <summary>Matches an incoming MIDI Note On against the nearest unhit active-hand note or records a wrong note.</summary>
+    /// <summary>Matches an incoming MIDI Note On against the earliest unhit active-hand note within <see cref="GradingWindows.OkMs"/> or records a wrong note.</summary>
     public bool ProcessNoteOn(
         SongModel song, ReadOnlySpan<HandAssignment> noteHands, PracticeHand practiceHand, int noteNumber,
         double inputRealMs, double anchorSongMs, double tempoScale, bool isLoopEnabled, long loopStartTick, long loopEndTick,
         int currentBarNumber, ref int searchStartIndex, out int matchedNoteIndex, out NoteGrade grade)
         => ProcessNoteOnAtTime(song, noteHands, practiceHand, noteNumber, inputRealMs, anchorSongMs, tempoScale,
-            isLoopEnabled, loopStartTick, loopEndTick, currentBarNumber, 0.0, ref searchStartIndex, out matchedNoteIndex, out grade);
+            isLoopEnabled, loopStartTick, loopEndTick, currentBarNumber, 0.0, ref searchStartIndex, out matchedNoteIndex, out grade, out _, snapshot: null);
 
     internal bool ProcessNoteOnAtTime(
         SongModel song, ReadOnlySpan<HandAssignment> noteHands, PracticeHand practiceHand, int noteNumber,
         double inputRealMs, double anchorSongMs, double tempoScale, bool isLoopEnabled, long loopStartTick, long loopEndTick,
-        int currentBarNumber, double songTimeMs, ref int searchStartIndex, out int matchedNoteIndex, out NoteGrade grade)
+        int currentBarNumber, double songTimeMs, ref int searchStartIndex, out int matchedNoteIndex, out NoteGrade grade,
+        out bool recordedWrongNote, PracticeRenderSnapshot? snapshot = null)
     {
         ArgumentNullException.ThrowIfNull(song);
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
         int count = Math.Min(_noteCount, notes.Length), bestIndex = -1;
-        double bestAbsDelta = double.MaxValue, bestDelta = 0.0;
+        double bestDelta = 0.0;
 
         for (int i = Math.Max(0, searchStartIndex); i < count; i++)
         {
@@ -201,11 +208,11 @@ public sealed class NoteGrader
             {
                 break;
             }
-            if (note.NoteNumber == noteNumber && Math.Abs(deltaRealMs) <= Windows.OkMs && Math.Abs(deltaRealMs) < bestAbsDelta)
+            if (note.NoteNumber == noteNumber && Math.Abs(deltaRealMs) <= Windows.OkMs)
             {
-                bestAbsDelta = Math.Abs(deltaRealMs);
                 bestDelta = deltaRealMs;
                 bestIndex = i;
+                break;
             }
         }
 
@@ -213,19 +220,81 @@ public sealed class NoteGrader
         {
             grade = EvaluateDelta(bestDelta);
             _noteGrades[bestIndex] = grade;
-            _noteGradeSequence[bestIndex] = ++_nextEventSequence;
+            long seq = ++_nextEventSequence;
+            _noteGradeSequence[bestIndex] = seq;
             ApplyHitGrade(grade);
+            snapshot?.SetNoteGrade(bestIndex, grade);
+
+            double primaryStartMs = notes[bestIndex].StartTimeMs;
+            for (int i = bestIndex + 1; i < count; i++)
+            {
+                SongNote candidate = notes[i];
+                if (isLoopEnabled && candidate.StartTick >= loopEndTick)
+                {
+                    break;
+                }
+                if (candidate.StartTimeMs - primaryStartMs > PlayAlongUnisonToleranceMs)
+                {
+                    break;
+                }
+                if (_skipExpiration[i] || _noteGrades[i] != NoteGrade.Pending || !HandSplitter.IsHandActive(noteHands[i], practiceHand)
+                    || (isLoopEnabled && candidate.StartTick < loopStartTick))
+                {
+                    continue;
+                }
+                if (candidate.NoteNumber == noteNumber)
+                {
+                    _noteGrades[i] = grade;
+                    _noteGradeSequence[i] = seq;
+                    ApplyAbsorbedUnisonGrade(grade);
+                    snapshot?.SetNoteGrade(i, grade);
+                }
+            }
+
             while (searchStartIndex < count && _noteGrades[searchStartIndex] != NoteGrade.Pending)
             {
                 searchStartIndex++;
             }
             matchedNoteIndex = bestIndex;
+            recordedWrongNote = false;
             return true;
+        }
+
+        double maxLateAbsorbMs = Windows.OkMs * 2.0;
+        int lateScanStart = Math.Min(count - 1, Math.Max(0, searchStartIndex));
+        for (int i = lateScanStart; i >= 0; i--)
+        {
+            SongNote candidate = notes[i];
+            if (isLoopEnabled && candidate.StartTick >= loopEndTick)
+            {
+                continue;
+            }
+            if (isLoopEnabled && candidate.StartTick < loopStartTick)
+            {
+                break;
+            }
+
+            double deltaRealMs = ComputeDeltaRealMs(inputRealMs, (candidate.StartTimeMs - anchorSongMs) / tempoScale, Windows.LatencyOffsetMs);
+            if (deltaRealMs > maxLateAbsorbMs)
+            {
+                break;
+            }
+            if (deltaRealMs > Windows.OkMs && candidate.NoteNumber == noteNumber && !_skipExpiration[i] && !_latePressAbsorbed[i]
+                && (_noteGrades[i] == NoteGrade.Miss || _noteGrades[i] == NoteGrade.Pending)
+                && HandSplitter.IsHandActive(noteHands[i], practiceHand))
+            {
+                _latePressAbsorbed[i] = true;
+                matchedNoteIndex = -1;
+                grade = NoteGrade.Miss;
+                recordedWrongNote = false;
+                return false;
+            }
         }
 
         RecordWrongNoteAt(currentBarNumber, songTimeMs);
         matchedNoteIndex = -1;
         grade = NoteGrade.Miss;
+        recordedWrongNote = true;
         return false;
     }
 
@@ -292,6 +361,18 @@ public sealed class NoteGrader
         }
     }
 
+    internal void RevertWaitModeHit(int noteIndex)
+    {
+        if ((uint)noteIndex >= (uint)_noteCount || _noteGrades[noteIndex] != NoteGrade.Perfect)
+        {
+            return;
+        }
+        _noteGrades[noteIndex] = NoteGrade.Pending;
+        _noteGradeSequence[noteIndex] = 0;
+        PerfectCount = Math.Max(0, PerfectCount - 1);
+        RecomputeComboFromSequences(_noteCount, _wrongNoteHistoryCount);
+    }
+
     /// <summary>Records a wrong or extra key press in <paramref name="barNumber"/> and resets the active combo.</summary>
     public void RecordWrongNote(int barNumber) => RecordWrongNoteAt(barNumber, 0.0);
 
@@ -353,6 +434,7 @@ public sealed class NoteGrader
             _noteGrades[i] = NoteGrade.Pending;
             _noteGradeSequence[i] = 0;
             _skipExpiration[i] = false;
+            _latePressAbsorbed[i] = false;
             snapshot?.SetNoteGrade(i, NoteGrade.Pending);
         }
 
@@ -372,14 +454,19 @@ public sealed class NoteGrader
         }
 
         _wrongNoteHistoryCount = keptWrongNotes;
-        int neededReplay = start + keptWrongNotes;
+        RecomputeComboFromSequences(start, keptWrongNotes);
+    }
+
+    private void RecomputeComboFromSequences(int noteLimit, int wrongNoteLimit)
+    {
+        int neededReplay = noteLimit + wrongNoteLimit;
         if (_comboReplayBuffer.Length < neededReplay)
         {
             _comboReplayBuffer = new ComboReplayEvent[neededReplay];
         }
 
         int replayCount = 0;
-        for (int i = 0; i < start; i++)
+        for (int i = 0; i < noteLimit; i++)
         {
             NoteGrade g = _noteGrades[i];
             long seq = _noteGradeSequence[i];
@@ -389,7 +476,7 @@ public sealed class NoteGrader
             }
         }
 
-        for (int i = 0; i < keptWrongNotes; i++)
+        for (int i = 0; i < wrongNoteLimit; i++)
         {
             _comboReplayBuffer[replayCount++] = new ComboReplayEvent(_wrongNoteHistory[i].Sequence, false);
         }
@@ -536,6 +623,22 @@ public sealed class NoteGrader
             mode, hand, loop.IsEnabled, loop.IsEnabled ? loop.StartBar : null, loop.IsEnabled ? loop.EndBar : null,
             tempoPercent, mode == PracticeMode.Listen ? 0.0 : AccuracyPercent, mode == PracticeMode.Listen ? 0 : TotalTargetNotes,
             PerfectCount, GoodCount, OkCount, MissCount, WrongNoteCount, MaxCombo, mistakes);
+    }
+
+    private void ApplyAbsorbedUnisonGrade(NoteGrade grade)
+    {
+        switch (grade)
+        {
+            case NoteGrade.Perfect:
+                PerfectCount++;
+                break;
+            case NoteGrade.Good:
+                GoodCount++;
+                break;
+            case NoteGrade.OK:
+                OkCount++;
+                break;
+        }
     }
 
     private void ApplyHitGrade(NoteGrade grade)

@@ -1,0 +1,715 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>ستيففول — تدريب البيانو</value>
+  </data>
+  <data name="AppBrandName" xml:space="preserve">
+    <value>ستيففول</value>
+  </data>
+  <data name="NavLibrary" xml:space="preserve">
+    <value>المكتبة</value>
+  </data>
+  <data name="NavPractice" xml:space="preserve">
+    <value>التدريب</value>
+  </data>
+  <data name="NavProgress" xml:space="preserve">
+    <value>التقدم</value>
+  </data>
+  <data name="NavShortcuts" xml:space="preserve">
+    <value>الاختصارات (F1)</value>
+  </data>
+  <data name="NavSettings" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="InputFlyoutHeader" xml:space="preserve">
+    <value>إدخال MIDI والصوت</value>
+  </data>
+  <data name="MidiInputKeyboardLabel" xml:space="preserve">
+    <value>لوحة مفاتيح إدخال MIDI</value>
+  </data>
+  <data name="PlaybackAudioOutputLabel" xml:space="preserve">
+    <value>مخرج صوت التشغيل</value>
+  </data>
+  <data name="RetryMidiConnection" xml:space="preserve">
+    <value>إعادة محاولة اتصال MIDI</value>
+  </data>
+  <data name="MidiInputBusyTitle" xml:space="preserve">
+    <value>منفذ إدخال MIDI مشغول</value>
+  </data>
+  <data name="MidiOutputNoticeTitle" xml:space="preserve">
+    <value>تنبيه مخرج MIDI</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>تنبيه</value>
+  </data>
+  <data name="PcPianoOn" xml:space="preserve">
+    <value>بيانو الحاسوب: تشغيل</value>
+  </data>
+  <data name="PcPianoOff" xml:space="preserve">
+    <value>بيانو الحاسوب: إيقاف</value>
+  </data>
+  <data name="PcPianoOctaveFormat" xml:space="preserve">
+    <value>أوكتاف بيانو الحاسوب: C{0}–E{1} (PgUp/PgDn، \ = دواسة)</value>
+  </data>
+  <data name="NoMidiInput" xml:space="preserve">
+    <value>لا يوجد إدخال MIDI</value>
+  </data>
+  <data name="NoMidiInputDetected" xml:space="preserve">
+    <value>لم يتم اكتشاف إدخال MIDI</value>
+  </data>
+  <data name="NoMidiOutputDetected" xml:space="preserve">
+    <value>لم يتم اكتشاف مخرج MIDI</value>
+  </data>
+  <data name="NoPianoConnected" xml:space="preserve">
+    <value>لا يوجد بيانو متصل</value>
+  </data>
+  <data name="ChooseYourPiano" xml:space="preserve">
+    <value>اختر البيانو الخاص بك</value>
+  </data>
+  <data name="PortBusyRetry" xml:space="preserve">
+    <value>المنفذ مشغول (أعد المحاولة)</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>جارٍ الاتصال...</value>
+  </data>
+  <data name="MidiError" xml:space="preserve">
+    <value>خطأ MIDI</value>
+  </data>
+  <data name="ConnectedFormat" xml:space="preserve">
+    <value>متصل: {0}</value>
+  </data>
+  <data name="AutoFallbackBuiltInPianoBanner" xml:space="preserve">
+    <value>يتم استخدام البيانو المدمج (لا يوجد مخرج MIDI خارجي)</value>
+  </data>
+  <data name="OutputMode_BuiltInPiano" xml:space="preserve">
+    <value>البيانو المدمج</value>
+  </data>
+  <data name="OutputMode_PianoMidiOut" xml:space="preserve">
+    <value>سماعات البيانو (مخرج MIDI)</value>
+  </data>
+  <data name="OutputMode_GsWavetableSynth" xml:space="preserve">
+    <value>مُركّب الحاسوب (GS Wavetable)</value>
+  </data>
+  <data name="OutputMode_None" xml:space="preserve">
+    <value>مكتوم (بدون مخرج MIDI)</value>
+  </data>
+  <data name="PracticeMode_PlayAlong" xml:space="preserve">
+    <value>عزف متزامن</value>
+  </data>
+  <data name="PracticeMode_Wait" xml:space="preserve">
+    <value>انتظار</value>
+  </data>
+  <data name="PracticeMode_WaitFull" xml:space="preserve">
+    <value>وضع الانتظار</value>
+  </data>
+  <data name="PracticeMode_Listen" xml:space="preserve">
+    <value>استماع</value>
+  </data>
+  <data name="Library_Title" xml:space="preserve">
+    <value>مكتبة المقطوعات</value>
+  </data>
+  <data name="Library_Subtitle" xml:space="preserve">
+    <value>اختر مقطوعة للمبتدئين أو اسحب ملفات MIDI (.mid, .midi) أو MusicXML (.musicxml, .mxl) وأفلتها هنا للاستيراد.</value>
+  </data>
+  <data name="Library_ImportButton" xml:space="preserve">
+    <value>استيراد مقطوعة</value>
+  </data>
+  <data name="Library_RemoveButton" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Library_EmptyTitle" xml:space="preserve">
+    <value>مكتبتك فارغة</value>
+  </data>
+  <data name="Library_EmptySubtitle" xml:space="preserve">
+    <value>اسحب ملفات .mid أو .midi أو .musicxml أو .mxl وأفلتها في أي مكان داخل النافذة، أو استورد ملفاً لبدء التدريب.</value>
+  </data>
+  <data name="Library_EmptyImportButton" xml:space="preserve">
+    <value>استيراد ملف مقطوعة</value>
+  </data>
+  <data name="Library_SongSetupTitle" xml:space="preserve">
+    <value>إعداد المقطوعة</value>
+  </data>
+  <data name="Library_SongSetupHint" xml:space="preserve">
+    <value>اختر مقطوعة من القائمة لمعاينة مساراتها وتحديد اليد اليمنى واليسرى وبدء التدريب.</value>
+  </data>
+  <data name="Library_SelectedPiece" xml:space="preserve">
+    <value>المقطوعة المحددة</value>
+  </data>
+  <data name="Library_StartPracticeButton" xml:space="preserve">
+    <value>بدء التدريب</value>
+  </data>
+  <data name="Library_PracticeSongFormat" xml:space="preserve">
+    <value>تدريب {0}</value>
+  </data>
+  <data name="Library_NotPracticedYet" xml:space="preserve">
+    <value>لم يتم التدريب بعد</value>
+  </data>
+  <data name="Library_TrackSingle" xml:space="preserve">
+    <value>مسار واحد</value>
+  </data>
+  <data name="Library_TracksFormat" xml:space="preserve">
+    <value>{0} مسارات</value>
+  </data>
+  <data name="Library_NotesFormat" xml:space="preserve">
+    <value>{0} نغمة</value>
+  </data>
+  <data name="Practice_Play" xml:space="preserve">
+    <value>تشغيل</value>
+  </data>
+  <data name="Practice_Pause" xml:space="preserve">
+    <value>إيقاف مؤقت</value>
+  </data>
+  <data name="Practice_Restart" xml:space="preserve">
+    <value>إعادة التشغيل</value>
+  </data>
+  <data name="Practice_Stop" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="Practice_Options" xml:space="preserve">
+    <value>خيارات</value>
+  </data>
+  <data name="Practice_Combo" xml:space="preserve">
+    <value>التتابع</value>
+  </data>
+  <data name="Practice_Accuracy" xml:space="preserve">
+    <value>الدقة</value>
+  </data>
+  <data name="Practice_Sustain" xml:space="preserve">
+    <value>إطالة</value>
+  </data>
+  <data name="Practice_Loop" xml:space="preserve">
+    <value>تكرار</value>
+  </data>
+  <data name="Practice_Clear" xml:space="preserve">
+    <value>مسح</value>
+  </data>
+  <data name="Practice_SpeedTrainer" xml:space="preserve">
+    <value>مدرب السرعة</value>
+  </data>
+  <data name="Practice_CountIn" xml:space="preserve">
+    <value>عد تمهيدي</value>
+  </data>
+  <data name="Practice_Metronome" xml:space="preserve">
+    <value>المسرع</value>
+  </data>
+  <data name="Practice_AutoPlayOtherHand" xml:space="preserve">
+    <value>تشغيل اليد الأخرى تلقائياً</value>
+  </data>
+  <data name="Practice_NoteNames" xml:space="preserve">
+    <value>أسماء النغمات</value>
+  </data>
+  <data name="Practice_FallSpeed" xml:space="preserve">
+    <value>سرعة الهبوط</value>
+  </data>
+  <data name="Practice_BarReadoutFormat" xml:space="preserve">
+    <value>مازورة {0} / {1}</value>
+  </data>
+  <data name="Practice_NoSongLoaded" xml:space="preserve">
+    <value>لا توجد مقطوعة محملة</value>
+  </data>
+  <data name="Progress_Title" xml:space="preserve">
+    <value>تقدم التدريب</value>
+  </data>
+  <data name="Progress_Subtitle" xml:space="preserve">
+    <value>تابع اتجاهات الدقة وأفضل النتائج والجلسات المكتملة عبر مكتبتك.</value>
+  </data>
+  <data name="Progress_ExportCsv" xml:space="preserve">
+    <value>تصدير CSV</value>
+  </data>
+  <data name="Progress_Refresh" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Progress_TotalRuns" xml:space="preserve">
+    <value>إجمالي الجلسات</value>
+  </data>
+  <data name="Progress_BestAccuracy" xml:space="preserve">
+    <value>أفضل دقة</value>
+  </data>
+  <data name="Progress_LatestRun" xml:space="preserve">
+    <value>آخر جلسة</value>
+  </data>
+  <data name="Progress_Average" xml:space="preserve">
+    <value>المتوسط</value>
+  </data>
+  <data name="Progress_BestCombo" xml:space="preserve">
+    <value>أفضل تتابع</value>
+  </data>
+  <data name="Progress_AccuracyTrend" xml:space="preserve">
+    <value>منحنى الدقة</value>
+  </data>
+  <data name="Progress_RunHistory" xml:space="preserve">
+    <value>سجل الجلسات</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Settings_Subtitle" xml:space="preserve">
+    <value>اضبط أجهزة MIDI ومعايرة التأخير والمظهر واللغة وتفضيلات التدريب.</value>
+  </data>
+  <data name="Settings_SectionMidiAudio" xml:space="preserve">
+    <value>MIDI والصوت</value>
+  </data>
+  <data name="Settings_MidiInputDevice" xml:space="preserve">
+    <value>جهاز إدخال MIDI</value>
+  </data>
+  <data name="Settings_PlaybackOutputMode" xml:space="preserve">
+    <value>وضع مخرج التشغيل</value>
+  </data>
+  <data name="Settings_PlaybackOutputModeDesc" xml:space="preserve">
+    <value>اختر وجهة إرسال نغمات المرافقة والعرض التوضيحي.</value>
+  </data>
+  <data name="Settings_MidiOutputPort" xml:space="preserve">
+    <value>منفذ مخرج MIDI</value>
+  </data>
+  <data name="Settings_MidiThru" xml:space="preserve">
+    <value>مراقبة صوت MIDI المباشر</value>
+  </data>
+  <data name="Settings_MidiThruDesc" xml:space="preserve">
+    <value>تشغيل نغمات لوحة MIDI الواردة عبر المولّد الصوتي النشط دون إرجاع صدى إلى نفس اللوحة.</value>
+  </data>
+  <data name="Settings_DeviceDiscovery" xml:space="preserve">
+    <value>اكتشاف الأجهزة</value>
+  </data>
+  <data name="Settings_DeviceDiscoveryDesc" xml:space="preserve">
+    <value>أعد فحص منافذ USB وBluetooth MIDI أو أعد محاولة فتح اتصال مشغول.</value>
+  </data>
+  <data name="Settings_RefreshDevices" xml:space="preserve">
+    <value>تحديث الأجهزة</value>
+  </data>
+  <data name="Settings_RetryConnection" xml:space="preserve">
+    <value>إعادة المحاولة</value>
+  </data>
+  <data name="Settings_SectionTimingGrading" xml:space="preserve">
+    <value>التوقيت والتقييم</value>
+  </data>
+  <data name="Settings_LatencyOffset" xml:space="preserve">
+    <value>تعويض تأخير الصوت / MIDI (مللي ثانية)</value>
+  </data>
+  <data name="Settings_LatencyOffsetDesc" xml:space="preserve">
+    <value>عوض تأخير مخرج الصوت أو USB-MIDI باستخدام معايرة النقر المتزامن.</value>
+  </data>
+  <data name="Settings_Calibrate" xml:space="preserve">
+    <value>معايرة</value>
+  </data>
+  <data name="Settings_Reset" xml:space="preserve">
+    <value>إعادة تعيين</value>
+  </data>
+  <data name="Settings_TimingWindows" xml:space="preserve">
+    <value>نوافذ سماحية التوقيت (مللي ثانية)</value>
+  </data>
+  <data name="Settings_TimingWindowsDesc" xml:space="preserve">
+    <value>تحافظ نوافذ ممتاز وجيد ومقبول على الترتيب التصاعدي تلقائياً (ممتاز ≤ جيد ≤ مقبول).</value>
+  </data>
+  <data name="Settings_SectionAppearance" xml:space="preserve">
+    <value>المظهر والعرض</value>
+  </data>
+  <data name="Settings_AppTheme" xml:space="preserve">
+    <value>سمة التطبيق</value>
+  </data>
+  <data name="Settings_AppThemeDesc" xml:space="preserve">
+    <value>اتبع وضع ألوان Windows أو اختر الفاتح أو الداكن يدوياً.</value>
+  </data>
+  <data name="Settings_InterfaceTextSize" xml:space="preserve">
+    <value>حجم نص الواجهة</value>
+  </data>
+  <data name="Settings_InterfaceTextSizeDesc" xml:space="preserve">
+    <value>كبّر حجم النص عبر عناصر التحكم أو اتبع إعدادات سهولة الوصول في Windows.</value>
+  </data>
+  <data name="Settings_DisplayLanguage" xml:space="preserve">
+    <value>لغة العرض</value>
+  </data>
+  <data name="Settings_DisplayLanguageDesc" xml:space="preserve">
+    <value>اختر لغة الواجهة واتجاه التخطيط (بما في ذلك من اليمين إلى اليسار).</value>
+  </data>
+  <data name="Settings_DefaultFallSpeed" xml:space="preserve">
+    <value>سرعة الهبوط الافتراضية</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeys" xml:space="preserve">
+    <value>أسماء النغمات على المفاتيح والنوتات</value>
+  </data>
+  <data name="Settings_DefaultSplitPoint" xml:space="preserve">
+    <value>نقطة التقسيم الافتراضية للمسار الواحد</value>
+  </data>
+  <data name="Settings_SectionHandColors" xml:space="preserve">
+    <value>ألوان اليدين</value>
+  </data>
+  <data name="Settings_RightHandColor" xml:space="preserve">
+    <value>لون اليد اليمنى</value>
+  </data>
+  <data name="Settings_LeftHandColor" xml:space="preserve">
+    <value>لون اليد اليسرى</value>
+  </data>
+  <data name="Settings_SectionDataAbout" xml:space="preserve">
+    <value>البيانات وحول التطبيق</value>
+  </data>
+  <data name="Settings_LibraryBackup" xml:space="preserve">
+    <value>النسخ الاحتياطي والتشخيص</value>
+  </data>
+  <data name="Settings_LibraryBackupDesc" xml:space="preserve">
+    <value>صدّر أو استعد مكتبتك وإعداداتك وسجل تدريبك، أو افحص سجلات التشخيص.</value>
+  </data>
+  <data name="Settings_ExportBackup" xml:space="preserve">
+    <value>تصدير نسخة احتياطية</value>
+  </data>
+  <data name="Settings_RestoreBackup" xml:space="preserve">
+    <value>استعادة نسخة احتياطية</value>
+  </data>
+  <data name="Settings_OpenLogs" xml:space="preserve">
+    <value>فتح السجلات</value>
+  </data>
+  <data name="Settings_ResetDefaults" xml:space="preserve">
+    <value>استعادة الافتراضيات</value>
+  </data>
+  <data name="Settings_AboutStavefall" xml:space="preserve">
+    <value>حول ستيففول</value>
+  </data>
+  <data name="Settings_PrivacyPolicy" xml:space="preserve">
+    <value>سياسة الخصوصية</value>
+  </data>
+  <data name="Settings_HelpSupport" xml:space="preserve">
+    <value>المساعدة والدعم</value>
+  </data>
+  <data name="Settings_GitHubRepo" xml:space="preserve">
+    <value>مستودع GitHub</value>
+  </data>
+  <data name="Settings_ThirdPartyNotices" xml:space="preserve">
+    <value>إشعارات الطرف الثالث وتراخيص المصدر المفتوح</value>
+  </data>
+  <data name="Settings_RestoreConfirmTitle" xml:space="preserve">
+    <value>استعادة نسخة احتياطية؟</value>
+  </data>
+  <data name="Settings_RestoreConfirmBody" xml:space="preserve">
+    <value>ستؤدي استعادة النسخة الاحتياطية إلى استبدال مكتبة المقطوعات وسجل التدريب والإعدادات الحالية. هل تريد المتابعة لاختيار ملف .zip؟</value>
+  </data>
+  <data name="Settings_RestoreConfirmPrimary" xml:space="preserve">
+    <value>اختيار نسخة احتياطية</value>
+  </data>
+  <data name="Settings_RestoreConfirmCancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Settings_RestoreSuccessFormat" xml:space="preserve">
+    <value>تمت استعادة النسخة الاحتياطية: {0} مقطوعة، {1} جلسة{2}.</value>
+  </data>
+  <data name="Settings_RestoreSuccessWithSettings" xml:space="preserve">
+    <value>، والإعدادات</value>
+  </data>
+  <data name="Summary_RunComplete" xml:space="preserve">
+    <value>اكتمل التدريب</value>
+  </data>
+  <data name="Summary_OverallAccuracy" xml:space="preserve">
+    <value>الدقة الإجمالية</value>
+  </data>
+  <data name="Summary_MaxCombo" xml:space="preserve">
+    <value>أقصى تتابع</value>
+  </data>
+  <data name="Summary_Perfect" xml:space="preserve">
+    <value>ممتاز</value>
+  </data>
+  <data name="Summary_Good" xml:space="preserve">
+    <value>جيد</value>
+  </data>
+  <data name="Summary_Ok" xml:space="preserve">
+    <value>مقبول</value>
+  </data>
+  <data name="Summary_Missed" xml:space="preserve">
+    <value>فائت</value>
+  </data>
+  <data name="Summary_Wrong" xml:space="preserve">
+    <value>خطأ</value>
+  </data>
+  <data name="Summary_BarsToPracticeNext" xml:space="preserve">
+    <value>موازير للتدريب لاحقاً</value>
+  </data>
+  <data name="Summary_LoopWorstBar" xml:space="preserve">
+    <value>تكرار هذه المازورة</value>
+  </data>
+  <data name="Summary_LoopWorstBarTooltipFormat" xml:space="preserve">
+    <value>التدريب على المازورة {0} في حلقة</value>
+  </data>
+  <data name="Summary_PracticeAgain" xml:space="preserve">
+    <value>التدريب مجدداً</value>
+  </data>
+  <data name="Summary_ViewProgress" xml:space="preserve">
+    <value>عرض التقدم</value>
+  </data>
+  <data name="Summary_BackToLibrary" xml:space="preserve">
+    <value>العودة إلى المكتبة</value>
+  </data>
+  <data name="Summary_Close" xml:space="preserve">
+    <value>إغلاق</value>
+  </data>
+  <data name="Summary_BarLabelFormat" xml:space="preserve">
+    <value>مازورة {0}</value>
+  </data>
+  <data name="Summary_MistakeSingle" xml:space="preserve">
+    <value>خطأ واحد</value>
+  </data>
+  <data name="Summary_MistakesFormat" xml:space="preserve">
+    <value>{0} أخطاء</value>
+  </data>
+  <data name="Summary_FullSong" xml:space="preserve">
+    <value>المقطوعة كاملة</value>
+  </data>
+  <data name="Summary_BarsRangeFormat" xml:space="preserve">
+    <value>الموازير {0}–{1}</value>
+  </data>
+  <data name="Cal_Title" xml:space="preserve">
+    <value>معايرة التأخير بالنقر المتزامن</value>
+  </data>
+  <data name="Cal_Subtitle" xml:space="preserve">
+    <value>قس تأخير الصوت وMIDI عبر النقر مع نبضة المسرع الثابتة.</value>
+  </data>
+  <data name="Cal_Tempo" xml:space="preserve">
+    <value>إيقاع المعايرة (BPM)</value>
+  </data>
+  <data name="Cal_TapHere" xml:space="preserve">
+    <value>انقر هنا (أو اضغط مسافة / أي مفتاح بيانو)</value>
+  </data>
+  <data name="Cal_MeasuredOffset" xml:space="preserve">
+    <value>التعويض المقاس</value>
+  </data>
+  <data name="Cal_SaveApply" xml:space="preserve">
+    <value>حفظ وتطبيق</value>
+  </data>
+  <data name="Cal_Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Help_Title" xml:space="preserve">
+    <value>اختصارات لوحة المفاتيح والإيماءات</value>
+  </data>
+  <data name="Help_Subtitle" xml:space="preserve">
+    <value>تحكم في تشغيل التدريب والإيقاع والتكرار وبيانو لوحة مفاتيح الحاسوب.</value>
+  </data>
+  <data name="Help_Close" xml:space="preserve">
+    <value>إغلاق</value>
+  </data>
+  <data name="OutputStatus_BuiltInPiano" xml:space="preserve">
+    <value>المخرج النشط: البيانو المدمج</value>
+  </data>
+  <data name="OutputStatus_Muted" xml:space="preserve">
+    <value>مخرج التشغيل مكتوم (بدون مخرج)</value>
+  </data>
+  <data name="OutputStatus_Waiting" xml:space="preserve">
+    <value>في انتظار جهاز مخرج MIDI</value>
+  </data>
+  <data name="OutputStatus_ActiveFormat" xml:space="preserve">
+    <value>المخرج النشط: {0}</value>
+  </data>
+  <data name="OutputToolTip_BuiltInPiano" xml:space="preserve">
+    <value>يتم التشغيل عبر مولّد البيانو المدمج منخفض التأخير.</value>
+  </data>
+  <data name="OutputToolTip_PianoMidiOut" xml:space="preserve">
+    <value>اختر منفذ مخرج MIDI المستخدم عندما يكون وضع المخرج هو مخرج MIDI للبيانو.</value>
+  </data>
+  <data name="OutputToolTip_GsWavetable" xml:space="preserve">
+    <value>تحديد منفذ مخرج MIDI معطّل أثناء استخدام GS Wavetable Synth المدمج.</value>
+  </data>
+  <data name="OutputToolTip_None" xml:space="preserve">
+    <value>تحديد منفذ مخرج MIDI معطّل أثناء كتم مخرج التشغيل.</value>
+  </data>
+  <data name="ProgressModePlayAlong" xml:space="preserve">
+    <value>العزف المتزامن</value>
+  </data>
+  <data name="ProgressModeWaitMode" xml:space="preserve">
+    <value>وضع الانتظار</value>
+  </data>
+  <data name="ProgressModeListen" xml:space="preserve">
+    <value>الاستماع</value>
+  </data>
+  <data name="ProgressScopeFullSong" xml:space="preserve">
+    <value>الأغنية كاملة</value>
+  </data>
+  <data name="ProgressFilterAllSongs" xml:space="preserve">
+    <value>كل الأغاني</value>
+  </data>
+  <data name="ProgressChartBestFormat" xml:space="preserve">
+    <value>الأفضل {0}%</value>
+  </data>
+  <data name="Cal_TempoDesc" xml:space="preserve">
+    <value>اختر إيقاعاً ثابتاً ومريحاً (الافتراضي 100 BPM).</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>تشغيل</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="Practice_LoopTo" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="Practice_SpeedTrainerStart" xml:space="preserve">
+    <value>البداية %</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoal" xml:space="preserve">
+    <value>الهدف %</value>
+  </data>
+  <data name="Practice_SpeedTrainerDefaultStatus" xml:space="preserve">
+    <value>التالي +5% عند ≥90%</value>
+  </data>
+  <data name="Practice_SpeedTrainerLastFormat" xml:space="preserve">
+    <value>نظيف: {0} | الأخير: {1}%</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoalFormat" xml:space="preserve">
+    <value>نظيف: {0} | الهدف ≥{1}%</value>
+  </data>
+  <data name="PracticeHand_Both" xml:space="preserve">
+    <value>كلتا اليدين</value>
+  </data>
+  <data name="PracticeHand_Right" xml:space="preserve">
+    <value>اليمنى</value>
+  </data>
+  <data name="PracticeHand_Left" xml:space="preserve">
+    <value>اليسرى</value>
+  </data>
+  <data name="HandAssignment_Right" xml:space="preserve">
+    <value>اليمنى</value>
+  </data>
+  <data name="HandAssignment_Left" xml:space="preserve">
+    <value>اليسرى</value>
+  </data>
+  <data name="HandAssignment_Ignored" xml:space="preserve">
+    <value>متجاهل</value>
+  </data>
+  <data name="ViewMode_FallingNotes" xml:space="preserve">
+    <value>النغمات الهابطة</value>
+  </data>
+  <data name="ViewMode_SheetMusic" xml:space="preserve">
+    <value>النوتة الموسيقية</value>
+  </data>
+  <data name="ViewMode_SplitView" xml:space="preserve">
+    <value>عرض مقسم</value>
+  </data>
+  <data name="Theme_System" xml:space="preserve">
+    <value>النظام</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>فاتح</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>داكن</value>
+  </data>
+  <data name="Settings_WindowsTextScaleFormat" xml:space="preserve">
+    <value>إعداد Windows ({0}%)</value>
+  </data>
+  <data name="Settings_TimingPerfectMs" xml:space="preserve">
+    <value>ممتاز (± مللي ثانية)</value>
+  </data>
+  <data name="Settings_TimingGoodMs" xml:space="preserve">
+    <value>جيد (± مللي ثانية)</value>
+  </data>
+  <data name="Settings_TimingOkMs" xml:space="preserve">
+    <value>مقبول (± مللي ثانية)</value>
+  </data>
+  <data name="Settings_DefaultFallSpeedDesc" xml:space="preserve">
+    <value>سرعة التكبير العمودي للنغمات الهابطة.</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeysDesc" xml:space="preserve">
+    <value>عرض أسماء النغمات (C4, D4, E4) على مفاتيح البيانو والنغمات الهابطة والنوتة.</value>
+  </data>
+  <data name="Settings_DefaultSplitPointDesc" xml:space="preserve">
+    <value>النغمة الافتراضية الفاصلة بين اليد اليسرى واليمنى لاستيراد ملفات MIDI أحادية المسار.</value>
+  </data>
+  <data name="Settings_RightHandColorDesc" xml:space="preserve">
+    <value>يُستخدم للنغمات الهابطة وأسماء النغمات وتمييز لوحة المفاتيح لليد اليمنى.</value>
+  </data>
+  <data name="Settings_RightHandColorError" xml:space="preserve">
+    <value>أدخل رمز لون سداسي عشري صالح من 6 خانات مثل #2563EB.</value>
+  </data>
+  <data name="Settings_LeftHandColorDesc" xml:space="preserve">
+    <value>يُستخدم للنغمات الهابطة وأسماء النغمات وتمييز لوحة المفاتيح لليد اليسرى.</value>
+  </data>
+  <data name="Settings_LeftHandColorError" xml:space="preserve">
+    <value>أدخل رمز لون سداسي عشري صالح من 6 خانات مثل #16A34A.</value>
+  </data>
+  <data name="Settings_ContrastThemeTitle" xml:space="preserve">
+    <value>سمة التباين في Windows مفعّلة</value>
+  </data>
+  <data name="Settings_ContrastThemeMessage" xml:space="preserve">
+    <value>يستخدم ستيففول ألوان سمة التباين النشطة في Windows عبر الواجهة ولوحات التدريب.</value>
+  </data>
+  <data name="Library_BestLabel" xml:space="preserve">
+    <value>الأفضل:</value>
+  </data>
+  <data name="Library_PitchSplitTitle" xml:space="preserve">
+    <value>تقسيم النغمات للمسار الواحد</value>
+  </data>
+  <data name="Library_PitchSplitDesc" xml:space="preserve">
+    <value>تذهب النغمات عند نقطة التقسيم أو أعلاها إلى اليد اليمنى؛ وتذهب النغمات الأدنى إلى اليد اليسرى.</value>
+  </data>
+  <data name="Library_HandAssignmentTitle" xml:space="preserve">
+    <value>تعيين اليدين</value>
+  </data>
+  <data name="Library_HandAssignmentDesc" xml:space="preserve">
+    <value>عيّن كل مسار MIDI إلى اليد اليمنى أو اليد اليسرى أو متجاهل.</value>
+  </data>
+  <data name="Progress_EmptyDefault" xml:space="preserve">
+    <value>أكمل جلسة تدريب في وضع العزف المتزامن أو الانتظار لعرض السجل ومنحنى الدقة.</value>
+  </data>
+  <data name="Progress_EmptyForSong" xml:space="preserve">
+    <value>لا توجد جلسات مقيّمة مسجلة لهذه المقطوعة بعد.</value>
+  </data>
+  <data name="Progress_RunDetailsFormat" xml:space="preserve">
+    <value>م:{0}  ج:{1}  ق:{2}  ف:{3}  |  خطأ: {4}  |  أقصى: {5}x</value>
+  </data>
+  <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
+    <value>اكتمل التدريب</value>
+  </data>
+</root>

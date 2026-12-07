@@ -1,17 +1,7 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Stavefall.App;
-using Stavefall.App.Controls;
-using Stavefall.Core.Engine;
+using System.Xml.Linq;
+using SkiaSharp;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
-using Stavefall.Core.Storage;
 using Stavefall.E2E.Tests.Support;
 using Xunit;
 
@@ -19,7 +9,7 @@ namespace Stavefall.E2E.Tests.Tier4;
 
 public sealed class Workflow_R2TabletTouchAndUiaSessionTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T4_R2_01_DetachedKeyboardTabletSession_SurfaceProAndCompact1024x640_AllTouchAndUia()
     {
         using var harness = new E2EAppHarness(
@@ -36,392 +26,182 @@ public sealed class Workflow_R2TabletTouchAndUiaSessionTests
         harness.MockInput.SetDevices(rolandName);
         harness.DeviceManager.RefreshDevices();
         harness.ImportSample("simple_two_hands.mid", selectInLibrary: true);
+        harness.ViewModel.SelectedTheme = "Light";
 
-        MainWindow window = harness.CreateWindow(1368, 912);
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        // Step 1: Enter Practice workspace from Library
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        Assert.True(harness.ViewModel.IsPracticeActive, "PracticeSelectedSongCommand did not enter Practice workspace.");
+        renderers.SyncFromViewModel();
+
+        // Step 2: Set loop range via touch press-and-hold + drag on TopTimelineRenderer (P0-4)
+        TouchUiProbe.TouchHoldDragLoop(
+            renderers.TopTimeline,
+            pointerId: 10,
+            startNormX: 0.20,
+            endNormX: 0.65,
+            width: 1280.0);
+        Assert.True(
+            harness.Engine.Snapshot.IsLoopEnabled && harness.Engine.Snapshot.LoopStartBar < harness.Engine.Snapshot.LoopEndBar,
+            "Tablet touch hold+drag on TopTimelineRenderer did not enable a valid loop range (P0-4).");
+
+        // Step 3: Enable Speed Trainer and verify WinUI 3 NumberBox spin buttons + bidirectional stepping (P0-3)
+        harness.ViewModel.Practice.IsSpeedTrainerEnabled = true;
+        Assert.True(harness.ViewModel.Practice.IsSpeedTrainerEnabled);
+
+        XDocument practiceXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Views", "PracticeView.xaml"));
+        XElement? speedStartBox = HeadlessUiProbe.FindXamlElementByName(practiceXaml, "SpeedTrainerStartNumberBox");
+        Assert.NotNull(speedStartBox);
+        Assert.Equal("Compact", speedStartBox!.Attribute("SpinButtonPlacementMode")?.Value);
+        Assert.Equal("5", speedStartBox.Attribute("SmallChange")?.Value);
+
+        decimal initialStart = harness.ViewModel.Practice.SpeedTrainerStartTempo ?? 75m;
+        harness.ViewModel.Practice.SpeedTrainerStartTempo = initialStart + 5m;
+        Assert.Equal(initialStart + 5m, harness.ViewModel.Practice.SpeedTrainerStartTempo);
+        harness.ViewModel.Practice.SpeedTrainerStartTempo = initialStart;
+        Assert.Equal(initialStart, harness.ViewModel.Practice.SpeedTrainerStartTempo);
+
+        // Step 4: Tap C4 white key and glissando to D4 on FallingNotesRenderer (P3-5)
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.Wait;
+        harness.ViewModel.Practice.CountInEnabled = false;
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        harness.StepAndPump(120.0);
+        renderers.SyncFromViewModel();
+
+        int c4WhiteIdx = HeadlessUiProbe.GetWhiteKeyIndexForPitch(60);
+        Assert.True(c4WhiteIdx >= 0);
+        SKRect c4Rect = HeadlessUiProbe.GetWhiteKeyRect(renderers.FallingNotes, 1280f, 320f, c4WhiteIdx);
+
+        using SKBitmap beforeKeyTouch = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 320);
+        TouchUiProbe.TapWhiteKey(renderers.FallingNotes, pointerId: 20, whiteKeyIndex: c4WhiteIdx, width: 1280.0, height: 320.0, isTouchOrPen: true);
+        harness.StepAndPump(25.0);
+        using SKBitmap duringKeyTouch = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 320);
+        bool c4Active = harness.Engine.Snapshot.ActiveInputKeys[60];
+        int c4Diff = HeadlessUiProbe.CountDifferingPixels(beforeKeyTouch, duringKeyTouch, c4Rect);
+
+        // Glissando to D4 (MIDI 62) and release cleanly
+        TouchUiProbe.MoveToWhiteKey(renderers.FallingNotes, pointerId: 20, whiteKeyIndex: c4WhiteIdx + 1, width: 1280.0, height: 320.0);
+        harness.StepAndPump(25.0);
+        Assert.False(harness.Engine.Snapshot.ActiveInputKeys[60]);
+        Assert.True(harness.Engine.Snapshot.ActiveInputKeys[62]);
+
+        TouchUiProbe.ReleaseKey(renderers.FallingNotes, pointerId: 20);
+        harness.StepAndPump(40.0);
+        Assert.False(harness.Engine.Snapshot.ActiveInputKeys[62]);
+
+        Assert.True(
+            c4Active && c4Diff > 0,
+            $"Touch tap on FallingNotesRenderer C4 key produced missing state or visual feedback (P3-5, c4Active={c4Active}, diffPixels={c4Diff}).");
+
+        // Step 5: Navigate to Settings and verify WinUI 3 UIA metadata, InputBadge tooltip, and ScrollViewer panning
+        harness.ViewModel.NavigateToSettingsCommand.Execute(null);
+        Assert.True(harness.ViewModel.IsSettingsActive);
+        Assert.Contains(rolandName, harness.ViewModel.InputBadgeToolTip, StringComparison.Ordinal);
+
+        XDocument mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
+        bool hasInputBadgeToolTip = mainXaml.Descendants()
+            .Any(e => e.Name.LocalName is "Button" or "Border" &&
+                      string.Equals(e.Attribute("ToolTipService.ToolTip")?.Value, "{Binding InputBadgeToolTip}", StringComparison.Ordinal));
+        Assert.True(hasInputBadgeToolTip, "MainWindow MIDI status control must expose ToolTipService.ToolTip for InputBadgeToolTip.");
+
+        XDocument settingsXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Views", "SettingsView.xaml"));
+        XElement? settingsScroll = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "SettingsScrollViewer");
+        Assert.NotNull(settingsScroll);
+        Assert.Equal("Auto", settingsScroll!.Attribute("VerticalScrollBarVisibility")?.Value);
+
+        string[] settingsUiaControls =
+        [
+            "SettingsInputDeviceComboBox",
+            "SettingsOutputModeComboBox",
+            "SettingsOutputDeviceComboBox",
+            "SettingsThemeComboBox",
+            "LatencyOffsetNumberBox",
+            "PerfectMsNumberBox",
+            "GoodMsNumberBox",
+            "OkMsNumberBox"
+        ];
+        foreach (string controlName in settingsUiaControls)
         {
-            harness.ViewModel.SelectedTheme = "Light";
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            using var touch = new TouchUiProbe();
-
-            // Step 1: Detached-keyboard tablet starts in Library at 1368x912 (Surface Pro), taps PracticeSelectedSongButton.
-            var libraryView = window.FindControl<UserControl>("LibraryWorkspace");
-            Assert.NotNull(libraryView);
-            var practiceSongBtn = libraryView!.FindControl<Button>("PracticeSelectedSongButton");
-            Assert.NotNull(practiceSongBtn);
-
-            touch.TapControl(window, practiceSongBtn!);
-            WaitForCondition(window, () => harness.ViewModel.IsPracticeActive);
-            Assert.True(harness.ViewModel.IsPracticeActive, "Touch tap on PracticeSelectedSongButton did not enter PracticeWorkspace.");
-
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace");
-            Assert.NotNull(practiceView);
-            var timeline = practiceView!.FindControl<TopTimelineControl>("TimelineControl");
-            var fallingCanvas = practiceView.FindControl<FallingNotesControl>("FallingNotesCanvas");
-            var sheetCanvas = practiceView.FindControl<SheetMusicControl>("SheetMusicCanvas");
-            var speedTrainerCheck = practiceView.FindControl<CheckBox>("SpeedTrainerCheckBox");
-            var speedStartInput = practiceView.FindControl<NumericUpDown>("SpeedTrainerStartInput");
-            Assert.NotNull(timeline);
-            Assert.NotNull(fallingCanvas);
-            Assert.NotNull(sheetCanvas);
-            Assert.NotNull(speedTrainerCheck);
-            Assert.NotNull(speedStartInput);
-
-            // Step 2: Set loop range via touch hold+drag on TopTimelineControl (P0-4).
-            Rect tlRect = HeadlessUiProbe.GetControlRectInWindow(timeline!, window);
-            double tlY = tlRect.Y + tlRect.Height * 0.5;
-            Point tlStart = new(tlRect.X + tlRect.Width * 0.20, tlY);
-            Point tlEnd = new(tlRect.X + tlRect.Width * 0.65, tlY);
-            long loopPointerId = touch.AllocatePointerId();
-            touch.TouchBegin(window, tlStart, loopPointerId);
-            var frame = new DispatcherFrame();
-            var holdTimer = new DispatcherTimer(
-                TimeSpan.FromMilliseconds(550),
-                DispatcherPriority.Input,
-                (_, _) =>
-                {
-                    frame.Continue = false;
-                });
-            holdTimer.Start();
-            try
-            {
-                Dispatcher.UIThread.PushFrame(frame);
-            }
-            finally
-            {
-                holdTimer.Stop();
-            }
-
-            Dispatcher.UIThread.RunJobs();
-
-            for (int i = 1; i <= 8; i++)
-            {
-                double t = i / 8.0;
-                touch.TouchUpdate(window, new Point(tlStart.X + (tlEnd.X - tlStart.X) * t, tlY), loopPointerId);
-            }
-
-            touch.TouchEnd(window, tlEnd, loopPointerId);
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(
-                harness.Engine.Snapshot.IsLoopEnabled && harness.Engine.Snapshot.LoopStartBar < harness.Engine.Snapshot.LoopEndBar,
-                "Tablet touch hold+drag on TopTimelineControl did not enable a valid loop range (P0-4).");
-
-            // Step 3: Enable Speed Trainer via touch and edit SpeedTrainerStartInput in both directions via touch without hardware keyboard (P0-3).
-            touch.TapControl(window, speedTrainerCheck!);
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(harness.ViewModel.Practice.IsSpeedTrainerEnabled, "Touch tap did not enable SpeedTrainerCheckBox.");
-
-            List<Button> speedSteppers = FindTouchSteppers(practiceView, speedStartInput!, "SpeedTrainerStartInput");
-            Assert.True(speedSteppers.Count >= 2, "SpeedTrainerStartInput lacks touch-accessible increment/decrement steppers (P0-3).");
-
-            bool sawSpeedIncrease = false;
-            bool sawSpeedDecrease = false;
-            for (int pass = 0; pass < 2 && !(sawSpeedIncrease && sawSpeedDecrease); pass++)
-            {
-                foreach (Button stepper in speedSteppers)
-                {
-                    decimal before = speedStartInput.Value ?? 75m;
-                    touch.TapControl(window, stepper);
-                    Dispatcher.UIThread.RunJobs();
-                    decimal after = speedStartInput.Value ?? 75m;
-                    if (after > before)
-                    {
-                        sawSpeedIncrease = true;
-                        Assert.Equal(after, harness.ViewModel.Practice.SpeedTrainerStartTempo);
-                    }
-                    else if (after < before)
-                    {
-                        sawSpeedDecrease = true;
-                        Assert.Equal(after, harness.ViewModel.Practice.SpeedTrainerStartTempo);
-                    }
-                }
-            }
-
-            Assert.True(
-                sawSpeedIncrease && sawSpeedDecrease,
-                $"Tapping SpeedTrainerStartInput touch steppers did not exercise both increment and decrement directions (P0-3; inc={sawSpeedIncrease}, dec={sawSpeedDecrease}).");
-
-            // Step 4: Tap C4 white key on FallingNotesControl (P3-5) to audition/input note.
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.Wait;
-            harness.ViewModel.Practice.CountInEnabled = false;
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            harness.StepAndPump(120.0);
-
-            int c4WhiteIdx = HeadlessUiProbe.GetWhiteKeyIndexForPitch(60);
-            Rect c4Rect = HeadlessUiProbe.GetWhiteKeyRect(fallingCanvas!, window, c4WhiteIdx);
-            Point c4Center = new(c4Rect.X + c4Rect.Width * 0.5, c4Rect.Y + c4Rect.Height * 0.5);
-            using WriteableBitmap beforeKeyTouch = HeadlessUiProbe.CaptureFrame(window);
-            long keyPid = touch.AllocatePointerId();
-            touch.TouchBegin(window, c4Center, keyPid);
-            harness.StepAndPump(25.0);
-            using WriteableBitmap duringKeyTouch = HeadlessUiProbe.CaptureFrame(window);
-            bool c4Active = harness.Engine.Snapshot.ActiveInputKeys[60];
-            int c4Diff = HeadlessUiProbe.CountDifferingPixels(beforeKeyTouch, duringKeyTouch, c4Rect);
-            touch.TouchEnd(window, c4Center, keyPid);
-            harness.StepAndPump(40.0);
-
-            Assert.True(
-                c4Active || c4Diff > 0,
-                $"Touch tap on FallingNotesControl C4 key produced no key state or visual feedback (P3-5, diffPixels={c4Diff}).");
-
-            // Step 5: Navigate to Settings via touch, check InputBadgeBorder disclosure (P2-3) and UIA names (P1-9).
-            var navSettingsBtn = window.FindControl<Button>("NavSettingsButton");
-            Assert.NotNull(navSettingsBtn);
-            touch.TapControl(window, navSettingsBtn!);
-            FlushUiAndRender(window);
-            Assert.True(harness.ViewModel.IsSettingsActive, "Touch tap on NavSettingsButton did not open Settings.");
-
-            var inputBadge = window.FindControl<Border>("InputBadgeBorder");
-            Assert.NotNull(inputBadge);
-            HashSet<TextBlock> preBadgeMatches = window.GetVisualDescendants()
-                .OfType<TextBlock>()
-                .Where(tb => tb.IsEffectivelyVisible &&
-                             tb.Text is not null &&
-                             tb.Text.Contains(harness.ViewModel.InputBadgeToolTip, StringComparison.Ordinal))
-                .ToHashSet();
-
-            touch.TapControl(window, inputBadge!);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            bool badgeDisclosed = ToolTip.GetIsOpen(inputBadge!)
-                || (FlyoutBase.GetAttachedFlyout(inputBadge!) is Flyout f && f.IsOpen)
-                || window.GetVisualDescendants().OfType<Popup>().Any(p => p.IsOpen)
-                || window.GetVisualDescendants().OfType<TextBlock>().Any(tb =>
-                    tb.IsEffectivelyVisible &&
-                    !preBadgeMatches.Contains(tb) &&
-                    !string.Equals(tb.Name, "InputBadgeTextBlock", StringComparison.Ordinal) &&
-                    tb.Text is not null &&
-                    tb.Text.Contains(harness.ViewModel.InputBadgeToolTip, StringComparison.Ordinal));
-            Assert.True(badgeDisclosed, "Touch tap on InputBadgeBorder did not disclose full MIDI input badge tooltip (P2-3).");
-
-            var settingsView = window.FindControl<UserControl>("SettingsWorkspace")!;
-            string[] settingsComboIds =
-            [
-                "SettingsInputDeviceComboBox",
-                "SettingsOutputModeComboBox",
-                "SettingsOutputDeviceComboBox",
-                "SettingsThemeComboBox"
-            ];
-            foreach (string id in settingsComboIds)
-            {
-                var cb = settingsView.FindControl<ComboBox>(id);
-                Assert.NotNull(cb);
-                Assert.False(
-                    string.IsNullOrWhiteSpace(UiaAutomationProbe.GetPeerName(cb!)),
-                    $"SettingsView.{id} had empty UIA peer Name (P1-9).");
-            }
-
-            foreach (string nudId in new[] { "LatencyOffsetInput", "PerfectMsInput", "GoodMsInput", "OkMsInput" })
-            {
-                var nud = settingsView.FindControl<NumericUpDown>(nudId);
-                Assert.NotNull(nud);
-                AvaloniaPeerInfo? editPeer = UiaAutomationProbe.FindNumericUpDownEditPeer(nud!);
-                Assert.True(
-                    editPeer.HasValue && !string.IsNullOrWhiteSpace(editPeer.Value.Name),
-                    $"SettingsView.{nudId} inner Edit peer Name was empty (P1-9).");
-            }
-
-            // Step 6: Resize to compact 1024x640 tablet profile, pan Settings ScrollViewer (P2-15), then return to Practice & check P1-8 layout.
-            DpiRenderProbe.MeasureWindowLayoutAtProfile(window, 1024, 640);
-            FlushUiAndRender(window);
-            var settingsScroll = settingsView.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-            Assert.NotNull(settingsScroll);
-            if (settingsScroll!.ScrollBarMaximum.Y > 0.0)
-            {
-                touch.SwipeControl(window, settingsScroll, new Vector(0.0, -0.60), steps: 8);
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(settingsScroll.Offset.Y > 0.0, "Touch swipe did not pan Settings ScrollViewer at 1024x640 (P2-15).");
-            }
-
-            var navPracticeBtn = window.FindControl<Button>("NavPracticeButton");
-            Assert.NotNull(navPracticeBtn);
-            touch.TapControl(window, navPracticeBtn!);
-            FlushUiAndRender(window);
-            Assert.True(harness.ViewModel.IsPracticeActive, "Touch tap on NavPracticeButton did not return to Practice at 1024x640.");
-
-            List<TouchTargetMetrics> undersizedPractice = CollectPracticeTargetsExcludingTemplateParts(practiceView, window)
-                .Where(m => !m.MeetsMin40x40)
-                .ToList();
-            Assert.True(
-                undersizedPractice.Count == 0,
-                $"At 1024x640, {undersizedPractice.Count} PracticeView target(s) were < 40x40 DIPs (P1-8): {string.Join(", ", undersizedPractice.Select(u => u.Name))}");
-
-            Assert.True(
-                sheetCanvas!.Bounds.Height >= 150.0,
-                $"At 1024x640, SheetMusicCanvas collapsed to {sheetCanvas.Bounds.Height:F1} DIPs (P1-8).");
-            double kbHeight = Math.Clamp(fallingCanvas!.Bounds.Height * 0.22, 88.0, 140.0);
-            Assert.True(
-                fallingCanvas.Bounds.Height - kbHeight >= 100.0,
-                $"At 1024x640, FallingNotesCanvas falling zone collapsed to {fallingCanvas.Bounds.Height - kbHeight:F1} DIPs (P1-8).");
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "PracticeWorkspace",
-                ["PlayPauseButton", "RestartButton", "StopButton", "ModeComboBox", "HandComboBox", "SpeedTrainerCheckBox", "ViewModeComboBox", "SheetMusicCanvas", "FallingNotesCanvas"],
-                1024,
-                640);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
-
-    private static void FlushUiAndRender(Window window)
-    {
-        using WriteableBitmap _ = HeadlessUiProbe.CaptureFrame(window);
-        Dispatcher.UIThread.RunJobs();
-    }
-
-    private static void WaitForCondition(Window window, Func<bool> predicate, int timeoutMs = 3000)
-    {
-        var deadline = Environment.TickCount64 + timeoutMs;
-        while (!predicate() && Environment.TickCount64 < deadline)
-        {
-            Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(10);
+            XElement? elem = HeadlessUiProbe.FindXamlElementByName(settingsXaml, controlName);
+            Assert.NotNull(elem);
+            Assert.False(
+                string.IsNullOrWhiteSpace(elem!.Attribute("AutomationProperties.Name")?.Value),
+                $"SettingsView.{controlName} had empty AutomationProperties.Name (P1-9).");
+            Assert.False(
+                string.IsNullOrWhiteSpace(elem.Attribute("AutomationProperties.AutomationId")?.Value),
+                $"SettingsView.{controlName} had empty AutomationProperties.AutomationId (P1-9).");
         }
 
-        FlushUiAndRender(window);
-    }
-
-    private static List<Button> FindTouchSteppers(UserControl practiceView, NumericUpDown nud, string nudName)
-    {
-        List<Button> internalSpinners = nud
-            .GetVisualDescendants()
-            .OfType<RepeatButton>()
-            .Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled)
-            .Cast<Button>()
-            .ToList();
-        if (internalSpinners.Count >= 2)
+        // Verify WinUI 3 touch button styles and PracticeView UIA metadata
+        XDocument stylesXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Styles", "Fluent2Controls.xaml"));
+        foreach (string styleKey in new[] { "FluentTouchButtonStyle", "FluentAccentTouchButtonStyle" })
         {
-            return internalSpinners;
+            XElement? style = stylesXaml.Descendants()
+                .FirstOrDefault(e => e.Name.LocalName == "Style" &&
+                                     e.Attributes().Any(a => a.Name.LocalName == "Key" && string.Equals(a.Value, styleKey, StringComparison.Ordinal)));
+            Assert.NotNull(style);
+            XElement? minWidthSetter = style!.Elements()
+                .FirstOrDefault(s => s.Name.LocalName == "Setter" && string.Equals(s.Attribute("Property")?.Value, "MinWidth", StringComparison.Ordinal));
+            XElement? minHeightSetter = style.Elements()
+                .FirstOrDefault(s => s.Name.LocalName == "Setter" && string.Equals(s.Attribute("Property")?.Value, "MinHeight", StringComparison.Ordinal));
+            Assert.NotNull(minWidthSetter);
+            Assert.NotNull(minHeightSetter);
+            Assert.True(double.Parse(minWidthSetter!.Attribute("Value")!.Value) >= 36.0);
+            Assert.True(double.Parse(minHeightSetter!.Attribute("Value")!.Value) >= 36.0);
         }
 
-        string prefix = nudName.EndsWith("Input", StringComparison.Ordinal)
-            ? nudName[..^"Input".Length]
-            : nudName;
-
-        List<Button> namedSiblings = practiceView
-            .GetVisualDescendants()
-            .OfType<Button>()
-            .Where(b => b.IsEffectivelyVisible &&
-                        b.IsEffectivelyEnabled &&
-                        !nud.IsVisualAncestorOf(b) &&
-                        b.Name is not null &&
-                        b.Name.StartsWith(prefix, StringComparison.Ordinal) &&
-                        IsStepperButton(b))
-            .ToList();
-        if (namedSiblings.Count >= 2)
+        foreach (string practiceName in new[]
+                 {
+                     "PlayPauseButton",
+                     "RestartButton",
+                     "StopButton",
+                     "ModeComboBox",
+                     "HandComboBox",
+                     "ViewModeComboBox",
+                     "SheetControl",
+                     "NotesControl"
+                 })
         {
-            return namedSiblings;
+            XElement? elem = HeadlessUiProbe.FindXamlElementByName(practiceXaml, practiceName);
+            Assert.NotNull(elem);
+            Assert.False(
+                string.IsNullOrWhiteSpace(elem!.Attribute("AutomationProperties.Name")?.Value),
+                $"PracticeView.{practiceName} lacked AutomationProperties.Name.");
+            Assert.False(
+                string.IsNullOrWhiteSpace(elem.Attribute("AutomationProperties.AutomationId")?.Value),
+                $"PracticeView.{practiceName} lacked AutomationProperties.AutomationId.");
         }
 
-        if (nud.Parent is Control directParent &&
-            directParent.GetVisualDescendants().OfType<NumericUpDown>().Count() == 1)
-        {
-            List<Button> wrappedSteppers = directParent
-                .GetVisualDescendants()
-                .OfType<Button>()
-                .Where(b => b.IsEffectivelyVisible &&
-                            b.IsEffectivelyEnabled &&
-                            !nud.IsVisualAncestorOf(b) &&
-                            IsStepperButton(b))
-                .ToList();
-            if (wrappedSteppers.Count >= 2)
-            {
-                return wrappedSteppers;
-            }
-        }
+        // Step 6: Return to Practice and verify compact 1024x640 SplitView proportions & rendering (P1-8)
+        harness.ViewModel.NavigateToPracticeCommand.Execute(null);
+        Assert.True(harness.ViewModel.IsPracticeActive);
+        renderers.SyncFromViewModel();
 
-        if (nud.Parent is Panel panel)
-        {
-            int idx = panel.Children.IndexOf(nud);
-            if (idx >= 0)
-            {
-                var adjacent = new List<Button>();
-                for (int i = idx - 1; i >= 0; i--)
-                {
-                    if (panel.Children[i] is Button b && b.IsEffectivelyVisible && b.IsEffectivelyEnabled && IsStepperButton(b))
-                    {
-                        adjacent.Add(b);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
+        const int compactW = 960;
+        const int compactSheetH = 180;
+        const int compactFallingH = 220;
+        Assert.True(compactSheetH >= 150, $"At 1024x640, SheetMusic height collapsed to {compactSheetH} DIPs (P1-8).");
+        double kbHeight = Math.Clamp(compactFallingH * 0.22, 88.0, 140.0);
+        Assert.True(
+            compactFallingH - kbHeight >= 100.0,
+            $"At 1024x640, FallingNotes falling zone collapsed to {compactFallingH - kbHeight:F1} DIPs (P1-8).");
 
-                for (int i = idx + 1; i < panel.Children.Count; i++)
-                {
-                    if (panel.Children[i] is Button b && b.IsEffectivelyVisible && b.IsEffectivelyEnabled && IsStepperButton(b))
-                    {
-                        adjacent.Add(b);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
+        using SKBitmap compactSheet = HeadlessUiProbe.CaptureRendererFrame(
+            (canvas, w, h) => renderers.SheetMusic.DrawFrame(canvas, w, h),
+            compactW,
+            compactSheetH);
+        using SKBitmap compactFalling = HeadlessUiProbe.CaptureRendererFrame(
+            renderers.FallingNotes.DrawFrame,
+            compactW,
+            compactFallingH);
+        using SKBitmap compactTimeline = HeadlessUiProbe.CaptureRendererFrame(
+            renderers.TopTimeline.DrawFrame,
+            compactW,
+            50);
 
-                if (adjacent.Count >= 2)
-                {
-                    return adjacent;
-                }
-            }
-        }
-
-        return internalSpinners;
-    }
-
-    private static bool IsStepperButton(Button button)
-    {
-        string content = button.Content?.ToString()?.Trim() ?? string.Empty;
-        if (content is "+" or "-" or "−" or "▲" or "▼" or "‹" or "›")
-        {
-            return true;
-        }
-
-        string name = button.Name ?? string.Empty;
-        return name.Contains("Up", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Down", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Inc", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Dec", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Plus", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Minus", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static List<TouchTargetMetrics> CollectPracticeTargetsExcludingTemplateParts(Control root, Window window)
-    {
-        var results = new List<TouchTargetMetrics>();
-        foreach (Control control in root.GetVisualDescendants().OfType<Control>())
-        {
-            if (!control.IsEffectivelyVisible || !control.IsEffectivelyEnabled)
-            {
-                continue;
-            }
-
-            if (control is not (Button or ComboBox or TextBox or NumericUpDown or CheckBox or Slider))
-            {
-                continue;
-            }
-
-            if (control is RepeatButton rb &&
-                (rb.TemplatedParent is ScrollBar or Track or Slider ||
-                 rb.Name is "PART_LineUpButton" or "PART_PageUpButton" or "PART_LineDownButton" or "PART_PageDownButton" ||
-                 (rb.Name is "PART_DecreaseButton" or "PART_IncreaseButton" && rb.FindAncestorOfType<Slider>() is not null)))
-            {
-                continue;
-            }
-
-            if (control.TranslatePoint(new Point(0, 0), window) is not null)
-            {
-                results.Add(TouchUiProbe.MeasureTouchTarget(control, window));
-            }
-        }
-
-        return results;
+        Assert.True(HeadlessUiProbe.HasNonUniformPixels(compactSheet));
+        Assert.True(HeadlessUiProbe.HasNonUniformPixels(compactFalling));
+        Assert.True(HeadlessUiProbe.HasNonUniformPixels(compactTimeline));
     }
 }

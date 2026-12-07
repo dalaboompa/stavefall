@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Stavefall.App.ViewModels;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
@@ -245,7 +243,7 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
             enableBackgroundPolling: false,
             ownsDevices: false);
 
-        var engine = new PracticeEngine(clock, manager.InputQueue, null, settingsStore.Load());
+        using var engine = new PracticeEngine(clock, manager.InputQueue, null, settingsStore.Load());
         SongImportResult import = new MidiFileImporter().Import(E2ERepoPaths.GetSamplePath("c_major_scale.mid"));
         Assert.True(import.IsSuccess, import.ErrorMessage);
         engine.LoadSong(import.Song!);
@@ -308,6 +306,7 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
         // 1. FaultyMidiOutput dirty-channel targeting and non-blocking snapshot read.
         using var temp = new IsolatedTempDir("t2_r4_04");
         var settingsStore = new SettingsStore(temp.RootPath);
+        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
 
         using var input = new SlowFaultyMidiInput();
         using var output = new FaultyMidiOutput
@@ -387,19 +386,20 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_R4_05_P1_2_MidRunOutputSendFailure_AndRapidHotplugChurnWithFaultyMocks()
     {
         using var tempDir = new IsolatedTempDir("t2_r4_05");
         var clock = new FakePracticeClock();
         var settingsStore = new SettingsStore(tempDir.GetPath("Settings"));
+        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
         var libraryService = new LibraryService(tempDir.GetPath("Library"));
         var historyStore = new RunHistoryStore(tempDir.GetPath("History"), libraryService);
 
         using var input = new SlowFaultyMidiInput();
         using var output = new FaultyMidiOutput();
-        var inputAdapter = new ForwardingInputAdapter(input);
-        var outputAdapter = new ForwardingOutputAdapter(output);
+        using var inputAdapter = new ForwardingInputAdapter(input);
+        using var outputAdapter = new ForwardingOutputAdapter(output);
 
         MidiDeviceInfo fp10 = FaultyMidiMocks.CreateRolandFp10Info(0, "Roland FP-10");
         input.SetDeviceInfos(fp10);
@@ -413,7 +413,7 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
             enableBackgroundPolling: false,
             ownsDevices: false);
 
-        var engine = new PracticeEngine(clock, deviceManager.InputQueue, deviceManager.Output, settingsStore.Load(), historyStore, libraryService);
+        using var engine = new PracticeEngine(clock, deviceManager.InputQueue, deviceManager.Output, settingsStore.Load(), historyStore, libraryService);
         using var clickPlayer = new RecordingMetronomeClickPlayer();
         using var vm = new MainViewModel(
             libraryService,
@@ -445,13 +445,23 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
         {
             clock.AdvanceMs(120.0);
             vm.StepFrame(clock.NowTicks);
-            Dispatcher.UIThread.RunJobs();
         }
 
         Assert.Equal(1, output.FailedSendCount);
         Assert.Equal(5u, output.LastFailedMmResult);
         Assert.Equal(MidiConnectionState.Error, deviceManager.OutputState);
         Assert.True(vm.HasOutputWarning);
+        Assert.True(vm.IsOutputAutoFallbackActive);
+        Assert.Equal(MidiConnectionState.Connected, vm.BuiltInPianoOutput.State);
+
+        // Switching explicitly to None engages PCM metronome fallback.
+        vm.SelectedOutputMode = MidiOutputMode.None;
+        clickPlayer.Reset();
+        for (int i = 0; i < 6; i++)
+        {
+            clock.AdvanceMs(120.0);
+            vm.StepFrame(clock.NowTicks);
+        }
         Assert.True(clickPlayer.PlayCount >= 1);
 
         // Rapid input hotplug churn across 5 cycles without exceptions or stale state.
@@ -474,7 +484,6 @@ public sealed class R4WinMmFaultAndConcurrencyBoundaryTests
             deviceManager.RefreshDevices();
             clock.AdvanceMs(16.6667);
             vm.StepFrame(clock.NowTicks);
-            Dispatcher.UIThread.RunJobs();
         }
 
         Assert.Equal(MidiConnectionState.Connected, deviceManager.InputState);

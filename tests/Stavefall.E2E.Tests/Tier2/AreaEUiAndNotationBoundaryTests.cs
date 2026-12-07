@@ -1,20 +1,10 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using Stavefall.App;
-using Stavefall.App.Controls;
+using System.Xml.Linq;
+using SkiaSharp;
 using Stavefall.App.Input;
 using Stavefall.App.ViewModels;
-using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
-using Stavefall.Core.Storage;
 using Stavefall.E2E.Tests.Support;
 using Xunit;
 
@@ -22,99 +12,86 @@ namespace Stavefall.E2E.Tests.Tier2;
 
 public sealed class AreaEUiAndNotationBoundaryTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T2_E_01_TextBoxNumericUpDownOpenComboFocusSuppression_AndModalKeyIsolation()
     {
+        // Verify WinUI 3 XAML declares expected text/number/combo inputs and modal overlays.
+        XDocument mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
+        XDocument practiceXaml = HeadlessUiProbe.LoadAppXaml("Views/PracticeView.xaml");
+        XDocument settingsXaml = HeadlessUiProbe.LoadAppXaml("Views/SettingsView.xaml");
+
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "LoopStartNumberBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "ModeComboBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(settingsXaml, "RightHandHexTextBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(mainXaml, "HelpOverlay"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(mainXaml, "CalibrationOverlay"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(mainXaml, "PostRunSummaryOverlay"));
+
         using var harness = new E2EAppHarness("t2_e_01");
         harness.ImportSample("simple_two_hands.mid");
         harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
         harness.ViewModel.Practice.CountInEnabled = false;
         harness.ViewModel.IsKeyboardPianoEnabled = true;
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
-            var loopStartInput = practiceView.FindControl<NumericUpDown>("LoopStartInput")!;
-            var modeCombo = practiceView.FindControl<ComboBox>("ModeComboBox")!;
+        // 1. NumberBox / TextBox / open ComboBox focus suppresses practice shortcuts & QWERTY piano notes
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: true, AppPhysicalKey.Space));
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.OemOpenBrackets, AppKeyModifiers.None, isTextInputFocused: true));
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.OemPlus, AppKeyModifiers.None, isTextInputFocused: true, AppPhysicalKey.Equal));
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.Z, AppKeyModifiers.None, isTextInputFocused: true, AppPhysicalKey.Z));
+        harness.StepAndPump();
 
-            // 1. NumericUpDown focus suppresses practice shortcuts & QWERTY piano notes
-            loopStartInput.Focus();
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(KeyboardInputRouter.IsTextInputFocused(loopStartInput));
+        Assert.False(harness.ViewModel.Practice.IsPlaying);
+        Assert.False(harness.ViewModel.Practice.IsLoopEnabled);
+        Assert.Equal(100, harness.ViewModel.Practice.TempoPercent);
+        Assert.True(harness.DeviceManager.InputQueue.IsEmpty);
 
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.OemOpenBrackets, RawInputModifiers.None, PhysicalKey.BracketLeft, "[");
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.OemPlus, RawInputModifiers.None, PhysicalKey.Equal, "+");
-            HeadlessUiProbe.PressKey(window, Key.Z, RawInputModifiers.None, PhysicalKey.Z, "z");
-            harness.StepAndPump();
+        // 2. Focused interactive control (e.g. closed ComboBox/Button/CheckBox) suppresses Space/Enter hijacking (WCAG 2.1.1)
+        Assert.False(harness.ViewModel.HandleKeyDown(
+            AppKey.Space,
+            AppKeyModifiers.None,
+            isTextInputFocused: false,
+            AppPhysicalKey.Space,
+            isInteractiveControlFocused: true));
+        Assert.False(harness.ViewModel.Practice.IsPlaying);
 
-            Assert.False(harness.ViewModel.Practice.IsPlaying);
-            Assert.False(harness.ViewModel.Practice.IsLoopEnabled);
-            Assert.Equal(100, harness.ViewModel.Practice.TempoPercent);
-            Assert.True(harness.DeviceManager.InputQueue.IsEmpty);
+        // 3. TextBox focus on Settings suppresses all shortcuts & QWERTY
+        harness.ViewModel.NavigateToSettingsCommand.Execute(null);
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.W, AppKeyModifiers.None, isTextInputFocused: true, AppPhysicalKey.W));
+        Assert.False(harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: true, AppPhysicalKey.Space));
+        Assert.False(harness.ViewModel.IsHelpOverlayOpen);
+        Assert.False(harness.ViewModel.Practice.IsPlaying);
 
-            // 2. Open ComboBox suppresses practice shortcuts
-            modeCombo.IsDropDownOpen = true;
-            modeCombo.Focus();
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(KeyboardInputRouter.IsTextInputFocused(modeCombo));
+        // 4. Modal key isolation: HelpOverlay > CalibrationOverlay > PostRunSummaryOverlay
+        harness.ViewModel.NavigateToPracticeCommand.Execute(null);
 
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.False(harness.ViewModel.Practice.IsPlaying);
-            modeCombo.IsDropDownOpen = false;
+        // HelpOverlay keeps Space away from practice playback (so modal controls/scroll remain WCAG-accessible) and dismisses on Esc
+        harness.ViewModel.IsHelpOverlayOpen = true;
+        _ = harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Space);
+        Assert.False(harness.ViewModel.Practice.IsPlaying);
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Escape, AppKeyModifiers.None, isTextInputFocused: false));
+        Assert.False(harness.ViewModel.IsHelpOverlayOpen);
 
-            // 3. TextBox focus on Settings suppresses all shortcuts & QWERTY
-            harness.ViewModel.NavigateToSettingsCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            var settingsView = window.FindControl<UserControl>("SettingsWorkspace")!;
-            var rightColorBox = settingsView.FindControl<TextBox>("RightHandColorTextBox")!;
-            rightColorBox.Focus();
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(KeyboardInputRouter.IsTextInputFocused(rightColorBox));
+        // CalibrationOverlay routes Space->CalibrationTap, swallows W, dismisses on Esc
+        harness.ViewModel.OpenCalibrationCommand.Execute(null);
+        harness.ViewModel.Calibration.Start(bpm: 120.0, leadInBeats: 1, targetBeats: 4, minRequiredTaps: 4);
+        harness.StepAndPump(510.0);
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.W, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.W));
+        Assert.Contains("Matched taps: 0 / 4", harness.ViewModel.Calibration.MatchedTapsText);
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Space));
+        _ = harness.ViewModel.HandleKeyUp(AppKey.Space, isTextInputFocused: false, AppPhysicalKey.Space);
+        Assert.Contains("Matched taps: 1 / 4", harness.ViewModel.Calibration.MatchedTapsText);
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Escape, AppKeyModifiers.None, isTextInputFocused: false));
+        Assert.False(harness.ViewModel.IsCalibrationOpen);
 
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.W, RawInputModifiers.None, PhysicalKey.W, "w");
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.False(harness.ViewModel.IsHelpOverlayOpen);
-            Assert.False(harness.ViewModel.Practice.IsPlaying);
-
-            // 4. Modal key isolation: HelpOverlay > CalibrationOverlay > PostRunSummaryOverlay
-            harness.ViewModel.NavigateToPracticeCommand.Execute(null);
-            window.Focus();
-            Dispatcher.UIThread.RunJobs();
-
-            // HelpOverlay swallows Space/W and dismisses on Esc
-            harness.ViewModel.IsHelpOverlayOpen = true;
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.False(harness.ViewModel.Practice.IsPlaying);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.False(harness.ViewModel.IsHelpOverlayOpen);
-
-            // CalibrationOverlay routes Space->CalibrationTap, swallows W, dismisses on Esc
-            harness.ViewModel.OpenCalibrationCommand.Execute(null);
-            harness.ViewModel.Calibration.Start(bpm: 120.0, leadInBeats: 1, targetBeats: 4, minRequiredTaps: 4);
-            harness.StepAndPump(510.0);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.W, RawInputModifiers.None, PhysicalKey.W, "w");
-            Assert.Contains("Matched taps: 0 / 4", harness.ViewModel.Calibration.MatchedTapsText);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.Contains("Matched taps: 1 / 4", harness.ViewModel.Calibration.MatchedTapsText);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.False(harness.ViewModel.IsCalibrationOpen);
-
-            // PostRunSummaryOverlay swallows W/Space from practice engine and dismisses on Esc
-            harness.ViewModel.PostRunSummary.LoadResult(new PracticeRunResult(
-                "m-1", "s-1", "Test", DateTime.UtcNow, PracticeMode.PlayAlong, PracticeHand.Both,
-                false, null, null, 100, 90.0, 5, 4, 1, 0, 0, 0, 5, new Dictionary<int, int>()));
-            harness.ViewModel.IsPostRunSummaryOpen = true;
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.W, RawInputModifiers.None, PhysicalKey.W, "w");
-            Assert.False(harness.ViewModel.Practice.IsPlaying);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Assert.False(harness.ViewModel.IsPostRunSummaryOpen);
-        }
-        finally
-        {
-            window.Close();
-        }
+        // PostRunSummaryOverlay swallows W/Space from practice engine and dismisses on Esc
+        harness.ViewModel.PostRunSummary.LoadResult(new PracticeRunResult(
+            "m-1", "s-1", "Test", DateTime.UtcNow, PracticeMode.PlayAlong, PracticeHand.Both,
+            false, null, null, 100, 90.0, 5, 4, 1, 0, 0, 0, 5, new Dictionary<int, int>()));
+        harness.ViewModel.IsPostRunSummaryOpen = true;
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.W, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.W));
+        Assert.False(harness.ViewModel.Practice.IsPlaying);
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Escape, AppKeyModifiers.None, isTextInputFocused: false));
+        Assert.False(harness.ViewModel.IsPostRunSummaryOpen);
     }
 
     [Fact]
@@ -163,7 +140,7 @@ public sealed class AreaEUiAndNotationBoundaryTests
         Assert.True(thirtySecondNoteEvents >= quarterNoteEvents);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_E_03_ExtremeKeySignaturesPlusMinus7AndLedgerLines_RenderDistinctlyInSheetMusic()
     {
         using var harness = new E2EAppHarness("t2_e_03");
@@ -180,29 +157,23 @@ public sealed class AreaEUiAndNotationBoundaryTests
         Assert.Equal(7, score.Measures[1].KeyFifths);
         Assert.True(score.Measures[1].ShowKeySignature);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            var sheetCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            Rect sheetRect = HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window);
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        const int width = 1280;
+        const int height = 420;
 
-            harness.ViewModel.SelectedTheme = "Light";
-            using WriteableBitmap lightFrame = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.HasNonUniformPixels(lightFrame, sheetRect));
+        harness.ViewModel.SelectedTheme = "Light";
+        renderers.SyncFromViewModel();
+        using SKBitmap lightFrame = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), width, height);
+        Assert.True(HeadlessUiProbe.HasNonUniformPixels(lightFrame));
 
-            harness.ViewModel.SelectedTheme = "Dark";
-            using WriteableBitmap darkFrame = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.HasNonUniformPixels(darkFrame, sheetRect));
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(lightFrame, darkFrame, sheetRect) > 5000);
-        }
-        finally
-        {
-            window.Close();
-        }
+        harness.ViewModel.SelectedTheme = "Dark";
+        renderers.SyncFromViewModel();
+        using SKBitmap darkFrame = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), width, height);
+        Assert.True(HeadlessUiProbe.HasNonUniformPixels(darkFrame));
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(lightFrame, darkFrame) > 5000);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_E_04_RapidViewModeAndQuantizationGridSwitching_MidPlaybackAndIdle_NoCrashOrLeakedFrames()
     {
         using var harness = new E2EAppHarness("t2_e_04");
@@ -211,67 +182,62 @@ public sealed class AreaEUiAndNotationBoundaryTests
         harness.ViewModel.Practice.CountInEnabled = false;
         harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
 
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+
+        for (int cycle = 0; cycle < 3; cycle++)
         {
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
-            var sheetCanvas = practiceView.FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            var fallingCanvas = practiceView.FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-
-            for (int cycle = 0; cycle < 3; cycle++)
+            foreach (ViewModeOption viewOpt in harness.ViewModel.Practice.AvailableViewModes)
             {
-                foreach (ViewModeOption viewOpt in harness.ViewModel.Practice.AvailableViewModes)
+                harness.ViewModel.Practice.SelectedViewMode = viewOpt;
+                foreach (QuantizationOption qOpt in harness.ViewModel.Practice.AvailableQuantizations)
                 {
-                    harness.ViewModel.Practice.SelectedViewMode = viewOpt;
-                    foreach (QuantizationOption qOpt in harness.ViewModel.Practice.AvailableQuantizations)
-                    {
-                        harness.ViewModel.Practice.SelectedQuantization = qOpt;
-                        harness.StepAndPump(40.0);
+                    harness.ViewModel.Practice.SelectedQuantization = qOpt;
+                    harness.StepAndPump(40.0);
+                    renderers.SyncFromViewModel();
 
-                        Assert.Equal(qOpt.Grid, harness.ViewModel.Practice.CurrentQuantizedScore!.Grid);
-                        if (viewOpt.Mode == PracticeViewMode.FallingNotes)
-                        {
-                            Assert.False(sheetCanvas.IsVisible);
-                            Assert.False(fallingCanvas.IsKeyboardOnly);
-                        }
-                        else if (viewOpt.Mode == PracticeViewMode.SheetMusic)
-                        {
-                            Assert.True(sheetCanvas.IsVisible);
-                            Assert.True(fallingCanvas.IsKeyboardOnly);
-                        }
-                        else
-                        {
-                            Assert.True(sheetCanvas.IsVisible);
-                            Assert.False(fallingCanvas.IsKeyboardOnly);
-                        }
+                    Assert.Equal(qOpt.Grid, harness.ViewModel.Practice.CurrentQuantizedScore!.Grid);
+                    if (viewOpt.Mode == PracticeViewMode.FallingNotes)
+                    {
+                        Assert.False(renderers.FallingNotes.IsKeyboardOnly);
+                        Assert.False(renderers.SheetMusic.ShowsWaitingPill);
+                    }
+                    else if (viewOpt.Mode == PracticeViewMode.SheetMusic)
+                    {
+                        Assert.True(renderers.FallingNotes.IsKeyboardOnly);
+                        Assert.True(renderers.SheetMusic.ShowsWaitingPill);
+                    }
+                    else
+                    {
+                        Assert.False(renderers.FallingNotes.IsKeyboardOnly);
+                        Assert.False(renderers.SheetMusic.ShowsWaitingPill);
                     }
                 }
             }
-
-            using (WriteableBitmap frame = HeadlessUiProbe.CaptureFrame(window))
-            {
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(frame));
-            }
-
-            // Stopping playback halts animation loop cleanly
-            harness.ViewModel.Practice.StopCommand.Execute(null);
-            harness.StepAndPump(500.0);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
-
-            // Switching while idle keeps ShouldContinueRendering == false
-            harness.ViewModel.Practice.SelectedViewMode = harness.ViewModel.Practice.AvailableViewModes[0];
-            harness.ViewModel.Practice.SelectedViewMode = harness.ViewModel.Practice.AvailableViewModes[1];
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
         }
-        finally
+
+        using (SKBitmap fallingFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 360))
         {
-            window.Close();
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(fallingFrame));
         }
+
+        using (SKBitmap sheetFrame = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), 1280, 320))
+        {
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(sheetFrame));
+        }
+
+        // Stopping playback halts animation loop cleanly
+        harness.ViewModel.Practice.StopCommand.Execute(null);
+        harness.StepAndPump(500.0);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
+
+        // Switching while idle keeps ShouldContinueRendering == false
+        harness.ViewModel.Practice.SelectedViewMode = harness.ViewModel.Practice.AvailableViewModes[0];
+        harness.ViewModel.Practice.SelectedViewMode = harness.ViewModel.Practice.AvailableViewModes[1];
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [InlineData(1280, 720)]
     [InlineData(1024, 640)]
     public void T2_E_05_LongDeviceNameTruncationTwoWayNumericClampingAndInvalidHexColor(double width, double height)
@@ -284,72 +250,85 @@ public sealed class AreaEUiAndNotationBoundaryTests
         harness.MockOutput.SetDevices(longOutputName);
         harness.DeviceManager.RefreshDevices();
 
-        MainWindow window = harness.CreateWindow(width, height);
-        try
-        {
-            var headerCombo = window.FindControl<ComboBox>("InputDeviceComboBox")!;
-            AssertDeviceComboTruncated(headerCombo, longInputName);
+        // Verify WinUI 3 XAML declares bounded device combo/badge truncation contracts.
+        XDocument mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
+        XElement? headerCombo = HeadlessUiProbe.FindXamlElementByName(mainXaml, "HeaderInputDeviceComboBox");
+        Assert.NotNull(headerCombo);
+        Assert.True(
+            headerCombo!.Attribute("MaxWidth") is not null
+            || headerCombo.Attribute("Width") is not null
+            || string.Equals(headerCombo.Attribute("HorizontalAlignment")?.Value, "Stretch", StringComparison.Ordinal),
+            "HeaderInputDeviceComboBox must declare a bounded width or stretch inside its bounded Flyout.");
 
-            harness.ViewModel.NavigateToSettingsCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
+        XElement? badgeTextBlock = mainXaml.Descendants()
+            .FirstOrDefault(e => e.Name.LocalName == "TextBlock"
+                && string.Equals(e.Attribute("Text")?.Value, "{Binding InputBadgeText}", StringComparison.Ordinal));
+        Assert.NotNull(badgeTextBlock);
+        Assert.Equal("CharacterEllipsis", badgeTextBlock!.Attribute("TextTrimming")?.Value);
+        Assert.NotNull(badgeTextBlock.Attribute("MaxWidth"));
 
-            var settingsView = window.FindControl<UserControl>("SettingsWorkspace")!;
-            var settingsInputCombo = settingsView.FindControl<ComboBox>("SettingsInputDeviceComboBox")!;
-            var settingsOutputCombo = settingsView.FindControl<ComboBox>("SettingsOutputDeviceComboBox")!;
-            AssertDeviceComboTruncated(settingsInputCombo, longInputName);
-            AssertDeviceComboTruncated(settingsOutputCombo, longOutputName);
+        Assert.Contains(longInputName, harness.ViewModel.InputBadgeText, StringComparison.Ordinal);
 
-            // TwoWay NumericUpDown clamping
-            var perfectNud = settingsView.FindControl<NumericUpDown>("PerfectMsInput")!;
-            var goodNud = settingsView.FindControl<NumericUpDown>("GoodMsInput")!;
-            var okNud = settingsView.FindControl<NumericUpDown>("OkMsInput")!;
-            var latencyNud = settingsView.FindControl<NumericUpDown>("LatencyOffsetInput")!;
-            var rightHexBox = settingsView.FindControl<TextBox>("RightHandColorTextBox")!;
+        harness.ViewModel.NavigateToSettingsCommand.Execute(null);
 
-            perfectNud.Value = 160m;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(160m, goodNud.Value);
-            Assert.Equal(160m, okNud.Value);
+        XDocument settingsXaml = HeadlessUiProbe.LoadAppXaml("Views/SettingsView.xaml");
+        XElement? settingsInputCombo = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "SettingsInputDeviceComboBox");
+        XElement? settingsOutputCombo = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "SettingsOutputDeviceComboBox");
+        Assert.NotNull(settingsInputCombo);
+        Assert.NotNull(settingsOutputCombo);
+        Assert.True(
+            settingsInputCombo!.Attribute("Width") is not null
+            || string.Equals(settingsInputCombo.Attribute("HorizontalAlignment")?.Value, "Stretch", StringComparison.Ordinal),
+            "SettingsInputDeviceComboBox must have a bounded Width or Stretch alignment.");
+        Assert.True(
+            settingsOutputCombo!.Attribute("Width") is not null
+            || string.Equals(settingsOutputCombo.Attribute("HorizontalAlignment")?.Value, "Stretch", StringComparison.Ordinal),
+            "SettingsOutputDeviceComboBox must have a bounded Width or Stretch alignment.");
 
-            okNud.Value = 40m;
-            goodNud.Value = 40m;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(160m, okNud.Value);
-            Assert.Equal(160m, goodNud.Value);
+        Assert.Contains(harness.ViewModel.Settings.InputDeviceOptions, o => string.Equals(o.DisplayName, longInputName, StringComparison.Ordinal));
+        Assert.Contains(harness.ViewModel.Settings.OutputDeviceOptions, o => string.Equals(o.DisplayName, longOutputName, StringComparison.Ordinal));
 
-            latencyNud.Value = 999m;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(500m, latencyNud.Value);
-            latencyNud.Value = -999m;
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(-500m, latencyNud.Value);
+        // Verify WinUI 3 NumberBox bounds match SettingsViewModel clamping invariants.
+        XElement? perfectBox = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "PerfectMsNumberBox");
+        XElement? goodBox = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "GoodMsNumberBox");
+        XElement? okBox = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "OkMsNumberBox");
+        XElement? latencyBox = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "LatencyOffsetNumberBox");
+        XElement? rightHexBox = HeadlessUiProbe.FindXamlElementByName(settingsXaml, "RightHandHexTextBox");
+        Assert.NotNull(perfectBox);
+        Assert.NotNull(goodBox);
+        Assert.NotNull(okBox);
+        Assert.NotNull(latencyBox);
+        Assert.NotNull(rightHexBox);
+        Assert.Equal("-500", latencyBox!.Attribute("Minimum")?.Value);
+        Assert.Equal("500", latencyBox.Attribute("Maximum")?.Value);
 
-            // Invalid hex color rejected and previously valid hex preserved in SettingsStore
-            rightHexBox.Text = "#123456";
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(harness.ViewModel.Settings.IsRightHandColorValid);
+        // TwoWay numeric clamping on SettingsViewModel
+        harness.ViewModel.Settings.PerfectMs = 160m;
+        Assert.Equal(160m, harness.ViewModel.Settings.GoodMs);
+        Assert.Equal(160m, harness.ViewModel.Settings.OkMs);
 
-            rightHexBox.Text = "not-a-hex";
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(harness.ViewModel.Settings.IsRightHandColorValid);
-            Assert.Equal("#123456", harness.SettingsStore.Load().RightHandColor);
-        }
-        finally
-        {
-            window.Close();
-        }
-    }
+        harness.ViewModel.Settings.OkMs = 40m;
+        harness.ViewModel.Settings.GoodMs = 40m;
+        Assert.Equal(160m, harness.ViewModel.Settings.OkMs);
+        Assert.Equal(160m, harness.ViewModel.Settings.GoodMs);
 
-    private static void AssertDeviceComboTruncated(ComboBox comboBox, string expectedDeviceName)
-    {
-        TextBlock? textBlock = comboBox.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .FirstOrDefault(tb => string.Equals(tb.Text, expectedDeviceName, StringComparison.Ordinal));
-        Assert.NotNull(textBlock);
-        Assert.Equal(TextTrimming.CharacterEllipsis, textBlock!.TextTrimming);
-        Assert.True(textBlock.Bounds.Width > 0);
-        Assert.True(textBlock.Bounds.Width <= comboBox.Bounds.Width + 0.5);
-        Assert.True(textBlock.TextLayout.WidthIncludingTrailingWhitespace <= textBlock.Bounds.Width + 0.5);
+        harness.ViewModel.Settings.LatencyOffsetMs = 999m;
+        Assert.Equal(500m, harness.ViewModel.Settings.LatencyOffsetMs);
+        harness.ViewModel.Settings.LatencyOffsetMs = -999m;
+        Assert.Equal(-500m, harness.ViewModel.Settings.LatencyOffsetMs);
+
+        // Invalid hex color rejected and previously valid hex preserved in SettingsStore
+        harness.ViewModel.Settings.RightHandColor = "#123456";
+        Assert.True(harness.ViewModel.Settings.IsRightHandColorValid);
+
+        harness.ViewModel.Settings.RightHandColor = "not-a-hex";
+        Assert.False(harness.ViewModel.Settings.IsRightHandColorValid);
+        Assert.Equal("#123456", harness.SettingsStore.Load().RightHandColor);
+
+        // Verify Skia renderer preserves the last valid hex color and renders cleanly at the profile dimensions.
+        using E2ERendererHost renderers = harness.CreateRenderers();
+        Assert.Equal("#123456", renderers.FallingNotes.RightHandHexColor);
+        using SKBitmap frame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, (int)width, Math.Max(200, (int)(height * 0.5)));
+        Assert.True(HeadlessUiProbe.HasNonUniformPixels(frame));
     }
 }

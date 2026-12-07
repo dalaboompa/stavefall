@@ -16,6 +16,7 @@ public sealed class AreaBMidiAndCalibrationBoundaryTests
     {
         using var temp = new IsolatedTempDir("t2_b_01");
         var settingsStore = new SettingsStore(temp.RootPath);
+        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
 
         using var input = new MockMidiInput();
         using var output = new MockMidiOutput();
@@ -369,7 +370,7 @@ public sealed class AreaBMidiAndCalibrationBoundaryTests
         // 2. JSON literal "null" recovery with .corrupt.*.bak backup.
         File.WriteAllText(store.SettingsFilePath, "null");
         AppSettings fromNull = store.Load();
-        Assert.Equal(MidiOutputMode.PianoMidiOut, fromNull.OutputMode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, fromNull.OutputMode);
         Assert.Equal(2, Directory.GetFiles(temp.RootPath, "settings.json.corrupt.*.bak").Length);
 
         // 3. Normalization of NaN/Inf, inverted/negative timing windows, colors, and theme.

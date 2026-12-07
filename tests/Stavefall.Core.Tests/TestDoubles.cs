@@ -2,8 +2,12 @@ using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Storage;
 using Stavefall.Core.Timing;
+using Xunit;
 
 namespace Stavefall.Core.Tests;
+
+[CollectionDefinition("WinMmSerialHardware", DisableParallelization = true)]
+public sealed class WinMmSerialHardwareCollectionDefinition;
 
 internal sealed class FakePracticeClock : IPracticeClock
 {

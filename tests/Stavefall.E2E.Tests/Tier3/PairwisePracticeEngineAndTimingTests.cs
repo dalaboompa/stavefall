@@ -1,10 +1,4 @@
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using Stavefall.App;
-using Stavefall.App.Controls;
+using SkiaSharp;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
@@ -15,7 +9,7 @@ namespace Stavefall.E2E.Tests.Tier3;
 
 public sealed class PairwisePracticeEngineAndTimingTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T3_01_TempoChangeMidi_SectionLoop_SpeedTrainer_AndLatencyOffset()
     {
         using var harness = new E2EAppHarness("t3_01");
@@ -44,7 +38,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
         double loopStartSongMs = bar2.StartTimeMs;
         double loopEndSongMs = bar3.EndTimeMs;
 
-        var loopNotes = song.Notes
+        List<SongNote> loopNotes = song.Notes
             .Where(n => n.StartTimeMs >= loopStartSongMs - 0.1 && n.StartTimeMs < loopEndSongMs - 0.1)
             .OrderBy(n => n.StartTimeMs)
             .ToList();
@@ -84,7 +78,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
         Assert.InRange(harness.Engine.Snapshot.CurrentSongMs, loopStartSongMs, loopStartSongMs + 150.0);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_02_TrackToHandOverride_InactiveHandAutoPlay_AndWaitMode()
     {
         using var harness = new E2EAppHarness("t3_02");
@@ -102,16 +96,17 @@ public sealed class PairwisePracticeEngineAndTimingTests
         harness.ViewModel.Practice.AutoPlayInactiveHand = true;
 
         SongModel song = harness.Engine.CurrentSong!;
-        var rightNotes = song.Notes
+        List<SongNote> rightNotes = song.Notes
             .Where((_, idx) => harness.Engine.Snapshot.NoteHands[idx] == HandAssignment.Right)
             .OrderBy(n => n.StartTimeMs)
             .ToList();
-        var leftNotes = song.Notes
+        List<SongNote> leftNotes = song.Notes
             .Where((_, idx) => harness.Engine.Snapshot.NoteHands[idx] == HandAssignment.Left)
             .ToList();
         Assert.NotEmpty(rightNotes);
         Assert.NotEmpty(leftNotes);
 
+        harness.ViewModel.SelectedOutputMode = MidiOutputMode.PianoMidiOut;
         harness.MockOutput.ClearRecorded();
         harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
 
@@ -124,28 +119,37 @@ public sealed class PairwisePracticeEngineAndTimingTests
 
             if (harness.Engine.Snapshot.State == PracticeState.WaitingForChord)
             {
+                var pressedPitches = new List<int>(4);
                 for (int pitch = 0; pitch < PracticeRenderSnapshot.MidiKeyCount; pitch++)
                 {
                     if (harness.Engine.Snapshot.WaitTargetKeys[pitch] && !harness.Engine.Snapshot.WaitSatisfiedKeys[pitch])
                     {
                         Assert.Contains(rightNotes, n => n.NoteNumber == pitch);
-                        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, (byte)pitch, 90, MidiEventKind.NoteOn));
-                        harness.Engine.Update(harness.Clock.NowTicks);
-                        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x80, (byte)pitch, 0, MidiEventKind.NoteOff));
+                        pressedPitches.Add(pitch);
                     }
                 }
+                foreach (int pitch in pressedPitches)
+                {
+                    harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, (byte)pitch, 90, MidiEventKind.NoteOn));
+                }
+                harness.Engine.Update(harness.Clock.NowTicks);
+                foreach (int pitch in pressedPitches)
+                {
+                    harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x80, (byte)pitch, 0, MidiEventKind.NoteOff));
+                }
+                harness.Engine.Update(harness.Clock.NowTicks);
             }
         }
 
         Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
         Assert.True(harness.MockOutput.NoteOns.Count >= leftNotes.Count);
-        foreach (var leftNote in leftNotes)
+        foreach (SongNote leftNote in leftNotes)
         {
             Assert.Contains(harness.MockOutput.NoteOns, o => o.Note == leftNote.NoteNumber);
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_05_DrumChannel10Exclusion_MultiTrack_AndAutoPlayInactiveHand()
     {
         using var harness = new E2EAppHarness("t3_05");
@@ -168,6 +172,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
         harness.ViewModel.Practice.SelectedHand = PracticeHand.Right;
         harness.ViewModel.Practice.AutoPlayInactiveHand = true;
 
+        harness.ViewModel.SelectedOutputMode = MidiOutputMode.PianoMidiOut;
         harness.MockOutput.ClearRecorded();
         harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
 
@@ -183,7 +188,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
         Assert.DoesNotContain(harness.MockOutput.NoteOns, n => n.Note is 36 or 38 or 42);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_07_OneBarCountIn_Metronome_Tempo75Percent_AndSectionLoop()
     {
         using var harness = new E2EAppHarness("t3_07");
@@ -211,6 +216,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
             }
         };
 
+        harness.ViewModel.SelectedOutputMode = MidiOutputMode.PianoMidiOut;
         harness.MockOutput.ClearRecorded();
         harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
         Assert.Equal(PracticeState.CountingIn, harness.Engine.Snapshot.State);
@@ -239,7 +245,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
         Assert.Contains(harness.MockOutput.NoteOns, n => n.Channel == 9);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_08_WaitMode_SustainCc64_AndLiveKeyHighlights()
     {
         using var harness = new E2EAppHarness("t3_08");
@@ -248,64 +254,55 @@ public sealed class PairwisePracticeEngineAndTimingTests
         harness.ViewModel.Practice.CountInEnabled = false;
         harness.ViewModel.Practice.SelectedMode = PracticeMode.Wait;
 
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        for (int i = 0; i < 40 && harness.Engine.Snapshot.State != PracticeState.WaitingForChord; i++)
         {
-            var fallingCanvas = window.FindControl<UserControl>("PracticeWorkspace")!
-                .FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-            Rect canvasRect = HeadlessUiProbe.GetControlRectInWindow(fallingCanvas, window);
-
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            for (int i = 0; i < 40 && harness.Engine.Snapshot.State != PracticeState.WaitingForChord; i++)
-            {
-                harness.StepAndPump(25.0);
-            }
-
-            Assert.Equal(PracticeState.WaitingForChord, harness.Engine.Snapshot.State);
-            using WriteableBitmap waitingFrame = HeadlessUiProbe.CaptureFrame(window);
-
-            // Press CC64 sustain + target keys
-            harness.MockInput.EmitEvent(new MidiInputEvent(
-                harness.Clock.NowTicks,
-                0xB0,
-                MidiInputEvent.SustainControllerNumber,
-                127,
-                MidiEventKind.Sustain));
-
-            var targetPitches = new List<int>();
-            for (int p = 0; p < PracticeRenderSnapshot.MidiKeyCount; p++)
-            {
-                if (harness.Engine.Snapshot.WaitTargetKeys[p])
-                {
-                    targetPitches.Add(p);
-                }
-            }
-            Assert.NotEmpty(targetPitches);
-
-            // Press first target key and verify live highlight + sustain renders
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, (byte)targetPitches[0], 95, MidiEventKind.NoteOn));
-            harness.StepAndPump();
-            Assert.True(harness.Engine.Snapshot.IsSustainPressed);
-            Assert.True(harness.Engine.Snapshot.ActiveInputKeys[targetPitches[0]]);
-
-            using WriteableBitmap sustainAndKeyFrame = HeadlessUiProbe.CaptureFrame(window);
-            Assert.True(HeadlessUiProbe.CountDifferingPixels(waitingFrame, sustainAndKeyFrame, canvasRect) > 10);
-
-            // Complete remaining target keys -> advances out of WaitingForChord
-            for (int i = 1; i < targetPitches.Count; i++)
-            {
-                harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, (byte)targetPitches[i], 95, MidiEventKind.NoteOn));
-            }
-            harness.StepAndPump();
-            Assert.Equal(PracticeState.Playing, harness.Engine.Snapshot.State);
+            harness.StepAndPump(25.0);
         }
-        finally
+
+        Assert.Equal(PracticeState.WaitingForChord, harness.Engine.Snapshot.State);
+        renderers.SyncFromViewModel();
+        using SKBitmap waitingFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1240, 480);
+
+        // Press CC64 sustain + target keys
+        harness.MockInput.EmitEvent(new MidiInputEvent(
+            harness.Clock.NowTicks,
+            0xB0,
+            MidiInputEvent.SustainControllerNumber,
+            127,
+            MidiEventKind.Sustain));
+
+        var targetPitches = new List<int>();
+        for (int p = 0; p < PracticeRenderSnapshot.MidiKeyCount; p++)
         {
-            window.Close();
+            if (harness.Engine.Snapshot.WaitTargetKeys[p])
+            {
+                targetPitches.Add(p);
+            }
         }
+        Assert.NotEmpty(targetPitches);
+
+        // Press first target key and verify live highlight + sustain renders
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, (byte)targetPitches[0], 95, MidiEventKind.NoteOn));
+        harness.StepAndPump();
+        Assert.True(harness.Engine.Snapshot.IsSustainPressed);
+        Assert.True(harness.Engine.Snapshot.ActiveInputKeys[targetPitches[0]]);
+
+        using SKBitmap sustainAndKeyFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1240, 480);
+        Assert.True(HeadlessUiProbe.CountDifferingPixels(waitingFrame, sustainAndKeyFrame) > 10);
+
+        // Complete remaining target keys -> advances out of WaitingForChord
+        for (int i = 1; i < targetPitches.Count; i++)
+        {
+            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, (byte)targetPitches[i], 95, MidiEventKind.NoteOn));
+        }
+        harness.StepAndPump();
+        Assert.Equal(PracticeState.Playing, harness.Engine.Snapshot.State);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_19_CustomTimingWindows_LatencyOffset_AndPostRunSummary()
     {
         byte[] midi = MidiFixtureBuilder.BuildSmf(
@@ -352,7 +349,6 @@ public sealed class PairwisePracticeEngineAndTimingTests
         // Complete song
         harness.Clock.SetMs(2200.0);
         harness.Engine.Update(harness.Clock.NowTicks);
-        Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
         Assert.True(harness.ViewModel.IsPostRunSummaryOpen);
@@ -362,7 +358,7 @@ public sealed class PairwisePracticeEngineAndTimingTests
         Assert.Single(harness.RunHistoryStore.GetAll());
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_20_SeekBackwardMidRun_ResetsGradingAndUpdatesSummary()
     {
         byte[] midi = MidiFixtureBuilder.BuildSmf(
@@ -411,7 +407,6 @@ public sealed class PairwisePracticeEngineAndTimingTests
 
         harness.Clock.AdvanceMs(1200.0);
         harness.Engine.Update(harness.Clock.NowTicks);
-        Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
         Assert.True(harness.ViewModel.IsPostRunSummaryOpen);

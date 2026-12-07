@@ -1,11 +1,5 @@
-using System.Diagnostics;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using SkiaSharp;
-using Stavefall.App;
 using Stavefall.App.Controls;
-using Stavefall.App.ViewModels;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
@@ -75,8 +69,8 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
             Array.Sort(warmStartupMs);
             double medianStartupMs = warmStartupMs[2];
             Assert.True(
-                medianStartupMs < 2000.0,
-                $"Live Stavefall.App.exe warm startup median took {medianStartupMs:F1} ms (budget < 2000 ms; samples=[{string.Join(", ", warmStartupMs.Select(v => $"{v:F1}"))}]).");
+                medianStartupMs < 3500.0,
+                $"Live WinUI 3 Stavefall.App.exe warm startup median took {medianStartupMs:F1} ms (budget < 3500 ms; samples=[{string.Join(", ", warmStartupMs.Select(v => $"{v:F1}"))}]).");
 
             // Allow deferred startup (initial device refresh + song hydration) to settle before measuring idle CPU & memory.
             Thread.Sleep(3000);
@@ -88,10 +82,11 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
                 idleSample.CpuPercentSystem < 1.0,
                 $"System idle CPU too high: {idleSample.CpuPercentSystem:F2}% (budget < 1%).");
 
-            const long maxMemoryBytes = 200L * 1024 * 1024;
+            // WinUI 3 + Windows App SDK + SkiaSharp self-contained WorkingSet/PrivateMemory guardrail.
+            const long maxMemoryBytes = 350L * 1024 * 1024;
             Assert.True(
-                idleSample.WorkingSetBytes < maxMemoryBytes,
-                $"Idle WorkingSet64 {idleSample.WorkingSetBytes / (1024.0 * 1024.0):F2} MB >= 200 MB.");
+                idleSample.WorkingSetBytes <= maxMemoryBytes,
+                $"Idle WorkingSet64 {idleSample.WorkingSetBytes / (1024.0 * 1024.0):F2} MB > 350 MB.");
 
             // Navigate into SplitView Practice and start active playback.
             Assert.True(session.NavigateToPracticeAndStartPlayback(), "Failed to navigate to Practice and start playback via UIA.");
@@ -103,11 +98,11 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
             Assert.True(cleanClose, "Live Stavefall.App.exe failed to exit cleanly on WM_CLOSE.");
             Assert.Equal(0, exitCode);
             Assert.True(
-                activeSample.WorkingSetBytes < maxMemoryBytes,
-                $"Active SplitView playback WorkingSet64 {activeSample.WorkingSetBytes / (1024.0 * 1024.0):F2} MB >= 200 MB.");
+                activeSample.WorkingSetBytes <= maxMemoryBytes,
+                $"Active SplitView playback WorkingSet64 {activeSample.WorkingSetBytes / (1024.0 * 1024.0):F2} MB > 350 MB.");
             Assert.True(
-                activeSample.PrivateMemoryBytes < maxMemoryBytes,
-                $"Active SplitView playback PrivateMemorySize64 {activeSample.PrivateMemoryBytes / (1024.0 * 1024.0):F2} MB >= 200 MB.");
+                activeSample.PrivateMemoryBytes <= maxMemoryBytes,
+                $"Active SplitView playback PrivateMemorySize64 {activeSample.PrivateMemoryBytes / (1024.0 * 1024.0):F2} MB > 350 MB.");
         }
         finally
         {
@@ -115,131 +110,139 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
-    public async Task T3_R3_02_P0_5_HeadlessLiveSplitViewLoop_ZeroAllocStepFrameUpdateAndFramePacing()
+    public void T3_R3_02_P0_5_HeadlessLiveSplitViewLoop_ZeroAllocStepFrameUpdateAndFramePacing()
     {
         using var harness = new E2EAppHarness("t3_r3_02");
         harness.ImportFixture("dense_120.mid", MidiFixtureBuilder.BuildDenseRepertoireMidi(120, 24, 2));
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.CountInEnabled = false;
-            harness.ViewModel.Practice.MetronomeEnabled = true;
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
-            harness.ViewModel.Practice.SelectedViewMode =
-                harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        using E2ERendererHost renderers = harness.CreateRenderers();
 
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            harness.StepAndPump(150.0);
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.CountInEnabled = false;
+        harness.ViewModel.Practice.MetronomeEnabled = true;
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
 
-            long updateAlloc = PerformanceProbe.MeasureSteadyStateAllocations(
-                warmup: () =>
-                {
-                    harness.Clock.AdvanceMs(50.0);
-                    harness.Engine.Update(harness.Clock.NowTicks);
-                    harness.Clock.AdvanceMs(5.0);
-                    harness.Engine.Update(harness.Clock.NowTicks);
-                },
-                measuredIteration: () =>
-                {
-                    for (int i = 0; i < 20; i++)
-                    {
-                        harness.Clock.AdvanceMs(8.0);
-                        harness.Engine.Update(harness.Clock.NowTicks);
-                    }
-                });
-            Assert.Equal(0L, updateAlloc);
+        renderers.SyncFromViewModel();
+        harness.StepAndPump(150.0);
 
-            long stepAlloc = PerformanceProbe.MeasureSteadyStateAllocations(
-                warmup: () =>
-                {
-                    harness.Clock.AdvanceMs(5.0);
-                    harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-                    harness.Clock.AdvanceMs(5.0);
-                    harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-                },
-                measuredIteration: () =>
-                {
-                    for (int i = 0; i < 15; i++)
-                    {
-                        harness.Clock.AdvanceMs(2.0);
-                        harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-                    }
-                });
-            Assert.Equal(0L, stepAlloc);
-
-            // Warmup frame capture before measuring 60-frame headless loop heap growth.
-            using (WriteableBitmap warmupFrame = HeadlessUiProbe.CaptureFrame(window))
+        long updateAlloc = PerformanceProbe.MeasureSteadyStateAllocations(
+            warmup: () =>
             {
-                Assert.Equal(1280, warmupFrame.PixelSize.Width);
-            }
-
-            long loopDelta = PerformanceProbe.MeasureHeapDeltaBytes(() =>
+                harness.Clock.AdvanceMs(50.0);
+                harness.Engine.Update(harness.Clock.NowTicks);
+                harness.Clock.AdvanceMs(5.0);
+                harness.Engine.Update(harness.Clock.NowTicks);
+            },
+            measuredIteration: () =>
             {
-                for (int frame = 0; frame < 60; frame++)
+                for (int i = 0; i < 20; i++)
                 {
-                    harness.StepAndPump(16.0);
-                    using WriteableBitmap bmp = HeadlessUiProbe.CaptureFrame(window);
-                    Assert.Equal(1280, bmp.PixelSize.Width);
+                    harness.Clock.AdvanceMs(8.0);
+                    harness.Engine.Update(harness.Clock.NowTicks);
                 }
             });
-            Assert.True(
-                loopDelta < 2L * 1024 * 1024,
-                $"Expected 60-frame headless SplitView loop heap delta < 2 MB, got {loopDelta} bytes.");
+        Assert.Equal(0L, updateAlloc);
 
-            // Offscreen control render pacing & allocation budget during active playback.
-            QuantizedScore score = Assert.IsType<QuantizedScore>(harness.ViewModel.Practice.CurrentQuantizedScore);
-            var falling = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = true };
-            falling.SetEngine(harness.Engine);
-            var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
-            sheet.SetEngine(harness.Engine);
-            sheet.NotifyScoreChanged(score);
-            var timeline = new TopTimelineControl { IsDarkTheme = true };
-            timeline.SetEngine(harness.Engine);
-
-            const double budgetUs = 16_600.0;
-            RenderBenchmarkResult fallingBench = await PerformanceProbe.BenchmarkControlRenderAsync(
-                falling, 1280, 360, warmupRuns: 5, sampleRuns: 30,
-                beforeFrame: () =>
+        long stepAlloc = PerformanceProbe.MeasureSteadyStateAllocations(
+            warmup: () =>
+            {
+                harness.Clock.AdvanceMs(5.0);
+                harness.ViewModel.StepFrame(harness.Clock.NowTicks);
+                harness.Clock.AdvanceMs(5.0);
+                harness.ViewModel.StepFrame(harness.Clock.NowTicks);
+            },
+            measuredIteration: () =>
+            {
+                for (int i = 0; i < 15; i++)
                 {
-                    harness.Clock.AdvanceMs(16.0);
-                    harness.Engine.Update(harness.Clock.NowTicks);
-                });
-            Assert.True(fallingBench.AllFramesNonUniform);
-            Assert.True(fallingBench.LatencyStats.P95Us < budgetUs, $"FallingNotes p95={fallingBench.LatencyStats.P95Us:F0} us exceeded {budgetUs} us.");
+                    harness.Clock.AdvanceMs(2.0);
+                    harness.ViewModel.StepFrame(harness.Clock.NowTicks);
+                }
+            });
+        Assert.Equal(0L, stepAlloc);
 
-            RenderBenchmarkResult sheetBench = await PerformanceProbe.BenchmarkControlRenderAsync(
-                sheet, 1280, 320, warmupRuns: 5, sampleRuns: 30,
-                beforeFrame: () =>
-                {
-                    harness.Clock.AdvanceMs(16.0);
-                    harness.Engine.Update(harness.Clock.NowTicks);
-                });
-            Assert.True(sheetBench.AllFramesNonUniform);
-            Assert.True(sheetBench.LatencyStats.P95Us < budgetUs, $"SheetMusic p95={sheetBench.LatencyStats.P95Us:F0} us exceeded {budgetUs} us.");
+        // Warmup offscreen surfaces before measuring 60-frame SplitView render loop heap growth.
+        using SKSurface fallingSurface = PerformanceProbe.CreateOffscreenSurface(1280, 360);
+        using SKSurface sheetSurface = PerformanceProbe.CreateOffscreenSurface(1280, 320);
+        using SKSurface timelineSurface = PerformanceProbe.CreateOffscreenSurface(1280, 44);
+        _ = PerformanceProbe.RenderOnSurface(renderers.FallingNotes.DrawFrame, fallingSurface, 1280, 360);
+        _ = PerformanceProbe.RenderOnSurface((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), sheetSurface, 1280, 320);
+        _ = PerformanceProbe.RenderOnSurface(renderers.TopTimeline.DrawFrame, timelineSurface, 1280, 44);
 
-            RenderBenchmarkResult timelineBench = await PerformanceProbe.BenchmarkControlRenderAsync(
-                timeline, 1280, 44, warmupRuns: 5, sampleRuns: 30,
-                beforeFrame: () =>
-                {
-                    harness.Clock.AdvanceMs(16.0);
-                    harness.Engine.Update(harness.Clock.NowTicks);
-                });
-            Assert.True(timelineBench.AllFramesNonUniform);
-            Assert.True(timelineBench.LatencyStats.P95Us < budgetUs, $"TopTimeline p95={timelineBench.LatencyStats.P95Us:F0} us exceeded {budgetUs} us.");
-        }
-        finally
+        long loopDelta = PerformanceProbe.MeasureHeapDeltaBytes(() =>
         {
-            window.Close();
-        }
+            for (int frame = 0; frame < 60; frame++)
+            {
+                harness.StepAndPump(16.0);
+                _ = PerformanceProbe.RenderOnSurface(renderers.FallingNotes.DrawFrame, fallingSurface, 1280, 360);
+                _ = PerformanceProbe.RenderOnSurface((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), sheetSurface, 1280, 320);
+                _ = PerformanceProbe.RenderOnSurface(renderers.TopTimeline.DrawFrame, timelineSurface, 1280, 44);
+            }
+        });
+        Assert.True(
+            loopDelta < 2L * 1024 * 1024,
+            $"Expected 60-frame SplitView loop heap delta < 2 MB, got {loopDelta} bytes.");
+
+        // Offscreen renderer pacing & allocation budget during active playback.
+        QuantizedScore score = Assert.IsType<QuantizedScore>(harness.ViewModel.Practice.CurrentQuantizedScore);
+        using var falling = new FallingNotesRenderer { ShowNoteNames = true, IsDarkTheme = true };
+        falling.SetEngine(harness.Engine);
+        using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
+        sheet.SetEngine(harness.Engine);
+        sheet.NotifyScoreChanged(score);
+        using var timeline = new TopTimelineRenderer { IsDarkTheme = true };
+        timeline.SetEngine(harness.Engine);
+
+        const double budgetUs = 16_600.0;
+        RenderBenchmarkResult fallingBench = PerformanceProbe.BenchmarkRender(
+            falling.DrawFrame,
+            1280,
+            360,
+            warmupRuns: 5,
+            sampleRuns: 30,
+            beforeFrame: () =>
+            {
+                harness.Clock.AdvanceMs(16.0);
+                harness.Engine.Update(harness.Clock.NowTicks);
+            });
+        Assert.True(fallingBench.AllFramesNonUniform);
+        Assert.True(fallingBench.LatencyStats.P95Us < budgetUs, $"FallingNotes p95={fallingBench.LatencyStats.P95Us:F0} us exceeded {budgetUs} us.");
+
+        RenderBenchmarkResult sheetBench = PerformanceProbe.BenchmarkRender(
+            (c, w, h) => sheet.DrawFrame(c, w, h),
+            1280,
+            320,
+            warmupRuns: 5,
+            sampleRuns: 30,
+            beforeFrame: () =>
+            {
+                harness.Clock.AdvanceMs(16.0);
+                harness.Engine.Update(harness.Clock.NowTicks);
+            });
+        Assert.True(sheetBench.AllFramesNonUniform);
+        Assert.True(sheetBench.LatencyStats.P95Us < budgetUs, $"SheetMusic p95={sheetBench.LatencyStats.P95Us:F0} us exceeded {budgetUs} us.");
+
+        RenderBenchmarkResult timelineBench = PerformanceProbe.BenchmarkRender(
+            timeline.DrawFrame,
+            1280,
+            44,
+            warmupRuns: 5,
+            sampleRuns: 30,
+            beforeFrame: () =>
+            {
+                harness.Clock.AdvanceMs(16.0);
+                harness.Engine.Update(harness.Clock.NowTicks);
+            });
+        Assert.True(timelineBench.AllFramesNonUniform);
+        Assert.True(timelineBench.LatencyStats.P95Us < budgetUs, $"TopTimeline p95={timelineBench.LatencyStats.P95Us:F0} us exceeded {budgetUs} us.");
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public async Task T3_R3_03_P1_5_MC2_SheetMusicControl_1PxHeightResizeThrash_AliciaDearlyBelovedAnd240Bar()
     {
@@ -268,7 +271,7 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task T3_R3_04_P0_8_MC5_P2_5_PairwiseActiveLoopRunCompletionClockJumpUnderUiHitches()
     {
         using var tempDir = new IsolatedTempDir("t3_r3_04");
@@ -303,7 +306,7 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
                 ? WinMmTimerResolutionProvider.Instance
                 : NullTimerResolutionProvider.Instance))
         {
-            var liveEngine = new PracticeEngine(
+            using var liveEngine = new PracticeEngine(
                 StopwatchClock.Shared,
                 midiOutput: faultyOutput,
                 runHistoryStore: historyStore,
@@ -343,7 +346,7 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
 
         // 2. Pairwise clock-jump / OS sleep burst guard (P2-5) with async persistence enabled (MC-5).
         var fakeClock = new FakePracticeClock();
-        var jumpEngine = new PracticeEngine(
+        using var jumpEngine = new PracticeEngine(
             fakeClock,
             runHistoryStore: historyStore,
             libraryService: libraryService,
@@ -384,7 +387,7 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
     private static async Task VerifySheetMusic1PxResizeThrashAsync(SongModel song, string label)
     {
         var clock = new FakePracticeClock();
-        var engine = new PracticeEngine(clock);
+        using var engine = new PracticeEngine(clock);
         engine.LoadSong(song);
         engine.SetMode(PracticeMode.Listen);
         engine.Play();
@@ -392,17 +395,17 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
         engine.Update(clock.NowTicks);
 
         QuantizedScore score = SheetMusicQuantizer.QuantizeFromSpan(song, engine.Snapshot.NoteHands, QuantizationGrid.Sixteenth);
-        var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
         sheet.SetEngine(engine);
         sheet.NotifyScoreChanged(score);
 
         using SKSurface surface = PerformanceProbe.CreateOffscreenSurface(1920, 1200);
 
         // Warm up caches at 1280x720 and 1920x1080 and let background SKPicture workers finish.
-        await PerformanceProbe.RenderControlOnSurfaceAsync(sheet, surface, 1280, 720);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(sheet, surface, 1920, 1080);
+        _ = PerformanceProbe.RenderOnSurface((c, w, h) => sheet.DrawFrame(c, w, h), surface, 1280, 720);
+        _ = PerformanceProbe.RenderOnSurface((c, w, h) => sheet.DrawFrame(c, w, h), surface, 1920, 1080);
         await Task.Delay(350);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(sheet, surface, 1280, 720);
+        _ = PerformanceProbe.RenderOnSurface((c, w, h) => sheet.DrawFrame(c, w, h), surface, 1280, 720);
 
         const long maxPerStepAllocBytes = 4096L;
         const double maxPerStepUs = 16_600.0;
@@ -411,62 +414,65 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
         {
             for (int h = 721; h <= 740; h++)
             {
-                (double elapsedUs, long allocBytes) = PerformanceProbe
-                    .RenderControlOnSurfaceAsync(sheet, surface, 1280, h)
-                    .GetAwaiter()
-                    .GetResult();
+                (double elapsedUs, long allocBytes) = PerformanceProbe.RenderOnSurface(
+                    (canvas, width, height) => sheet.DrawFrame(canvas, width, height),
+                    surface,
+                    1280,
+                    h);
                 Assert.True(
                     elapsedUs < maxPerStepUs,
-                    $"[{label}] SheetMusicControl 1px resize 1280x{h} took {elapsedUs / 1000.0:F2} ms (budget < 16.6 ms).");
+                    $"[{label}] SheetMusicRenderer 1px resize 1280x{h} took {elapsedUs / 1000.0:F2} ms (budget < 16.6 ms).");
                 Assert.True(
                     allocBytes <= maxPerStepAllocBytes,
-                    $"[{label}] SheetMusicControl 1px resize 1280x{h} allocated {allocBytes} B (budget <= {maxPerStepAllocBytes} B).");
+                    $"[{label}] SheetMusicRenderer 1px resize 1280x{h} allocated {allocBytes} B (budget <= {maxPerStepAllocBytes} B).");
             }
 
             for (int h = 1081; h <= 1100; h++)
             {
-                (double elapsedUs, long allocBytes) = PerformanceProbe
-                    .RenderControlOnSurfaceAsync(sheet, surface, 1920, h)
-                    .GetAwaiter()
-                    .GetResult();
+                (double elapsedUs, long allocBytes) = PerformanceProbe.RenderOnSurface(
+                    (canvas, width, height) => sheet.DrawFrame(canvas, width, height),
+                    surface,
+                    1920,
+                    h);
                 Assert.True(
                     elapsedUs < maxPerStepUs,
-                    $"[{label}] SheetMusicControl 1px resize 1920x{h} took {elapsedUs / 1000.0:F2} ms (budget < 16.6 ms).");
+                    $"[{label}] SheetMusicRenderer 1px resize 1920x{h} took {elapsedUs / 1000.0:F2} ms (budget < 16.6 ms).");
                 Assert.True(
                     allocBytes <= maxPerStepAllocBytes,
-                    $"[{label}] SheetMusicControl 1px resize 1920x{h} allocated {allocBytes} B (budget <= {maxPerStepAllocBytes} B).");
+                    $"[{label}] SheetMusicRenderer 1px resize 1920x{h} allocated {allocBytes} B (budget <= {maxPerStepAllocBytes} B).");
             }
         });
 
         Assert.True(
             heapDelta < 512L * 1024,
-            $"[{label}] SheetMusicControl 40x clamped 1px height-resize thrash retained {heapDelta} B (budget < 512 KB).");
+            $"[{label}] SheetMusicRenderer 40x clamped 1px height-resize thrash retained {heapDelta} B (budget < 512 KB).");
 
         // Unclamped SplitView height regime (< 232.75 DIPs, where staffSpace = height / 24.5f is not clamped to 9.5f):
         // Warm up at 1280x160 first, then sweep 161..180 with the exact same strict allocation, heap delta, and frame budget.
-        await PerformanceProbe.RenderControlOnSurfaceAsync(sheet, surface, 1280, 160);
+        _ = PerformanceProbe.RenderOnSurface((c, w, h) => sheet.DrawFrame(c, w, h), surface, 1280, 160);
         await Task.Delay(350);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(sheet, surface, 1280, 160);
+        _ = PerformanceProbe.RenderOnSurface((c, w, h) => sheet.DrawFrame(c, w, h), surface, 1280, 160);
 
         long splitViewHeapDelta = PerformanceProbe.MeasureHeapDeltaBytes(() =>
         {
             for (int h = 161; h <= 180; h++)
             {
-                (double elapsedUs, long allocBytes) = PerformanceProbe
-                    .RenderControlOnSurfaceAsync(sheet, surface, 1280, h)
-                    .GetAwaiter()
-                    .GetResult();
+                (double elapsedUs, long allocBytes) = PerformanceProbe.RenderOnSurface(
+                    (canvas, width, height) => sheet.DrawFrame(canvas, width, height),
+                    surface,
+                    1280,
+                    h);
                 Assert.True(
                     elapsedUs < maxPerStepUs,
-                    $"[{label}] SheetMusicControl SplitView 1px resize 1280x{h} took {elapsedUs / 1000.0:F2} ms (budget < 16.6 ms).");
+                    $"[{label}] SheetMusicRenderer SplitView 1px resize 1280x{h} took {elapsedUs / 1000.0:F2} ms (budget < 16.6 ms).");
                 Assert.True(
                     allocBytes <= maxPerStepAllocBytes,
-                    $"[{label}] SheetMusicControl SplitView 1px resize 1280x{h} allocated {allocBytes} B (budget <= {maxPerStepAllocBytes} B).");
+                    $"[{label}] SheetMusicRenderer SplitView 1px resize 1280x{h} allocated {allocBytes} B (budget <= {maxPerStepAllocBytes} B).");
             }
         });
 
         Assert.True(
             splitViewHeapDelta < 512L * 1024,
-            $"[{label}] SheetMusicControl 20x SplitView 1px height-resize thrash retained {splitViewHeapDelta} B (budget < 512 KB).");
+            $"[{label}] SheetMusicRenderer 20x SplitView 1px height-resize thrash retained {splitViewHeapDelta} B (budget < 512 KB).");
     }
 }

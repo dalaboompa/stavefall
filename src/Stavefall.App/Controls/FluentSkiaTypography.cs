@@ -1,4 +1,3 @@
-using Avalonia.Platform;
 using SkiaSharp;
 
 namespace Stavefall.App.Controls;
@@ -6,8 +5,7 @@ namespace Stavefall.App.Controls;
 /// <summary>Process-static Fluent 2 UI and Bravura SMuFL typeface resolvers shared across SkiaSharp controls.</summary>
 internal static class FluentSkiaTypography
 {
-    private static readonly string[] UiFontFamilies = ["Segoe UI Variable", "Segoe UI", "Inter"];
-    private static readonly Uri BravuraFontUri = new("avares://Stavefall.App/Assets/Fonts/Bravura.otf");
+    private static readonly string[] UiFontFamilies = ["Segoe UI Variable", "Segoe UI"];
     private static readonly Lazy<SKTypeface> LazyBravuraTypeface = new(ResolveBravuraTypeface, LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static SKTypeface SharedUiTypeface { get; } = ResolveUiTypeface();
@@ -38,8 +36,34 @@ internal static class FluentSkiaTypography
 
     private static SKTypeface ResolveBravuraTypeface()
     {
-        using Stream fontStream = AssetLoader.Open(BravuraFontUri);
-        using SKData fontData = SKData.Create(fontStream);
-        return SKTypeface.FromData(fontData) ?? SKTypeface.Default;
+        string? path = FindBravuraFontPath();
+        if (path is not null)
+        {
+            SKTypeface? loaded = SKTypeface.FromFile(path);
+            if (loaded is not null)
+            {
+                return loaded;
+            }
+        }
+        return SKTypeface.Default;
+    }
+
+    internal static string? FindBravuraFontPath()
+    {
+        string direct = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "Bravura.otf");
+        if (File.Exists(direct))
+        {
+            return direct;
+        }
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        for (int depth = 0; dir is not null && depth < 8; depth++, dir = dir.Parent)
+        {
+            string candidate = Path.Combine(dir.FullName, "src", "Stavefall.App", "Assets", "Fonts", "Bravura.otf");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+        return null;
     }
 }

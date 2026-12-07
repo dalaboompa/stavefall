@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Avalonia;
 using SkiaSharp;
 using Stavefall.App.Controls;
 using Stavefall.Core.Engine;
@@ -15,7 +14,6 @@ internal static class RenderAndEngineBenchmarks
     internal static RenderAndEngineReport Run(string syntheticMidiPath)
     {
         Console.WriteLine("[Suite 5] Engine & SkiaSharp Frame Timing + Allocations...");
-        BenchmarkAvaloniaHost.EnsureSetup();
 
         SongModel song = new MidiFileImporter().Import(syntheticMidiPath).Song
             ?? throw new InvalidOperationException("Failed to import synthetic dense MIDI.");
@@ -142,7 +140,7 @@ internal static class RenderAndEngineBenchmarks
         queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0xB0, MidiInputEvent.SustainControllerNumber, 127, MidiEventKind.Sustain));
         engine.Update(clock.NowTicks);
 
-        var fallingControl = new FallingNotesControl
+        using var fallingControl = new FallingNotesRenderer
         {
             ShowNoteNames = true,
             FallSpeed = 1.0,
@@ -150,21 +148,21 @@ internal static class RenderAndEngineBenchmarks
         };
         fallingControl.SetEngine(engine);
 
-        var sheetControl = new SheetMusicControl
+        using var sheetControl = new SheetMusicRenderer
         {
             ShowNoteNames = true,
             IsDarkTheme = true
         };
         sheetControl.SetEngine(engine);
 
-        var timelineControl = new TopTimelineControl
+        using var timelineControl = new TopTimelineRenderer
         {
             IsDarkTheme = true
         };
         timelineControl.SetEngine(engine);
 
         var runs = CreateSyntheticRunHistory(100);
-        var accuracyControl = new AccuracyChartControl
+        using var accuracyControl = new AccuracyChartRenderer
         {
             IsDarkTheme = true
         };
@@ -357,24 +355,5 @@ internal static class RenderAndEngineBenchmarks
         }
 
         return list;
-    }
-
-    private sealed class BenchmarkPracticeClock : IPracticeClock
-    {
-        private const long TicksPerMillisecond = 10_000L;
-        private long _nowTicks = 1_000_000L;
-
-        public long NowTicks => _nowTicks;
-
-        public void AdvanceMs(double ms)
-        {
-            _nowTicks += (long)Math.Round(ms * TicksPerMillisecond);
-        }
-
-        public double TicksToMilliseconds(long deltaTicks)
-            => (double)deltaTicks / TicksPerMillisecond;
-
-        public long MillisecondsToTicks(double milliseconds)
-            => (long)Math.Round(milliseconds * TicksPerMillisecond);
     }
 }

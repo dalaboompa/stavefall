@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Stavefall.App.Views.CalibrationDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Stavefall.App.Controls"
+    xmlns:loc="using:Stavefall.App.Localization">
+
+    <Grid Background="{ThemeResource FluentSmokeOverlayBrush}">
+        <Border
+            x:Name="DialogCard"
+            TabFocusNavigation="Cycle"
+            Style="{StaticResource FluentDialogBorderStyle}"
+            Shadow="{StaticResource FluentDialogShadow}"
+            Translation="0,0,32"
+            MaxWidth="560"
+            MaxHeight="680"
+            Margin="20"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer x:Name="CalibrationScrollViewer" Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="24,20" Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.CalTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
+                            <TextBlock
+                                Text="{x:Bind loc:LocalizationService.Instance.CalSubtitle, Mode=OneWay}"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Tempo Setting -->
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.CalTempo, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock
+                                    Text="{x:Bind loc:LocalizationService.Instance.CalTempoDesc, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <NumberBox
+                                x:Name="CalibrationBpmNumberBox"
+                                Grid.Column="1"
+                                Style="{StaticResource FluentNumberBoxStyle}"
+                                Width="136"
+                                Minimum="30"
+                                Maximum="240"
+                                SmallChange="5"
+                                SpinButtonPlacementMode="Compact"
+                                ValidationMode="InvalidInputOverwritten"
+                                IsEnabled="{Binding IsActive, Converter={StaticResource BoolNegation}}"
+                                Value="{Binding Bpm, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}"
+                                AutomationProperties.AutomationId="CalibrationBpmNumberBox"
+                                AutomationProperties.Name="Calibration tempo in beats per minute" />
+                        </Grid>
+
+                        <!-- Active Beat Pulse & Phase Card (crisp rounded square pad, zero ellipse) -->
+                        <Border Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="16">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border
+                                        Grid.Column="0"
+                                        Width="40"
+                                        Height="40"
+                                        CornerRadius="{StaticResource FluentSubCardRadius}"
+                                        BorderThickness="1"
+                                        BorderBrush="{ThemeResource FluentAccentSubtleBorderBrush}"
+                                        Background="{ThemeResource FluentAccentSubtleFillBrush}"
+                                        VerticalAlignment="Center">
+                                        <Grid>
+                                            <Border
+                                                CornerRadius="5"
+                                                Background="{ThemeResource FluentAccentBrush}"
+                                                Visibility="{Binding IsBeatFlashing, Converter={StaticResource BoolToVisibility}}" />
+                                            <FontIcon
+                                                Glyph="&#xE916;"
+                                                FontSize="16"
+                                                Foreground="{ThemeResource FluentAccentBrush}"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Visibility="{Binding IsBeatFlashing, Converter={StaticResource InverseBoolToVisibility}}" />
+                                            <FontIcon
+                                                Glyph="&#xE916;"
+                                                FontSize="16"
+                                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                Visibility="{Binding IsBeatFlashing, Converter={StaticResource BoolToVisibility}}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock
+                                            Text="{Binding PhaseText}"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            AutomationProperties.LiveSetting="Polite" />
+                                        <TextBlock
+                                            Text="{Binding BeatCounterText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                        <TextBlock
+                                            Text="{Binding MatchedTapsText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource FluentAccentBrush}"
+                                            FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ProgressBar
+                                    Minimum="0"
+                                    Maximum="1"
+                                    Value="{Binding BeatProgress}"
+                                    AutomationProperties.Name="Beat progress" />
+
+                                <Button
+                                    x:Name="TapBeatButton"
+                                    Style="{StaticResource FluentAccentTouchButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    IsEnabled="{Binding IsActive}"
+                                    Command="{Binding TapBeatCommand}"
+                                    AutomationProperties.AutomationId="TapBeatButton"
+                                    AutomationProperties.Name="Tap along to the beat"
+                                    Content="{x:Bind loc:LocalizationService.Instance.CalTapHere, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Measured Result Summary -->
+                        <Border Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="14">
+                            <StackPanel Spacing="6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{x:Bind loc:LocalizationService.Instance.CalMeasuredOffset, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{Binding ResultOffsetText}"
+                                        Style="{StaticResource SubtitleTextBlockStyle}"
+                                        Foreground="{ThemeResource FluentAccentBrush}"
+                                        AutomationProperties.LiveSetting="Polite" />
+                                </Grid>
+                                <TextBlock
+                                    Text="{Binding ResultDetailsText}"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Fluent Dialog Footer (uniform 36px buttons) -->
+                <Border Grid.Row="1" Style="{StaticResource FluentDialogFooterStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button
+                            x:Name="StartCalibrationButton"
+                            Style="{StaticResource FluentTouchButtonStyle}"
+                            AutomationProperties.AutomationId="StartCalibrationButton"
+                            AutomationProperties.Name="Start or restart calibration"
+                            Command="{Binding StartCalibrationCommand}"
+                            Content="{Binding StartButtonText}" />
+
+                        <Button
+                            x:Name="SaveCalibrationButton"
+                            Style="{StaticResource FluentAccentTouchButtonStyle}"
+                            AutomationProperties.AutomationId="SaveCalibrationButton"
+                            AutomationProperties.Name="Save and apply measured latency offset"
+                            IsEnabled="{Binding CanSave}"
+                            Command="{Binding SaveAndApplyCommand}"
+                            Content="{x:Bind loc:LocalizationService.Instance.CalSaveApply, Mode=OneWay}" />
+
+                        <Button
+                            x:Name="CancelCalibrationButton"
+                            Style="{StaticResource FluentSubtleButtonStyle}"
+                            AutomationProperties.AutomationId="CancelCalibrationButton"
+                            AutomationProperties.Name="Cancel calibration"
+                            Command="{Binding CancelCommand}"
+                            Content="{x:Bind loc:LocalizationService.Instance.CalCancel, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

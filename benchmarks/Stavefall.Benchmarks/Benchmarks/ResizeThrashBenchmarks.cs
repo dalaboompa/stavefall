@@ -13,7 +13,6 @@ internal static class ResizeThrashBenchmarks
     internal static ResizeThrashReport Run(string syntheticMidiPath)
     {
         Console.WriteLine("[Suite 9] 1px Resize Thrash (resize_thrash: SheetMusic clamped/unclamped + Skia controls)...");
-        BenchmarkAvaloniaHost.EnsureSetup();
 
         SongModel song = new MidiFileImporter().Import(syntheticMidiPath).Song
             ?? throw new InvalidOperationException("Failed to import synthetic dense MIDI.");
@@ -28,17 +27,17 @@ internal static class ResizeThrashBenchmarks
 
         QuantizedScore score = SheetMusicQuantizer.QuantizeFromSpan(song, engine.Snapshot.NoteHands, QuantizationGrid.Sixteenth);
 
-        var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
         sheet.SetEngine(engine);
         sheet.NotifyScoreChanged(score);
 
-        var falling = new FallingNotesControl { ShowNoteNames = true, FallSpeed = 1.0, IsDarkTheme = true };
+        using var falling = new FallingNotesRenderer { ShowNoteNames = true, FallSpeed = 1.0, IsDarkTheme = true };
         falling.SetEngine(engine);
 
-        var timeline = new TopTimelineControl { IsDarkTheme = true };
+        using var timeline = new TopTimelineRenderer { IsDarkTheme = true };
         timeline.SetEngine(engine);
 
-        var accuracy = new AccuracyChartControl { IsDarkTheme = true };
+        using var accuracy = new AccuracyChartRenderer { IsDarkTheme = true };
         accuracy.SetRuns(CreateSyntheticRunHistory(100), 98.5);
 
         using var surface = SKSurface.Create(new SKImageInfo(1920, 1200, SKColorType.Bgra8888, SKAlphaType.Premul))
@@ -112,7 +111,7 @@ internal static class ResizeThrashBenchmarks
     }
 
     private static ResizeSweepStats MeasureSheetSweep(
-        SheetMusicControl sheet,
+        SheetMusicRenderer sheet,
         SKCanvas canvas,
         BenchmarkPracticeClock clock,
         PracticeEngine engine,

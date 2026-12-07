@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Midi;
@@ -33,7 +34,7 @@ public sealed record AppSettings
         get; init;
     }
     /// <summary>Gets the active MIDI playback output mode.</summary>
-    public MidiOutputMode OutputMode { get; init; } = MidiOutputMode.PianoMidiOut;
+    public MidiOutputMode OutputMode { get; init; } = MidiOutputMode.BuiltInPiano;
     /// <summary>Gets the calibrated MIDI input latency offset in milliseconds.</summary>
     public double LatencyOffsetMs
     {
@@ -81,6 +82,13 @@ public sealed record AppSettings
     {
         get; init;
     }
+    /// <summary>Gets a value indicating whether live input notes are routed through to the active synthesizer.</summary>
+    public bool MidiThruEnabled { get; init; } = true;
+    /// <summary>Gets the preferred BCP-47 UI language tag (for example, <c>"en-US"</c> or <c>"ar-SA"</c>), or <see langword="null"/> to follow the system language.</summary>
+    public string? LanguageTag
+    {
+        get; init;
+    }
 
     /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
     public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];
@@ -93,7 +101,7 @@ public sealed record AppSettings
         {
             LastInputDeviceName = string.IsNullOrWhiteSpace(LastInputDeviceName) ? null : LastInputDeviceName.Trim(),
             LastOutputDeviceName = string.IsNullOrWhiteSpace(LastOutputDeviceName) ? null : LastOutputDeviceName.Trim(),
-            OutputMode = Enum.IsDefined(OutputMode) ? OutputMode : MidiOutputMode.PianoMidiOut,
+            OutputMode = Enum.IsDefined(OutputMode) ? OutputMode : MidiOutputMode.BuiltInPiano,
             LatencyOffsetMs = double.IsFinite(LatencyOffsetMs) ? Math.Clamp(LatencyOffsetMs, -500.0, 500.0) : 0.0,
             PerfectMs = perfectMs,
             GoodMs = goodMs,
@@ -106,8 +114,39 @@ public sealed record AppSettings
             QuantizationGrid = Enum.IsDefined(QuantizationGrid) ? QuantizationGrid : DefaultQuantizationGrid,
             ViewMode = Enum.IsDefined(ViewMode) ? ViewMode : DefaultViewMode,
             PracticeMode = Enum.IsDefined(PracticeMode) ? PracticeMode : DefaultPracticeMode,
-            TextScalePercent = TextScalePercentOptions.Contains(TextScalePercent) ? TextScalePercent : 0
+            TextScalePercent = TextScalePercentOptions.Contains(TextScalePercent) ? TextScalePercent : 0,
+            LanguageTag = NormalizeLanguageTag(LanguageTag)
         };
+    }
+
+    private static string? NormalizeLanguageTag(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+        string trimmed = raw.Trim();
+        if (trimmed.Length > 32)
+        {
+            return null;
+        }
+        for (int i = 0; i < trimmed.Length; i++)
+        {
+            char ch = trimmed[i];
+            if (!(char.IsAsciiLetterOrDigit(ch) || ch == '-'))
+            {
+                return null;
+            }
+        }
+        try
+        {
+            var culture = CultureInfo.GetCultureInfo(trimmed);
+            return string.IsNullOrWhiteSpace(culture.Name) ? null : culture.Name;
+        }
+        catch (CultureNotFoundException)
+        {
+            return null;
+        }
     }
 
     private static string NormalizeTheme(string? raw)

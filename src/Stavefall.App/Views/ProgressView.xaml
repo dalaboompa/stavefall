@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Stavefall.App.Views.ProgressView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Stavefall.App.Controls"
+    xmlns:loc="using:Stavefall.App.Localization">
+
+    <Grid Padding="28,22,28,20" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Responsive Fluent 2 Page Header with Uniform 36px Action Bar -->
+        <Grid x:Name="ProgressHeaderGrid" Grid.Row="0" ColumnSpacing="16" RowSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="ProgressHeaderRightCol" Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressTitle, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
+                <TextBlock
+                    Text="{x:Bind loc:LocalizationService.Instance.ProgressSubtitle, Mode=OneWay}"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <controls:WrapPanel
+                x:Name="ProgressHeaderActions"
+                Grid.Row="0"
+                Grid.Column="1"
+                HorizontalSpacing="8"
+                VerticalSpacing="8"
+                VerticalAlignment="Center">
+                <ComboBox
+                    x:Name="ProgressSongFilterComboBox"
+                    Style="{StaticResource FluentComboBoxStyle}"
+                    MinWidth="180"
+                    MaxWidth="260"
+                    ItemsSource="{Binding SongFilters}"
+                    SelectedItem="{Binding SelectedSongFilter, Mode=TwoWay}"
+                    AutomationProperties.AutomationId="ProgressSongFilterComboBox"
+                    AutomationProperties.Name="Filter progress by song" />
+
+                <Button
+                    x:Name="ExportCsvButton"
+                    Style="{StaticResource FluentTouchButtonStyle}"
+                    AutomationProperties.AutomationId="ExportCsvButton"
+                    AutomationProperties.Name="Export practice history as CSV"
+                    Click="OnExportCsvClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressExportCsv, Mode=OneWay}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    x:Name="ProgressRefreshButton"
+                    Style="{StaticResource FluentSubtleButtonStyle}"
+                    AutomationProperties.AutomationId="ProgressRefreshButton"
+                    AutomationProperties.Name="Refresh practice progress"
+                    Command="{Binding RefreshCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressRefresh, Mode=OneWay}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </controls:WrapPanel>
+        </Grid>
+
+        <!-- Export Status InfoBar (collapsed when closed) -->
+        <InfoBar
+            x:Name="ExportInfoBar"
+            Grid.Row="1"
+            Visibility="Collapsed"
+            IsOpen="False"
+            IsClosable="True"
+            AutomationProperties.LiveSetting="Polite"
+            Closed="OnExportInfoBarClosed" />
+
+        <!-- Scrollable Responsive KPI Strip, Accuracy Chart & Run History -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="18" Padding="0,0,4,12">
+                <!-- Responsive Fluent 2 KPI Grid (5-col wide; 3+2 two-row below 820 DIPs) -->
+                <Grid x:Name="KpiGrid" ColumnSpacing="12" RowSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="KpiCol0" Width="*" />
+                        <ColumnDefinition x:Name="KpiCol1" Width="*" />
+                        <ColumnDefinition x:Name="KpiCol2" Width="*" />
+                        <ColumnDefinition x:Name="KpiCol3" Width="*" />
+                        <ColumnDefinition x:Name="KpiCol4" Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border x:Name="KpiTotalRunsCard" Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentCardBorderStyle}" Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8D6;" FontSize="13" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressTotalRuns, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding TotalRunsText}" Style="{StaticResource FluentKpiValueTextStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="KpiBestAccuracyCard" Grid.Row="0" Grid.Column="1" Style="{StaticResource FluentCardBorderStyle}" Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE734;" FontSize="13" Foreground="{ThemeResource FluentSuccessTextBrush}" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressBestAccuracy, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding BestScoreText}" Style="{StaticResource FluentKpiValueTextStyle}" Foreground="{ThemeResource FluentSuccessTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="KpiLatestRunCard" Grid.Row="0" Grid.Column="2" Style="{StaticResource FluentCardBorderStyle}" Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE9D2;" FontSize="13" Foreground="{ThemeResource FluentAccentBrush}" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressLatestRun, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding LatestScoreText}" Style="{StaticResource FluentKpiValueTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="KpiAverageCard" Grid.Row="0" Grid.Column="3" Style="{StaticResource FluentCardBorderStyle}" Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE9D9;" FontSize="13" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressAverage, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding AverageScoreText}" Style="{StaticResource FluentKpiValueTextStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="KpiBestComboCard" Grid.Row="0" Grid.Column="4" Style="{StaticResource FluentCardBorderStyle}" Padding="16,14">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE945;" FontSize="13" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressBestCombo, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding BestComboText}" Style="{StaticResource FluentKpiValueTextStyle}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Accuracy Trend Chart Card -->
+                <Border Style="{StaticResource FluentCardBorderStyle}" Padding="20,16">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                Grid.Column="0"
+                                Text="{x:Bind loc:LocalizationService.Instance.ProgressAccuracyTrend, Mode=OneWay}"
+                                Style="{StaticResource SubtitleTextBlockStyle}"
+                                TextTrimming="CharacterEllipsis"
+                                VerticalAlignment="Center" />
+                            <TextBlock
+                                Grid.Column="1"
+                                Text="{Binding BestChartLabel}"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Foreground="{ThemeResource FluentSuccessTextBrush}"
+                                Visibility="{Binding HasBestChartLabel, Converter={StaticResource BoolToVisibility}}"
+                                VerticalAlignment="Center" />
+                        </Grid>
+                        <controls:AccuracyChartControl
+                            x:Name="ChartControl"
+                            FlowDirection="LeftToRight"
+                            Height="230"
+                            AutomationProperties.AutomationId="ProgressAccuracyChart"
+                            AutomationProperties.Name="Practice accuracy trend chart" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Run History Section -->
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.ProgressRunHistory, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+                    <Border
+                        Visibility="{Binding HasRuns, Converter={StaticResource InverseBoolToVisibility}}"
+                        Style="{StaticResource FluentCardBorderStyle}"
+                        Padding="24">
+                        <TextBlock
+                            Text="{Binding EmptyStateText}"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                    </Border>
+
+                    <ItemsControl
+                        x:Name="RunHistoryList"
+                        Visibility="{Binding HasRuns, Converter={StaticResource BoolToVisibility}}"
+                        ItemsSource="{Binding RunHistoryItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Style="{StaticResource FluentSettingsCardStyle}"
+                                    Margin="0,0,0,6">
+                                    <Grid RowSpacing="4" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3">
+                                            <TextBlock
+                                                Text="{Binding SongTitle}"
+                                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <controls:WrapPanel HorizontalSpacing="6" VerticalSpacing="2">
+                                                <TextBlock Text="{Binding DateText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding ModeText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding HandText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding SectionText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding TempoText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                            </controls:WrapPanel>
+                                        </StackPanel>
+
+                                        <!-- Crisp Fluent 2 Rectangular Score Badge -->
+                                        <Border
+                                            Grid.Row="0"
+                                            Grid.RowSpan="2"
+                                            Grid.Column="1"
+                                            Style="{StaticResource FluentAccentTagBorderStyle}"
+                                            MinWidth="64"
+                                            VerticalAlignment="Center">
+                                            <TextBlock
+                                                Text="{Binding AccuracyText}"
+                                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                Foreground="{ThemeResource FluentAccentBrush}"
+                                                HorizontalAlignment="Center" />
+                                        </Border>
+
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Grid.Column="0"
+                                            Text="{Binding DetailsText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                            TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

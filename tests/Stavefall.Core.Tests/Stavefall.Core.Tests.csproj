@@ -7,15 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Melanchall.DryWetMidi.Nativeless" Version="8.0.3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Avalonia.Headless.XUnit" Version="11.3.12" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
-    <PackageReference Include="Avalonia.Skia" Version="11.3.12" />
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +25,5 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Stavefall.Core\Stavefall.Core.csproj" />
     <ProjectReference Include="..\..\src\Stavefall.Midi\Stavefall.Midi.csproj" />
-    <ProjectReference Include="..\..\src\Stavefall.App\Stavefall.App.csproj" />
   </ItemGroup>
 </Project>

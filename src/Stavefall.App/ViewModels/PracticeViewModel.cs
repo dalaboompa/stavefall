@@ -1,5 +1,8 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Stavefall.App.Localization;
+using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -62,6 +65,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _showNoteNames = _settings.ShowNoteNames;
         _rightHandColor = _settings.RightHandColor;
         _leftHandColor = _settings.LeftHandColor;
+        AvailableViewModes = BuildViewModeOptions();
         _selectedViewMode = FindViewModeOption(_settings.ViewMode);
         _selectedQuantization = FindQuantizationOption(_settings.QuantizationGrid);
         _showAllPracticeControls = _settings.ShowAllPracticeControls;
@@ -76,18 +80,20 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Gets the underlying <see cref="PracticeEngine"/> instance.</summary>
     public PracticeEngine Engine => _engine;
     /// <summary>Gets the available practice modes.</summary>
-    public IReadOnlyList<PracticeMode> AvailableModes { get; } = [PracticeMode.Listen, PracticeMode.PlayAlong, PracticeMode.Wait];
+    public IReadOnlyList<PracticeMode> AvailableModes { get; private set; } = [PracticeMode.Listen, PracticeMode.PlayAlong, PracticeMode.Wait];
     /// <summary>Gets the available practice hand filters.</summary>
-    public IReadOnlyList<PracticeHand> AvailableHands { get; } = [PracticeHand.Both, PracticeHand.Right, PracticeHand.Left];
+    public IReadOnlyList<PracticeHand> AvailableHands { get; private set; } = [PracticeHand.Both, PracticeHand.Right, PracticeHand.Left];
     /// <summary>Gets the available practice visualization view modes.</summary>
     public IReadOnlyList<ViewModeOption> AvailableViewModes
     {
-        get;
-    } =
+        get; private set;
+    }
+
+    private static ViewModeOption[] BuildViewModeOptions() =>
     [
-        new(PracticeViewMode.FallingNotes, "Falling Notes"),
-        new(PracticeViewMode.SheetMusic, "Sheet Music"),
-        new(PracticeViewMode.SplitView, "Split View")
+        new(PracticeViewMode.FallingNotes, LocalizationService.GetString("ViewMode_FallingNotes")),
+        new(PracticeViewMode.SheetMusic, LocalizationService.GetString("ViewMode_SheetMusic")),
+        new(PracticeViewMode.SplitView, LocalizationService.GetString("ViewMode_SplitView"))
     ];
     /// <summary>Gets the available sheet-music rhythmic quantization grids.</summary>
     public IReadOnlyList<QuantizationOption> AvailableQuantizations
@@ -190,7 +196,42 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Gets the number of clean passes achieved in Speed Trainer.</summary>
     [ObservableProperty] private int _speedTrainerCleanPassCount;
     /// <summary>Gets the formatted Speed Trainer status readout.</summary>
-    [ObservableProperty] private string _speedTrainerStatusText = "Next +5% @ ≥90%";
+    [ObservableProperty] private string _speedTrainerStatusText = LocalizationService.GetString("Practice_SpeedTrainerDefaultStatus");
+    /// <summary>Gets a value indicating whether sheet-music quantization is currently running in the background.</summary>
+    [ObservableProperty] private bool _isQuantizing;
+
+    /// <summary>Refreshes culture-sensitive and localized readouts after a runtime language change.</summary>
+    public void RefreshLocalizedStrings()
+    {
+        PracticeMode currentMode = SelectedMode;
+        PracticeHand currentHand = SelectedHand;
+        PracticeViewMode currentViewMode = SelectedViewMode.Mode;
+
+        _suppressEngineSync = true;
+        try
+        {
+            AvailableModes = [PracticeMode.Listen, PracticeMode.PlayAlong, PracticeMode.Wait];
+            AvailableHands = [PracticeHand.Both, PracticeHand.Right, PracticeHand.Left];
+            AvailableViewModes = BuildViewModeOptions();
+            OnPropertyChanged(nameof(AvailableModes));
+            OnPropertyChanged(nameof(AvailableHands));
+            OnPropertyChanged(nameof(AvailableViewModes));
+            SelectedMode = currentMode;
+            SelectedHand = currentHand;
+            SelectedViewMode = FindViewModeOption(currentViewMode);
+            OnPropertyChanged(nameof(SelectedMode));
+            OnPropertyChanged(nameof(SelectedHand));
+            OnPropertyChanged(nameof(SelectedViewMode));
+        }
+        finally { _suppressEngineSync = false; }
+
+        if (!HasLoadedSong)
+        {
+            SongTitle = LocalizationService.GetString("Practice_NoSongLoaded");
+        }
+        FallSpeedText = $"{FallSpeed.ToString("F2", CultureInfo.CurrentCulture)}x";
+        SyncFromSnapshot(force: true);
+    }
 
     /// <summary>Loads a song into the underlying <see cref="PracticeEngine"/> and resets HUD/loop ranges.</summary>
     public void LoadSong(SongModel song, IReadOnlyDictionary<int, HandAssignment>? trackHandOverrides = null, int? splitPoint = null)
@@ -276,7 +317,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             _lastIsPlaying = playing;
             IsPlaying = playing;
-            PlayPauseLabel = playing ? "Pause" : "Play";
+            PlayPauseLabel = playing ? LocalizationService.GetString("Practice_Pause") : LocalizationService.GetString("Practice_Play");
         }
 
         int curSec = Math.Max(0, (int)(snap.CurrentSongMs / 1000.0)), totSec = Math.Max(0, (int)(snap.SongDurationMs / 1000.0));
@@ -284,7 +325,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             _lastDisplayedSecond = curSec;
             _lastDurationSecond = totSec;
-            TimeReadout = $"{curSec / 60:D2}:{curSec % 60:D2} / {totSec / 60:D2}:{totSec % 60:D2}";
+            TimeReadout = string.Create(CultureInfo.CurrentCulture, $"{curSec / 60:D2}:{curSec % 60:D2} / {totSec / 60:D2}:{totSec % 60:D2}");
         }
 
         int totalBars = Math.Max(1, _engine.CurrentSong?.Bars.Count ?? 1);
@@ -293,7 +334,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             _lastBarNumber = currentBar;
             _lastTotalBars = totalBars;
-            BarReadout = $"Bar {currentBar} / {totalBars}";
+            BarReadout = LocalizationService.Format("Practice_BarReadoutFormat", currentBar, totalBars);
         }
 
         if (force || snap.TempoPercent != _lastTempoPercent)
@@ -302,7 +343,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             _suppressEngineSync = true;
             TempoPercent = snap.TempoPercent;
             _suppressEngineSync = false;
-            TempoText = $"{snap.TempoPercent}%";
+            TempoText = $"{snap.TempoPercent.ToString(CultureInfo.CurrentCulture)}%";
         }
 
         bool modeChanged = force || snap.Mode != _lastMode;
@@ -327,14 +368,14 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         if (force || snap.Combo != _lastCombo)
         {
             _lastCombo = snap.Combo;
-            ComboText = $"{snap.Combo}x";
+            ComboText = $"{snap.Combo.ToString(CultureInfo.CurrentCulture)}x";
         }
 
         int accTenths = (int)Math.Round(snap.AccuracyPercent * 10.0);
         if (force || modeChanged || (!IsListenMode && accTenths != _lastRoundedAccuracyTenths))
         {
             _lastRoundedAccuracyTenths = accTenths;
-            AccuracyText = IsListenMode ? "Listen Mode" : $"{snap.AccuracyPercent:F1}%";
+            AccuracyText = IsListenMode ? LocalizationService.GetString("PracticeMode_Listen") : $"{snap.AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%";
         }
 
         if (force || snap.IsSustainPressed != _lastIsSustain)
@@ -382,8 +423,14 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             _suppressEngineSync = false;
             SpeedTrainerCleanPassCount = snap.SpeedTrainerCleanPassCount;
             SpeedTrainerStatusText = snap.LastPassAccuracyPercent.HasValue
-                ? $"Clean: {snap.SpeedTrainerCleanPassCount} | Last: {snap.LastPassAccuracyPercent.Value:F1}%"
-                : $"Clean: {snap.SpeedTrainerCleanPassCount} | Goal ≥{snap.SpeedTrainerThresholdPercent:F0}%";
+                ? LocalizationService.Format(
+                    "Practice_SpeedTrainerLastFormat",
+                    snap.SpeedTrainerCleanPassCount,
+                    snap.LastPassAccuracyPercent.Value.ToString("F1", CultureInfo.CurrentCulture))
+                : LocalizationService.Format(
+                    "Practice_SpeedTrainerGoalFormat",
+                    snap.SpeedTrainerCleanPassCount,
+                    snap.SpeedTrainerThresholdPercent.ToString("F0", CultureInfo.CurrentCulture));
         }
 
         if (snap.HandAssignmentVersion != _lastHandAssignmentVersion)
@@ -636,7 +683,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             FallSpeed = clamped;
             return;
         }
-        FallSpeedText = $"{clamped:F2}x";
+        FallSpeedText = $"{clamped.ToString("F2", CultureInfo.CurrentCulture)}x";
         if (!_suppressEngineSync)
         {
             SaveSetting(s => s with { FallSpeed = clamped });
@@ -689,7 +736,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
                 SpeedTrainerStartTempo = startTempo;
             }
             finally { _suppressEngineSync = false; }
-            ViewModelHelpers.PostResync(() => { _suppressEngineSync = true; try { SpeedTrainerStartTempo = null; SpeedTrainerStartTempo = startTempo; } finally { _suppressEngineSync = false; } });
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SpeedTrainerStartTempo)));
         }
         if (IsSpeedTrainerEnabled)
         {
@@ -714,7 +761,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
                 SpeedTrainerThreshold = clamped;
             }
             finally { _suppressEngineSync = false; }
-            ViewModelHelpers.PostResync(() => { _suppressEngineSync = true; try { SpeedTrainerThreshold = null; SpeedTrainerThreshold = clamped; } finally { _suppressEngineSync = false; } });
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SpeedTrainerThreshold)));
         }
         if (IsSpeedTrainerEnabled)
         {
@@ -802,6 +849,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
                 ClearCurrentScore();
                 return;
             }
+            IsQuantizing = true;
             HandAssignment[] handsCopy = _engine.Snapshot.NoteHands.ToArray();
             QuantizedScore score = await Task.Run(() => { ct.ThrowIfCancellationRequested(); return SheetMusicQuantizer.QuantizeFromSpan(song, handsCopy, grid); }, ct).ConfigureAwait(true);
             if (_disposed || ct.IsCancellationRequested || version != _quantizeVersion || !ReferenceEquals(_engine.CurrentSong, song)
@@ -817,7 +865,26 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             _requestWake();
         }
         catch (OperationCanceledException) { }
-        finally { _quantizeCts.Complete(cts); }
+        catch (Exception ex)
+        {
+            AppLog.Error("PracticeViewModel", "Asynchronous sheet-music quantization failed.", ex);
+            if (!_disposed && version == _quantizeVersion)
+            {
+                _scoredSong = null;
+                _scoredHandVersion = -1;
+                if (CurrentQuantizedScore is not null)
+                {
+                    CurrentQuantizedScore = null;
+                    ScoreChanged?.Invoke(null);
+                }
+                _requestWake();
+            }
+        }
+        finally
+        {
+            IsQuantizing = false;
+            _quantizeCts.Complete(cts);
+        }
     }
 
     /// <inheritdoc />

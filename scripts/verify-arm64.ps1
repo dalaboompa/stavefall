@@ -57,14 +57,16 @@ function Publish-Arm64SmokeBuild {
 
     $dotnetExe = Resolve-DotNetForSmokeBuild
     $appProject = Join-Path $repoRoot "src\Stavefall.App\Stavefall.App.csproj"
-    Write-Host "[verify-arm64] Publishing win-arm64 smoke build (EnableBenchmarkHook=true) to '$OutputDir'..."
+    $pubDir = Join-Path $OutputDir "publish"
+    Write-Host "[verify-arm64] Publishing WinUI 3 win-arm64 smoke build (EnableBenchmarkHook=true) to '$pubDir'..."
     & $dotnetExe publish $appProject `
         -c Release `
         -r win-arm64 `
+        -p:Platform=ARM64 `
         --self-contained true `
-        -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:EnableCompressionInSingleFile=true `
+        -p:WindowsPackageType=None `
+        -p:WindowsAppSDKSelfContained=true `
+        -p:PublishSingleFile=false `
         -p:PublishReadyToRun=true `
         -p:PublishReadyToRunComposite=false `
         -p:PublishTrimmed=false `
@@ -73,12 +75,13 @@ function Publish-Arm64SmokeBuild {
         -p:DebugSymbols=false `
         -m:1 `
         --disable-build-servers `
-        -o (Join-Path $OutputDir "publish") | Out-Host
+        -o $pubDir | Out-Host
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet publish of the win-arm64 smoke build failed with exit code $LASTEXITCODE."
     }
 
-    $exe = Join-Path $OutputDir "publish\Stavefall.App.exe"
+    Get-ChildItem -Path $pubDir -Include *.pdb, *.xml -Recurse -File | Remove-Item -Force
+    $exe = Join-Path $pubDir "Stavefall.App.exe"
     if (-not (Test-Path $exe)) {
         throw "Smoke build did not produce '$exe'."
     }
@@ -144,7 +147,7 @@ function Resolve-Arm64VmPaths {
         DiskPath     = $diskPath
         VarsPath     = $varsPath
         FirmwarePath = $fwPath
-        SnapshotName = if ($cfg -and $cfg.snapshot_name) { [string]$cfg.snapshot_name } else { "arm64-ready" }
+        SnapshotName = if ($cfg -and ($cfg.PSObject.Properties.Name -contains "snapshot_name")) { [string]$cfg.snapshot_name } else { "arm64-ready" }
         Port         = if ($cfg -and $cfg.host_port) { [int]$cfg.host_port } else { 18464 }
         StorageBus   = if ($cfg -and $cfg.storage_bus) { [string]$cfg.storage_bus } else { "virtio-blk" }
         Memory       = if ($cfg -and $cfg.memory) { [string]$cfg.memory } else { "3G" }
@@ -197,6 +200,14 @@ try {
             @("-drive", "if=none,id=hd0,file=$($vm.DiskPath),format=qcow2", "-device", "virtio-blk-pci,drive=hd0")
         }
 
+        $snapshotArgs = if ([string]::IsNullOrWhiteSpace($vm.SnapshotName)) {
+            @("-snapshot")
+        } else {
+            # Note: Do not combine -snapshot with -loadvm on QEMU 9+/11+, because -snapshot
+            # wraps each qcow2 in an empty temporary overlay that hides internal snapshots.
+            @("-loadvm", "$($vm.SnapshotName)")
+        }
+
         $qemuArgs = @(
             "-M", "virt,virtualization=on,highmem=on",
             "-accel", "tcg,thread=multi",
@@ -211,12 +222,11 @@ try {
             "-device", "usb-kbd",
             "-device", "usb-tablet",
             "-nic", "user,model=virtio-net-pci",
-            "-display", "none",
-            "-snapshot",
-            "-loadvm", "$($vm.SnapshotName)"
-        )
+            "-display", "none"
+        ) + $snapshotArgs
 
-        Write-Host "[verify-arm64] Starting QEMU snapshot '$($vm.SnapshotName)' via $qemuExe"
+        $bootDesc = if ([string]::IsNullOrWhiteSpace($vm.SnapshotName)) { "ephemeral cold boot (-snapshot)" } else { "snapshot '$($vm.SnapshotName)'" }
+        Write-Host "[verify-arm64] Starting QEMU $bootDesc via $qemuExe"
         $psi = [System.Diagnostics.ProcessStartInfo]::new()
         $psi.FileName = $qemuExe
         foreach ($a in $qemuArgs) { [void]$psi.ArgumentList.Add($a) }
@@ -231,15 +241,24 @@ try {
             throw "Failed to launch qemu-system-aarch64.exe."
         }
 
+        $pubRoot = Split-Path -Parent $ExePath
+        $smokeZipPath = Join-Path ([System.IO.Path]::GetTempPath()) ("stavefall-arm64-smoke-$runId.zip")
+        if (Test-Path $smokeZipPath) { Remove-Item -Force $smokeZipPath }
+        Compress-Archive -Path (Join-Path $pubRoot "*") -DestinationPath $smokeZipPath -CompressionLevel NoCompression
+        $zipBytes = [System.IO.File]::ReadAllBytes($smokeZipPath)
+        Remove-Item -Force $smokeZipPath -ErrorAction SilentlyContinue
+
         $jobPayload = ([pscustomobject]@{
             run_id     = $runId
             exe_sha256 = $expectedSha256
+            zip_url    = "http://10.0.2.2:$port/Stavefall-win-arm64-smoke.zip"
             exe_url    = "http://10.0.2.2:$port/Stavefall.App.exe"
         } | ConvertTo-Json -Compress)
 
         $receivedTelemetry = $null
         $exeBytes = [System.IO.File]::ReadAllBytes($ExePath)
-        $deadline = [DateTime]::UtcNow.AddSeconds(195)
+        $timeoutSeconds = if ([string]::IsNullOrWhiteSpace($vm.SnapshotName)) { 720 } else { 240 }
+        $deadline = [DateTime]::UtcNow.AddSeconds($timeoutSeconds)
 
         while ([DateTime]::UtcNow -lt $deadline) {
             if ($qemuProc.HasExited) {
@@ -274,6 +293,14 @@ try {
                     $resp.OutputStream.Close()
                     Write-Host "[verify-arm64] Served /job to ARM64 guest."
                 }
+                elseif ($req.HttpMethod -eq "GET" -and $path -eq "/Stavefall-win-arm64-smoke.zip") {
+                    $resp.StatusCode = 200
+                    $resp.ContentType = "application/zip"
+                    $resp.ContentLength64 = $zipBytes.Length
+                    $resp.OutputStream.Write($zipBytes, 0, $zipBytes.Length)
+                    $resp.OutputStream.Close()
+                    Write-Host "[verify-arm64] Streamed Stavefall-win-arm64-smoke.zip ($($zipBytes.Length) bytes) to ARM64 guest."
+                }
                 elseif ($req.HttpMethod -eq "GET" -and $path -eq "/Stavefall.App.exe") {
                     $resp.StatusCode = 200
                     $resp.ContentType = "application/octet-stream"
@@ -285,7 +312,7 @@ try {
                 elseif ($req.HttpMethod -eq "POST" -and $path -eq "/log") {
                     $reader = [System.IO.StreamReader]::new($req.InputStream, [System.Text.Encoding]::UTF8)
                     $msg = $reader.ReadToEnd()
-                    Write-Host "[guest-agent] $msg"
+                    Write-Host "[$((Get-Date).ToString('HH:mm:ss'))] [guest-agent] $msg"
                     $resp.StatusCode = 200
                     $resp.OutputStream.Close()
                 }
@@ -321,7 +348,7 @@ try {
         }
 
         if ($null -eq $receivedTelemetry) {
-            throw "Timed out waiting for ARM64 guest smoke telemetry within 195s."
+            throw "Timed out waiting for ARM64 guest smoke telemetry within ${timeoutSeconds}s."
         }
 
         if ([int]$receivedTelemetry.exit_code -ne 0) {

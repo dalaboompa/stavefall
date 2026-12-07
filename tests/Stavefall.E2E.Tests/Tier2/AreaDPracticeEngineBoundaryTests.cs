@@ -363,7 +363,7 @@ public sealed class AreaDPracticeEngineBoundaryTests
         queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 67, 90, MidiEventKind.NoteOn));
         engine.Update(clock.NowTicks);
 
-        // 2500 ms + 30 + 150.01 = 2680.01 => outside OK => wrong note, and note 5 expires as Miss.
+        // 2500 ms + 30 + 150.01 = 2680.01 => slightly late on pitch 69 expires as Miss without double WrongNote penalty.
         clock.SetMs(2680.01);
         queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 69, 90, MidiEventKind.NoteOn));
         engine.Update(clock.NowTicks);
@@ -384,9 +384,9 @@ public sealed class AreaDPracticeEngineBoundaryTests
         Assert.Equal(2, posResult.GoodCount);
         Assert.Equal(2, posResult.OkCount);
         Assert.Equal(1, posResult.MissCount);
-        Assert.Equal(1, posResult.WrongNoteCount);
+        Assert.Equal(0, posResult.WrongNoteCount);
 
-        double expectedAccuracy = (1 * 1.0 + 2 * 0.75 + 2 * 0.5) / (6 + 1) * 100.0;
+        double expectedAccuracy = (1 * 1.0 + 2 * 0.75 + 2 * 0.5) / 6.0 * 100.0;
         Assert.Equal(expectedAccuracy, posResult.AccuracyPercent, precision: 5);
 
         // Negative LatencyOffsetMs = -30.0 ms check on exact -50.0 vs +50.01 boundaries.

@@ -1,21 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Avalonia;
-using Avalonia.Automation;
-using Avalonia.Automation.Peers;
-using Avalonia.Controls;
-using Avalonia.VisualTree;
 
 namespace Stavefall.E2E.Tests.Support;
-
-internal readonly record struct AvaloniaPeerInfo(
-    AutomationControlType ControlType,
-    string AutomationId,
-    string Name,
-    string ClassName,
-    Rect BoundingRectangle,
-    bool IsEnabled,
-    bool IsKeyboardFocusable);
 
 internal readonly record struct WinUiaNodeInfo(
     int ControlTypeId,
@@ -24,106 +10,16 @@ internal readonly record struct WinUiaNodeInfo(
     string ClassName,
     bool IsEnabled,
     bool IsOffscreen,
-    Rect BoundingRectangle);
+    UiRect BoundingRectangle);
 
 internal static class UiaAutomationProbe
 {
     public const int ButtonControlTypeId = 50000;
+    public const int CheckBoxControlTypeId = 50002;
     public const int ComboBoxControlTypeId = 50003;
     public const int EditControlTypeId = 50004;
+    public const int ListItemControlTypeId = 50007;
     public const int TextControlTypeId = 50020;
-
-    public static string GetPeerName(Control control)
-    {
-        ArgumentNullException.ThrowIfNull(control);
-        AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(control);
-        return peer.GetName() ?? string.Empty;
-    }
-
-    public static IReadOnlyList<AvaloniaPeerInfo> GetAllPeers(Control root)
-    {
-        ArgumentNullException.ThrowIfNull(root);
-
-        var result = new List<AvaloniaPeerInfo>();
-        var visited = new HashSet<AutomationPeer>();
-        var queue = new Queue<AutomationPeer>();
-
-        AutomationPeer rootPeer = ControlAutomationPeer.CreatePeerForElement(root);
-        queue.Enqueue(rootPeer);
-        visited.Add(rootPeer);
-
-        while (queue.Count > 0)
-        {
-            AutomationPeer peer = queue.Dequeue();
-            result.Add(ToPeerInfo(peer));
-
-            IReadOnlyList<AutomationPeer>? children = peer.GetChildren();
-            if (children is null)
-            {
-                continue;
-            }
-
-            foreach (AutomationPeer child in children)
-            {
-                if (child is not null && visited.Add(child))
-                {
-                    queue.Enqueue(child);
-                }
-            }
-        }
-
-        return result;
-    }
-
-    public static IReadOnlyList<AvaloniaPeerInfo> GetEditPeers(Control root)
-        => GetAllPeers(root)
-            .Where(p => p.ControlType == AutomationControlType.Edit)
-            .ToArray();
-
-    public static IReadOnlyList<AvaloniaPeerInfo> GetComboBoxPeers(Control root)
-        => GetAllPeers(root)
-            .Where(p => p.ControlType == AutomationControlType.ComboBox)
-            .ToArray();
-
-    public static AvaloniaPeerInfo? FindControlPeer(Control root, string automationId)
-    {
-        ArgumentNullException.ThrowIfNull(root);
-        ArgumentException.ThrowIfNullOrEmpty(automationId);
-
-        foreach (AvaloniaPeerInfo peer in GetAllPeers(root))
-        {
-            if (string.Equals(peer.AutomationId, automationId, StringComparison.Ordinal))
-            {
-                return peer;
-            }
-        }
-
-        return null;
-    }
-
-    public static AvaloniaPeerInfo? FindNumericUpDownEditPeer(NumericUpDown nud)
-    {
-        ArgumentNullException.ThrowIfNull(nud);
-
-        TextBox? partTextBox = nud.GetVisualDescendants()
-            .OfType<TextBox>()
-            .FirstOrDefault(tb => string.Equals(tb.Name, "PART_TextBox", StringComparison.Ordinal));
-
-        if (partTextBox is not null)
-        {
-            return ToPeerInfo(ControlAutomationPeer.CreatePeerForElement(partTextBox));
-        }
-
-        foreach (AvaloniaPeerInfo peer in GetAllPeers(nud))
-        {
-            if (peer.ControlType == AutomationControlType.Edit)
-            {
-                return peer;
-            }
-        }
-
-        return null;
-    }
 
     public static IReadOnlyList<WinUiaNodeInfo> FindEditNodes(IntPtr hwnd)
         => FindNodesByControlType(hwnd, EditControlTypeId);
@@ -193,7 +89,7 @@ internal static class UiaAutomationProbe
         return Win32UiaInterop.TrySetValueByAutomationId(hwnd, automationId, value);
     }
 
-    public static Rect GetWindowRectDips(IntPtr hwnd)
+    public static UiRect GetWindowRectDips(IntPtr hwnd)
     {
         if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero)
         {
@@ -203,7 +99,7 @@ internal static class UiaAutomationProbe
         return Win32UiaInterop.GetWindowRectDips(hwnd);
     }
 
-    public static Rect GetPrimaryWorkingAreaDips()
+    public static UiRect GetPrimaryWorkingAreaDips()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -213,7 +109,7 @@ internal static class UiaAutomationProbe
         return Win32UiaInterop.GetPrimaryWorkingAreaDips();
     }
 
-    public static Rect GetWindowWorkingAreaDips(IntPtr hwnd)
+    public static UiRect GetWindowWorkingAreaDips(IntPtr hwnd)
     {
         if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero)
         {
@@ -223,16 +119,14 @@ internal static class UiaAutomationProbe
         return Win32UiaInterop.GetWindowWorkingAreaDips(hwnd);
     }
 
-    private static AvaloniaPeerInfo ToPeerInfo(AutomationPeer peer)
+    public static IntPtr FindVisibleStavefallWindow(int processId)
     {
-        return new AvaloniaPeerInfo(
-            ControlType: peer.GetAutomationControlType(),
-            AutomationId: peer.GetAutomationId() ?? string.Empty,
-            Name: peer.GetName() ?? string.Empty,
-            ClassName: peer.GetClassName() ?? string.Empty,
-            BoundingRectangle: peer.GetBoundingRectangle(),
-            IsEnabled: peer.IsEnabled(),
-            IsKeyboardFocusable: peer.IsKeyboardFocusable());
+        if (!OperatingSystem.IsWindows())
+        {
+            return IntPtr.Zero;
+        }
+
+        return Win32UiaInterop.FindVisibleStavefallWindow(processId);
     }
 
     [SupportedOSPlatform("windows")]
@@ -243,9 +137,47 @@ internal static class UiaAutomationProbe
         private const int UIA_AutomationIdPropertyId = 30011;
         private const int UIA_InvokePatternId = 10000;
         private const int UIA_ValuePatternId = 10002;
+        private const int UIA_SelectionItemPatternId = 10010;
+        private const int UIA_TogglePatternId = 10015;
         private const uint MONITOR_DEFAULTTOPRIMARY = 1;
         private const uint MONITOR_DEFAULTTONEAREST = 2;
         private static readonly IntPtr DpiAwarenessContextPerMonitorAwareV2 = new(-4);
+
+        public static IntPtr FindVisibleStavefallWindow(int processId)
+        {
+            IntPtr matched = IntPtr.Zero;
+            _ = EnumWindows((hWnd, lParam) =>
+            {
+                _ = GetWindowThreadProcessId(hWnd, out uint pid);
+                if (pid == (uint)processId && IsWindowVisible(hWnd))
+                {
+                    string title = GetWindowTitle(hWnd);
+                    if (!string.IsNullOrWhiteSpace(title) &&
+                        title.StartsWith("Stavefall", StringComparison.Ordinal) &&
+                        !title.Contains(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        matched = hWnd;
+                        return false;
+                    }
+                }
+
+                return true;
+            }, IntPtr.Zero);
+            return matched;
+        }
+
+        private static string GetWindowTitle(IntPtr hwnd)
+        {
+            int len = GetWindowTextLengthW(hwnd);
+            if (len <= 0)
+            {
+                return string.Empty;
+            }
+
+            char[] buffer = new char[len + 1];
+            int copied = GetWindowTextW(hwnd, buffer, buffer.Length);
+            return copied > 0 ? new string(buffer, 0, copied) : string.Empty;
+        }
 
         public static IReadOnlyList<WinUiaNodeInfo> FindNodesByControlType(IntPtr hwnd, int controlTypeId)
         {
@@ -337,7 +269,9 @@ internal static class UiaAutomationProbe
             IUIAutomationElement? root = null;
             IUIAutomationCondition? condition = null;
             IUIAutomationElement? element = null;
-            object? patternObj = null;
+            object? invokeObj = null;
+            object? selectObj = null;
+            object? toggleObj = null;
             try
             {
                 uia = CreateAutomation();
@@ -354,10 +288,24 @@ internal static class UiaAutomationProbe
                     return false;
                 }
 
-                patternObj = element.GetCurrentPattern(UIA_InvokePatternId);
-                if (patternObj is IUIAutomationInvokePattern invokePattern)
+                invokeObj = element.GetCurrentPattern(UIA_InvokePatternId);
+                if (invokeObj is IUIAutomationInvokePattern invokePattern)
                 {
                     invokePattern.Invoke();
+                    return true;
+                }
+
+                selectObj = element.GetCurrentPattern(UIA_SelectionItemPatternId);
+                if (selectObj is IUIAutomationSelectionItemPattern selectPattern)
+                {
+                    selectPattern.Select();
+                    return true;
+                }
+
+                toggleObj = element.GetCurrentPattern(UIA_TogglePatternId);
+                if (toggleObj is IUIAutomationTogglePattern togglePattern)
+                {
+                    togglePattern.Toggle();
                     return true;
                 }
 
@@ -365,7 +313,9 @@ internal static class UiaAutomationProbe
             }
             finally
             {
-                ReleaseCom(patternObj);
+                ReleaseCom(toggleObj);
+                ReleaseCom(selectObj);
+                ReleaseCom(invokeObj);
                 ReleaseCom(element);
                 ReleaseCom(condition);
                 ReleaseCom(root);
@@ -415,7 +365,7 @@ internal static class UiaAutomationProbe
             }
         }
 
-        public static Rect GetWindowRectDips(IntPtr hwnd)
+        public static UiRect GetWindowRectDips(IntPtr hwnd)
         {
             IntPtr previousDpiContext = TrySetPerMonitorV2DpiAwarenessContext();
             try
@@ -426,7 +376,7 @@ internal static class UiaAutomationProbe
                 }
 
                 double scale = GetScaleForWindow(hwnd);
-                return new Rect(
+                return new UiRect(
                     rect.left / scale,
                     rect.top / scale,
                     Math.Max(0, rect.right - rect.left) / scale,
@@ -438,7 +388,7 @@ internal static class UiaAutomationProbe
             }
         }
 
-        public static Rect GetPrimaryWorkingAreaDips()
+        public static UiRect GetPrimaryWorkingAreaDips()
         {
             IntPtr previousDpiContext = TrySetPerMonitorV2DpiAwarenessContext();
             try
@@ -452,7 +402,7 @@ internal static class UiaAutomationProbe
             }
         }
 
-        public static Rect GetWindowWorkingAreaDips(IntPtr hwnd)
+        public static UiRect GetWindowWorkingAreaDips(IntPtr hwnd)
         {
             IntPtr previousDpiContext = TrySetPerMonitorV2DpiAwarenessContext();
             try
@@ -488,12 +438,12 @@ internal static class UiaAutomationProbe
                 }
                 catch
                 {
-                    // Best-effort restore when SetThreadDpiAwarenessContext is unavailable.
+                    // Best-effort restore.
                 }
             }
         }
 
-        private static Rect GetMonitorWorkAreaDips(IntPtr monitor, IntPtr hwndFallback)
+        private static UiRect GetMonitorWorkAreaDips(IntPtr monitor, IntPtr hwndFallback)
         {
             if (monitor == IntPtr.Zero)
             {
@@ -508,7 +458,7 @@ internal static class UiaAutomationProbe
 
             double scale = GetScaleForMonitor(monitor, hwndFallback);
             RECT work = info.rcWork;
-            return new Rect(
+            return new UiRect(
                 work.left / scale,
                 work.top / scale,
                 Math.Max(0, work.right - work.left) / scale,
@@ -539,17 +489,14 @@ internal static class UiaAutomationProbe
             }
             catch
             {
-                // Fallback to window/desktop DPI if shcore is unavailable.
+                // Fallback below.
             }
 
             IntPtr targetHwnd = hwndFallback != IntPtr.Zero ? hwndFallback : GetDesktopWindow();
             return targetHwnd != IntPtr.Zero ? GetScaleForWindow(targetHwnd) : 1.0;
         }
 
-        private static IUIAutomation CreateAutomation()
-        {
-            return (IUIAutomation)new CUIAutomationClass();
-        }
+        private static IUIAutomation CreateAutomation() => (IUIAutomation)new CUIAutomationClass();
 
         private static List<WinUiaNodeInfo> ReadElementArray(IUIAutomationElementArray? array)
         {
@@ -590,7 +537,7 @@ internal static class UiaAutomationProbe
                 ClassName: element.CurrentClassName ?? string.Empty,
                 IsEnabled: element.CurrentIsEnabled,
                 IsOffscreen: element.CurrentIsOffscreen,
-                BoundingRectangle: new Rect(
+                BoundingRectangle: new UiRect(
                     bounds.left,
                     bounds.top,
                     Math.Max(0, bounds.right - bounds.left),
@@ -604,6 +551,25 @@ internal static class UiaAutomationProbe
                 Marshal.ReleaseComObject(comObj);
             }
         }
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowTextLengthW(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowTextW(IntPtr hWnd, [Out] char[] lpString, int nMaxCount);
 
         [DllImport("user32.dll", ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -632,16 +598,10 @@ internal static class UiaAutomationProbe
         private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct POINT
+        private struct POINT(int x, int y)
         {
-            public int x;
-            public int y;
-
-            public POINT(int x, int y)
-            {
-                this.x = x;
-                this.y = y;
-            }
+            public int x = x;
+            public int y = y;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -674,45 +634,45 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomation
         {
-            int CompareElements(IUIAutomationElement el1, IUIAutomationElement el2); // slot 3
-            int CompareRuntimeIds([MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)] int[] runtimeId1, [MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)] int[] runtimeId2); // slot 4
-            IUIAutomationElement GetRootElement(); // slot 5
-            IUIAutomationElement? ElementFromHandle(IntPtr hwnd); // slot 6
-            IUIAutomationElement? ElementFromPoint(POINT pt); // slot 7
-            IUIAutomationElement? GetFocusedElement(); // slot 8
-            IUIAutomationElement GetRootElementBuildCache(IntPtr cacheRequest); // slot 9
-            IUIAutomationElement? ElementFromHandleBuildCache(IntPtr hwnd, IntPtr cacheRequest); // slot 10
-            IUIAutomationElement? ElementFromPointBuildCache(POINT pt, IntPtr cacheRequest); // slot 11
-            IUIAutomationElement? GetFocusedElementBuildCache(IntPtr cacheRequest); // slot 12
-            IUIAutomationTreeWalker CreateTreeWalker(IUIAutomationCondition pCondition); // slot 13
+            int CompareElements(IUIAutomationElement el1, IUIAutomationElement el2);
+            int CompareRuntimeIds([MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)] int[] runtimeId1, [MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)] int[] runtimeId2);
+            IUIAutomationElement GetRootElement();
+            IUIAutomationElement? ElementFromHandle(IntPtr hwnd);
+            IUIAutomationElement? ElementFromPoint(POINT pt);
+            IUIAutomationElement? GetFocusedElement();
+            IUIAutomationElement GetRootElementBuildCache(IntPtr cacheRequest);
+            IUIAutomationElement? ElementFromHandleBuildCache(IntPtr hwnd, IntPtr cacheRequest);
+            IUIAutomationElement? ElementFromPointBuildCache(POINT pt, IntPtr cacheRequest);
+            IUIAutomationElement? GetFocusedElementBuildCache(IntPtr cacheRequest);
+            IUIAutomationTreeWalker CreateTreeWalker(IUIAutomationCondition pCondition);
             IUIAutomationTreeWalker ControlViewWalker
             {
                 get;
-            } // slot 14
+            }
             IUIAutomationTreeWalker ContentViewWalker
             {
                 get;
-            } // slot 15
+            }
             IUIAutomationTreeWalker RawViewWalker
             {
                 get;
-            } // slot 16
+            }
             IUIAutomationCondition RawViewCondition
             {
                 get;
-            } // slot 17
+            }
             IUIAutomationCondition ControlViewCondition
             {
                 get;
-            } // slot 18
+            }
             IUIAutomationCondition ContentViewCondition
             {
                 get;
-            } // slot 19
-            IntPtr CreateCacheRequest(); // slot 20
-            IUIAutomationCondition CreateTrueCondition(); // slot 21
-            IUIAutomationCondition CreateFalseCondition(); // slot 22
-            IUIAutomationCondition CreatePropertyCondition(int propertyId, [MarshalAs(UnmanagedType.Struct)] object value); // slot 23
+            }
+            IntPtr CreateCacheRequest();
+            IUIAutomationCondition CreateTrueCondition();
+            IUIAutomationCondition CreateFalseCondition();
+            IUIAutomationCondition CreatePropertyCondition(int propertyId, [MarshalAs(UnmanagedType.Struct)] object value);
         }
 
         [ComImport]
@@ -720,144 +680,144 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomationElement
         {
-            void SetFocus(); // slot 3
+            void SetFocus();
             [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)]
-            int[] GetRuntimeId(); // slot 4
-            IUIAutomationElement? FindFirst(int scope, IUIAutomationCondition condition); // slot 5
-            IUIAutomationElementArray? FindAll(int scope, IUIAutomationCondition condition); // slot 6
-            IUIAutomationElement? FindFirstBuildCache(int scope, IUIAutomationCondition condition, IntPtr cacheRequest); // slot 7
-            IUIAutomationElementArray? FindAllBuildCache(int scope, IUIAutomationCondition condition, IntPtr cacheRequest); // slot 8
-            IUIAutomationElement BuildUpdatedCache(IntPtr cacheRequest); // slot 9
+            int[] GetRuntimeId();
+            IUIAutomationElement? FindFirst(int scope, IUIAutomationCondition condition);
+            IUIAutomationElementArray? FindAll(int scope, IUIAutomationCondition condition);
+            IUIAutomationElement? FindFirstBuildCache(int scope, IUIAutomationCondition condition, IntPtr cacheRequest);
+            IUIAutomationElementArray? FindAllBuildCache(int scope, IUIAutomationCondition condition, IntPtr cacheRequest);
+            IUIAutomationElement BuildUpdatedCache(IntPtr cacheRequest);
             [return: MarshalAs(UnmanagedType.Struct)]
-            object? GetCurrentPropertyValue(int propertyId); // slot 10
+            object? GetCurrentPropertyValue(int propertyId);
             [return: MarshalAs(UnmanagedType.Struct)]
-            object? GetCurrentPropertyValueEx(int propertyId, [MarshalAs(UnmanagedType.Bool)] bool ignoreDefaultValue); // slot 11
+            object? GetCurrentPropertyValueEx(int propertyId, [MarshalAs(UnmanagedType.Bool)] bool ignoreDefaultValue);
             [return: MarshalAs(UnmanagedType.Struct)]
-            object? GetCachedPropertyValue(int propertyId); // slot 12
+            object? GetCachedPropertyValue(int propertyId);
             [return: MarshalAs(UnmanagedType.Struct)]
-            object? GetCachedPropertyValueEx(int propertyId, [MarshalAs(UnmanagedType.Bool)] bool ignoreDefaultValue); // slot 13
-            IntPtr GetCurrentPatternAs(int patternId, ref Guid riid); // slot 14
-            IntPtr GetCachedPatternAs(int patternId, ref Guid riid); // slot 15
+            object? GetCachedPropertyValueEx(int propertyId, [MarshalAs(UnmanagedType.Bool)] bool ignoreDefaultValue);
+            IntPtr GetCurrentPatternAs(int patternId, ref Guid riid);
+            IntPtr GetCachedPatternAs(int patternId, ref Guid riid);
             [return: MarshalAs(UnmanagedType.IUnknown)]
-            object? GetCurrentPattern(int patternId); // slot 16
+            object? GetCurrentPattern(int patternId);
             [return: MarshalAs(UnmanagedType.IUnknown)]
-            object? GetCachedPattern(int patternId); // slot 17
-            IUIAutomationElement? GetCachedParent(); // slot 18
-            IUIAutomationElementArray? GetCachedChildren(); // slot 19
+            object? GetCachedPattern(int patternId);
+            IUIAutomationElement? GetCachedParent();
+            IUIAutomationElementArray? GetCachedChildren();
             int CurrentProcessId
             {
                 get;
-            } // slot 20
+            }
             int CurrentControlType
             {
                 get;
-            } // slot 21
+            }
             string CurrentLocalizedControlType
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 22
+            }
             string CurrentName
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 23
+            }
             string CurrentAcceleratorKey
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 24
+            }
             string CurrentAccessKey
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 25
+            }
             bool CurrentHasKeyboardFocus
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 26
+            }
             bool CurrentIsKeyboardFocusable
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 27
+            }
             bool CurrentIsEnabled
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 28
+            }
             string CurrentAutomationId
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 29
+            }
             string CurrentClassName
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 30
+            }
             string CurrentHelpText
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 31
+            }
             int CurrentCulture
             {
                 get;
-            } // slot 32
+            }
             bool CurrentIsControlElement
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 33
+            }
             bool CurrentIsContentElement
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 34
+            }
             bool CurrentIsPassword
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 35
+            }
             IntPtr CurrentNativeWindowHandle
             {
                 get;
-            } // slot 36
+            }
             string CurrentItemType
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 37
+            }
             bool CurrentIsOffscreen
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 38
+            }
             int CurrentOrientation
             {
                 get;
-            } // slot 39
+            }
             string CurrentFrameworkId
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 40
+            }
             bool CurrentIsRequiredForForm
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 41
+            }
             string CurrentItemStatus
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 42
+            }
             RECT CurrentBoundingRectangle
             {
                 get;
-            } // slot 43
+            }
         }
 
         [ComImport]
@@ -875,8 +835,8 @@ internal static class UiaAutomationProbe
             int Length
             {
                 get;
-            } // slot 3
-            IUIAutomationElement? GetElement(int index); // slot 4
+            }
+            IUIAutomationElement? GetElement(int index);
         }
 
         [ComImport]
@@ -884,12 +844,12 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomationTreeWalker
         {
-            IUIAutomationElement? GetParentElement(IUIAutomationElement element); // slot 3
-            IUIAutomationElement? GetFirstChildElement(IUIAutomationElement element); // slot 4
-            IUIAutomationElement? GetLastChildElement(IUIAutomationElement element); // slot 5
-            IUIAutomationElement? GetNextSiblingElement(IUIAutomationElement element); // slot 6
-            IUIAutomationElement? GetPreviousSiblingElement(IUIAutomationElement element); // slot 7
-            IUIAutomationElement? NormalizeElement(IUIAutomationElement element); // slot 8
+            IUIAutomationElement? GetParentElement(IUIAutomationElement element);
+            IUIAutomationElement? GetFirstChildElement(IUIAutomationElement element);
+            IUIAutomationElement? GetLastChildElement(IUIAutomationElement element);
+            IUIAutomationElement? GetNextSiblingElement(IUIAutomationElement element);
+            IUIAutomationElement? GetPreviousSiblingElement(IUIAutomationElement element);
+            IUIAutomationElement? NormalizeElement(IUIAutomationElement element);
         }
 
         [ComImport]
@@ -897,7 +857,7 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomationInvokePattern
         {
-            void Invoke(); // slot 3
+            void Invoke();
         }
 
         [ComImport]
@@ -905,17 +865,17 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomationValuePattern
         {
-            void SetValue([MarshalAs(UnmanagedType.BStr)] string val); // slot 3
+            void SetValue([MarshalAs(UnmanagedType.BStr)] string val);
             string CurrentValue
             {
                 [return: MarshalAs(UnmanagedType.BStr)]
                 get;
-            } // slot 4
+            }
             bool CurrentIsReadOnly
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 5
+            }
         }
 
         [ComImport]
@@ -923,14 +883,26 @@ internal static class UiaAutomationProbe
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface IUIAutomationSelectionItemPattern
         {
-            void Select(); // slot 3
-            void AddToSelection(); // slot 4
-            void RemoveFromSelection(); // slot 5
+            void Select();
+            void AddToSelection();
+            void RemoveFromSelection();
             bool CurrentIsSelected
             {
                 [return: MarshalAs(UnmanagedType.Bool)]
                 get;
-            } // slot 6
+            }
+        }
+
+        [ComImport]
+        [Guid("94CF8058-9B8D-4AB9-8BFD-4CD0A33C8C70")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IUIAutomationTogglePattern
+        {
+            void Toggle();
+            int CurrentToggleState
+            {
+                get;
+            }
         }
     }
 }

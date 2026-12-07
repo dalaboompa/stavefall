@@ -1,44 +1,113 @@
-using Avalonia;
-using Avalonia.Threading;
-using Stavefall.App.Controls;
-
 namespace Stavefall.App.ViewModels;
 
 internal struct CtsSlot
 {
+    private Lock? _sync;
     private CancellationTokenSource? _current;
+    private bool _disposed;
 
     public CancellationTokenSource Begin(CancellationToken externalToken, out CancellationToken token)
     {
         CancellationTokenSource next = externalToken.CanBeCanceled
             ? CancellationTokenSource.CreateLinkedTokenSource(externalToken)
             : new CancellationTokenSource();
-        Interlocked.Exchange(ref _current, next)?.Cancel();
         token = next.Token;
+        lock (EnsureLock())
+        {
+            if (_disposed)
+            {
+                SafeCancel(next);
+                return next;
+            }
+            CancellationTokenSource? previous = _current;
+            _current = next;
+            SafeCancel(previous);
+        }
         return next;
     }
 
-    public void Cancel() => Interlocked.Exchange(ref _current, null)?.Cancel();
+    public void Cancel()
+    {
+        lock (EnsureLock())
+        {
+            CancellationTokenSource? previous = _current;
+            _current = null;
+            SafeCancel(previous);
+        }
+    }
 
     public void Complete(CancellationTokenSource cts)
     {
-        Interlocked.CompareExchange(ref _current, null, cts);
-        cts.Dispose();
+        lock (EnsureLock())
+        {
+            if (ReferenceEquals(_current, cts))
+            {
+                _current = null;
+            }
+            SafeDispose(cts);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (EnsureLock())
+        {
+            _disposed = true;
+            CancellationTokenSource? previous = _current;
+            _current = null;
+            SafeCancel(previous);
+            SafeDispose(previous);
+        }
+    }
+
+    private Lock EnsureLock() => LazyInitializer.EnsureInitialized(ref _sync, static () => new Lock());
+
+    private static void SafeCancel(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private static void SafeDispose(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+        try
+        {
+            cts.Dispose();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 }
 
 internal static class ViewModelHelpers
 {
+    internal static readonly string[] PitchClassNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
     internal static void PostResync(Action raiseChanged)
     {
-        if (Application.Current is not null)
+        IUiDispatcher dispatcher = UiPlatformServices.Dispatcher;
+        if (dispatcher.IsActive)
         {
-            Dispatcher.UIThread.Post(raiseChanged, DispatcherPriority.Normal);
+            dispatcher.Post(raiseChanged);
         }
     }
 
     internal static string FormatNoteName(int pitch) =>
-        pitch is < 0 or > 127 ? "—" : $"{SkiaRenderCache.PitchClassNames[pitch % 12]}{(pitch / 12) - 1}";
+        pitch is < 0 or > 127 ? "—" : $"{PitchClassNames[pitch % 12]}{(pitch / 12) - 1}";
 
     internal static string FormatSplitPointLabel(int pitch)
     {

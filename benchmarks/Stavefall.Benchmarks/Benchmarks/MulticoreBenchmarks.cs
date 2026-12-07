@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Threading;
 using Melanchall.DryWetMidi.Common;
 using Melanchall.DryWetMidi.Core;
 using SkiaSharp;
@@ -18,7 +17,6 @@ internal static class MulticoreBenchmarks
     internal static MulticoreReport Run(string syntheticMidiPath, string scratchRoot)
     {
         Console.WriteLine("[Suite 11] Multicore Throughput (multicore: MC-1..MC-5)...");
-        BenchmarkAvaloniaHost.EnsureSetup();
 
         string runDir = Path.Combine(scratchRoot, $"multicore_{Guid.NewGuid():N}");
         Directory.CreateDirectory(runDir);
@@ -139,7 +137,7 @@ internal static class MulticoreBenchmarks
         engine.Play();
         engine.Update(clock.NowTicks);
 
-        var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
         sheet.SetEngine(engine);
 
         using var surface = SKSurface.Create(new SKImageInfo(1280, 720, SKColorType.Bgra8888, SKAlphaType.Premul))
@@ -401,14 +399,12 @@ internal static class MulticoreBenchmarks
     {
         while (!task.IsCompleted)
         {
-            Dispatcher.UIThread.RunJobs();
             if (!task.IsCompleted)
             {
                 ((IAsyncResult)task).AsyncWaitHandle.WaitOne(1);
             }
         }
 
-        Dispatcher.UIThread.RunJobs();
         task.GetAwaiter().GetResult();
     }
 

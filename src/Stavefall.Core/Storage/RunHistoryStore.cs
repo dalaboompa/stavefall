@@ -320,7 +320,13 @@ public sealed class RunHistoryStore
                 PropagateLibraryUpdates(drained, drained.Count, false);
                 AppLog.Info(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Persisted {drained.Count} previously queued run(s) to runs.json."));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _coordinator.IndexCache = null; RequeuePending(drained); AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Retrying persistence of {drained.Count} queued run(s) failed."), ex); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _coordinator.IndexCache = null;
+                RequeuePending(drained);
+                AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Retrying persistence of {drained.Count} queued run(s) failed."), ex);
+                loaded = BuildIndexState(working, default);
+            }
         }
 
         state = loaded;
@@ -370,10 +376,14 @@ public sealed class RunHistoryStore
     {
         lock (_pendingLock)
         {
-            var list = new List<PracticeRunResult>(_pendingRuns.Count);
+            var list = new List<PracticeRunResult>(_pendingRuns.Count + _coalescedQueue.Count);
             for (int i = 0; i < _pendingRuns.Count; i++)
             {
                 list.Add(_pendingRuns[i].Run);
+            }
+            for (int i = 0; i < _coalescedQueue.Count; i++)
+            {
+                list.Add(_coalescedQueue[i].Run);
             }
             return list;
         }
@@ -381,26 +391,46 @@ public sealed class RunHistoryStore
 
     private int RemoveRunsForSongCore(string songId)
     {
-        _ = TryPersistPendingCore(asyncLibraryUpdate: false);
         int removedPending;
         lock (_pendingLock)
         {
-            removedPending = _pendingRuns.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal)) + _coalescedQueue.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal));
+            removedPending = _pendingRuns.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal))
+                + _coalescedQueue.RemoveAll(e => string.Equals(e.Run.SongId, songId, StringComparison.Ordinal));
         }
         if (!TryLoadIndex(out RunHistoryIndexState state))
         {
+            _coordinator.IndexCache = null;
             return removedPending;
         }
 
+        List<PendingRunEntry> remainingPending = DrainAllQueued();
         var working = new List<PracticeRunResult>(state.SortedRuns);
+        if (remainingPending.Count > 0)
+        {
+            AppendMissing(working, remainingPending, state.RunIds);
+        }
+
         int removed = working.RemoveAll(r => string.Equals(r.SongId, songId, StringComparison.Ordinal));
-        if (removed > 0)
+        if (removed > 0 || remainingPending.Count > 0)
         {
             try
             {
                 _ = SaveAndCacheRuns(working);
+                if (remainingPending.Count > 0)
+                {
+                    PropagateLibraryUpdates(remainingPending, remainingPending.Count, asyncLibraryUpdate: false);
+                }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _coordinator.IndexCache = null; AppLog.Warn(LogCategory, $"Removing runs for song '{songId}' failed; history left unchanged.", ex); return removedPending; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _coordinator.IndexCache = null;
+                if (remainingPending.Count > 0)
+                {
+                    RequeuePending(remainingPending);
+                }
+                AppLog.Warn(LogCategory, $"Removing runs for song '{songId}' failed; history left unchanged.", ex);
+                return removedPending;
+            }
         }
 
         return removed + removedPending;
@@ -450,10 +480,11 @@ public sealed class RunHistoryStore
 
     private static void AppendMissing(List<PracticeRunResult> target, List<PendingRunEntry> additions, HashSet<string> existingIds)
     {
+        var seenIds = new HashSet<string>(existingIds, StringComparer.Ordinal);
         for (int i = 0; i < additions.Count; i++)
         {
             PracticeRunResult r = additions[i].Run;
-            if (existingIds.Add(r.Id))
+            if (seenIds.Add(r.Id))
             {
                 target.Add(r);
             }

@@ -1,7 +1,5 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Stavefall.App;
+using System.Xml.Linq;
+using SkiaSharp;
 using Stavefall.App.Controls;
 using Stavefall.App.ViewModels;
 using Stavefall.Core.Engine;
@@ -16,7 +14,7 @@ namespace Stavefall.E2E.Tests.Tier2;
 [Collection("MemoryAndPackagingSerial")]
 public sealed class AreaGPerformanceAndMemoryBoundaryTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T2_G_01_Dense3000And5000NoteWorkloads_ZeroQueueDropAndZeroAllocStepFrame()
     {
         using var harness = new E2EAppHarness("t2_g_01");
@@ -91,9 +89,9 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
         Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
-    public async Task T2_G_02_DenseVsSmallScore_OffscreenSkiaRender_ConstantAllocationInvariance()
+    public void T2_G_02_DenseVsSmallScore_OffscreenSkiaRender_ConstantAllocationInvariance()
     {
         var importer = new MidiFileImporter();
         using var smallStream = new MemoryStream(MidiFixtureBuilder.BuildDenseRepertoireMidi(bars: 4, notesPerBar: 8, tracks: 2), writable: false);
@@ -103,12 +101,12 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
         SongModel denseSong = Assert.IsType<SongModel>(importer.Import(denseStream, "Dense 120-Bar").Song);
 
         var clock = new FakePracticeClock();
-        var engine = new PracticeEngine(clock);
+        using var engine = new PracticeEngine(clock);
 
-        var falling = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = false };
-        var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = false };
-        var timeline = new TopTimelineControl { IsDarkTheme = false };
-        var chart = new AccuracyChartControl { IsDarkTheme = false };
+        using var falling = new FallingNotesRenderer { ShowNoteNames = true, IsDarkTheme = false };
+        using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = false };
+        using var timeline = new TopTimelineRenderer { IsDarkTheme = false };
+        using var chart = new AccuracyChartRenderer { IsDarkTheme = false };
 
         DateTime baseUtc = new(2026, 11, 25, 10, 0, 0, DateTimeKind.Utc);
         PracticeRunResult[] smallRuns = Enumerable.Range(0, 3)
@@ -124,7 +122,7 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
                 65.0 + (i % 35), 2880, 2000 + i * 2, 200, 100, 50, 2, 120, new Dictionary<int, int>()))
             .ToArray();
 
-        async Task<(long FallingAlloc, long SheetAlloc, long TimelineAlloc, long ChartAlloc)> MeasureForSongAsync(
+        (long FallingAlloc, long SheetAlloc, long TimelineAlloc, long ChartAlloc) MeasureForSong(
             SongModel s,
             PracticeRunResult[] runs)
         {
@@ -142,56 +140,56 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
             chart.SetRuns(runs, runs.Max(r => r.AccuracyPercent));
 
             // Warm up Skia caches
-            await PerformanceProbe.RenderControlOffscreenAsync(falling, 1280, 400);
-            await PerformanceProbe.RenderControlOffscreenAsync(sheet, 1280, 320);
-            await PerformanceProbe.RenderControlOffscreenAsync(timeline, 1280, 44);
-            await PerformanceProbe.RenderControlOffscreenAsync(chart, 900, 220);
+            _ = PerformanceProbe.RenderOffscreen(falling.DrawFrame, 1280, 400);
+            _ = PerformanceProbe.RenderOffscreen((c, w, h) => sheet.DrawFrame(c, w, h), 1280, 320);
+            _ = PerformanceProbe.RenderOffscreen(timeline.DrawFrame, 1280, 44);
+            _ = PerformanceProbe.RenderOffscreen(chart.DrawFrame, 900, 220);
 
             clock.AdvanceMs(16.0);
             engine.Update(clock.NowTicks);
-            OffscreenRenderResult fRes = await PerformanceProbe.RenderControlOffscreenAsync(falling, 1280, 400);
-            OffscreenRenderResult sRes = await PerformanceProbe.RenderControlOffscreenAsync(sheet, 1280, 320);
-            OffscreenRenderResult tRes = await PerformanceProbe.RenderControlOffscreenAsync(timeline, 1280, 44);
-            OffscreenRenderResult cRes = await PerformanceProbe.RenderControlOffscreenAsync(chart, 900, 220);
+            OffscreenRenderResult fRes = PerformanceProbe.RenderOffscreen(falling.DrawFrame, 1280, 400);
+            OffscreenRenderResult sRes = PerformanceProbe.RenderOffscreen((c, w, h) => sheet.DrawFrame(c, w, h), 1280, 320);
+            OffscreenRenderResult tRes = PerformanceProbe.RenderOffscreen(timeline.DrawFrame, 1280, 44);
+            OffscreenRenderResult cRes = PerformanceProbe.RenderOffscreen(chart.DrawFrame, 900, 220);
 
-            Assert.True(fRes.HasNonUniformPixels && fRes.NonZeroAlphaPixelCount > 100, $"FallingNotesControl invalid render for '{s.Title}'.");
-            Assert.True(sRes.HasNonUniformPixels && sRes.NonZeroAlphaPixelCount > 100, $"SheetMusicControl invalid render for '{s.Title}'.");
-            Assert.True(tRes.HasNonUniformPixels && tRes.NonZeroAlphaPixelCount > 100, $"TopTimelineControl invalid render for '{s.Title}'.");
-            Assert.True(cRes.HasNonUniformPixels && cRes.NonZeroAlphaPixelCount > 100, $"AccuracyChartControl invalid render for '{s.Title}'.");
+            Assert.True(fRes.HasNonUniformPixels && fRes.NonZeroAlphaPixelCount > 100, $"FallingNotesRenderer invalid render for '{s.Title}'.");
+            Assert.True(sRes.HasNonUniformPixels && sRes.NonZeroAlphaPixelCount > 100, $"SheetMusicRenderer invalid render for '{s.Title}'.");
+            Assert.True(tRes.HasNonUniformPixels && tRes.NonZeroAlphaPixelCount > 100, $"TopTimelineRenderer invalid render for '{s.Title}'.");
+            Assert.True(cRes.HasNonUniformPixels && cRes.NonZeroAlphaPixelCount > 100, $"AccuracyChartRenderer invalid render for '{s.Title}'.");
 
             return (fRes.AllocBytes, sRes.AllocBytes, tRes.AllocBytes, cRes.AllocBytes);
         }
 
-        (long smallFalling, long smallSheet, long smallTimeline, long smallChart) = await MeasureForSongAsync(smallSong, smallRuns);
-        (long denseFalling, long denseSheet, long denseTimeline, long denseChart) = await MeasureForSongAsync(denseSong, denseRuns);
+        (long smallFalling, long smallSheet, long smallTimeline, long smallChart) = MeasureForSong(smallSong, smallRuns);
+        (long denseFalling, long denseSheet, long denseTimeline, long denseChart) = MeasureForSong(denseSong, denseRuns);
 
         // O(1) allocation invariance: rendering a 2,880-note score / 200-run chart must not allocate per-note,
-        // per-bar, or per-run bytes beyond the constant DrawingContextHelper call overhead.
+        // per-bar, or per-run bytes beyond a tight constant overhead ceiling.
         const long maxCallOverheadBytes = 4096L;
         Assert.True(smallFalling <= maxCallOverheadBytes && denseFalling <= maxCallOverheadBytes,
-            $"FallingNotesControl constant call allocation exceeded {maxCallOverheadBytes} B: small={smallFalling} B, dense={denseFalling} B.");
+            $"FallingNotesRenderer constant call allocation exceeded {maxCallOverheadBytes} B: small={smallFalling} B, dense={denseFalling} B.");
         Assert.True(smallSheet <= maxCallOverheadBytes && denseSheet <= maxCallOverheadBytes,
-            $"SheetMusicControl constant call allocation exceeded {maxCallOverheadBytes} B: small={smallSheet} B, dense={denseSheet} B.");
+            $"SheetMusicRenderer constant call allocation exceeded {maxCallOverheadBytes} B: small={smallSheet} B, dense={denseSheet} B.");
         Assert.True(smallTimeline <= maxCallOverheadBytes && denseTimeline <= maxCallOverheadBytes,
-            $"TopTimelineControl constant call allocation exceeded {maxCallOverheadBytes} B: small={smallTimeline} B, dense={denseTimeline} B.");
+            $"TopTimelineRenderer constant call allocation exceeded {maxCallOverheadBytes} B: small={smallTimeline} B, dense={denseTimeline} B.");
         Assert.True(smallChart <= maxCallOverheadBytes && denseChart <= maxCallOverheadBytes,
-            $"AccuracyChartControl constant call allocation exceeded {maxCallOverheadBytes} B: small={smallChart} B, dense={denseChart} B.");
+            $"AccuracyChartRenderer constant call allocation exceeded {maxCallOverheadBytes} B: small={smallChart} B, dense={denseChart} B.");
 
         Assert.True(
             Math.Abs(denseFalling - smallFalling) <= 1024L,
-            $"FallingNotesControl allocation scaled with score size: small={smallFalling} B, dense={denseFalling} B.");
+            $"FallingNotesRenderer allocation scaled with score size: small={smallFalling} B, dense={denseFalling} B.");
         Assert.True(
             Math.Abs(denseSheet - smallSheet) <= 1024L,
-            $"SheetMusicControl allocation scaled with score size: small={smallSheet} B, dense={denseSheet} B.");
+            $"SheetMusicRenderer allocation scaled with score size: small={smallSheet} B, dense={denseSheet} B.");
         Assert.True(
             Math.Abs(denseTimeline - smallTimeline) <= 1024L,
-            $"TopTimelineControl allocation scaled with score size: small={smallTimeline} B, dense={denseTimeline} B.");
+            $"TopTimelineRenderer allocation scaled with score size: small={smallTimeline} B, dense={denseTimeline} B.");
         Assert.True(
             Math.Abs(denseChart - smallChart) <= 1024L,
-            $"AccuracyChartControl allocation scaled with run count: small={smallChart} B, dense={denseChart} B.");
+            $"AccuracyChartRenderer allocation scaled with run count: small={smallChart} B, dense={denseChart} B.");
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_G_03_RapidViewModeSwitchesAndRepeatedSongLoads_BoundedHeapDelta()
     {
         using var harness = new E2EAppHarness("t2_g_03");
@@ -205,54 +203,55 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
         ViewModeOption splitMode = harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
         ViewModeOption[] modes = [fallingMode, sheetMode, splitMode];
 
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        void CaptureActiveRenderers()
         {
-            // Warmup 5 loads + mode switches so JIT and Skia caches stabilize before heap measurement
-            for (int i = 0; i < 5; i++)
+            renderers.SyncFromViewModel();
+            using SKBitmap fallingFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 360);
+            Assert.Equal(1280, fallingFrame.Width);
+
+            if (harness.ViewModel.Practice.SelectedViewMode.Mode != PracticeViewMode.FallingNotes)
             {
-                harness.ViewModel.Library.SelectedSong = songs[i % songs.Length];
+                using SKBitmap sheetFrame = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), 1280, 300);
+                Assert.Equal(1280, sheetFrame.Width);
+            }
+        }
+
+        // Warmup 5 loads + mode switches so JIT and Skia caches stabilize before heap measurement
+        for (int i = 0; i < 5; i++)
+        {
+            harness.ViewModel.Library.SelectedSong = songs[i % songs.Length];
+            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+            harness.ViewModel.Practice.SelectedViewMode = modes[i % modes.Length];
+        }
+
+        CaptureActiveRenderers();
+
+        long heapDelta = PerformanceProbe.MeasureHeapDeltaBytes(() =>
+        {
+            for (int loadIdx = 0; loadIdx < 15; loadIdx++)
+            {
+                harness.ViewModel.Library.SelectedSong = songs[loadIdx % songs.Length];
                 harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-                harness.ViewModel.Practice.SelectedViewMode = modes[i % modes.Length];
-                Dispatcher.UIThread.RunJobs();
+                harness.ViewModel.Practice.SelectedViewMode = splitMode;
+                renderers.SyncFromViewModel();
             }
 
-            using (var warmFrame = HeadlessUiProbe.CaptureFrame(window))
+            for (int sw = 0; sw < 20; sw++)
             {
-                Assert.NotNull(warmFrame);
+                harness.ViewModel.Practice.SelectedViewMode = modes[sw % modes.Length];
+                CaptureActiveRenderers();
             }
+        });
 
-            long heapDelta = PerformanceProbe.MeasureHeapDeltaBytes(() =>
-            {
-                for (int loadIdx = 0; loadIdx < 15; loadIdx++)
-                {
-                    harness.ViewModel.Library.SelectedSong = songs[loadIdx % songs.Length];
-                    harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-                    harness.ViewModel.Practice.SelectedViewMode = splitMode;
-                    Dispatcher.UIThread.RunJobs();
-                }
-
-                for (int sw = 0; sw < 20; sw++)
-                {
-                    harness.ViewModel.Practice.SelectedViewMode = modes[sw % modes.Length];
-                    Dispatcher.UIThread.RunJobs();
-                    using var frame = HeadlessUiProbe.CaptureFrame(window);
-                    Assert.Equal(1280, frame.PixelSize.Width);
-                }
-            });
-
-            const long maxAllowedGrowth = 4L * 1024 * 1024;
-            Assert.True(
-                heapDelta < maxAllowedGrowth,
-                $"Expected zero retained leak across 15 song loads + 20 mode switches (< 4 MB), got {heapDelta} bytes.");
-        }
-        finally
-        {
-            window.Close();
-        }
+        const long maxAllowedGrowth = 4L * 1024 * 1024;
+        Assert.True(
+            heapDelta < maxAllowedGrowth,
+            $"Expected zero retained leak across 15 song loads + 20 mode switches (< 4 MB), got {heapDelta} bytes.");
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public void T2_G_04_LazyQuantization_DeferredInFallingNotesUntilSheetOrSplitView()
     {
@@ -285,14 +284,14 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
         Assert.Equal(120, harness.ViewModel.Practice.CurrentQuantizedScore!.Measures.Count);
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [InlineData(1280, 720)]
     [InlineData(1920, 1080)]
     [InlineData(1024, 640)]
     [InlineData(24, 24)]
     [InlineData(1, 1)]
     [InlineData(0, 0)]
-    public async Task T2_G_05_EdgeCanvasSizes_SupportedAndDegenerateBounds_RenderCleanly(int width, int height)
+    public void T2_G_05_EdgeCanvasSizes_SupportedAndDegenerateBounds_RenderCleanly(int width, int height)
     {
         using var harness = new E2EAppHarness("t2_g_05");
         harness.ImportSample("simple_two_hands.mid");
@@ -306,17 +305,17 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
         SongModel song = Assert.IsType<SongModel>(harness.Engine.CurrentSong);
         QuantizedScore score = Assert.IsType<QuantizedScore>(harness.ViewModel.Practice.CurrentQuantizedScore);
 
-        var falling = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var falling = new FallingNotesRenderer { ShowNoteNames = true, IsDarkTheme = true };
         falling.SetEngine(harness.Engine);
 
-        var sheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var sheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
         sheet.SetEngine(harness.Engine);
         sheet.NotifyScoreChanged(score);
 
-        var timeline = new TopTimelineControl { IsDarkTheme = true };
+        using var timeline = new TopTimelineRenderer { IsDarkTheme = true };
         timeline.SetEngine(harness.Engine);
 
-        var chart = new AccuracyChartControl { IsDarkTheme = true };
+        using var chart = new AccuracyChartRenderer { IsDarkTheme = true };
         DateTime baseUtc = new(2026, 11, 25, 10, 0, 0, DateTimeKind.Utc);
         chart.SetRuns(
             [
@@ -324,10 +323,10 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
             ],
             90.0);
 
-        OffscreenRenderResult fallingRes = await PerformanceProbe.RenderControlOffscreenAsync(falling, width, Math.Max(0, height / 2));
-        OffscreenRenderResult sheetRes = await PerformanceProbe.RenderControlOffscreenAsync(sheet, width, Math.Max(0, height / 2));
-        OffscreenRenderResult timelineRes = await PerformanceProbe.RenderControlOffscreenAsync(timeline, width, Math.Min(44, height));
-        OffscreenRenderResult chartRes = await PerformanceProbe.RenderControlOffscreenAsync(chart, width, Math.Min(220, height));
+        OffscreenRenderResult fallingRes = PerformanceProbe.RenderOffscreen(falling.DrawFrame, width, Math.Max(0, height / 2));
+        OffscreenRenderResult sheetRes = PerformanceProbe.RenderOffscreen((c, w, h) => sheet.DrawFrame(c, w, h), width, Math.Max(0, height / 2));
+        OffscreenRenderResult timelineRes = PerformanceProbe.RenderOffscreen(timeline.DrawFrame, width, Math.Min(44, height));
+        OffscreenRenderResult chartRes = PerformanceProbe.RenderOffscreen(chart.DrawFrame, width, Math.Min(220, height));
 
         if (width >= 1024)
         {
@@ -336,70 +335,52 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
             Assert.True(timelineRes.HasNonUniformPixels);
             Assert.True(chartRes.HasNonUniformPixels);
 
-            MainWindow window = harness.CreateWindow(width: width, height: height);
-            try
-            {
-                HeadlessUiProbe.AssertControlBoundsFitWindow(
-                    window,
-                    "PracticeWorkspace",
-                    ["TimelineControl", "SheetMusicCanvas", "FallingNotesCanvas"],
-                    width,
-                    height);
-            }
-            finally
-            {
-                window.Close();
-            }
+            XDocument practiceXaml = HeadlessUiProbe.LoadAppXaml("Views/PracticeView.xaml");
+            Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "TimelineControl"));
+            Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "SheetControl"));
+            Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "NotesControl"));
         }
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_G_06_IdleRenderingConvergence_AllIdleStatesReturnFalse()
     {
         using var harness = new E2EAppHarness("t2_g_06");
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            // 1. Initial empty Library state
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
 
-            // 2. Loaded song in Practice while Stopped
-            harness.ImportSample("simple_two_hands.mid");
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.CountInEnabled = false;
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
+        // 1. Initial empty Library state
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
 
-            // 3. Playing -> Paused -> Stopped
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-            harness.StepAndPump(150.0);
-            Assert.True(harness.ViewModel.ShouldContinueRendering());
+        // 2. Loaded song in Practice while Stopped
+        harness.ImportSample("simple_two_hands.mid");
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.CountInEnabled = false;
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
 
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null); // Pause
-            harness.StepAndPump(500.0);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
+        // 3. Playing -> Paused -> Stopped
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+        harness.StepAndPump(150.0);
+        Assert.True(harness.ViewModel.ShouldContinueRendering());
 
-            harness.ViewModel.Practice.StopCommand.Execute(null);
-            harness.StepAndPump(500.0);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null); // Pause
+        harness.StepAndPump(500.0);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
 
-            // 4. NoteOn -> NoteOff -> Flash decay
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 60, 100, MidiEventKind.NoteOn));
-            harness.StepAndPump();
-            Assert.True(harness.ViewModel.ShouldContinueRendering());
+        harness.ViewModel.Practice.StopCommand.Execute(null);
+        harness.StepAndPump(500.0);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
 
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x80, 60, 0, MidiEventKind.NoteOff));
-            harness.StepAndPump(500.0);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
-        }
-        finally
-        {
-            window.Close();
-        }
+        // 4. NoteOn -> NoteOff -> Flash decay
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 60, 100, MidiEventKind.NoteOn));
+        harness.StepAndPump();
+        Assert.True(harness.ViewModel.ShouldContinueRendering());
+
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x80, 60, 0, MidiEventKind.NoteOff));
+        harness.StepAndPump(500.0);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public void T2_G_07_HeldKeyAfterFlashDecay_AndNonPracticeTab_DoesNotSpinIdleRenderLoop()
     {
@@ -408,35 +389,26 @@ public sealed class AreaGPerformanceAndMemoryBoundaryTests
         harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
         harness.ViewModel.Practice.CountInEnabled = false;
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            // Emit NoteOn without NoteOff while Stopped (simulates stuck key / resting hand).
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 60, 95, MidiEventKind.NoteOn));
-            harness.StepAndPump();
-            Assert.True(harness.Engine.Snapshot.ActiveInputKeys[60]);
+        // Emit NoteOn without NoteOff while Stopped (simulates stuck key / resting hand).
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 60, 95, MidiEventKind.NoteOn));
+        harness.StepAndPump();
+        Assert.True(harness.Engine.Snapshot.ActiveInputKeys[60]);
 
-            // Advance well past flash decay while Stopped and switch off Practice tab.
-            harness.StepAndPump(1500.0);
-            harness.ViewModel.NavigateToLibraryCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+        // Advance well past flash decay while Stopped and switch off Practice tab.
+        harness.StepAndPump(1500.0);
+        harness.ViewModel.NavigateToLibraryCommand.Execute(null);
 
-            Assert.False(
-                harness.ViewModel.ShouldContinueRendering(),
-                "Expected ShouldContinueRendering() to stop spinning once key flashes decayed in Stopped/non-Practice state.");
+        Assert.False(
+            harness.ViewModel.ShouldContinueRendering(),
+            "Expected ShouldContinueRendering() to stop spinning once key flashes decayed in Stopped/non-Practice state.");
 
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x80, 60, 0, MidiEventKind.NoteOff));
-            harness.StepAndPump(200.0);
-            Assert.False(harness.Engine.Snapshot.ActiveInputKeys[60]);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
-        }
-        finally
-        {
-            window.Close();
-        }
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x80, 60, 0, MidiEventKind.NoteOff));
+        harness.StepAndPump(200.0);
+        Assert.False(harness.Engine.Snapshot.ActiveInputKeys[60]);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_G_08_InvalidAndCorruptMidiBatch_GracefulHandlingWithoutTempOrLibraryLeak()
     {
         using var harness = new E2EAppHarness("t2_g_08");

@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.Diagnostics;
-using Avalonia.Headless.XUnit;
 using SkiaSharp;
 using Stavefall.App.Controls;
 using Stavefall.App.ViewModels;
@@ -22,7 +21,7 @@ namespace Stavefall.E2E.Tests.Tier1;
 public sealed class R3MulticoreAndTimingBudgetTests
 {
     [Trait("Category", "PerformanceTarget")]
-    [AvaloniaFact]
+    [Fact]
     public async Task T1_R3_01_MC1_BatchMidiLibraryImport_ParallelFasterThanSequentialAndPositiveControl()
     {
         // Positive control: normal single-file MIDI import works cleanly via LibraryService and LibraryViewModel.
@@ -125,11 +124,11 @@ public sealed class R3MulticoreAndTimingBudgetTests
         Assert.Empty(Directory.GetFiles(vmService.LibraryDirectory, "*.tmp"));
     }
 
-    [AvaloniaFact]
+    [Fact]
     [Trait("Category", "PerformanceTarget")]
     public async Task T1_R3_02_MC2_SheetMusicLazyViewportFirstRender_ColdFirstFrameAndChunkCompletion()
     {
-        // Warm up Skia / Bravura font & Avalonia DrawingContextHelper on a tiny 2-bar control first.
+        // Warm up Skia / Bravura font on a tiny 2-bar renderer first.
         var warmupImporter = new MidiFileImporter();
         using (var warmStream = new MemoryStream(MidiFixtureBuilder.BuildDenseRepertoireMidi(bars: 2, notesPerBar: 4, tracks: 2), writable: false))
         {
@@ -138,10 +137,10 @@ public sealed class R3MulticoreAndTimingBudgetTests
             var warmEngine = new PracticeEngine(warmClock);
             warmEngine.LoadSong(warmSong);
             QuantizedScore warmScore = SheetMusicQuantizer.QuantizeFromSpan(warmSong, warmEngine.Snapshot.NoteHands, QuantizationGrid.Sixteenth);
-            var warmSheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+            using var warmSheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
             warmSheet.SetEngine(warmEngine);
             warmSheet.NotifyScoreChanged(warmScore);
-            await PerformanceProbe.RenderControlOffscreenAsync(warmSheet, 1280, 320);
+            _ = PerformanceProbe.RenderOffscreen(warmSheet.DrawFrame, 1280, 320);
         }
 
         // Build a 240-bar dense fixture (5,760 notes, 120 chunks of 2 measures each).
@@ -160,34 +159,35 @@ public sealed class R3MulticoreAndTimingBudgetTests
         QuantizedScore score = SheetMusicQuantizer.QuantizeFromSpan(song, engine.Snapshot.NoteHands, QuantizationGrid.Sixteenth);
         Assert.Equal(240, score.Measures.Count);
 
-        var lazySheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var lazySheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
         lazySheet.SetEngine(engine);
         lazySheet.NotifyScoreChanged(score);
 
         using SKSurface surface = PerformanceProbe.CreateOffscreenSurface(1280, 320);
-        (double coldElapsedUs, _) = await PerformanceProbe.RenderControlOnSurfaceAsync(lazySheet, surface, 1280, 320);
+        (double coldElapsedUs, _) = PerformanceProbe.RenderOnSurface(lazySheet.DrawFrame, surface, 1280, 320);
         SurfacePixelStats coldBar1Stats = PerformanceProbe.InspectSurfacePixels(surface);
 
         Assert.True(coldBar1Stats.HasNonUniformPixels);
         Assert.True(coldBar1Stats.NonZeroAlphaPixelCount > 100);
         Assert.True(
             coldElapsedUs < 20_000.0,
-            $"Cold 1st-frame viewport-first SheetMusicControl render took {coldElapsedUs / 1000.0:F2} ms (budget < 20.0 ms).");
+            $"Cold 1st-frame viewport-first SheetMusicRenderer render took {coldElapsedUs / 1000.0:F2} ms (budget < 20.0 ms).");
 
-        // Wait for background SKPicture chunk workers to finish recording remaining chunks.
+        // Wait for background SKPicture chunk workers to finish recording up to MaxRetainedChunks (48).
         await Task.Delay(350);
+        Assert.InRange(lazySheet.RecordedChunkCountForTest, 1, SheetMusicRenderer.MaxRetainedChunks);
 
         // Bar 1 re-render after background completion must match cold bar 1 pixels cleanly.
-        (double warmBar1Us, _) = await PerformanceProbe.RenderControlOnSurfaceAsync(lazySheet, surface, 1280, 320);
+        (double warmBar1Us, _) = PerformanceProbe.RenderOnSurface(lazySheet.DrawFrame, surface, 1280, 320);
         SurfacePixelStats settledBar1Stats = PerformanceProbe.InspectSurfacePixels(surface);
         Assert.True(warmBar1Us < 16_600.0, $"Settled bar 1 render took {warmBar1Us / 1000.0:F2} ms.");
         Assert.Equal(coldBar1Stats.PixelHash, settledBar1Stats.PixelHash);
 
-        // Seek across distant measures (bars 60, 120, 180) and verify valid rendered notation + parity with fresh settled control.
-        var referenceSheet = new SheetMusicControl { ShowNoteNames = true, IsDarkTheme = true };
+        // Seek across distant measures (bars 60, 120, 180) and verify bounded lazy seek + 0-alloc steady-state + LRU cap <= 48 + parity.
+        using var referenceSheet = new SheetMusicRenderer { ShowNoteNames = true, IsDarkTheme = true };
         referenceSheet.SetEngine(engine);
         referenceSheet.NotifyScoreChanged(score);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(referenceSheet, surface, 1280, 320);
+        _ = PerformanceProbe.RenderOnSurface(referenceSheet.DrawFrame, surface, 1280, 320);
         await Task.Delay(350);
 
         var barHashes = new HashSet<ulong>();
@@ -197,19 +197,46 @@ public sealed class R3MulticoreAndTimingBudgetTests
             engine.SeekToMs(targetMs);
             engine.Update(clock.NowTicks);
 
-            (double scrollElapsedUs, long scrollAllocBytes) = await PerformanceProbe.RenderControlOnSurfaceAsync(lazySheet, surface, 1280, 320);
+            (double coldSeekUs, long coldSeekAllocBytes) = PerformanceProbe.RenderOnSurface(lazySheet.DrawFrame, surface, 1280, 320);
             SurfacePixelStats lazyBarStats = PerformanceProbe.InspectSurfacePixels(surface);
             Assert.True(lazyBarStats.HasNonUniformPixels, $"Scrolled bar {barIndex + 1} rendered uniformly/blank.");
             Assert.True(lazyBarStats.NonZeroAlphaPixelCount > 100, $"Scrolled bar {barIndex + 1} alpha count too low.");
+
+            if (barIndex == 59)
+            {
+                // Chunk 29 is inside the initial 48-chunk background cache.
+                Assert.True(
+                    coldSeekUs < 5_000.0,
+                    $"In-cache scrolled bar {barIndex + 1} took {coldSeekUs / 1000.0:F2} ms (expected < 5.0 ms).");
+                Assert.True(
+                    coldSeekAllocBytes <= 4096L,
+                    $"In-cache scrolled bar {barIndex + 1} allocated {coldSeekAllocBytes} B (expected <= 4096 B).");
+            }
+            else
+            {
+                // Chunks 59 and 89 are outside the 48-chunk cache: cold seek records visible chunks cleanly, then steady-state settles to <= 4096 B.
+                Assert.True(
+                    coldSeekAllocBytes <= 32_768L,
+                    $"Cold seek bar {barIndex + 1} allocated {coldSeekAllocBytes} B (expected <= 32768 B).");
+            }
+
             Assert.True(
-                scrollElapsedUs < 5_000.0,
-                $"Settled scrolled bar {barIndex + 1} took {scrollElapsedUs / 1000.0:F2} ms (expected < 5.0 ms without synchronous chunk recording).");
+                lazySheet.RecordedChunkCountForTest <= SheetMusicRenderer.MaxRetainedChunks,
+                $"Retained chunk count {lazySheet.RecordedChunkCountForTest} exceeded MaxRetainedChunks ({SheetMusicRenderer.MaxRetainedChunks}).");
+
+            (double settledSeekUs, long settledSeekAllocBytes) = PerformanceProbe.RenderOnSurface(lazySheet.DrawFrame, surface, 1280, 320);
+            SurfacePixelStats settledSeekStats = PerformanceProbe.InspectSurfacePixels(surface);
+            Assert.Equal(lazyBarStats.PixelHash, settledSeekStats.PixelHash);
             Assert.True(
-                scrollAllocBytes <= 4096L,
-                $"Settled scrolled bar {barIndex + 1} allocated {scrollAllocBytes} B (expected <= 4096 B without synchronous chunk recording).");
+                settledSeekUs < 5_000.0,
+                $"Steady-state scrolled bar {barIndex + 1} took {settledSeekUs / 1000.0:F2} ms (expected < 5.0 ms).");
+            Assert.True(
+                settledSeekAllocBytes <= 4096L,
+                $"Steady-state scrolled bar {barIndex + 1} allocated {settledSeekAllocBytes} B (expected <= 4096 B).");
+
             barHashes.Add(lazyBarStats.PixelHash);
 
-            await PerformanceProbe.RenderControlOnSurfaceAsync(referenceSheet, surface, 1280, 320);
+            _ = PerformanceProbe.RenderOnSurface(referenceSheet.DrawFrame, surface, 1280, 320);
             SurfacePixelStats refBarStats = PerformanceProbe.InspectSurfacePixels(surface);
             Assert.Equal(refBarStats.PixelHash, lazyBarStats.PixelHash);
         }
@@ -217,7 +244,7 @@ public sealed class R3MulticoreAndTimingBudgetTests
         Assert.Equal(3, barHashes.Count);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public async Task T1_R3_03_MC3_AsyncSongLoadAndPreQuantization_RapidCancellationConvergesCleanly()
     {
         using var harness = new E2EAppHarness("t1_r3_03");
@@ -579,8 +606,8 @@ public sealed class R3MulticoreAndTimingBudgetTests
         Assert.True(wakeHarness.ViewModel.ShouldContinueRendering());
     }
 
-    [AvaloniaFact]
-    public async Task T1_R3_07_P2_11_FallingNotesOutOfRangePitches_VisualIndicatorsAlignWithWaitTargets()
+    [Fact]
+    public void T1_R3_07_P2_11_FallingNotesOutOfRangePitches_VisualIndicatorsAlignWithWaitTargets()
     {
         var importer = new MidiFileImporter();
 
@@ -601,9 +628,9 @@ public sealed class R3MulticoreAndTimingBudgetTests
             Assert.True(posEngine.Snapshot.WaitTargetKeys[60]);
             Assert.True(posEngine.Snapshot.WaitTargetKeys[108]);
 
-            var posControl = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = true };
-            posControl.SetEngine(posEngine);
-            OffscreenRenderResult posRender = await PerformanceProbe.RenderControlOffscreenAsync(posControl, 1280, 400);
+            using var posRenderer = new FallingNotesRenderer { ShowNoteNames = true, IsDarkTheme = true };
+            posRenderer.SetEngine(posEngine);
+            OffscreenRenderResult posRender = PerformanceProbe.RenderOffscreen(posRenderer.DrawFrame, 1280, 400);
             Assert.True(posRender.HasNonUniformPixels);
         }
 
@@ -630,13 +657,13 @@ public sealed class R3MulticoreAndTimingBudgetTests
         Assert.True(engine.Snapshot.WaitTargetKeys[60]);
         Assert.True(engine.Snapshot.WaitTargetKeys[120]);
 
-        var falling = new FallingNotesControl { ShowNoteNames = true, IsDarkTheme = true };
+        using var falling = new FallingNotesRenderer { ShowNoteNames = true, IsDarkTheme = true };
         falling.SetEngine(engine);
 
         const int width = 1280;
         const int height = 400;
         using SKSurface waitSurface = PerformanceProbe.CreateOffscreenSurface(width, height);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(falling, waitSurface, width, height);
+        _ = PerformanceProbe.RenderOnSurface(falling.DrawFrame, waitSurface, width, height);
         byte[] waitingBytes = CopySurfaceBytes(waitSurface);
 
         // Satisfy the out-of-range + middle chord and advance past it so edge Wait indicators clear.
@@ -655,7 +682,7 @@ public sealed class R3MulticoreAndTimingBudgetTests
         Assert.False(engine.Snapshot.WaitTargetKeys[120]);
 
         using SKSurface clearedSurface = PerformanceProbe.CreateOffscreenSurface(width, height);
-        await PerformanceProbe.RenderControlOnSurfaceAsync(falling, clearedSurface, width, height);
+        _ = PerformanceProbe.RenderOnSurface(falling.DrawFrame, clearedSurface, width, height);
         byte[] clearedBytes = CopySurfaceBytes(clearedSurface);
 
         // For height=400, keyboardHeight = Clamp(400 * 0.22, 88, 140) = 88 -> hitLineY = 312.

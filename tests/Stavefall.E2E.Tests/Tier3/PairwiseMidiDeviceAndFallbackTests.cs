@@ -1,8 +1,4 @@
-using Avalonia.Headless.XUnit;
-using Avalonia.Input;
-using Avalonia.Threading;
-using Stavefall.App;
-using Stavefall.Core.Engine;
+using Stavefall.App.Input;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.E2E.Tests.Support;
@@ -12,7 +8,7 @@ namespace Stavefall.E2E.Tests.Tier3;
 
 public sealed class PairwiseMidiDeviceAndFallbackTests
 {
-    [AvaloniaFact]
+    [Fact]
     public void T3_03_HotplugReconnectDuringPlayAlong_AndProgressJsonReload()
     {
         byte[] midi = MidiFixtureBuilder.BuildSmf(
@@ -58,7 +54,6 @@ public sealed class PairwiseMidiDeviceAndFallbackTests
 
         harness1.Clock.AdvanceMs(1200.0);
         harness1.Engine.Update(harness1.Clock.NowTicks);
-        Dispatcher.UIThread.RunJobs();
         Assert.Equal(PracticeState.Completed, harness1.Engine.Snapshot.State);
 
         // Restart app and confirm Progress JSON reloads completed run
@@ -69,7 +64,7 @@ public sealed class PairwiseMidiDeviceAndFallbackTests
         Assert.Single(harness2.ViewModel.Progress.RunHistoryItems);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_09_QwertyFallback_CalibrationDialog_AndPlayAlongGrading()
     {
         byte[] midi = MidiFixtureBuilder.BuildSmf(
@@ -86,54 +81,48 @@ public sealed class PairwiseMidiDeviceAndFallbackTests
         Assert.True(harness.ViewModel.IsKeyboardPianoEnabled);
         harness.ImportFixture("qwerty_cal.mid", midi);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            // 1. Run CalibrationDialog using Spacebar taps (+25ms latency)
-            harness.ViewModel.OpenCalibrationCommand.Execute(null);
-            harness.ViewModel.Calibration.Start(bpm: 120.0, leadInBeats: 2, targetBeats: 4, minRequiredTaps: 4);
-            double calStart = harness.Clock.TicksToMilliseconds(harness.Clock.NowTicks);
+        // 1. Run CalibrationDialog using Spacebar taps (+25ms latency)
+        harness.ViewModel.OpenCalibrationCommand.Execute(null);
+        harness.ViewModel.Calibration.Start(bpm: 120.0, leadInBeats: 2, targetBeats: 4, minRequiredTaps: 4);
+        double calStart = harness.Clock.TicksToMilliseconds(harness.Clock.NowTicks);
 
-            for (int beat = 0; beat < 6; beat++)
-            {
-                harness.Clock.SetMs(calStart + beat * 500.0);
-                harness.ViewModel.Calibration.StepCalibration();
-                if (beat >= 2)
-                {
-                    harness.Clock.SetMs(calStart + beat * 500.0 + 25.0);
-                    HeadlessUiProbe.PressAndReleaseKey(window, Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-                }
-            }
-            harness.Clock.SetMs(calStart + 6 * 500.0);
+        for (int beat = 0; beat < 6; beat++)
+        {
+            harness.Clock.SetMs(calStart + beat * 500.0);
             harness.ViewModel.Calibration.StepCalibration();
-            Assert.True(harness.ViewModel.Calibration.CanSave);
-            Assert.Equal(25.0, harness.ViewModel.Calibration.ResultOffsetMs);
-            harness.ViewModel.Calibration.SaveAndApplyCommand.Execute(null);
-            Assert.Equal(25.0, harness.Engine.GradingWindows.LatencyOffsetMs);
-
-            // 2. PlayAlong using QWERTY key 'Q' (= C4 / MIDI 60 at default octave 3)
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.CountInEnabled = false;
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-
-            harness.StepAndPump(225.0); // 200ms + 25ms latency -> compensated 200ms (Perfect)
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Q, RawInputModifiers.None, PhysicalKey.Q, "q");
-            harness.StepAndPump();
-            Assert.Equal(1, harness.Engine.Snapshot.PerfectCount);
-
-            harness.StepAndPump(1000.0);
-            Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
-            Assert.True(harness.ViewModel.IsPostRunSummaryOpen);
-            Assert.Equal("100.0%", harness.ViewModel.PostRunSummary.AccuracyText);
+            if (beat >= 2)
+            {
+                harness.Clock.SetMs(calStart + beat * 500.0 + 25.0);
+                Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Space, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Space));
+                harness.ViewModel.HandleKeyUp(AppKey.Space, isTextInputFocused: false, AppPhysicalKey.Space);
+            }
         }
-        finally
-        {
-            window.Close();
-        }
+        harness.Clock.SetMs(calStart + 6 * 500.0);
+        harness.ViewModel.Calibration.StepCalibration();
+        Assert.True(harness.ViewModel.Calibration.CanSave);
+        Assert.Equal(25.0, harness.ViewModel.Calibration.ResultOffsetMs);
+        harness.ViewModel.Calibration.SaveAndApplyCommand.Execute(null);
+        Assert.Equal(25.0, harness.Engine.GradingWindows.LatencyOffsetMs);
+
+        // 2. PlayAlong using QWERTY key 'Q' (= C4 / MIDI 60 at default octave 3)
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.CountInEnabled = false;
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+
+        harness.StepAndPump(225.0); // 200ms + 25ms latency -> compensated 200ms (Perfect)
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Q, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Q));
+        harness.ViewModel.HandleKeyUp(AppKey.Q, isTextInputFocused: false, AppPhysicalKey.Q);
+        harness.StepAndPump();
+        Assert.Equal(1, harness.Engine.Snapshot.PerfectCount);
+
+        harness.StepAndPump(1000.0);
+        Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
+        Assert.True(harness.ViewModel.IsPostRunSummaryOpen);
+        Assert.Equal("100.0%", harness.ViewModel.PostRunSummary.AccuracyText);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_10_OutputModeSwitchingMidPlayback_AndMetronomeAudioRouting()
     {
         using var harness = new E2EAppHarness("t3_10");
@@ -175,7 +164,7 @@ public sealed class PairwiseMidiDeviceAndFallbackTests
         Assert.True(allNotesOff > allNotesOffBeforeNone);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T3_11_PortBusy_WithQwertyFallbackContinuity_AndRetryRecovery()
     {
         byte[] midi = MidiFixtureBuilder.BuildSmf(
@@ -196,39 +185,32 @@ public sealed class PairwiseMidiDeviceAndFallbackTests
         Assert.True(harness.ViewModel.IsKeyboardPianoEnabled);
 
         harness.ImportFixture("port_busy_qwerty.mid", midi);
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.CountInEnabled = false;
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
 
-            // While port is busy, QWERTY fallback plays & grades Note 1 (C4 = Key.Q)
-            harness.StepAndPump(200.0);
-            HeadlessUiProbe.PressAndReleaseKey(window, Key.Q, RawInputModifiers.None, PhysicalKey.Q, "q");
-            harness.StepAndPump();
-            Assert.Equal(1, harness.Engine.Snapshot.PerfectCount);
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.CountInEnabled = false;
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.PlayAlong;
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
 
-            // Free the MIDI port and retry connection -> recovers cleanly mid-run
-            harness.MockInput.ClearOpenFailure("Roland FP-10");
-            harness.ViewModel.RetryMidiConnectionCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(harness.ViewModel.IsPortBusy);
-            Assert.True(harness.ViewModel.IsMidiInputConnected);
+        // While port is busy, QWERTY fallback plays & grades Note 1 (C4 = AppKey.Q)
+        harness.StepAndPump(200.0);
+        Assert.True(harness.ViewModel.HandleKeyDown(AppKey.Q, AppKeyModifiers.None, isTextInputFocused: false, AppPhysicalKey.Q));
+        harness.ViewModel.HandleKeyUp(AppKey.Q, isTextInputFocused: false, AppPhysicalKey.Q);
+        harness.StepAndPump();
+        Assert.Equal(1, harness.Engine.Snapshot.PerfectCount);
 
-            // Hardware MIDI Note 2 (D4 = 62 @ 1000ms) grades cleanly
-            harness.StepAndPump(800.0);
-            harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 62, 100, MidiEventKind.NoteOn));
-            harness.StepAndPump(1200.0);
+        // Free the MIDI port and retry connection -> recovers cleanly mid-run
+        harness.MockInput.ClearOpenFailure("Roland FP-10");
+        harness.ViewModel.RetryMidiConnectionCommand.Execute(null);
+        Assert.False(harness.ViewModel.IsPortBusy);
+        Assert.True(harness.ViewModel.IsMidiInputConnected);
 
-            Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
-            Assert.Equal(2, harness.Engine.Snapshot.PerfectCount);
-            Assert.Equal("100.0%", harness.ViewModel.PostRunSummary.AccuracyText);
-        }
-        finally
-        {
-            window.Close();
-        }
+        // Hardware MIDI Note 2 (D4 = 62 @ 1000ms) grades cleanly
+        harness.StepAndPump(800.0);
+        harness.MockInput.EmitEvent(new MidiInputEvent(harness.Clock.NowTicks, 0x90, 62, 100, MidiEventKind.NoteOn));
+        harness.StepAndPump(1200.0);
+
+        Assert.Equal(PracticeState.Completed, harness.Engine.Snapshot.State);
+        Assert.Equal(2, harness.Engine.Snapshot.PerfectCount);
+        Assert.Equal("100.0%", harness.ViewModel.PostRunSummary.AccuracyText);
     }
 }

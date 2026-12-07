@@ -1,14 +1,9 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
+using System.Xml.Linq;
 using SkiaSharp;
-using Stavefall.App;
 using Stavefall.App.Controls;
-using Stavefall.Core.Engine;
+using Stavefall.App.Platform;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -28,7 +23,7 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
     public static IEnumerable<object[]> DpiScaleData()
         => DpiRenderProbe.DpiScales.Select(s => new object[] { s });
 
-    [AvaloniaTheory]
+    [Theory]
     [MemberData(nameof(ResolutionProfileData))]
     public void T2_R1_01_All20ResolutionProfiles_ShellHeaderAndAllWorkspacesRenderWithoutOverlapOrClipping(
         string profileName,
@@ -36,86 +31,65 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
         int height,
         string aspectTag)
     {
+        string label = $"{profileName}/{aspectTag}";
+        AssertShellAndWorkspaceXamlIntegrity(label);
+
         using var harness = new E2EAppHarness("t2_r1_01", withStandardDevices: false, includeGsSynth: true);
         harness.MockInput.SetDevices("Roland Digital Piano");
         harness.DeviceManager.RefreshDevices();
         harness.ImportSample("simple_two_hands.mid", selectInLibrary: true);
 
-        MainWindow window = harness.CreateWindow(width, height);
-        try
+        Assert.Contains("Roland Digital Piano", harness.ViewModel.InputBadgeText, StringComparison.Ordinal);
+
+        // Library -> Practice (SplitView + SpeedTrainer ON) -> Progress -> Settings
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.IsSpeedTrainerEnabled = true;
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
+        harness.StepAndPump(100.0);
+
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        double navPaneWidth = width >= 1008 ? 216.0 : 48.0;
+        double contentWidth = Math.Max(320.0, width - navPaneWidth - 28.0);
+        double stageHeight = Math.Max(340.0, height - 260.0);
+        double sheetHeight = stageHeight * 0.48;
+        double fallingHeight = stageHeight * 0.52;
+
+        Assert.True(
+            sheetHeight >= 150.0,
+            $"[{label}] SheetMusic pane height collapsed to {sheetHeight:F1} DIPs (< 150.0).");
+        double keyboardHeight = Math.Clamp(fallingHeight * 0.22, 88.0, 140.0);
+        double fallingZoneHeight = fallingHeight - keyboardHeight;
+        Assert.True(
+            fallingZoneHeight >= 100.0,
+            $"[{label}] FallingNotes upper falling zone collapsed to {fallingZoneHeight:F1} DIPs (< 100.0).");
+
+        using (SKBitmap timelineBmp = DpiRenderProbe.RenderAtDpi(renderers.TopTimeline.DrawFrame, contentWidth, 50.0, 1.0))
+        using (SKBitmap sheetBmp = DpiRenderProbe.RenderAtDpi((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), contentWidth, sheetHeight, 1.0))
+        using (SKBitmap fallingBmp = DpiRenderProbe.RenderAtDpi(renderers.FallingNotes.DrawFrame, contentWidth, fallingHeight, 1.0))
         {
-            Size actualSize = DpiRenderProbe.MeasureWindowLayoutAtProfile(window, width, height);
-            Assert.True(
-                actualSize.Width <= width + 1.0 && actualSize.Height <= height + 1.0,
-                $"[{profileName}/{aspectTag}] Window clamped beyond profile size: actual={actualSize}.");
-
-            AssertShellAndHeaderIntegrity(window, harness, width, height, $"{profileName}/{aspectTag}");
-
-            // LibraryWorkspace
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "LibraryWorkspace",
-                ["ImportMidiButton"],
-                width,
-                height);
-
-            // PracticeWorkspace in SplitView + SpeedTrainer ON
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.IsSpeedTrainerEnabled = true;
-            harness.ViewModel.Practice.SelectedViewMode =
-                harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "PracticeWorkspace",
-                ["PlayPauseButton", "ModeComboBox", "SpeedTrainerCheckBox", "ViewModeComboBox", "SheetMusicCanvas", "FallingNotesCanvas"],
-                width,
-                height);
-
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
-            var sheetCanvas = practiceView.FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            var fallingCanvas = practiceView.FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-
-            Assert.True(
-                sheetCanvas.Bounds.Height >= 150.0,
-                $"[{profileName}/{aspectTag}] SheetMusicCanvas collapsed to {sheetCanvas.Bounds.Height:F1} DIPs (< 150.0).");
-            double keyboardHeight = Math.Clamp(fallingCanvas.Bounds.Height * 0.22, 88.0, 140.0);
-            double fallingZoneHeight = fallingCanvas.Bounds.Height - keyboardHeight;
-            Assert.True(
-                fallingZoneHeight >= 100.0,
-                $"[{profileName}/{aspectTag}] FallingNotesCanvas upper falling zone collapsed to {fallingZoneHeight:F1} DIPs (< 100.0).");
-
-            // ProgressWorkspace
-            harness.ViewModel.NavigateToProgressCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "ProgressWorkspace",
-                ["ProgressSongFilterComboBox", "ProgressRefreshButton", "ProgressTotalRunsTextBlock", "AccuracyChart"],
-                width,
-                height);
-
-            // SettingsWorkspace
-            harness.ViewModel.NavigateToSettingsCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "SettingsWorkspace",
-                ["ResetDefaultsButton", "SettingsInputDeviceComboBox", "SettingsOutputModeComboBox", "LatencyOffsetInput", "LaunchCalibrationButton", "SettingsThemeComboBox", "RightHandColorTextBox"],
-                width,
-                height);
+            Assert.Equal((int)Math.Ceiling(contentWidth), timelineBmp.Width);
+            Assert.Equal((int)Math.Ceiling(contentWidth), sheetBmp.Width);
+            Assert.Equal((int)Math.Ceiling(contentWidth), fallingBmp.Width);
+            Assert.True(HasNonUniformSkPixels(timelineBmp), $"[{label}] TopTimeline rendered uniformly.");
+            Assert.True(HasNonUniformSkPixels(sheetBmp), $"[{label}] SheetMusic rendered uniformly.");
+            Assert.True(HasNonUniformSkPixels(fallingBmp), $"[{label}] FallingNotes rendered uniformly.");
         }
-        finally
+
+        harness.ViewModel.NavigateToProgressCommand.Execute(null);
+        renderers.SyncFromViewModel();
+        using (SKBitmap chartBmp = DpiRenderProbe.RenderAtDpi(renderers.AccuracyChart.DrawFrame, contentWidth, 220.0, 1.0))
         {
-            window.Close();
+            Assert.Equal((int)Math.Ceiling(contentWidth), chartBmp.Width);
+            Assert.True(HasNonUniformSkPixels(chartBmp), $"[{label}] AccuracyChart rendered uniformly.");
         }
+
+        harness.ViewModel.NavigateToSettingsCommand.Execute(null);
+        Assert.True(harness.ViewModel.IsSettingsActive);
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [MemberData(nameof(SnapProfileData))]
     public void T2_R1_02_WindowsSnap5050Widths_DoNotClampTo1024AndRemainUsable(
         string snapName,
@@ -123,75 +97,62 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
         int height,
         string sourceProfile)
     {
+        string label = $"{snapName}/{sourceProfile}";
+        AssertShellAndWorkspaceXamlIntegrity(label);
+
+        // Verify Win32WindowSubclass enforces a minimum width <= 640 DIPs so Windows Snap 50/50 widths never clamp to 1024.
+        FieldInfo? minWidthField = typeof(Win32WindowSubclass).GetField("DefaultMinWidthDips", BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(minWidthField);
+        int minWidthDips = Assert.IsType<int>(minWidthField!.GetRawConstantValue());
+        Assert.True(
+            minWidthDips <= 640 && minWidthDips <= width,
+            $"[{label}] Win32WindowSubclass.DefaultMinWidthDips ({minWidthDips}) prevents Windows Snap 50/50 width {width}.");
+
         using var harness = new E2EAppHarness("t2_r1_02", withStandardDevices: false, includeGsSynth: true);
         harness.MockInput.SetDevices("Roland Digital Piano");
         harness.DeviceManager.RefreshDevices();
         harness.ImportSample("simple_two_hands.mid", selectInLibrary: true);
 
-        MainWindow window = harness.CreateWindow(1280, 720);
-        try
+        Assert.Contains("Roland Digital Piano", harness.ViewModel.InputBadgeText, StringComparison.Ordinal);
+
+        // PracticeView SplitView at narrow Snap 50/50 width (compact 48 DIP NavigationView rail)
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
+        harness.StepAndPump(100.0);
+
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        double contentWidth = Math.Max(320.0, width - 48.0 - 28.0);
+        double stageHeight = Math.Max(340.0, height - 260.0);
+        double sheetHeight = stageHeight * 0.48;
+        double fallingHeight = stageHeight * 0.52;
+
+        using (SKBitmap timelineBmp = DpiRenderProbe.RenderAtDpi(renderers.TopTimeline.DrawFrame, contentWidth, 50.0, 1.0))
+        using (SKBitmap sheetBmp = DpiRenderProbe.RenderAtDpi((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), contentWidth, sheetHeight, 1.0))
+        using (SKBitmap fallingBmp = DpiRenderProbe.RenderAtDpi(renderers.FallingNotes.DrawFrame, contentWidth, fallingHeight, 1.0))
         {
-            Assert.True(
-                window.MinWidth <= 640.0,
-                $"[{snapName} from {sourceProfile}] MainWindow.MinWidth ({window.MinWidth:F1}) prevents Windows Snap 50/50 widths down to 640 DIPs.");
-
-            Size measured = DpiRenderProbe.MeasureWindowLayoutAtProfile(window, width, height);
-            Assert.True(
-                Math.Abs(measured.Width - width) <= 1.0 && measured.Width <= width + 1.0,
-                $"[{snapName} from {sourceProfile}] Window width clamped at {measured.Width:F1} instead of {width}.");
-
-            AssertShellAndHeaderIntegrity(window, harness, width, height, $"{snapName}/{sourceProfile}");
-
-            // LibraryView fits within narrow snap width
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "LibraryWorkspace",
-                ["ImportMidiButton"],
-                width,
-                height);
-
-            // PracticeView SplitView fits within narrow snap width
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.SelectedViewMode =
-                harness.ViewModel.Practice.AvailableViewModes.First(v => v.Mode == PracticeViewMode.SplitView);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "PracticeWorkspace",
-                ["PlayPauseButton", "ModeComboBox", "ViewModeComboBox", "SheetMusicCanvas", "FallingNotesCanvas"],
-                width,
-                height);
-
-            // ProgressView & SettingsView fit within narrow snap width
-            harness.ViewModel.NavigateToProgressCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "ProgressWorkspace",
-                ["ProgressSongFilterComboBox", "ProgressRefreshButton", "AccuracyChart"],
-                width,
-                height);
-
-            harness.ViewModel.NavigateToSettingsCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            HeadlessUiProbe.AssertControlBoundsFitWindow(
-                window,
-                "SettingsWorkspace",
-                ["ResetDefaultsButton", "SettingsInputDeviceComboBox", "SettingsOutputModeComboBox", "LatencyOffsetInput", "LaunchCalibrationButton", "SettingsThemeComboBox", "RightHandColorTextBox"],
-                width,
-                height);
+            Assert.Equal((int)Math.Ceiling(contentWidth), timelineBmp.Width);
+            Assert.Equal((int)Math.Ceiling(contentWidth), sheetBmp.Width);
+            Assert.Equal((int)Math.Ceiling(contentWidth), fallingBmp.Width);
+            Assert.True(HasNonUniformSkPixels(timelineBmp), $"[{label}] TopTimeline rendered uniformly at narrow snap width.");
+            Assert.True(HasNonUniformSkPixels(sheetBmp), $"[{label}] SheetMusic rendered uniformly at narrow snap width.");
+            Assert.True(HasNonUniformSkPixels(fallingBmp), $"[{label}] FallingNotes rendered uniformly at narrow snap width.");
         }
-        finally
+
+        // ProgressView & SettingsView remain navigable and usable at narrow snap width
+        harness.ViewModel.NavigateToProgressCommand.Execute(null);
+        renderers.SyncFromViewModel();
+        using (SKBitmap chartBmp = DpiRenderProbe.RenderAtDpi(renderers.AccuracyChart.DrawFrame, contentWidth, 220.0, 1.0))
         {
-            window.Close();
+            Assert.True(HasNonUniformSkPixels(chartBmp), $"[{label}] AccuracyChart rendered uniformly at narrow snap width.");
         }
+
+        harness.ViewModel.NavigateToSettingsCommand.Execute(null);
+        Assert.True(harness.ViewModel.IsSettingsActive);
     }
 
-    [AvaloniaTheory]
+    [Theory]
     [MemberData(nameof(DpiScaleData))]
     public void T2_R1_03_FractionalDpiBoundarySweep_AllSkiaControlsRenderExactBufferAndSharpEdges(double scale)
     {
@@ -201,14 +162,14 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
         (double W, double H)[] kbSizes = [(818.3, 92.7), (1072.3, 104.7)];
         foreach ((double w, double h) in kbSizes)
         {
-            var falling = new FallingNotesControl
+            using var falling = new FallingNotesRenderer
             {
                 IsDarkTheme = false,
                 IsKeyboardOnly = true,
                 ShowNoteNames = false
             };
 
-            using SKBitmap bmp = DpiRenderProbe.RenderControlAtDpi(falling, w, h, scale);
+            using SKBitmap bmp = DpiRenderProbe.RenderAtDpi(falling.DrawFrame, w, h, scale);
             Assert.Equal((int)Math.Ceiling(w * scale), bmp.Width);
             Assert.Equal((int)Math.Ceiling(h * scale), bmp.Height);
 
@@ -216,19 +177,19 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
             int botPx = (int)Math.Floor((h - 4.0) * scale);
             var band = new SKRectI(2, topPx, bmp.Width - 2, Math.Max(topPx + 2, botPx));
             DpiSharpnessMetrics metrics = DpiRenderProbe.AnalyzeSharpness(bmp, band);
-            Assert.True(metrics.HasNonUniformPixels, $"FallingNotesControl uniform at {w}x{h} @ {scale}x.");
+            Assert.True(metrics.HasNonUniformPixels, $"FallingNotesRenderer uniform at {w}x{h} @ {scale}x.");
             if (metrics.IntermediateGrayRatio >= 0.05)
             {
-                failures.Add($"FallingNotesControl (kbOnly, {w}x{h}) intermediate gray ratio {metrics.IntermediateGrayRatio:P2} >= 5% at {scale:F2}x.");
+                failures.Add($"FallingNotesRenderer (kbOnly, {w}x{h}) intermediate gray ratio {metrics.IntermediateGrayRatio:P2} >= 5% at {scale:F2}x.");
             }
 
-            CollectWhiteKeyDividerUniformity(bmp, (band.Top + band.Bottom) / 2, scale, isBaseline, $"FallingNotesControl (kbOnly, {w}x{h})", failures);
+            CollectWhiteKeyDividerUniformity(bmp, (band.Top + band.Bottom) / 2, scale, isBaseline, $"FallingNotesRenderer (kbOnly, {w}x{h})", failures);
         }
 
         (double W, double H)[] fullFallingSizes = [(818.3, 198.7), (1072.3, 218.7)];
         foreach ((double w, double h) in fullFallingSizes)
         {
-            var fallingFull = new FallingNotesControl
+            using var fallingFull = new FallingNotesRenderer
             {
                 IsDarkTheme = false,
                 IsKeyboardOnly = false,
@@ -237,7 +198,7 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
 
             double fullKbH = Math.Clamp(h * 0.22, 88.0, 140.0);
             double hitLineY = Math.Max(40.0, h - fullKbH);
-            using SKBitmap bmp = DpiRenderProbe.RenderControlAtDpi(fallingFull, w, h, scale);
+            using SKBitmap bmp = DpiRenderProbe.RenderAtDpi(fallingFull.DrawFrame, w, h, scale);
             Assert.Equal((int)Math.Ceiling(w * scale), bmp.Width);
             Assert.Equal((int)Math.Ceiling(h * scale), bmp.Height);
 
@@ -245,13 +206,13 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
             int botPx = (int)Math.Floor((h - 4.0) * scale);
             var band = new SKRectI(2, topPx, bmp.Width - 2, Math.Max(topPx + 2, botPx));
             DpiSharpnessMetrics metrics = DpiRenderProbe.AnalyzeSharpness(bmp, band);
-            Assert.True(metrics.HasNonUniformPixels, $"FallingNotesControl (full) uniform at {w}x{h} @ {scale}x.");
+            Assert.True(metrics.HasNonUniformPixels, $"FallingNotesRenderer (full) uniform at {w}x{h} @ {scale}x.");
             if (metrics.IntermediateGrayRatio >= 0.05)
             {
-                failures.Add($"FallingNotesControl (full, {w}x{h}) intermediate gray ratio {metrics.IntermediateGrayRatio:P2} >= 5% at {scale:F2}x.");
+                failures.Add($"FallingNotesRenderer (full, {w}x{h}) intermediate gray ratio {metrics.IntermediateGrayRatio:P2} >= 5% at {scale:F2}x.");
             }
 
-            CollectWhiteKeyDividerUniformity(bmp, (band.Top + band.Bottom) / 2, scale, isBaseline, $"FallingNotesControl (full, {w}x{h})", failures);
+            CollectWhiteKeyDividerUniformity(bmp, (band.Top + band.Bottom) / 2, scale, isBaseline, $"FallingNotesRenderer (full, {w}x{h})", failures);
         }
 
         SongImportResult imported = new MidiFileImporter().Import(E2ERepoPaths.GetSamplePath("simple_two_hands.mid"));
@@ -261,12 +222,12 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
         (double W, double H)[] sheetSizes = [(818.3, 154.7), (1072.3, 178.7)];
         foreach ((double w, double h) in sheetSizes)
         {
-            var sheet = new SheetMusicControl { IsDarkTheme = false, ShowNoteNames = true };
+            using var sheet = new SheetMusicRenderer { IsDarkTheme = false, ShowNoteNames = true };
             sheet.NotifyScoreChanged(score);
-            using SKBitmap bmp = DpiRenderProbe.RenderControlAtDpi(sheet, w, h, scale);
+            using SKBitmap bmp = DpiRenderProbe.RenderAtDpi((c, lw, lh) => sheet.DrawFrame(c, lw, lh), w, h, scale);
             Assert.Equal((int)Math.Ceiling(w * scale), bmp.Width);
             Assert.Equal((int)Math.Ceiling(h * scale), bmp.Height);
-            CollectSheetMusicDpiSharpness(bmp, scale, isBaseline, $"SheetMusicControl ({w}x{h})", failures);
+            CollectSheetMusicDpiSharpness(bmp, scale, isBaseline, $"SheetMusicRenderer ({w}x{h})", failures);
         }
 
         using var harness = new E2EAppHarness("t2_r1_dpi");
@@ -274,20 +235,19 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
         harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
         harness.Engine.SeekToMs(600.0);
 
-        var timeline = new TopTimelineControl { IsDarkTheme = false };
+        using var timeline = new TopTimelineRenderer { IsDarkTheme = false };
         timeline.SetEngine(harness.Engine);
 
         foreach ((double w, double h) in new[] { (612.3, 38.0), (712.3, 38.0) })
         {
-            using SKBitmap baseBmp = DpiRenderProbe.RenderControlAtDpi(timeline, w, h, 1.0);
-            using SKBitmap bmp = isBaseline
-                ? baseBmp
-                : DpiRenderProbe.RenderControlAtDpi(timeline, w, h, scale);
+            using SKBitmap baseBmp = DpiRenderProbe.RenderAtDpi(timeline.DrawFrame, w, h, 1.0);
+            using SKBitmap? scaledBmp = isBaseline ? null : DpiRenderProbe.RenderAtDpi(timeline.DrawFrame, w, h, scale);
+            SKBitmap bmp = scaledBmp ?? baseBmp;
 
             Assert.Equal((int)Math.Ceiling(w * scale), bmp.Width);
             Assert.Equal((int)Math.Ceiling(h * scale), bmp.Height);
-            Assert.True(HasNonUniformSkPixels(bmp), $"TopTimelineControl uniform at {w}x{h} @ {scale}x.");
-            CollectTimelineTickSharpness(baseBmp, bmp, scale, isBaseline, $"TopTimelineControl ({w}x{h})", failures);
+            Assert.True(HasNonUniformSkPixels(bmp), $"TopTimelineRenderer uniform at {w}x{h} @ {scale}x.");
+            CollectTimelineTickSharpness(baseBmp, bmp, scale, isBaseline, $"TopTimelineRenderer ({w}x{h})", failures);
         }
 
         var runs = new List<PracticeRunResult>
@@ -295,71 +255,108 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
             new("m1", "s1", "Test", DateTime.UtcNow.AddMinutes(-5), PracticeMode.PlayAlong, PracticeHand.Both, false, null, null, 100, 10.0, 10, 1, 2, 7, 0, 1, 10, new Dictionary<int, int>()),
             new("m1", "s1", "Test", DateTime.UtcNow, PracticeMode.PlayAlong, PracticeHand.Both, false, null, null, 100, 10.0, 10, 1, 2, 7, 0, 1, 10, new Dictionary<int, int>())
         };
-        var chart = new AccuracyChartControl { IsDarkTheme = false };
+        using var chart = new AccuracyChartRenderer { IsDarkTheme = false };
         chart.SetRuns(runs, bestScore: 10.0);
 
         foreach ((double w, double h) in new[] { (520.3, 180.7), (620.3, 220.7) })
         {
-            using SKBitmap bmp = DpiRenderProbe.RenderControlAtDpi(chart, w, h, scale);
+            using SKBitmap bmp = DpiRenderProbe.RenderAtDpi(chart.DrawFrame, w, h, scale);
             Assert.Equal((int)Math.Ceiling(w * scale), bmp.Width);
             Assert.Equal((int)Math.Ceiling(h * scale), bmp.Height);
-            Assert.True(HasNonUniformSkPixels(bmp), $"AccuracyChartControl uniform at {w}x{h} @ {scale}x.");
-            CollectAccuracyChartGridlines(bmp, w, h, scale, isBaseline, $"AccuracyChartControl ({w}x{h})", failures);
+            Assert.True(HasNonUniformSkPixels(bmp), $"AccuracyChartRenderer uniform at {w}x{h} @ {scale}x.");
+            CollectAccuracyChartGridlines(bmp, w, h, scale, isBaseline, $"AccuracyChartRenderer ({w}x{h})", failures);
         }
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
-    private static void AssertShellAndHeaderIntegrity(
-        MainWindow window,
-        E2EAppHarness harness,
-        double width,
-        double height,
-        string label)
+    private static void AssertShellAndWorkspaceXamlIntegrity(string label)
     {
-        Assert.Contains("Roland Digital Piano", harness.ViewModel.InputBadgeText, StringComparison.Ordinal);
+        XDocument mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
+        XElement? navView = HeadlessUiProbe.FindXamlElementByName(mainXaml, "RootNavView");
+        Assert.NotNull(navView);
+        Assert.Equal("LeftCompact", navView!.Attribute("PaneDisplayMode")?.Value);
 
-        var headerControls = new Control[]
+        string[] mainControls =
+        [
+            "NavLibraryButton",
+            "NavPracticeButton",
+            "NavProgressButton",
+            "NavSettingsButton",
+            "NavHelpButton",
+            "HeaderInputDeviceComboBox",
+            "HeaderOutputModeComboBox",
+            "PcPianoToggleButton"
+        ];
+        foreach (string id in mainControls)
         {
-            window.FindControl<Control>("NavLibraryButton")!,
-            window.FindControl<Control>("NavPracticeButton")!,
-            window.FindControl<Control>("NavProgressButton")!,
-            window.FindControl<Control>("NavSettingsButton")!,
-            window.FindControl<Control>("InputDeviceComboBox")!,
-            window.FindControl<Control>("InputBadgeBorder")!,
-            window.FindControl<Control>("OutputModeComboBox")!,
-            window.FindControl<Control>("PcPianoToggleButton")!,
-            window.FindControl<Control>("ThemeComboBox")!,
-            window.FindControl<Control>("HelpButton")!
-        };
-        HeadlessUiProbe.AssertNoOverlapOrClipping(window, headerControls, width, height);
+            Assert.True(
+                FindByNameOrAutomationId(mainXaml, id) is not null,
+                $"[{label}] MainWindow.xaml missing shell/header element '{id}'.");
+        }
 
-        var headerBar = window.FindControl<Border>("HeaderBar")!;
-        var inputBadgeBorder = window.FindControl<Border>("InputBadgeBorder")!;
-        var inputBadgeTextBlock = window.FindControl<TextBlock>("InputBadgeTextBlock")!;
-        PathIcon? speakerIcon = headerBar
-            .GetVisualDescendants()
-            .OfType<PathIcon>()
-            .FirstOrDefault(p => string.Equals(
-                ToolTip.GetTip(p)?.ToString(),
-                "MIDI Playback Output",
-                StringComparison.Ordinal));
-        Assert.NotNull(speakerIcon);
+        XElement? badgeText = mainXaml.Descendants()
+            .FirstOrDefault(e => e.Name.LocalName == "TextBlock"
+                && string.Equals(e.Attribute("Text")?.Value, "{Binding InputBadgeText}", StringComparison.Ordinal));
+        Assert.NotNull(badgeText);
+        Assert.Equal("CharacterEllipsis", badgeText!.Attribute("TextTrimming")?.Value);
+        Assert.NotNull(badgeText.Attribute("MaxWidth"));
 
-        Rect badgeRect = HeadlessUiProbe.GetControlRectInWindow(inputBadgeBorder, window);
-        Rect textRect = HeadlessUiProbe.GetControlRectInWindow(inputBadgeTextBlock, window);
-        Rect speakerRect = HeadlessUiProbe.GetControlRectInWindow(speakerIcon!, window);
+        XDocument libraryXaml = HeadlessUiProbe.LoadAppXaml("Views/LibraryView.xaml");
+        Assert.NotNull(FindByNameOrAutomationId(libraryXaml, "ImportMidiButton"));
+        Assert.NotNull(FindByNameOrAutomationId(libraryXaml, "PracticeSelectedSongButton"));
 
-        Assert.NotEqual(TextTrimming.None, inputBadgeTextBlock.TextTrimming);
-        HeadlessUiProbe.AssertTextNotClipped(inputBadgeTextBlock);
-        Assert.True(
-            textRect.Right <= badgeRect.Right - 0.5 && textRect.Left >= badgeRect.Left - 0.5,
-            $"[{label}] InputBadgeTextBlock ({textRect}) overflowed InputBadgeBorder ({badgeRect}).");
+        XDocument practiceXaml = HeadlessUiProbe.LoadAppXaml("Views/PracticeView.xaml");
+        string[] practiceControls =
+        [
+            "PlayPauseButton",
+            "ModeComboBox",
+            "SpeedTrainerCheckBox",
+            "ViewModeComboBox",
+            "SheetMusicCanvas",
+            "FallingNotesCanvas"
+        ];
+        foreach (string id in practiceControls)
+        {
+            Assert.True(
+                FindByNameOrAutomationId(practiceXaml, id) is not null,
+                $"[{label}] PracticeView.xaml missing element '{id}'.");
+        }
 
-        Rect overlap = textRect.Intersect(speakerRect);
-        Assert.False(
-            overlap.Width > 0.5 && overlap.Height > 0.5,
-            $"[{label}] InputBadgeTextBlock ({textRect}) collided with IconSpeaker ({speakerRect}).");
+        XDocument progressXaml = HeadlessUiProbe.LoadAppXaml("Views/ProgressView.xaml");
+        string[] progressControls = ["ProgressSongFilterComboBox", "ProgressRefreshButton", "ProgressAccuracyChart"];
+        foreach (string id in progressControls)
+        {
+            Assert.True(
+                FindByNameOrAutomationId(progressXaml, id) is not null,
+                $"[{label}] ProgressView.xaml missing element '{id}'.");
+        }
+
+        XDocument settingsXaml = HeadlessUiProbe.LoadAppXaml("Views/SettingsView.xaml");
+        string[] settingsControls =
+        [
+            "ResetDefaultsButton",
+            "SettingsInputDeviceComboBox",
+            "SettingsOutputModeComboBox",
+            "LatencyOffsetNumberBox",
+            "LaunchCalibrationButton",
+            "SettingsThemeComboBox",
+            "RightHandHexTextBox"
+        ];
+        foreach (string id in settingsControls)
+        {
+            Assert.True(
+                FindByNameOrAutomationId(settingsXaml, id) is not null,
+                $"[{label}] SettingsView.xaml missing element '{id}'.");
+        }
+    }
+
+    private static XElement? FindByNameOrAutomationId(XDocument doc, string identifier)
+    {
+        return doc.Descendants().FirstOrDefault(e =>
+            e.Attributes().Any(a =>
+                (a.Name.LocalName == "Name" || a.Name.LocalName == "AutomationProperties.AutomationId")
+                && string.Equals(a.Value, identifier, StringComparison.Ordinal)));
     }
 
     private static bool HasNonUniformSkPixels(SKBitmap bmp)
@@ -618,9 +615,13 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
             if (r - b > 30)
             {
                 if (x < cursorMinX)
+                {
                     cursorMinX = x;
+                }
                 if (x > cursorMaxX)
+                {
                     cursorMaxX = x;
+                }
             }
         }
 

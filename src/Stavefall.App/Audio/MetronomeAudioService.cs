@@ -28,6 +28,45 @@ public sealed class NullMetronomeClickPlayer : IMetronomeClickPlayer
     }
 }
 
+/// <summary>
+/// <see cref="IMetronomeClickPlayer"/> that mixes metronome clicks into the shared
+/// <see cref="AudioMixer"/> stream so clicks and piano audio share one audio device.
+/// </summary>
+public sealed class MixerMetronomeClickPlayer : IMetronomeClickPlayer
+{
+    private readonly AudioMixer _mixer;
+    private readonly WasapiAudioOutput? _audioOutput;
+    private volatile bool _disposed;
+
+    /// <summary>Initializes a new <see cref="MixerMetronomeClickPlayer"/> targeting <paramref name="mixer"/>.</summary>
+    /// <param name="mixer">Shared audio mixer used to play metronome clicks.</param>
+    /// <param name="audioOutput">Optional audio output started automatically on click playback.</param>
+    public MixerMetronomeClickPlayer(AudioMixer mixer, WasapiAudioOutput? audioOutput = null)
+    {
+        _mixer = mixer ?? throw new ArgumentNullException(nameof(mixer));
+        _audioOutput = audioOutput;
+    }
+
+    /// <inheritdoc />
+    public void PlayClick(bool isDownbeat)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_audioOutput is { IsRunning: false })
+        {
+            _audioOutput.Start();
+        }
+
+        _mixer.TriggerMetronomeClick(isDownbeat);
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _disposed = true;
+}
+
 /// <summary>Windows <c>winmm.dll</c> <c>PlaySoundW</c> click synthesizer using pre-allocated pinned PCM WAV buffers.</summary>
 public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
 {

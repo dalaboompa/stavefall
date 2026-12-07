@@ -47,9 +47,9 @@ jobs:
       - name: Verify formatting
         run: dotnet format Stavefall.sln --verify-no-changes --no-restore --verbosity minimal
 
-      - name: Build (Release, warnings as errors, AnalysisMode=Recommended)
+      - name: Build (Release|x64, warnings as errors, AnalysisMode=Recommended)
         run: >-
-          dotnet build Stavefall.sln -c ${{ env.CONFIGURATION }} --no-restore
+          dotnet build Stavefall.sln -c ${{ env.CONFIGURATION }} -p:Platform=x64 --no-restore
           -p:TreatWarningsAsErrors=true
           -p:AnalysisMode=Recommended
           -p:EnforceCodeStyleInBuild=true
@@ -77,6 +77,14 @@ jobs:
           --logger "trx;LogFileName=core-tests.trx"
           --results-directory TestResults/core
 
+      - name: App & Renderer tests (Stavefall.App.Tests)
+        run: >-
+          dotnet test tests/Stavefall.App.Tests/Stavefall.App.Tests.csproj
+          -c ${{ env.CONFIGURATION }} -p:Platform=x64 --no-build
+          --filter "Category!=PerformanceTarget"
+          --logger "trx;LogFileName=app-tests.trx"
+          --results-directory TestResults/app
+
       - name: Publish win-x64 & win-arm64 release archives
         shell: pwsh
         run: ./build.ps1 -SkipTests -SkipFormat
@@ -85,20 +93,21 @@ jobs:
         shell: pwsh
         run: >-
           dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj
-          -c ${{ env.CONFIGURATION }} --no-build
+          -c ${{ env.CONFIGURATION }} -p:Platform=x64 --no-build
           --filter "Category!=Arm64Vm&Category!=PerformanceTarget"
           --logger "trx;LogFileName=e2e-tests.trx"
           --results-directory TestResults/e2e
 
-      # Wall-clock budgets depend on the shared runner's load, so a miss is reported, not a failed build.
       - name: Performance targets (non-blocking)
         continue-on-error: true
         shell: pwsh
         run: |
           dotnet test tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj -c ${{ env.CONFIGURATION }} --no-build --filter "Category=PerformanceTarget" --logger "trx;LogFileName=core-perf.trx" --results-directory TestResults/perf
           $core = $LASTEXITCODE
-          dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c ${{ env.CONFIGURATION }} --no-build --filter "Category=PerformanceTarget&Category!=Arm64Vm" --logger "trx;LogFileName=e2e-perf.trx" --results-directory TestResults/perf
-          if ($core -ne 0 -or $LASTEXITCODE -ne 0) { Write-Output "::warning::Performance targets missed; see TestResults/perf."; exit 1 }
+          dotnet test tests/Stavefall.App.Tests/Stavefall.App.Tests.csproj -c ${{ env.CONFIGURATION }} -p:Platform=x64 --no-build --filter "Category=PerformanceTarget" --logger "trx;LogFileName=app-perf.trx" --results-directory TestResults/perf
+          $app = $LASTEXITCODE
+          dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c ${{ env.CONFIGURATION }} -p:Platform=x64 --no-build --filter "Category=PerformanceTarget&Category!=Arm64Vm" --logger "trx;LogFileName=e2e-perf.trx" --results-directory TestResults/perf
+          if ($core -ne 0 -or $app -ne 0 -or $LASTEXITCODE -ne 0) { Write-Output "::warning::Performance targets missed; see TestResults/perf."; exit 1 }
 
       - name: Upload test results
         if: always()

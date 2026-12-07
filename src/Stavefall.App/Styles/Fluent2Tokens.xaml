@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:Stavefall.App.Converters"
+    xmlns:loc="using:Stavefall.App.Localization">
+
+    <!-- Shared converters -->
+    <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+    <conv:BoolToVisibilityConverter x:Key="InverseBoolToVisibility" Invert="True" />
+    <conv:BoolNegationConverter x:Key="BoolNegation" />
+    <conv:ArgbToBrushConverter x:Key="ArgbToBrush" />
+    <conv:OutputModeDisplayConverter x:Key="OutputModeDisplay" />
+    <conv:PracticeModeDisplayConverter x:Key="PracticeModeDisplay" />
+    <loc:PracticeHandDisplayConverter x:Key="PracticeHandDisplay" />
+    <loc:HandAssignmentDisplayConverter x:Key="HandAssignmentDisplay" />
+    <loc:ThemeDisplayConverter x:Key="ThemeDisplay" />
+    <conv:DecimalToDoubleConverter x:Key="DecimalToDouble" />
+    <conv:IntToDoubleConverter x:Key="IntToDouble" />
+    <conv:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibility" />
+
+    <!-- Fluent 2 Geometry, Density & Typography Tokens -->
+    <CornerRadius x:Key="FluentControlRadius">4</CornerRadius>
+    <CornerRadius x:Key="FluentSubCardRadius">6</CornerRadius>
+    <CornerRadius x:Key="FluentCardRadius">8</CornerRadius>
+    <CornerRadius x:Key="FluentDialogRadius">8</CornerRadius>
+    <CornerRadius x:Key="FluentBadgeRadius">4</CornerRadius>
+    <x:Double x:Key="FluentControlHeight">36</x:Double>
+    <FontFamily x:Key="FluentMonoFontFamily">Cascadia Mono, Consolas, Courier New</FontFamily>
+
+    <!-- Fluent 2 Semantic & Surface Theme Dictionaries (Light, Dark, HighContrast) -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="{ThemeResource LayerFillColorDefault}" />
+            <SolidColorBrush x:Key="FluentCardBackgroundBrush" Color="{ThemeResource CardBackgroundFillColorDefault}" />
+            <SolidColorBrush x:Key="FluentCardSecondaryBrush" Color="{ThemeResource CardBackgroundFillColorSecondary}" />
+            <SolidColorBrush x:Key="FluentCardStrokeBrush" Color="{ThemeResource CardStrokeColorDefault}" />
+            <SolidColorBrush x:Key="FluentDividerBrush" Color="{ThemeResource DividerStrokeColorDefault}" />
+            <SolidColorBrush x:Key="FluentDialogBackgroundBrush" Color="{ThemeResource SolidBackgroundFillColorQuarternary}" />
+            <SolidColorBrush x:Key="FluentDialogFooterBrush" Color="{ThemeResource SolidBackgroundFillColorSecondary}" />
+            <SolidColorBrush x:Key="FluentSmokeOverlayBrush" Color="#52000000" />
+            <SolidColorBrush x:Key="FluentTextPrimaryBrush" Color="{ThemeResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="FluentTextSecondaryBrush" Color="{ThemeResource TextFillColorSecondary}" />
+            <SolidColorBrush x:Key="FluentAccentBrush" Color="{ThemeResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="FluentAccentSubtleFillBrush" Color="#14005FB8" />
+            <SolidColorBrush x:Key="FluentAccentSubtleBorderBrush" Color="#30005FB8" />
+            <SolidColorBrush x:Key="FluentSubtleBadgeFillBrush" Color="#0A000000" />
+            <SolidColorBrush x:Key="FluentSuccessTextBrush" Color="#0F7B0F" />
+            <SolidColorBrush x:Key="FluentSuccessFillBrush" Color="#DFF6DD" />
+            <SolidColorBrush x:Key="FluentSuccessBorderBrush" Color="#550F7B0F" />
+            <SolidColorBrush x:Key="FluentWarningTextBrush" Color="#9D5D00" />
+            <SolidColorBrush x:Key="FluentWarningFillBrush" Color="#FFF4CE" />
+            <SolidColorBrush x:Key="FluentWarningBorderBrush" Color="#669D5D00" />
+            <SolidColorBrush x:Key="FluentDangerTextBrush" Color="#C42B1C" />
+            <SolidColorBrush x:Key="FluentDangerFillBrush" Color="#FDE7E9" />
+            <SolidColorBrush x:Key="FluentDangerBorderBrush" Color="#55C42B1C" />
+            <SolidColorBrush x:Key="FluentInfoTextBrush" Color="#005FB8" />
+            <SolidColorBrush x:Key="FluentInfoFillBrush" Color="#EDF5FC" />
+            <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="#38005FB8" />
+            <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="#24000000" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="{ThemeResource LayerFillColorDefault}" />
+            <SolidColorBrush x:Key="FluentCardBackgroundBrush" Color="{ThemeResource CardBackgroundFillColorDefault}" />
+            <SolidColorBrush x:Key="FluentCardSecondaryBrush" Color="{ThemeResource CardBackgroundFillColorSecondary}" />
+            <SolidColorBrush x:Key="FluentCardStrokeBrush" Color="{ThemeResource CardStrokeColorDefault}" />
+            <SolidColorBrush x:Key="FluentDividerBrush" Color="{ThemeResource DividerStrokeColorDefault}" />
+            <SolidColorBrush x:Key="FluentDialogBackgroundBrush" Color="{ThemeResource SolidBackgroundFillColorQuarternary}" />
+            <SolidColorBrush x:Key="FluentDialogFooterBrush" Color="{ThemeResource SolidBackgroundFillColorBase}" />
+            <SolidColorBrush x:Key="FluentSmokeOverlayBrush" Color="#80000000" />
+            <SolidColorBrush x:Key="FluentTextPrimaryBrush" Color="{ThemeResource TextFillColorPrimary}" />
+            <SolidColorBrush x:Key="FluentTextSecondaryBrush" Color="{ThemeResource TextFillColorSecondary}" />
+            <SolidColorBrush x:Key="FluentAccentBrush" Color="{ThemeResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="FluentAccentSubtleFillBrush" Color="#2460CDFF" />
+            <SolidColorBrush x:Key="FluentAccentSubtleBorderBrush" Color="#4860CDFF" />
+            <SolidColorBrush x:Key="FluentSubtleBadgeFillBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="FluentSuccessTextBrush" Color="#6CCB5F" />
+            <SolidColorBrush x:Key="FluentSuccessFillBrush" Color="#393D1B" />
+            <SolidColorBrush x:Key="FluentSuccessBorderBrush" Color="#556CCB5F" />
+            <SolidColorBrush x:Key="FluentWarningTextBrush" Color="#FCE100" />
+            <SolidColorBrush x:Key="FluentWarningFillBrush" Color="#433519" />
+            <SolidColorBrush x:Key="FluentWarningBorderBrush" Color="#66FCE100" />
+            <SolidColorBrush x:Key="FluentDangerTextBrush" Color="#FF99A4" />
+            <SolidColorBrush x:Key="FluentDangerFillBrush" Color="#442726" />
+            <SolidColorBrush x:Key="FluentDangerBorderBrush" Color="#55FF99A4" />
+            <SolidColorBrush x:Key="FluentInfoTextBrush" Color="#60CDFF" />
+            <SolidColorBrush x:Key="FluentInfoFillBrush" Color="#24394B" />
+            <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="#4860CDFF" />
+            <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="#383838" />
+            <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="#28FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="FluentLayerBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentCardBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentCardSecondaryBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentCardStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FluentDividerBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FluentDialogBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentDialogFooterBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentSmokeOverlayBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentTextPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FluentTextSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FluentAccentBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="FluentAccentSubtleFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentAccentSubtleBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="FluentSubtleBadgeFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentSuccessTextBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="FluentSuccessFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentSuccessBorderBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="FluentWarningTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="FluentWarningFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentWarningBorderBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="FluentDangerTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FluentDangerFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentDangerBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="FluentInfoTextBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="FluentInfoFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FluentInfoBorderBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+            <SolidColorBrush x:Key="FluentKeycapFillBrush" Color="{ThemeResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="FluentKeycapBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

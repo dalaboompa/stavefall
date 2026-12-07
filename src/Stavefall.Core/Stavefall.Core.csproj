@@ -1,11 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="Melanchall.DryWetMidi.Nativeless" Version="8.0.3" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="Stavefall.App" />
     <InternalsVisibleTo Include="Stavefall.Core.Tests" />
+    <InternalsVisibleTo Include="Stavefall.App.Tests" />
     <InternalsVisibleTo Include="Stavefall.Benchmarks" />
   </ItemGroup>
 </Project>

@@ -104,7 +104,7 @@ internal static class StartupBenchmarks
         return new StartupReport
         {
             ExePath = exePath,
-            ColdMethodology = "Published single-file Stavefall.App.exe invoked with fresh DOTNET_BUNDLE_EXTRACT_BASE_DIR and fresh STAVEFALL_DATA_DIR per trial (OS standby file cache on .exe itself may remain warm).",
+            ColdMethodology = "Published self-contained WinUI 3 Stavefall.App.exe invoked with fresh STAVEFALL_DATA_DIR per trial (OS standby file cache on binaries may remain warm).",
             UnmodifiedExternalWarmMs = BuildStats(unmodifiedSamples),
             StartupCold = new StartupHookProbeResult
             {
@@ -160,14 +160,10 @@ internal static class StartupBenchmarks
                 }
 
                 proc.Refresh();
-                IntPtr hwnd = proc.MainWindowHandle;
-                if (hwnd != IntPtr.Zero && IsWindowVisible(hwnd))
+                IntPtr hwnd = FindVisibleStavefallWindow(proc.Id);
+                if (hwnd != IntPtr.Zero)
                 {
-                    string title = GetWindowTitle(hwnd);
-                    if (title.Contains("Stavefall", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return Stopwatch.GetElapsedTime(startTicks).TotalMilliseconds;
-                    }
+                    return Stopwatch.GetElapsedTime(startTicks).TotalMilliseconds;
                 }
 
                 Thread.Sleep(5);
@@ -284,6 +280,35 @@ internal static class StartupBenchmarks
             // Best-effort cleanup of temp directories.
         }
     }
+
+    private static IntPtr FindVisibleStavefallWindow(int processId)
+    {
+        IntPtr matched = IntPtr.Zero;
+        _ = EnumWindows((hWnd, lParam) =>
+        {
+            _ = GetWindowThreadProcessId(hWnd, out uint pid);
+            if (pid == (uint)processId && IsWindowVisible(hWnd))
+            {
+                string title = GetWindowTitle(hWnd);
+                if (title.Contains("Stavefall", StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = hWnd;
+                    return false;
+                }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return matched;
+    }
+
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

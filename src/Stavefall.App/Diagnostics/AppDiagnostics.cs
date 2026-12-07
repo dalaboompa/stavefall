@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Avalonia.Threading;
 using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.App.Diagnostics;
@@ -12,7 +11,7 @@ internal static class AppDiagnostics
     private static RollingFileLogSink? s_sink;
     private static CrashReporter? s_crashReporter;
     private static AppLogTraceListener? s_traceListener;
-    private static bool s_uiThreadHandlerAttached;
+    private static Action? s_detachUiThreadHandler;
 
     internal static RollingFileLogSink? Sink => Volatile.Read(ref s_sink);
     internal static CrashReporter? CrashReporter => Volatile.Read(ref s_crashReporter);
@@ -54,16 +53,16 @@ internal static class AppDiagnostics
 
     internal static void Flush() => Sink?.Flush();
 
-    internal static void AttachUiThreadHandler()
+    internal static void AttachUiThreadHandler(Func<Action<string, Exception, bool>, Action> attach)
     {
+        ArgumentNullException.ThrowIfNull(attach);
         lock (Sync)
         {
-            if (s_crashReporter is not { } reporter || s_uiThreadHandlerAttached)
+            if (s_crashReporter is not { } reporter || s_detachUiThreadHandler is not null)
             {
                 return;
             }
-            Dispatcher.UIThread.UnhandledException += reporter.OnDispatcherUnhandledException;
-            s_uiThreadHandlerAttached = true;
+            s_detachUiThreadHandler = attach(reporter.OnUiUnhandledException);
         }
     }
 
@@ -83,12 +82,10 @@ internal static class AppDiagnostics
             }
             if (s_crashReporter is { } reporter)
             {
+                AppDomain.CurrentDomain.UnhandledException -= reporter.OnAppDomainUnhandledException;
                 TaskScheduler.UnobservedTaskException -= reporter.OnUnobservedTaskException;
-                if (s_uiThreadHandlerAttached)
-                {
-                    Dispatcher.UIThread.UnhandledException -= reporter.OnDispatcherUnhandledException;
-                    s_uiThreadHandlerAttached = false;
-                }
+                s_detachUiThreadHandler?.Invoke();
+                s_detachUiThreadHandler = null;
                 reporter.SetPersistenceFlushCallback(null);
             }
 

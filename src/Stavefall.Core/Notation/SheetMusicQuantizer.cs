@@ -14,6 +14,7 @@ public static class SheetMusicQuantizer
     private static readonly int[] NaturalLetterForPitchClass = [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6];
     private static readonly sbyte[] KeyAltsLut = BuildKeyAltsLut();
     private static readonly PitchSpelling[] SpellingLut = BuildSpellingLut();
+    private static readonly PitchSpelling[] MinorSpellingLut = BuildMinorSpellingLut();
 
     /// <summary>Quantizes <paramref name="song"/> using each note's <see cref="SongNote.DefaultHand"/>.</summary>
     public static QuantizedScore Quantize(SongModel song, QuantizationGrid grid = QuantizationGrid.Sixteenth)
@@ -205,10 +206,10 @@ public static class SheetMusicQuantizer
                 bool hasNext = m + 1 < measureCount;
 
                 (QuantizedChordEvent[] trebleEvents, QuantizedBeamGroup[] trebleBeams, int trebleHeads) = QuantizeStaff(
-                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Treble, keyFifths,
+                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Treble, keyFifths, keyIsMinor, song.NoteFingerings,
                     sortedPlacements, trebleOffsets[m], trebleCounts[m], scratch.TrebleTieCarry, hasNext, scratch);
                 (QuantizedChordEvent[] bassEvents, QuantizedBeamGroup[] bassBeams, int bassHeads) = QuantizeStaff(
-                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Bass, keyFifths,
+                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Bass, keyFifths, keyIsMinor, song.NoteFingerings,
                     sortedPlacements, bassOffsets[m], bassCounts[m], scratch.BassTieCarry, hasNext, scratch);
 
                 totalNoteheads += trebleHeads + bassHeads;
@@ -246,11 +247,15 @@ public static class SheetMusicQuantizer
 
     /// <summary>Computes the diatonic <c>StaffStep</c> for <paramref name="midiNoteNumber"/> on <paramref name="staff"/>.</summary>
     public static int ComputeStaffStep(int midiNoteNumber, StaffKind staff, sbyte keyFifths, out int letter, out int alteration)
-        => ComputeStaffStepInternal(midiNoteNumber, staff, keyFifths, out letter, out alteration, out _);
+        => ComputeStaffStepInternal(midiNoteNumber, staff, keyFifths, false, out letter, out alteration, out _);
+
+    /// <summary>Computes the diatonic <c>StaffStep</c> for <paramref name="midiNoteNumber"/> on <paramref name="staff"/>, applying minor-key harmonic/melodic spelling when <paramref name="keyIsMinor"/> is <see langword="true"/>.</summary>
+    public static int ComputeStaffStep(int midiNoteNumber, StaffKind staff, sbyte keyFifths, bool keyIsMinor, out int letter, out int alteration)
+        => ComputeStaffStepInternal(midiNoteNumber, staff, keyFifths, keyIsMinor, out letter, out alteration, out _);
 
     private static (QuantizedChordEvent[] Events, QuantizedBeamGroup[] Beams, int Heads) QuantizeStaff(
-        BarMarker bar, int barSlots, double ticksPerSlot, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths,
-        NotePlacement[] sortedPlacements, int offset, int count, List<NotePlacement> tieCarry, bool hasNextMeasure, QuantizerScratch scratch)
+        BarMarker bar, int barSlots, double ticksPerSlot, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths, bool keyIsMinor,
+        IReadOnlyDictionary<int, byte>? noteFingerings, NotePlacement[] sortedPlacements, int offset, int count, List<NotePlacement> tieCarry, bool hasNextMeasure, QuantizerScratch scratch)
     {
         scratch.CurrentBucket.Clear();
         for (int k = 0; k < count; k++)
@@ -262,7 +267,7 @@ public static class SheetMusicQuantizer
             scratch.CurrentBucket.Add(tieCarry[k]);
         }
         tieCarry.Clear();
-        return BuildStaffEvents(bar, barSlots, ticksPerSlot, beatSlots, grid, staff, keyFifths, scratch.CurrentBucket, hasNextMeasure ? tieCarry : null, scratch);
+        return BuildStaffEvents(bar, barSlots, ticksPerSlot, beatSlots, grid, staff, keyFifths, keyIsMinor, noteFingerings, scratch.CurrentBucket, hasNextMeasure ? tieCarry : null, scratch);
     }
 
     private static int RoundClampedSlots(double value)
@@ -271,11 +276,12 @@ public static class SheetMusicQuantizer
         return rounded >= int.MaxValue ? int.MaxValue : Math.Max(1, (int)rounded);
     }
 
-    private static int ComputeStaffStepInternal(int midiNoteNumber, StaffKind staff, sbyte keyFifths, out int letter, out int alteration, out int octave)
+    private static int ComputeStaffStepInternal(int midiNoteNumber, StaffKind staff, sbyte keyFifths, bool keyIsMinor, out int letter, out int alteration, out int octave)
     {
         int clampedPitch = Math.Clamp(midiNoteNumber, 0, 127);
         int clampedFifths = Math.Clamp((int)keyFifths, -7, 7);
-        PitchSpelling spelling = SpellingLut[(clampedFifths + 7) * 12 + (clampedPitch % 12)];
+        PitchSpelling[] table = keyIsMinor ? MinorSpellingLut : SpellingLut;
+        PitchSpelling spelling = table[(clampedFifths + 7) * 12 + (clampedPitch % 12)];
         letter = spelling.Letter;
         alteration = spelling.Alteration;
         octave = (clampedPitch / 12) - 1 + spelling.OctaveDelta;
@@ -335,6 +341,30 @@ public static class SheetMusicQuantizer
         return lut;
     }
 
+    private static PitchSpelling[] BuildMinorSpellingLut()
+    {
+        var lut = (PitchSpelling[])SpellingLut.Clone();
+        for (int fifths = -7; fifths <= 7; fifths++)
+        {
+            int keyRow = (fifths + 7) * 7, outRow = (fifths + 7) * 12;
+            int minorTonicLetter = (((fifths + 7) * 4 + 5) % 7 + 7) % 7;
+            for (int stepOffset = 5; stepOffset <= 6; stepOffset++)
+            {
+                int letter = (minorTonicLetter + stepOffset) % 7;
+                int raisedAlt = KeyAltsLut[keyRow + letter] + 1;
+                if (raisedAlt <= 1)
+                {
+                    int rawPc = NaturalPitchClasses[letter] + raisedAlt;
+                    int pc = ((rawPc % 12) + 12) % 12;
+                    sbyte octDelta = rawPc >= 12 ? (sbyte)-1 : rawPc < 0 ? (sbyte)1 : (sbyte)0;
+                    lut[outRow + pc] = new PitchSpelling((sbyte)letter, (sbyte)raisedAlt, octDelta);
+                }
+            }
+        }
+
+        return lut;
+    }
+
     private const int MaxFallbackBarCount = 100_000;
 
     private static ReadOnlySpan<BarMarker> ResolveBars(SongModel song, out BarMarker[]? rentedBars)
@@ -387,8 +417,8 @@ public static class SheetMusicQuantizer
             : Math.Max(1, (int)grid / Math.Max(1, denominator));
 
     private static (QuantizedChordEvent[] Events, QuantizedBeamGroup[] Beams, int NoteheadCount) BuildStaffEvents(
-        BarMarker bar, int slotsPerMeasure, double ticksPerSlot, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths,
-        List<NotePlacement> bucket, List<NotePlacement>? nextMeasureBucket, QuantizerScratch scratch)
+        BarMarker bar, int slotsPerMeasure, double ticksPerSlot, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths, bool keyIsMinor,
+        IReadOnlyDictionary<int, byte>? noteFingerings, List<NotePlacement> bucket, List<NotePlacement>? nextMeasureBucket, QuantizerScratch scratch)
     {
         if (bucket.Count == 0)
         {
@@ -471,7 +501,7 @@ public static class SheetMusicQuantizer
                     nextMeasureBucket!.Add(new NotePlacement(p.SongNoteIndex, p.MidiNoteNumber, p.Hand, 0, RoundClampedSlots(((double)p.EndTick - barEndTick) / ticksPerSlot), p.EndTick, true));
                 }
 
-                int step = ComputeStaffStepInternal(p.MidiNoteNumber, staff, keyFifths, out int letter, out int alt, out int octave);
+                int step = ComputeStaffStepInternal(p.MidiNoteNumber, staff, keyFifths, keyIsMinor, out int letter, out int alt, out int octave);
                 int diatonicIndex = octave * 7 + letter;
                 int activeAlt = scratch.TryGetMeasureAlteration(diatonicIndex, out int prevAlt) ? prevAlt : keyAlts[letter];
                 AccidentalKind accidental = AccidentalKind.None;
@@ -500,10 +530,16 @@ public static class SheetMusicQuantizer
                 anyTiedFromPrevious |= raw.IsTiedIn;
                 bool displace = k > 0 && raw.StaffStep - firstHeads[k - 1].StaffStep <= 1 && !prevDisplaced;
                 prevDisplaced = displace;
+                byte? fingering = null;
+                if (!raw.IsTiedIn && noteFingerings is not null && noteFingerings.TryGetValue(raw.SongNoteIndex, out byte rawFingering) && rawFingering is >= 1 and <= 5)
+                {
+                    fingering = rawFingering;
+                }
                 firstHeads[k] = new QuantizedNotehead(raw.SongNoteIndex, raw.MidiNoteNumber, raw.Hand, raw.StaffStep, raw.Accidental, displace)
                 {
                     IsTiedFromPrevious = raw.IsTiedIn,
-                    IsTiedToNext = multiSeg || raw.IsTiedOut
+                    IsTiedToNext = multiSeg || raw.IsTiedOut,
+                    Fingering = fingering
                 };
             }
 
@@ -524,7 +560,8 @@ public static class SheetMusicQuantizer
                         {
                             Accidental = AccidentalKind.None,
                             IsTiedFromPrevious = true,
-                            IsTiedToNext = !isLastSeg || rawHeads[k].IsTiedOut
+                            IsTiedToNext = !isLastSeg || rawHeads[k].IsTiedOut,
+                            Fingering = null
                         };
                     }
                 }

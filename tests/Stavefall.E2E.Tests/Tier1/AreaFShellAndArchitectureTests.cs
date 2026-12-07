@@ -1,8 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using Avalonia.Headless;
-using Avalonia.Headless.XUnit;
-using Stavefall.App;
 using Stavefall.App.ViewModels;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
@@ -46,29 +43,21 @@ public sealed class AreaFShellAndArchitectureTests
         }
     }
 
-    [AvaloniaFact]
-    public void E2E_M1_15_MainWindow_OpensAt1280x720WithMainViewModelAndRendersFrame()
+    [Fact]
+    public void E2E_M1_15_MainViewModelAndWinUiShell_InitializeWithWinMmBackendAndFluentChrome()
     {
-        var vm = new MainViewModel();
-        var window = new MainWindow
-        {
-            DataContext = vm
-        };
+        using var harness = new E2EAppHarness("e2e_m1_15");
+        Assert.Contains("WinMM", harness.ViewModel.StatusText);
 
-        window.Show();
-        try
-        {
-            Assert.Equal(1280, window.Width);
-            Assert.Equal(720, window.Height);
-            Assert.Contains("Stavefall", window.Title);
-            Assert.Same(vm, window.DataContext);
-            Assert.Contains("WinMM", vm.StatusText);
-            Assert.NotNull(window.CaptureRenderedFrame());
-        }
-        finally
-        {
-            window.Close();
-        }
+        var mainXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(mainXaml, "RootNavView"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(mainXaml, "InputBadgeBorder"));
+
+        string mainXamlText = File.ReadAllText(Path.Combine(E2ERepoPaths.RepoRoot, "src", "Stavefall.App", "MainWindow.xaml"));
+        Assert.Contains("MicaBackdrop", mainXamlText, StringComparison.Ordinal);
+
+        string mainCs = File.ReadAllText(Path.Combine(E2ERepoPaths.RepoRoot, "src", "Stavefall.App", "MainWindow.xaml.cs"));
+        Assert.Contains("ExtendsContentIntoTitleBar", mainCs, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -329,17 +318,31 @@ public sealed class AreaFShellAndArchitectureTests
             Assert.False(name.StartsWith("SkiaSharp", StringComparison.OrdinalIgnoreCase));
         }
 
-        string appDepsPath = Path.Combine(AppContext.BaseDirectory, "Stavefall.App.deps.json");
-        Assert.True(File.Exists(appDepsPath), $"Expected deps.json at '{appDepsPath}'.");
+        string[] depsCandidates =
+        [
+            Path.Combine(AppContext.BaseDirectory, "Stavefall.App.deps.json"),
+            Path.Combine(E2ERepoPaths.RepoRoot, "src", "Stavefall.App", "bin", "x64", "Release", "net10.0-windows10.0.19041.0", "Stavefall.App.deps.json"),
+            Path.Combine(E2ERepoPaths.RepoRoot, "src", "Stavefall.App", "bin", "x64", "Release", "net10.0-windows10.0.19041.0", "win-x64", "Stavefall.App.deps.json")
+        ];
+        string? appDepsPath = depsCandidates.Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        Assert.NotNull(appDepsPath);
 
-        using JsonDocument depsDoc = JsonDocument.Parse(File.ReadAllText(appDepsPath));
+        using JsonDocument depsDoc = JsonDocument.Parse(File.ReadAllText(appDepsPath!));
         JsonElement targets = depsDoc.RootElement.GetProperty("targets");
-        JsonProperty firstTarget = targets.EnumerateObject().First();
+        JsonProperty firstTarget = targets.EnumerateObject()
+            .OrderByDescending(p => p.Value.EnumerateObject().Count())
+            .First();
 
-        // Confirm DryWetMidi.Nativeless has zero native runtimeTargets.
-        JsonProperty dryWetMidi = firstTarget.Value.EnumerateObject()
-            .First(p => p.Name.StartsWith("Melanchall.DryWetMidi.Nativeless/", StringComparison.OrdinalIgnoreCase));
-        Assert.False(dryWetMidi.Value.TryGetProperty("runtimeTargets", out _));
+        // Confirm Melanchall.DryWetMidi (including Nativeless and Native) is absent from Stavefall.App runtime dependencies.
+        Assert.DoesNotContain(
+            firstTarget.Value.EnumerateObject(),
+            p => p.Name.StartsWith("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase));
+        if (depsDoc.RootElement.TryGetProperty("libraries", out JsonElement libraries))
+        {
+            Assert.DoesNotContain(
+                libraries.EnumerateObject(),
+                p => p.Name.StartsWith("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase));
+        }
 
         // Confirm every package carrying win-x64 native assets also carries win-arm64 native assets.
         foreach (JsonProperty pkg in firstTarget.Value.EnumerateObject())

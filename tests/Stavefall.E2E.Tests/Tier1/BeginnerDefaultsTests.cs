@@ -1,8 +1,4 @@
-using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
-using Stavefall.App;
+using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Storage;
 using Stavefall.E2E.Tests.Support;
@@ -10,44 +6,33 @@ using Xunit;
 
 namespace Stavefall.E2E.Tests.Tier1;
 
-/// <summary>First-launch defaults aimed at beginners: Wait mode and a single essentials toolbar row.</summary>
+/// <summary>First-launch defaults aimed at beginners: Wait mode, BuiltInPiano audio, and a single essentials toolbar row.</summary>
 public sealed class BeginnerDefaultsTests
 {
-    [AvaloniaFact]
-    public void FreshSettings_StartInWaitMode_WithOptionsCollapsed()
+    [Fact]
+    public void FreshSettings_StartInWaitMode_WithBuiltInPianoAndOptionsCollapsed()
     {
         using var harness = new E2EAppHarness("beginner_defaults", initialSettings: new AppSettings());
         harness.ImportSample("c_major_scale.mid");
         harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
 
-        MainWindow window = harness.CreateWindow();
-        try
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
+        Assert.Equal(PracticeMode.Wait, harness.ViewModel.Practice.SelectedMode);
+        Assert.Equal(PracticeMode.Wait, harness.Engine.Mode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, new AppSettings().OutputMode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, harness.DeviceManager.OutputMode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, harness.ViewModel.SelectedOutputMode);
+        Assert.False(harness.ViewModel.Practice.ShowAllPracticeControls);
 
-            Assert.Equal(PracticeMode.Wait, harness.ViewModel.Practice.SelectedMode);
-            Assert.Equal(PracticeMode.Wait, harness.Engine.Mode);
-            Assert.False(harness.ViewModel.Practice.ShowAllPracticeControls);
-
-            Assert.True(practiceView.FindControl<Button>("PlayPauseButton")!.IsEffectivelyVisible);
-            Assert.True(practiceView.FindControl<ComboBox>("ModeComboBox")!.IsEffectivelyVisible);
-            Assert.True(practiceView.FindControl<ComboBox>("ViewModeComboBox")!.IsEffectivelyVisible);
-            Assert.False(practiceView.FindControl<NumericUpDown>("LoopStartInput")!.IsEffectivelyVisible);
-            Assert.False(practiceView.FindControl<CheckBox>("SpeedTrainerCheckBox")!.IsEffectivelyVisible);
-
-            var toggle = practiceView.FindControl<ToggleButton>("MoreOptionsToggle")!;
-            Assert.True(toggle.IsEffectivelyVisible);
-            Assert.True(toggle.Bounds.Width >= 40 && toggle.Bounds.Height >= 40);
-        }
-        finally
-        {
-            window.Close();
-        }
+        var practiceXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Views", "PracticeView.xaml"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "PlayPauseButton"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "ModeComboBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "ViewModeComboBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "LoopStartNumberBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "SpeedTrainerCheckBox"));
+        Assert.NotNull(HeadlessUiProbe.FindXamlElementByName(practiceXaml, "MoreOptionsToggle"));
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void OptionsToggle_AndModeChoice_ArePersistedAcrossRestart()
     {
         var harness = new E2EAppHarness("beginner_persist", initialSettings: new AppSettings());
@@ -64,7 +49,7 @@ public sealed class BeginnerDefaultsTests
             Assert.True(harness.ViewModel.Practice.ShowAllPracticeControls);
             Assert.Equal(PracticeMode.PlayAlong, harness.ViewModel.Practice.SelectedMode);
 
-            // The W shortcut path persists too.
+            // The Ctrl+W shortcut path persists too.
             harness.ViewModel.Practice.ToggleWaitModeCommand.Execute(null);
             Assert.Equal(PracticeMode.Wait, harness.SettingsStore.Load().PracticeMode);
         }

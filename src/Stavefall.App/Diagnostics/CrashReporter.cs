@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
-using Avalonia.Threading;
 using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.App.Diagnostics;
@@ -16,6 +15,7 @@ internal sealed class CrashReporter
     private const string LogCategory = "Crash";
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly TimeSpan PersistenceFlushTimeout = TimeSpan.FromMilliseconds(750);
+    private static readonly TimeSpan SinkFlushTimeout = TimeSpan.FromMilliseconds(1500);
 
     private readonly Lock _sync = new();
     private readonly ILogSink? _sink;
@@ -55,8 +55,8 @@ internal sealed class CrashReporter
         e.SetObserved();
     }
 
-    internal void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e) =>
-        Report("Dispatcher.UIThread.UnhandledException", e.Exception, isTerminating: !e.Handled);
+    internal void OnUiUnhandledException(string source, Exception exception, bool isTerminating) =>
+        Report(source, exception, isTerminating);
 
     internal string? Report(string source, Exception exception, bool isTerminating)
     {
@@ -295,7 +295,7 @@ internal sealed class CrashReporter
     {
         if (_sink is RollingFileLogSink rolling)
         {
-            rolling.Flush();
+            _ = rolling.Flush(SinkFlushTimeout);
         }
     }
 }

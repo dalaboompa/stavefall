@@ -1,10 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.VisualTree;
 using SkiaSharp;
 using Stavefall.App.Theming;
 using Stavefall.Core.Engine;
@@ -12,8 +7,8 @@ using Stavefall.Core.Models;
 
 namespace Stavefall.App.Controls;
 
-/// <summary>Zero-per-frame-allocation Skia control rendering falling MIDI note blocks, bar grid, flashes, overlays, and 88-key piano.</summary>
-public sealed class FallingNotesControl : Control, IDisposable
+/// <summary>Zero-per-frame-allocation Skia renderer for falling MIDI note blocks, bar grid, flashes, overlays, and 88-key piano.</summary>
+public sealed class FallingNotesRenderer : IDisposable
 {
     /// <summary>Lowest MIDI pitch on a standard 88-key piano (A0 = 21).</summary>
     public const int MinPianoPitch = 21;
@@ -41,24 +36,23 @@ public sealed class FallingNotesControl : Control, IDisposable
 
     private struct ActiveTouchSlot
     {
-        public int PointerId, Pitch;
+        public uint PointerId;
+        public int Pitch;
     }
 
-    private readonly SkiaRenderCache.SkiaDrawOperation _drawOp;
+    private readonly Action? _onInvalidate;
     private readonly SkiaRenderCache.SkiaSurfaceCache _kbCache = new();
     private readonly SkiaRenderCache.SurfaceRecorder _recordKeyboard;
     private readonly Lock _drawSync = new();
     private readonly KeyGeometry[] _keys = new KeyGeometry[128];
     private readonly ActiveTouchSlot[] _touchSlots = new ActiveTouchSlot[MaxTouchSlots];
     private readonly byte[] _touchedKeyRefCounts = new byte[128];
-    private readonly List<Visual> _trackedAncestors = new(8);
     private readonly SkiaRenderCache.CachedTextBlob[] _whiteKeyBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _blockNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactPitchClassBlobs = new SkiaRenderCache.CachedTextBlob[12];
     private readonly SkiaRenderCache.CachedTextBlob[,] _countInBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountInBeats + 1, MaxCachedCountInBeats + 1];
 
-    private EventHandler<AvaloniaPropertyChangedEventArgs>? _ancestorPropHandler;
     private int _activeTouchCount, _totalTouchedKeyCount;
     private SkiaRenderCache.CachedTextBlob[] _barLabelBlobs = [];
     private SkiaRenderCache.CachedTextBlob _waitingBlob, _sustainActiveBlob, _sustainIdleBlob, _noSongBlob;
@@ -76,15 +70,16 @@ public sealed class FallingNotesControl : Control, IDisposable
     private SKFont? _keyFont, _compactFont, _blockFont, _barFont, _bannerFont;
     private LabelTierWidths _labelTiers = new(float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue);
     private SkiaRenderCache.SkiaPaintBundle? _paints;
-    private SKPath? _edgeArrowPath;
+    private SKPath? _leftArrowPath, _rightArrowPath;
 
-    /// <summary>Initializes a new instance of <see cref="FallingNotesControl"/>.</summary>
-    public FallingNotesControl()
+    /// <summary>Initializes a new instance of <see cref="FallingNotesRenderer"/>.</summary>
+    public FallingNotesRenderer(Action? onInvalidate = null)
     {
-        _drawOp = new SkiaRenderCache.SkiaDrawOperation(DrawFrame);
+        _onInvalidate = onInvalidate;
         _recordKeyboard = DrawRestingKeyboardKeys;
-        ClipToBounds = true;
     }
+
+    private void InvalidateVisual() => _onInvalidate?.Invoke();
 
     /// <summary>Raised when an on-screen piano key is touched/pressed or released (<c>pitch, isPressed</c>).</summary>
     public event Action<int, bool>? PianoKeyTouched;
@@ -243,14 +238,14 @@ public sealed class FallingNotesControl : Control, IDisposable
     public string RightHandHexColor
     {
         get => SkiaRenderCache.GetHexColorLocked(_drawSync, ref _rightHandColor);
-        set => SkiaRenderCache.SetHexColorLocked(_drawSync, ref _rightHandColor, value, this);
+        set => SkiaRenderCache.SetHexColorLocked(_drawSync, ref _rightHandColor, value, _onInvalidate);
     }
 
     /// <summary>Gets or sets the hex color used for left-hand falling notes and highlights.</summary>
     public string LeftHandHexColor
     {
         get => SkiaRenderCache.GetHexColorLocked(_drawSync, ref _leftHandColor);
-        set => SkiaRenderCache.SetHexColorLocked(_drawSync, ref _leftHandColor, value, this);
+        set => SkiaRenderCache.SetHexColorLocked(_drawSync, ref _leftHandColor, value, _onInvalidate);
     }
 
     /// <summary>Binds the control to a <see cref="PracticeEngine"/> instance.</summary>
@@ -292,111 +287,75 @@ public sealed class FallingNotesControl : Control, IDisposable
         }
     }
 
-    /// <inheritdoc />
-    public override void Render(DrawingContext context)
+    /// <summary>Handles a pointer press on the piano keyboard region. Returns <see langword="true"/> when a key was captured.</summary>
+    public bool HandlePointerPressed(uint pointerId, double x, double y, double width, double height, bool isTouchOrPen, bool isPrimaryButtonPressed)
     {
-        _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height));
-        context.Custom(_drawOp);
-    }
-
-    /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        ReleaseAllTouchKeys();
-        DisposeResources();
-    }
-
-    /// <inheritdoc />
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if ((change.Property == IsVisibleProperty && !IsVisible) || (change.Property == IsEnabledProperty && !IsEnabled) || (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled))
+        if (!isTouchOrPen && !isPrimaryButtonPressed)
         {
-            ReleaseAllTouchKeys();
+            return false;
         }
-    }
-
-    /// <inheritdoc />
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        if (!IsEffectivelyVisible || !IsEffectivelyEnabled)
-        {
-            return;
-        }
-        PointerPoint pt = e.GetCurrentPoint(this);
-        if (pt.Pointer.Type != PointerType.Touch && !pt.Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-        int pitch = HitTestPianoKey(pt.Position);
+        int pitch = HitTestPianoKey(x, y, width, height);
         if (pitch < 0)
         {
-            return;
+            return false;
         }
-        e.Pointer.Capture(this);
-        AssignTouchSlot(e.Pointer.Id, pitch);
+        AssignTouchSlot(pointerId, pitch);
         InvalidateVisual();
-        e.Handled = true;
+        return true;
     }
 
-    /// <inheritdoc />
-    protected override void OnPointerMoved(PointerEventArgs e)
+    /// <summary>Handles pointer movement for an active key capture (glissando across keys).</summary>
+    public bool HandlePointerMoved(uint pointerId, double x, double y, double width, double height)
     {
-        base.OnPointerMoved(e);
         int slotIdx;
         lock (_drawSync)
         {
-            slotIdx = FindTouchSlotIndex(e.Pointer.Id);
+            slotIdx = FindTouchSlotIndex(pointerId);
         }
         if (slotIdx < 0)
         {
-            return;
+            return false;
         }
 
-        int newPitch = HitTestPianoKey(e.GetPosition(this)), releasedPitch = -1, pressedPitch = -1;
+        int newPitch = HitTestPianoKey(x, y, width, height), releasedPitch = -1, pressedPitch = -1;
         bool changed;
         lock (_drawSync)
         {
-            slotIdx = FindTouchSlotIndex(e.Pointer.Id);
+            slotIdx = FindTouchSlotIndex(pointerId);
             changed = slotIdx >= 0 && RetargetTouchSlotLocked(slotIdx, newPitch, ref releasedPitch, ref pressedPitch);
         }
         if (slotIdx < 0)
         {
-            return;
+            return false;
         }
         if (changed)
         {
             RaiseTouchTransitions(releasedPitch, pressedPitch);
             InvalidateVisual();
         }
-        e.Handled = true;
+        return true;
     }
 
-    /// <inheritdoc />
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    /// <summary>Handles pointer release for an active key capture.</summary>
+    public bool HandlePointerReleased(uint pointerId)
     {
-        base.OnPointerReleased(e);
-        if (ReleaseTouchSlot(e.Pointer.Id))
+        if (ReleaseTouchSlot(pointerId))
         {
-            if (Equals(e.Pointer.Captured, this))
-            {
-                e.Pointer.Capture(null);
-            }
             InvalidateVisual();
-            e.Handled = true;
+            return true;
         }
+        return false;
     }
 
-    /// <inheritdoc />
-    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    /// <summary>Handles pointer capture loss.</summary>
+    public bool HandlePointerCaptureLost(uint pointerId)
     {
-        base.OnPointerCaptureLost(e);
-        if (ReleaseTouchSlot(e.Pointer.Id))
+        if (ReleaseTouchSlot(pointerId))
         {
             InvalidateVisual();
+            return true;
         }
+        return false;
     }
 
     /// <inheritdoc />
@@ -406,22 +365,22 @@ public sealed class FallingNotesControl : Control, IDisposable
         DisposeResources();
     }
 
-    internal int HitTestPianoKey(Point p)
+    internal int HitTestPianoKey(double px, double py, double boundsWidth, double boundsHeight)
     {
-        float width = (float)Bounds.Width, height = (float)Bounds.Height;
-        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 1f || height <= 1f || p.X < 0.0 || p.X > width || p.Y < 0.0 || p.Y > height)
+        float width = (float)boundsWidth, height = (float)boundsHeight;
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 1f || height <= 1f || px < 0.0 || px > width || py < 0.0 || py > height)
         {
             return -1;
         }
         lock (_drawSync)
         {
             EnsureLayout(width, height);
-            float yInKb = (float)p.Y - _cachedHitLineY;
-            if ((!_isKeyboardOnly && p.Y < _cachedHitLineY) || yInKb < 0f)
+            float yInKb = (float)py - _cachedHitLineY;
+            if ((!_isKeyboardOnly && py < _cachedHitLineY) || yInKb < 0f)
             {
                 return -1;
             }
-            float x = (float)p.X;
+            float x = (float)px;
             for (int pass = 0; pass < 2; pass++)
             {
                 bool wantBlack = pass == 0;
@@ -439,7 +398,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         return -1;
     }
 
-    internal void AssignTouchSlot(int pointerId, int pitch)
+    internal void AssignTouchSlot(uint pointerId, int pitch)
     {
         int releasedPitch = -1, pressedPitch = -1;
         bool changed;
@@ -471,7 +430,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         }
     }
 
-    internal bool ReleaseTouchSlot(int pointerId)
+    internal bool ReleaseTouchSlot(uint pointerId)
     {
         int releasedPitch = -1;
         lock (_drawSync)
@@ -534,7 +493,6 @@ public sealed class FallingNotesControl : Control, IDisposable
             }
         }
 
-        UnregisterTouchVisibilityHooks();
         if (!hadTouches)
         {
             return;
@@ -552,6 +510,49 @@ public sealed class FallingNotesControl : Control, IDisposable
             return GetOrCreateNoteBlob(_blockNoteBlobs, pitch, _blockFont).Width;
         }
     }
+
+    internal readonly record struct FallingNotesAccessibilitySnapshot(
+        bool HasSong,
+        string SongTitle,
+        PracticeMode Mode,
+        PracticeHand Hand,
+        int CurrentBarNumber,
+        bool IsKeyboardOnly,
+        bool IsWaitingForChord,
+        int WaitRemainingPitchCount,
+        bool IsSustainPressed,
+        bool IsCountingIn,
+        int CountInBeatIndex,
+        int CountInTotalBeats,
+        int TempoPercent);
+
+    internal FallingNotesAccessibilitySnapshot GetAccessibilitySnapshot()
+    {
+        lock (_drawSync)
+        {
+            PracticeRenderSnapshot? snapshot = _engine?.Snapshot;
+            SongModel? song = _engine?.CurrentSong ?? _cachedSong;
+            return new FallingNotesAccessibilitySnapshot(
+                HasSong: song is not null,
+                SongTitle: song?.Title ?? string.Empty,
+                Mode: snapshot?.Mode ?? PracticeMode.PlayAlong,
+                Hand: snapshot?.Hand ?? PracticeHand.Both,
+                CurrentBarNumber: snapshot?.CurrentBarNumber ?? 1,
+                IsKeyboardOnly: _isKeyboardOnly,
+                IsWaitingForChord: snapshot?.IsWaitingForChord ?? false,
+                WaitRemainingPitchCount: snapshot?.WaitRemainingPitchCount ?? 0,
+                IsSustainPressed: snapshot?.IsSustainPressed ?? false,
+                IsCountingIn: snapshot?.IsCountingIn ?? false,
+                CountInBeatIndex: snapshot?.CountInBeatIndex ?? 0,
+                CountInTotalBeats: snapshot?.CountInTotalBeats ?? 0,
+                TempoPercent: snapshot?.TempoPercent ?? 100);
+        }
+    }
+
+    internal static LabelTierWidths MeasureLabelTiersForTest(SKFont full, SKFont compact) => LabelTierWidths.Measure(full, compact);
+
+    internal static float GetPrecomputedPitchWidthForTest(int midiPitch, bool compact) =>
+        LabelTierWidths.GetPrecomputedPitchWidth(midiPitch, compact);
 
     internal void DrawFrame(SKCanvas canvas, float width, float height)
     {
@@ -575,7 +576,7 @@ public sealed class FallingNotesControl : Control, IDisposable
         }
     }
 
-    private int FindTouchSlotIndex(int pointerId)
+    private int FindTouchSlotIndex(uint pointerId)
     {
         for (int i = 0; i < _activeTouchCount; i++)
         {
@@ -640,19 +641,6 @@ public sealed class FallingNotesControl : Control, IDisposable
 
     private void RaiseTouchTransitions(int releasedPitch, int pressedPitch)
     {
-        bool anyTouchActive;
-        lock (_drawSync)
-        {
-            anyTouchActive = _totalTouchedKeyCount > 0 || _activeTouchCount > 0;
-        }
-        if (pressedPitch >= 0 && anyTouchActive)
-        {
-            RegisterTouchVisibilityHooks();
-        }
-        else if (!anyTouchActive)
-        {
-            UnregisterTouchVisibilityHooks();
-        }
         if (releasedPitch >= 0)
         {
             PianoKeyTouched?.Invoke(releasedPitch, false);
@@ -660,41 +648,6 @@ public sealed class FallingNotesControl : Control, IDisposable
         if (pressedPitch >= 0)
         {
             PianoKeyTouched?.Invoke(pressedPitch, true);
-        }
-    }
-
-    private void RegisterTouchVisibilityHooks()
-    {
-        if (_trackedAncestors.Count > 0)
-        {
-            return;
-        }
-        _ancestorPropHandler ??= OnAncestorPropertyChanged;
-        for (Visual? v = this.GetVisualParent(); v is not null; v = v.GetVisualParent())
-        {
-            v.PropertyChanged += _ancestorPropHandler;
-            _trackedAncestors.Add(v);
-        }
-    }
-
-    private void UnregisterTouchVisibilityHooks()
-    {
-        if (_trackedAncestors.Count == 0 || _ancestorPropHandler is null)
-        {
-            return;
-        }
-        for (int i = 0; i < _trackedAncestors.Count; i++)
-        {
-            _trackedAncestors[i].PropertyChanged -= _ancestorPropHandler;
-        }
-        _trackedAncestors.Clear();
-    }
-
-    private void OnAncestorPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == IsVisibleProperty && e.NewValue is false)
-        {
-            ReleaseAllTouchKeys();
         }
     }
 
@@ -1338,18 +1291,16 @@ public sealed class FallingNotesControl : Control, IDisposable
 
     private void DrawEdgeArrow(SKCanvas canvas, float tipX, float centerY, bool pointsLeft, SKColor ink)
     {
-        if (_edgeArrowPath is null)
+        SKPath? arrow = pointsLeft ? _leftArrowPath : _rightArrowPath;
+        if (arrow is null)
         {
             return;
         }
-        float dir = pointsLeft ? 4f : -4f;
-        _edgeArrowPath.Rewind();
-        _edgeArrowPath.MoveTo(tipX, centerY);
-        _edgeArrowPath.LineTo(tipX + dir, centerY - 3.5f);
-        _edgeArrowPath.LineTo(tipX + dir, centerY + 3.5f);
-        _edgeArrowPath.Close();
         _paints!.FillAa.Color = ink;
-        canvas.DrawPath(_edgeArrowPath, _paints.FillAa);
+        canvas.Save();
+        canvas.Translate(tipX, centerY);
+        canvas.DrawPath(arrow, _paints.FillAa);
+        canvas.Restore();
     }
 
     private void DrawRestingKeyboardKeys(SKCanvas canvas, float width, float keyboardHeight, int pxW, int pxH, float scaleX, float scaleY)
@@ -1526,10 +1477,35 @@ public sealed class FallingNotesControl : Control, IDisposable
         return (isSharp ? _labelTiers.PitchClassSharp : _labelTiers.PitchClassNatural) <= blockW - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12) : default;
     }
 
-    private readonly record struct LabelTierWidths(float FullNatural, float FullSharp, float CompactNatural, float CompactSharp, float PitchClassNatural, float PitchClassSharp)
+    internal readonly record struct LabelTierWidths(float FullNatural, float FullSharp, float CompactNatural, float CompactSharp, float PitchClassNatural, float PitchClassSharp)
     {
+        private const int MinPrecomputedPitch = 12; // C0
+        private const int MaxPrecomputedPitch = 127; // G9
+
+        private static readonly float[] SharedFullPitchWidths = BuildPitchWidthTable(LabelFontSize);
+        private static readonly float[] SharedCompactPitchWidths = BuildPitchWidthTable(CompactLabelFontSize);
+        private static readonly float[] SharedCompactPitchClassWidths = BuildPitchClassWidthTable(CompactLabelFontSize);
+        private static readonly LabelTierWidths SharedDefault = MeasureFromTables(SharedFullPitchWidths, SharedCompactPitchWidths, SharedCompactPitchClassWidths);
+
+        public static float GetPrecomputedPitchWidth(int midiPitch, bool compact)
+        {
+            if ((uint)midiPitch >= 128u)
+            {
+                return 0f;
+            }
+            return compact ? SharedCompactPitchWidths[midiPitch] : SharedFullPitchWidths[midiPitch];
+        }
+
         public static LabelTierWidths Measure(SKFont full, SKFont compact)
         {
+            if (ReferenceEquals(full.Typeface, FluentSkiaTypography.SharedUiTypeface)
+                && ReferenceEquals(compact.Typeface, FluentSkiaTypography.SharedUiTypeface)
+                && Math.Abs(full.Size - LabelFontSize) < 0.001f
+                && Math.Abs(compact.Size - CompactLabelFontSize) < 0.001f)
+            {
+                return SharedDefault;
+            }
+
             float fn = 0f, fs = 0f, cn = 0f, cs = 0f, pn = 0f, ps = 0f;
             for (int p = MinPianoPitch; p <= MaxPianoPitch; p++)
             {
@@ -1551,12 +1527,64 @@ public sealed class FallingNotesControl : Control, IDisposable
             return new LabelTierWidths(fn, fs, cn, cs, pn, ps);
         }
 
-        // Same measure as the cached blobs the labels are drawn from (tight bounds).
+        private static LabelTierWidths MeasureFromTables(float[] fullWidths, float[] compactWidths, float[] pitchClassWidths)
+        {
+            float fn = 0f, fs = 0f, cn = 0f, cs = 0f, pn = 0f, ps = 0f;
+            for (int p = MinPianoPitch; p <= MaxPianoPitch; p++)
+            {
+                int pc = p % 12;
+                if (SkiaRenderCache.IsBlackKeyTable[p])
+                {
+                    fs = Math.Max(fs, fullWidths[p]);
+                    cs = Math.Max(cs, compactWidths[p]);
+                    ps = Math.Max(ps, pitchClassWidths[pc]);
+                }
+                else
+                {
+                    fn = Math.Max(fn, fullWidths[p]);
+                    cn = Math.Max(cn, compactWidths[p]);
+                    pn = Math.Max(pn, pitchClassWidths[pc]);
+                }
+            }
+
+            return new LabelTierWidths(fn, fs, cn, cs, pn, ps);
+        }
+
+        private static float[] BuildPitchWidthTable(float fontSize)
+        {
+            var widths = new float[128];
+            using var font = new SKFont(FluentSkiaTypography.SharedUiTypeface, fontSize);
+            for (int p = MinPrecomputedPitch; p <= MaxPrecomputedPitch; p++)
+            {
+                widths[p] = Width(SkiaRenderCache.NoteNames[p], font);
+            }
+            return widths;
+        }
+
+        private static float[] BuildPitchClassWidthTable(float fontSize)
+        {
+            var widths = new float[12];
+            using var font = new SKFont(FluentSkiaTypography.SharedUiTypeface, fontSize);
+            for (int pc = 0; pc < 12; pc++)
+            {
+                widths[pc] = Width(SkiaRenderCache.PitchClassNames[pc], font);
+            }
+            return widths;
+        }
+
+        // Measures tight glyph bounds via SKFont.MeasureText with zero SKTextBlob allocations.
         private static float Width(string text, SKFont font)
         {
-            SkiaRenderCache.CachedTextBlob blob = SkiaRenderCache.CreateTextBlob(text, font);
-            blob.Blob?.Dispose();
-            return blob.Width;
+            int glyphCount = font.CountGlyphs(text);
+            if (glyphCount <= 0)
+            {
+                _ = font.MeasureText(text, out SKRect fallbackBounds);
+                return fallbackBounds.Width;
+            }
+            Span<ushort> glyphs = glyphCount <= 32 ? stackalloc ushort[glyphCount] : new ushort[glyphCount];
+            font.GetGlyphs(text, glyphs);
+            float advance = font.MeasureText(glyphs, out SKRect tight);
+            return tight.Width > 0f ? tight.Width : advance;
         }
     }
 
@@ -1614,7 +1642,9 @@ public sealed class FallingNotesControl : Control, IDisposable
             byte alpha = (byte)(snapshot.IsMetronomeDownbeat ? 120 + 135 * intensity : 110 + 145 * intensity);
             SKColor c = snapshot.IsMetronomeDownbeat ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFF60CDFF, 0xFF005FB8);
             _paints!.FillAa.Color = SkiaRenderCache.WithAlpha(c, alpha);
-            canvas.DrawCircle(20f, 20f, 7f + 3.5f * intensity, _paints.FillAa);
+            float barH = 14f + 4f * intensity;
+            float barY = 22f - barH * 0.5f;
+            canvas.DrawRoundRect(new SKRect(14f, barY, 19f, barY + barH), 2f, 2f, _paints.FillAa);
         }
 
         if (hitLineY >= 38f)
@@ -1622,11 +1652,11 @@ public sealed class FallingNotesControl : Control, IDisposable
             SkiaRenderCache.CachedTextBlob sustainBlob = snapshot.IsSustainPressed ? _sustainActiveBlob : _sustainIdleBlob;
             if (sustainBlob.Blob is not null)
             {
-                float pillW = sustainBlob.Width + 20f;
+                float pillW = sustainBlob.Width + 18f;
                 SKColor fg = snapshot.IsSustainPressed ? _theme.Color(0xFFFCE100, 0xFF9D5D00) : _theme.Color(0xFFC5C5C5, 0xFF52525B);
                 SKColor border = snapshot.IsSustainPressed ? fg : _theme.Color(0xFF464646, 0xFFC8CDD5);
                 SKColor bg = snapshot.IsSustainPressed ? _theme.Color(0xF2433519, 0xF2FFF4CE) : _theme.Color(0xD22C2C2C, 0xDCF3F3F3);
-                DrawPillWithText(canvas, new SKRect(width - pillW - 12f, 10f, width - 12f, 34f), 12f, bg, border, fg, sustainBlob);
+                DrawPillWithText(canvas, new SKRect(width - pillW - 12f, 10f, width - 12f, 34f), 4f, bg, border, fg, sustainBlob);
             }
         }
 
@@ -1641,14 +1671,15 @@ public sealed class FallingNotesControl : Control, IDisposable
             if (blob.Blob is not null)
             {
                 float pillW = blob.Width + 40f, px = width * 0.5f - pillW * 0.5f, py = hitLineY * 0.45f - 22f;
-                DrawPillWithText(canvas, new SKRect(px, py, px + pillW, py + 44f), 8f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), _theme.Color(0xFF60CDFF, 0xFF005FB8), _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
+                DrawPillWithText(canvas, new SKRect(px, py, px + pillW, py + 44f), 6f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), _theme.Color(0xFF60CDFF, 0xFF005FB8), _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
             }
         }
         else if (snapshot.IsWaitingForChord && hitLineY >= 40f && _waitingBlob.Blob is not null)
         {
-            float pillW = _waitingBlob.Width + 28f, px = width * 0.5f - pillW * 0.5f;
+            float pillW = _waitingBlob.Width + 22f;
+            float leftX = snapshot.MetronomeEnabled || snapshot.IsCountingIn ? 28f : 12f;
             SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
-            DrawPillWithText(canvas, new SKRect(px, 10f, px + pillW, 38f), 14f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
+            DrawPillWithText(canvas, new SKRect(leftX, 10f, leftX + pillW, 34f), 4f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
         }
     }
 
@@ -1709,8 +1740,9 @@ public sealed class FallingNotesControl : Control, IDisposable
         _bannerFont = new SKFont(tf, 13f);
         _labelTiers = LabelTierWidths.Measure(_keyFont, _compactFont);
         _paints = new SkiaRenderCache.SkiaPaintBundle();
-        _edgeArrowPath = new SKPath();
-        _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord...", _bannerFont);
+        _leftArrowPath = BuildArrowPath(4f);
+        _rightArrowPath = BuildArrowPath(-4f);
+        _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord", _bannerFont);
         _sustainActiveBlob = SkiaRenderCache.CreateTextBlob("SUSTAIN (CC64)", _bannerFont);
         _sustainIdleBlob = SkiaRenderCache.CreateTextBlob("Sustain Off", _barFont);
         _noSongBlob = SkiaRenderCache.CreateTextBlob("Select a song from the Library to start practicing", _bannerFont);
@@ -1771,8 +1803,19 @@ public sealed class FallingNotesControl : Control, IDisposable
             SkiaRenderCache.DisposeAndNull(ref _barFont);
             SkiaRenderCache.DisposeAndNull(ref _bannerFont);
             SkiaRenderCache.DisposeAndNull(ref _paints);
-            SkiaRenderCache.DisposeAndNull(ref _edgeArrowPath);
+            SkiaRenderCache.DisposeAndNull(ref _leftArrowPath);
+            SkiaRenderCache.DisposeAndNull(ref _rightArrowPath);
         }
+    }
+
+    private static SKPath BuildArrowPath(float dir)
+    {
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(0f, 0f);
+        builder.LineTo(dir, -3.5f);
+        builder.LineTo(dir, 3.5f);
+        builder.Close();
+        return builder.Detach();
     }
 
     private static int FindFirstBarIndex(ReadOnlySpan<BarMarker> bars, double targetMs)

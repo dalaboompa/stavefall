@@ -1,9 +1,4 @@
-using Avalonia.Controls;
-using Avalonia.Headless.XUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Threading;
-using Stavefall.App;
-using Stavefall.App.Controls;
+using SkiaSharp;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
@@ -79,7 +74,7 @@ public sealed class AreaFTimingAndQueueBoundaryTests
 
         var clock = new FakePracticeClock(initialTicks: 2_000_000L);
         var queue = new MidiInputQueue(maxCapacity: 2048);
-        var engine = new PracticeEngine(clock: clock, inputQueue: queue);
+        using var engine = new PracticeEngine(clock: clock, inputQueue: queue);
         engine.LoadSong(song);
 
         // Build 1,000 events with strictly increasing chronological timestamps.
@@ -176,7 +171,7 @@ public sealed class AreaFTimingAndQueueBoundaryTests
         }
         output.ClearRecorded();
 
-        var engine = new PracticeEngine(clock: clock, midiOutput: output);
+        using var engine = new PracticeEngine(clock: clock, midiOutput: output);
         engine.LoadSong(song);
         engine.SetMode(PracticeMode.Listen);
         engine.SetCountInEnabled(false);
@@ -231,7 +226,7 @@ public sealed class AreaFTimingAndQueueBoundaryTests
 
         var clock = new FakePracticeClock(initialTicks: 10_000L);
         var queue = new MidiInputQueue(maxCapacity: 4096);
-        var engine = new PracticeEngine(clock: clock, inputQueue: queue);
+        using var engine = new PracticeEngine(clock: clock, inputQueue: queue);
         engine.LoadSong(song);
         engine.SetMode(PracticeMode.PlayAlong);
         engine.SetCountInEnabled(false);
@@ -342,110 +337,96 @@ public sealed class AreaFTimingAndQueueBoundaryTests
         Assert.Equal(totalRuns / 2, reloaded.GetBySong("song-1").Count);
     }
 
-    [AvaloniaFact]
+    [Fact]
     public void T2_F_06_SkiaHeadlessFramesAndStepFrame_ZeroAllocUpdateIdleStopAndLeakFreeEmptyDenseRender()
     {
         using var harness = new E2EAppHarness("t2_f_06");
-        MainWindow window = harness.CreateWindow();
-        try
+        using E2ERendererHost renderers = harness.CreateRenderers();
+
+        // Switch to SplitView so SheetMusic + FallingNotes + TopTimeline all render together
+        harness.ViewModel.NavigateToPractice();
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
+        renderers.SyncFromViewModel();
+
+        // Phase 1: Empty SplitView warm-up, 0-alloc StepFrame, and idle frame-stop
+        harness.ViewModel.StepFrame(harness.Clock.NowTicks);
+        harness.ViewModel.StepFrame(harness.Clock.NowTicks);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
+
+        long emptyAllocBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10; i++)
         {
-            // Switch to SplitView so SheetMusicCanvas + FallingNotesCanvas + TimelineControl all render together
-            harness.ViewModel.NavigateToPractice();
-            harness.ViewModel.Practice.SelectedViewMode =
-                harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-
-            var practiceView = window.FindControl<UserControl>("PracticeWorkspace")!;
-            var sheetCanvas = practiceView.FindControl<SheetMusicControl>("SheetMusicCanvas")!;
-            var fallingCanvas = practiceView.FindControl<FallingNotesControl>("FallingNotesCanvas")!;
-            var timeline = practiceView.FindControl<TopTimelineControl>("TimelineControl")!;
-
-            // Phase 1: Empty SplitView warm-up, 0-alloc StepFrame, and idle frame-stop
             harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-            harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
-
-            long emptyAllocBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 10; i++)
-            {
-                harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-            }
-            long emptyAllocAfter = GC.GetAllocatedBytesForCurrentThread();
-            Assert.Equal(0L, emptyAllocAfter - emptyAllocBefore);
-
-            using (WriteableBitmap emptyFrame = HeadlessUiProbe.CaptureFrame(window))
-            {
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    emptyFrame,
-                    HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window)));
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    emptyFrame,
-                    HeadlessUiProbe.GetControlRectInWindow(fallingCanvas, window)));
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    emptyFrame,
-                    HeadlessUiProbe.GetControlRectInWindow(timeline, window)));
-            }
-
-            // Phase 2: Dense 80-note chord burst in SplitView
-            harness.ImportFixture("dense_burst_80.mid", MidiFixtureBuilder.BuildDenseChordBurstMidi(80));
-            harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
-            harness.ViewModel.Practice.CountInEnabled = false;
-            harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
-            harness.ViewModel.Practice.SelectedViewMode =
-                harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
-            harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
-
-            // Warm up JIT + HUD caches + Skia resources across initial frames
-            harness.StepAndPump(50.0);
-            using (WriteableBitmap warmDense = HeadlessUiProbe.CaptureFrame(window))
-            {
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    warmDense,
-                    HeadlessUiProbe.GetControlRectInWindow(sheetCanvas, window)));
-                Assert.True(HeadlessUiProbe.HasNonUniformPixels(
-                    warmDense,
-                    HeadlessUiProbe.GetControlRectInWindow(fallingCanvas, window)));
-            }
-
-            // Steady-state StepFrame + SyncFromSnapshot within the same second/bar allocates 0 managed bytes
-            long denseStepAllocBefore = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 15; i++)
-            {
-                harness.Clock.AdvanceMs(2.0);
-                harness.ViewModel.StepFrame(harness.Clock.NowTicks);
-            }
-            long denseStepAllocAfter = GC.GetAllocatedBytesForCurrentThread();
-            Assert.Equal(0L, denseStepAllocAfter - denseStepAllocBefore);
-
-            // Repeated headless Skia SplitView frames do not leak managed memory
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-            long memBefore = GC.GetTotalMemory(forceFullCollection: true);
-
-            for (int frameIdx = 0; frameIdx < 30; frameIdx++)
-            {
-                harness.StepAndPump(15.0);
-                using WriteableBitmap frame = HeadlessUiProbe.CaptureFrame(window);
-                Assert.Equal(1280, frame.PixelSize.Width);
-            }
-
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-            long memAfter = GC.GetTotalMemory(forceFullCollection: true);
-            long memDelta = memAfter - memBefore;
-            Assert.True(memDelta < 2 * 1024 * 1024, $"Expected bounded zero-leak heap delta across 30 SplitView frames, got {memDelta} bytes.");
-
-            // Stopping playback returns ShouldContinueRendering to false once active keys/flashes settle
-            harness.ViewModel.Practice.StopCommand.Execute(null);
-            harness.StepAndPump(500.0);
-            Assert.False(harness.ViewModel.ShouldContinueRendering());
         }
-        finally
+        long emptyAllocAfter = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0L, emptyAllocAfter - emptyAllocBefore);
+
+        using (SKBitmap emptySheet = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), 1280, 320))
+        using (SKBitmap emptyFalling = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 340))
+        using (SKBitmap emptyTimeline = HeadlessUiProbe.CaptureRendererFrame(renderers.TopTimeline.DrawFrame, 1280, 44))
         {
-            window.Close();
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(emptySheet));
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(emptyFalling));
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(emptyTimeline));
         }
+
+        // Phase 2: Dense 80-note chord burst in SplitView
+        harness.ImportFixture("dense_burst_80.mid", MidiFixtureBuilder.BuildDenseChordBurstMidi(80));
+        harness.ViewModel.Library.PracticeSelectedSongCommand.Execute(null);
+        harness.ViewModel.Practice.CountInEnabled = false;
+        harness.ViewModel.Practice.SelectedMode = PracticeMode.Listen;
+        harness.ViewModel.Practice.SelectedViewMode =
+            harness.ViewModel.Practice.AvailableViewModes.First(m => m.Mode == PracticeViewMode.SplitView);
+        harness.ViewModel.Practice.TogglePlayPauseCommand.Execute(null);
+
+        // Warm up JIT + HUD caches + Skia resources across initial frames
+        harness.StepAndPump(50.0);
+        renderers.SyncFromViewModel();
+        using (SKBitmap warmSheet = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), 1280, 320))
+        using (SKBitmap warmFalling = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 340))
+        {
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(warmSheet));
+            Assert.True(HeadlessUiProbe.HasNonUniformPixels(warmFalling));
+        }
+
+        // Steady-state StepFrame + SyncFromSnapshot within the same second/bar allocates 0 managed bytes
+        long denseStepAllocBefore = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 15; i++)
+        {
+            harness.Clock.AdvanceMs(2.0);
+            harness.ViewModel.StepFrame(harness.Clock.NowTicks);
+        }
+        long denseStepAllocAfter = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0L, denseStepAllocAfter - denseStepAllocBefore);
+
+        // Repeated offscreen Skia SplitView frames do not leak managed memory
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long memBefore = GC.GetTotalMemory(forceFullCollection: true);
+
+        for (int frameIdx = 0; frameIdx < 30; frameIdx++)
+        {
+            harness.StepAndPump(15.0);
+            using SKBitmap sheetFrame = HeadlessUiProbe.CaptureRendererFrame((c, w, h) => renderers.SheetMusic.DrawFrame(c, w, h), 1280, 320);
+            using SKBitmap fallingFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.FallingNotes.DrawFrame, 1280, 340);
+            using SKBitmap timelineFrame = HeadlessUiProbe.CaptureRendererFrame(renderers.TopTimeline.DrawFrame, 1280, 44);
+            Assert.Equal(1280, sheetFrame.Width);
+            Assert.Equal(1280, fallingFrame.Width);
+            Assert.Equal(1280, timelineFrame.Width);
+        }
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long memAfter = GC.GetTotalMemory(forceFullCollection: true);
+        long memDelta = memAfter - memBefore;
+        Assert.True(memDelta < 2 * 1024 * 1024, $"Expected bounded zero-leak heap delta across 30 SplitView frames, got {memDelta} bytes.");
+
+        // Stopping playback returns ShouldContinueRendering to false once active keys/flashes settle
+        harness.ViewModel.Practice.StopCommand.Execute(null);
+        harness.StepAndPump(500.0);
+        Assert.False(harness.ViewModel.ShouldContinueRendering());
     }
 }

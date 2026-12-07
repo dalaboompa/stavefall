@@ -1,25 +1,25 @@
 # Stavefall Architecture
 
-Stavefall separates UI-free, P/Invoke-free music, timing, grading, and storage logic (`Stavefall.Core`) from Windows MIDI and multimedia timer interop (`Stavefall.Midi`) and the Avalonia/Skia desktop shell (`Stavefall.App`). Every timing decision is driven by a monotonic `Stopwatch` clock rather than UI frame timers, and real-time Skia controls read pre-allocated buffers so active practice runs without per-frame heap allocations.
+Stavefall separates UI-free, P/Invoke-free music, timing, grading, and storage logic (`Stavefall.Core`) from Windows MIDI and multimedia timer interop (`Stavefall.Midi`) and the WinUI 3 / Windows App SDK Fluent 2 desktop shell (`Stavefall.App`). Every timing decision is driven by a monotonic `Stopwatch` clock rather than UI frame timers, and real-time Skia controls (`SkiaSharp.Views.WinUI` via `SKSwapChainPanel` / `SKXamlCanvas`) read pre-allocated buffers so active practice runs without per-frame heap allocations.
 
 ---
 
 ## 1. Use Case Overview
 
-Users interact with Stavefall using either a class-compliant USB MIDI digital piano (such as the Roland FP-10) or the built-in QWERTY computer-keyboard fallback. From the main window, they can import MIDI files into a local library, calibrate input latency, practice with multiple feedback modes and visualizations, review saved scores over time, and customize appearance or grading windows.
+Users interact with Stavefall using a class-compliant USB MIDI keyboard, a Bluetooth Low Energy (BLE) MIDI piano (`WinRtMidiBackend` + `WinMmMidiBackend`), or the built-in QWERTY **PC Piano** fallback—with responsive **Built-in Piano** audio (`BuiltInPianoSynth` over WASAPI) enabled out of the box. Inside the Fluent 2 shell (`MicaBackdrop`, `NavigationView`), users can browse 48 graded starter pieces, import MIDI or MusicXML scores (with `1–5` fingerings), calibrate input latency, practice with multiple feedback modes and visualizations, review saved scores and loop worst bars, export/restore `.zip` backups, and switch themes or localized languages (including Right-to-Left `ar-SA`).
 
 ```mermaid
 flowchart LR
     User(["User"])
-    Piano(["USB MIDI Piano / Roland FP-10"])
-    PcKeys(["PC Keyboard Fallback"])
+    Piano(["USB / BLE MIDI Piano"])
+    PcKeys(["PC Piano Keyboard Fallback"])
 
-    UC1(["Import and Manage Songs - LibraryView / LibraryService"])
-    UC2(["Connect Piano and Calibrate - MidiDeviceManager / CalibrationDialog"])
+    UC1(["Import MIDI / MusicXML & Manage 48+ Songs - LibraryView / LibraryService"])
+    UC2(["Connect Piano, Audio Output & Calibrate - MidiDeviceManager / BuiltInPianoSynth / CalibrationDialog"])
     UC3(["Practice Piano - PracticeView / PracticeEngine"])
-    UC4(["Switch Falling Notes and Sheet Music - FallingNotesControl / SheetMusicControl"])
-    UC5(["Review Scores and Progress - PostRunSummaryView / ProgressView"])
-    UC6(["Configure Settings - SettingsView / SettingsStore"])
+    UC4(["Switch Falling Notes & Sheet Music - FallingNotesControl / SheetMusicControl"])
+    UC5(["Review Scores & Loop Worst Bar - PostRunSummaryView / ProgressView"])
+    UC6(["Configure Settings, Backup & RTL Locale - SettingsView / DataExport / LocalizationService"])
 
     User --> UC1
     User --> UC2
@@ -37,37 +37,37 @@ flowchart LR
 
 ## 2. Component Dependencies
 
-`Stavefall.Core` is a pure UI-free, P/Invoke-free .NET 10 library whose only external dependency is the managed `Melanchall.DryWetMidi.Nativeless` package for parsing `.mid`/`.midi` files. It defines the `AppLog` / `ILogSink` diagnostic facade (`Stavefall.Core.Diagnostics`) and the `ITimerResolutionProvider` / `NullTimerResolutionProvider` timing contract (`Stavefall.Core.Practice`). `Stavefall.Midi` implements `IMidiInput`, `IMidiOutput`, and `WinMmTimerResolutionProvider` directly over Windows `winmm.dll` P/Invoke (synchronized with zero-kernel-handle `ReentrantSpinGate`), while `Stavefall.App` wires Avalonia Fluent UI, `CommunityToolkit.Mvvm`, SkiaSharp rendering, `Bravura.otf`, and production observability (`AppDiagnostics`, `RollingFileLogSink`, `CrashReporter`) on top of both libraries.
+`Stavefall.Core` and `Stavefall.Midi` are pure managed IL libraries with **zero third-party NuGet dependencies** and **zero native binaries**. `Stavefall.Core` parses Standard MIDI Files directly with a zero-allocation span decoder (`MidiFileImporter`) and MusicXML files with `MusicXmlImporter`, and defines the `AppLog` / `ILogSink` diagnostic facade (`Stavefall.Core.Diagnostics`) and `ITimerResolutionProvider` / `NullTimerResolutionProvider` timing contract (`Stavefall.Core.Practice`). `Stavefall.Midi` provides the pure-managed `IMidiDeviceBackend` aggregation layer (`MidiDeviceManager`, `WinMmMidiBackend`, `KeyboardMidiMapper`, `WinMmTimerResolutionProvider`) over inbox `winmm.dll` P/Invoke (synchronized with zero-kernel-handle `ReentrantSpinGate`). `Stavefall.App` wires WinUI 3 (`Microsoft.WindowsAppSDK 1.7.260224002`), `CommunityToolkit.Mvvm`, `SkiaSharp.Views.WinUI`, `WinRtMidiBackend` (`Windows.Devices.Midi`), `BuiltInPianoSynth` / `WasapiAudioOutput`, `LocalizationService` (`.resx` + RTL), `Bravura.otf`, and production observability (`AppDiagnostics`, `RollingFileLogSink`, `CrashReporter`, `PackagedStoragePaths`) on top of both libraries.
 
 ```mermaid
 flowchart TB
-    App["Stavefall.App (Views, ViewModels, Controls, Input, Audio, Diagnostics)"]
-    Midi["Stavefall.Midi (WinMmInterop, ReentrantSpinGate, WinMmMidiInput, WinMmMidiOutput, WinMmTimerResolutionProvider, MidiDeviceManager, KeyboardMidiMapper)"]
-    Core["Stavefall.Core (Models, Midi, MidiImportLimits, Timing, Practice, Engine, Notation, Storage, Diagnostics)"]
+    App["Stavefall.App (WinUI 3 Shell, Views, ViewModels, Controls, Audio, Midi, Localization, Diagnostics)"]
+    Midi["Stavefall.Midi (IMidiDeviceBackend, WinMmMidiBackend, MidiDeviceManager, KeyboardMidiMapper, WinMmTimerResolutionProvider, WinMmInterop)"]
+    Core["Stavefall.Core (Models, MidiFileImporter, MusicXmlImporter, PracticeEngine, SheetMusicQuantizer, DataExport, Storage, Diagnostics)"]
 
-    Avalonia["Avalonia.Desktop and Avalonia.Themes.Fluent"]
-    Skia["Avalonia.Skia, SkiaSharp, and HarfBuzzSharp"]
+    WinAppSdk["Microsoft.WindowsAppSDK (WinUI 3, MicaBackdrop, NavigationView, Windows.Devices.Midi WinRT)"]
+    Skia["SkiaSharp.Views.WinUI (SKSwapChainPanel GPU / SKXamlCanvas CPU) & SkiaSharp"]
     Mvvm["CommunityToolkit.Mvvm"]
+    Audio["BuiltInPianoSynth / AudioMixer / WasapiAudioOutput (WASAPI + waveOut fallback)"]
     Bravura["Assets/Fonts/Bravura.otf (SIL OFL 1.1)"]
     WinMm["winmm.dll (Windows Multimedia API)"]
-    DryWet["Melanchall.DryWetMidi.Nativeless"]
 
     App --> Midi
     App --> Core
-    App --> Avalonia
+    App --> WinAppSdk
     App --> Skia
     App --> Mvvm
+    App --> Audio
     App --> Bravura
     Midi --> Core
     Midi --> WinMm
-    Core --> DryWet
 ```
 
 ---
 
 ## 3. Core Domain Model
 
-An imported MIDI file becomes an immutable `SongModel` containing sorted `SongNote` events, per-track `SongTrack` metadata, piecewise `TempoChange` / `TimeSignatureChange` / `KeySignatureChange` maps, and measure `BarMarker` entries. During practice, `PracticeEngine` (which implements `IDisposable`) coordinates `NoteGrader`, `SectionLoop`, `SpeedTrainer`, `MetronomeScheduler`, and `StopwatchOutputScheduler` (consuming `ITimerResolutionProvider`) to update a pre-allocated `PracticeRenderSnapshot`, while `SheetMusicQuantizer` derives a `QuantizedScore` for grand-staff notation rendering.
+An imported MIDI (`.mid`, `.midi`) or MusicXML (`.musicxml`, `.mxl`, `.xml`) file becomes an immutable `SongModel` containing sorted `SongNote` events (with optional `1–5` fingerings from MusicXML stored in `SongModel.NoteFingerings` and mapped onto `QuantizedNotehead.Fingering`), per-track `SongTrack` metadata, piecewise `TempoChange` / `TimeSignatureChange` / `KeySignatureChange` maps, sustain pedal events (`CC64`), and measure `BarMarker` entries. During practice, `PracticeEngine` (which implements `IDisposable`) coordinates `NoteGrader`, `SectionLoop`, `SpeedTrainer`, `MetronomeScheduler`, and `StopwatchOutputScheduler` (consuming `ITimerResolutionProvider`) to update a pre-allocated `PracticeRenderSnapshot`, while `SheetMusicQuantizer` derives a `QuantizedScore` for grand-staff notation rendering (triplets/tuplets and multi-voice per-staff quantization remain deferred past `1.0.0`).
 
 ```mermaid
 classDiagram
@@ -76,6 +76,7 @@ classDiagram
         +string Title
         +int Ppqn
         +double DurationMs
+        +IReadOnlyDictionary~int, byte~? NoteFingerings
         +TickToTimeMs(tick) double
     }
     class SongTrack {
@@ -176,54 +177,56 @@ classDiagram
 
 ## 4. Sequence: Connecting a Piano and Receiving a Note
 
-When a USB MIDI piano is plugged in, `MainWindow` forwards the Win32 `WM_DEVICECHANGE` message to `MidiDeviceManager`, which debounces bursts of OS notifications, prioritizes `"FP-10"` and `"Roland"` devices, and opens the port (or reports `PortBusy` if another app owns it). Once connected, `WinMmMidiInput.OnMidiInMessage` immediately timestamps each incoming key press with `StopwatchClock.NowTicks` on the native callback thread, normalizes `NoteOn(vel=0)` to `NoteOff`, enqueues a `MidiInputEvent` into `MidiInputQueue`, and wakes the UI render loop.
+When a USB MIDI piano is plugged in (or a Bluetooth LE MIDI device pairs/connects), `Win32WindowSubclass` forwards `WM_DEVICECHANGE` to `MainWindow.OnWin32MidiDeviceChanged` (and `WinRtMidiBackend`'s `DeviceWatcher` raises `DevicesChanged`). `MidiDeviceManager` runs staged hotplug retries (`250 ms` → `1000 ms` → `2500 ms`), enumerates backends (`WinRtMidiBackend` + `WinMmMidiBackend`) via `IMidiDeviceBackend`, calls neutral `SelectPreferredDevice` (which prioritizes the saved user device, filters out virtual/loopback ports via `IsVirtualOrLoopbackPort`, and auto-selects on first run or single-device setups without brand bias), and opens the port (or reports `PortBusy` if exclusively held). Once connected, the input callback timestamps each incoming key press with `StopwatchClock.NowTicks`, normalizes `NoteOn(vel=0)` to `NoteOff`, enqueues a `MidiInputEvent` into `MidiInputQueue`, and wakes `MainWindow` to attach `CompositionTarget.Rendering`.
 
 ```mermaid
 sequenceDiagram
-    participant OS as Windows WM_DEVICECHANGE
+    participant OS as Windows WM_DEVICECHANGE / WinRT DeviceWatcher
+    participant SUB as Win32WindowSubclass
     participant MW as MainWindow
     participant MVM as MainViewModel
     participant MDM as MidiDeviceManager
-    participant WMI as WinMmMidiInput
+    participant BE as IMidiDeviceBackend (WinRT + WinMM)
     participant CLK as StopwatchClock
     participant Q as MidiInputQueue
 
-    OS->>MW: OnWin32WndProc(WM_DEVICECHANGE)
+    OS->>SUB: WM_DEVICECHANGE
+    SUB->>MW: OnWin32MidiDeviceChanged()
     MW->>MVM: NotifyMidiDeviceChanged()
     MVM->>MDM: NotifyDeviceChanged()
-    MDM->>MDM: RefreshDevices() after debounce
-    MDM->>WMI: GetDevices() and SelectPreferredDevice("FP-10")
-    MDM->>WMI: Open(deviceIndex)
-    alt Port held by another app
-        WMI-->>MDM: MMSYSERR_ALLOCATED -> PortBusy
+    MDM->>MDM: Staged hotplug retries (250 ms -> 1000 ms -> 2500 ms)
+    MDM->>BE: GetInputPorts() and neutral SelectPreferredDevice()
+    MDM->>BE: Open input port (WinRT multi-client/BLE or WinMM)
+    alt Port held exclusively by another app
+        BE-->>MDM: PortBusy
     else Port opened
-        WMI-->>MDM: midiInStart() -> Connected
+        BE-->>MDM: Connected
     end
-    Note over WMI,Q: User presses a piano key
-    WMI->>CLK: NowTicks
-    WMI->>WMI: MidiInputEvent.TryFromRawMessage()
-    WMI-->>MDM: MessageReceived(midiEvent)
+    Note over BE,Q: User presses a piano key
+    BE->>CLK: NowTicks
+    BE->>BE: MidiInputEvent.TryFromRawMessage()
+    BE-->>MDM: MessageReceived(midiEvent)
     MDM->>Q: Enqueue(midiEvent)
-    WMI-->>MVM: OnHardwareMidiMessageReceived(midiEvent)
-    MVM->>MW: RequestWake() -> ScheduleRenderFrame()
+    MDM-->>MVM: OnHardwareMidiMessageReceived(midiEvent)
+    MVM->>MW: OnWakeRequested() -> UpdateRenderLoopState() (CompositionTarget.Rendering)
 ```
 
 ---
 
 ## 5. Sequence: Playing, Timestamping, Grading, and Rendering a Note
 
-On each display-synchronized `OnAnimationFrame` tick while active, `MainWindow` calls `MainViewModel.StepFrame(nowTicks)`, which drives `PracticeEngine.Update(nowTicks)`. The engine drains timestamped inputs from `MidiInputQueue`, advances song time from its `StopwatchClock` anchor, grades notes with `NoteGrader` after subtracting `LatencyOffsetMs`, dispatches accompaniment/metronome MIDI output, writes into `PracticeRenderSnapshot`, and lets Skia controls render from that snapshot with zero per-frame allocations—persisting finished runs to `RunHistoryStore` and `LibraryService`.
+On each VSync `MainWindow.OnCompositionRendering` tick while active (or the 50 ms `DispatcherQueueTimer` fallback when minimized), `MainWindow` calls `MainViewModel.StepFrame(nowTicks)`, which drives `PracticeEngine.Update(nowTicks)`. The engine drains timestamped inputs from `MidiInputQueue`, advances song time from its `StopwatchClock` anchor, grades notes with `NoteGrader` after subtracting `LatencyOffsetMs`, dispatches accompaniment, metronome, and MIDI-thru output through `BuiltInPianoMidiOutput` (`BuiltInPianoSynth` + `AudioMixer` + `WasapiAudioOutput`, or external MIDI / GS Wavetable when configured), writes into `PracticeRenderSnapshot`, and calls `PracticeView.InvalidateCanvases()` so Skia controls render from that snapshot with zero per-frame allocations—persisting finished runs to `RunHistoryStore` and `LibraryService`.
 
 ```mermaid
 sequenceDiagram
-    participant MW as MainWindow
+    participant MW as MainWindow (OnCompositionRendering)
     participant MVM as MainViewModel
     participant PE as PracticeEngine
     participant Q as MidiInputQueue
     participant NG as NoteGrader
-    participant OUT as IMidiOutput
+    participant OUT as BuiltInPianoMidiOutput / IMidiOutput
     participant SNAP as PracticeRenderSnapshot
-    participant UI as FallingNotesControl / SheetMusicControl
+    participant PV as PracticeView.InvalidateCanvases()
     participant STO as RunHistoryStore / LibraryService
 
     MW->>MVM: StepFrame(nowTicks)
@@ -231,10 +234,10 @@ sequenceDiagram
     PE->>Q: DrainTo(_drainBuffer)
     PE->>NG: ProcessNoteOnAtTime(... LatencyOffsetMs)
     NG-->>PE: NoteGrade (Perfect / Good / OK / Miss)
-    PE->>OUT: SendNoteOn / SendNoteOff
+    PE->>OUT: SendNoteOn / SendNoteOff / SendControlChange(CC64)
     PE->>SNAP: SyncSnapshot()
-    MW->>UI: InvalidateSkiaFrames()
-    UI->>SNAP: Read Snapshot and QuantizedScore
+    MW->>PV: PracticeView.InvalidateCanvases()
+    PV->>SNAP: Read Snapshot and QuantizedScore
     opt Song completes in PracticeState.Completed
         PE->>STO: RecordRun(result) and UpdatePracticeStats()
         PE-->>MVM: RunCompleted(result)
@@ -245,7 +248,7 @@ sequenceDiagram
 
 ## 6. Practice Session State Machine (`PracticeState`)
 
-`PracticeEngine` governs playback through six explicit `PracticeState` values so count-ins, Wait-mode chord pauses, user pauses, section loops, and natural song completion remain deterministic under arbitrary tempo changes and seeks. Calling `Stop()` from any state silences MIDI output notes and resets the playhead back to `Stopped` at the start bar (or loop start bar).
+`PracticeEngine` governs playback through six explicit `PracticeState` values so count-ins, Wait-mode chord pauses, user pauses, section loops, and natural song completion remain deterministic under arbitrary tempo changes and seeks. Calling `Stop()` from any state silences MIDI output notes, resets sustain (`CC64 = 0`), and resets the playhead back to `Stopped` at the start bar (or loop start bar).
 
 ```mermaid
 stateDiagram-v2
@@ -279,19 +282,21 @@ stateDiagram-v2
 - On Windows, `Stavefall.App` injects `Stavefall.Midi.WinMmTimerResolutionProvider`, which wraps `winmm.dll` `timeBeginPeriod` / `timeEndPeriod` with checked `MMRESULT` returns, `AppLog.Warn` reporting, and idempotent scope disposal.
 - `StopwatchOutputScheduler.WorkerLoop` logs clock/dispatch faults with throttling and bounded backoff (preventing CPU spins on faulted clocks), and coordinates thread-safe `_wakeSignal` lifetime so disposal never throws `ObjectDisposedException` while a slow callback is completing.
 
-### MIDI Import Limits & Managed Heap Guard Rail (`MidiImportLimits`)
-- `MidiFileImporter.Import` enforces explicit, upfront limits via `MidiImportLimits` (defaults: **2 MiB** max file size, **256** max `MTrk` chunks, **250,000** max track events counted by the allocation-free `MidiStructurePrescanner`, and **100,000** max playable notes) before DryWetMidi materializes large object graphs. Oversized or pathological `.mid` files return a clean user-facing failure instead of exhausting the managed heap.
+### MIDI & MusicXML Import Limits (`MidiImportLimits`, `MusicXmlImporter`)
+- `MidiFileImporter.Import` enforces explicit, upfront limits via `MidiImportLimits` (defaults: **2 MiB** max file size, **256** max `MTrk` chunks, **250,000** max track events counted inline by the zero-allocation span track decoders `ParseTrackSpan` / `ParseTrackParallel`, and **100,000** max playable notes) before decoding large object graphs.
+- `MusicXmlImporter` enforces upfront bounds of **16 MiB** max input file size, **32 MiB** max uncompressed XML payload (clamped to `8×` input size up to 32 MiB), and **2,048** max `.mxl` zip entries, rejecting malformed or non-score XML cleanly without crashing.
 - `LibraryService.ImportFiles` bounds batch import concurrency so multi-file imports keep peak managed allocations low. The app sets `System.GC.ConserveMemory = 9` and deliberately has **no** `HeapHardLimit`: a hard cap converts allocation spikes into session-ending `OutOfMemoryException`s.
 
-### Durable Local Storage (`AtomicFileHelper`, `StoragePathCoordinator`)
-- All persisted state (`settings.json`, `library.json`, `runs.json`) is serialized per path through `StoragePathCoordinator` and written atomically via `AtomicFileHelper` with transient file-lock retry backoff.
+### Durable Local Storage & Backup Restore (`AtomicFileHelper`, `StoragePathCoordinator`, `DataExport`)
+- All persisted state (`settings.json`, `library.json`, `runs.json`) is serialized per path through `StoragePathCoordinator` using source-generated `StavefallJsonContext` and written atomically via `AtomicFileHelper` (`Flush(flushToDisk: true)` with transient file-lock retry backoff).
 - `SettingsStore` and `RunHistoryStore` retry transient `IOException`/`UnauthorizedAccessException` read/write locks rather than silently falling back to factory defaults or dropping runs; genuinely corrupt JSON is quarantined to a timestamped backup file and logged via `AppLog`.
+- `DataExport.RestoreDataBackup` performs staged off-UI-thread restore with a **250 MiB** uncompressed zip-bomb cap, entry-count bounds (`10,000`), and strict path-traversal validation before atomically swapping restored files into place.
 - `MainViewModel.Dispose()` synchronously flushes pending writes via bounded `Flush()` calls and disposes `PracticeEngine` before exit.
 
-### Offline Diagnostics & Global Crash Reporting (`AppLog`, `RollingFileLogSink`, `CrashReporter`)
+### Offline Diagnostics & Global Crash Reporting (`AppLog`, `RollingFileLogSink`, `CrashReporter`, `PackagedStoragePaths`)
 - `Stavefall.Core.Diagnostics.AppLog` provides a zero-dependency, thread-safe, fail-safe static logging facade (`Info`, `Warn`, `Error`) backed by an `ILogSink` (no-op default in tests).
 - At startup (`Program.cs`), `AppDiagnostics.Initialize()` activates:
-  - **`RollingFileLogSink`:** Appends structured UTC log entries to `<dataDir>\logs\stavefall-YYYYMMDD[.N].log` (`%LOCALAPPDATA%\Stavefall\logs\` by default, honoring `STAVEFALL_DATA_DIR`), flushing each entry, rotating at `2 MiB`, and retaining the 5 newest files.
-  - **`AppLogTraceListener`:** Bridges `System.Diagnostics.Trace.Listeners` into `RollingFileLogSink` so Avalonia `.LogToTrace()` messages are preserved in `WinExe` builds.
-  - **`CrashReporter`:** Registers `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, and `Dispatcher.UIThread.UnhandledException` (attached in `App.axaml.cs`). On an unhandled error, it writes a self-contained report (`<dataDir>\logs\crash-YYYYMMDD-HHmmss-fff-<pid>.log`, retaining the 10 newest) with app version (`AppVersionInfo`), OS/architecture, memory state, and full exception chain, then performs a bounded flush of persisted user state and log buffers.
-- **Release Binary Hygiene:** `BenchmarkHook.cs` is compiled only when `-p:EnableBenchmarkHook=true` (`STAVEFALL_BENCHMARK_HOOK`), keeping production release archives completely free of environment-variable execution overrides.
+  - **`RollingFileLogSink`:** Appends structured UTC log entries via a non-blocking bounded `Channel<LogWorkItem>` (`4096` capacity) drained on a dedicated background thread (`Stavefall.LogWriter`), rotating at `2 MiB` and retaining the 5 newest files under `<dataDir>\logs\stavefall-YYYYMMDD[.N].log` (`%LOCALAPPDATA%\Stavefall\logs\` for portable builds, honoring `STAVEFALL_DATA_DIR`). On packaged MSIX builds, `PackagedStoragePaths.ResolveOpenLogFolderPath` resolves the physical `LocalCache\Local\Stavefall\logs` folder for **Open Logs**.
+  - **`AppLogTraceListener`:** Bridges `System.Diagnostics.Trace.Listeners` into `RollingFileLogSink` in `WinExe` builds.
+  - **`CrashReporter`:** Registers `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, and WinUI 3 `Application.UnhandledException` (attached in `App.xaml.cs`). On an unhandled error, it writes a self-contained report (`<dataDir>\logs\crash-YYYYMMDD-HHmmss-fff-<pid>.log`, retaining the 10 newest) with app version (`AppVersionInfo`), OS/architecture, memory state, and full exception chain, then performs a bounded flush (`750 ms` persistence flush and `1500 ms` log-sink flush).
+- **Release Binary Hygiene:** `BenchmarkHook.cs` is compiled only when `-p:EnableBenchmarkHook=true` (`STAVEFALL_BENCHMARK_HOOK`), keeping production portable zips and MSIX packages completely free of environment-variable execution overrides.

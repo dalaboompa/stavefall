@@ -1,10 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Threading;
 using SkiaSharp;
 using Stavefall.App.Theming;
 using Stavefall.Core.Engine;
@@ -12,13 +7,16 @@ using Stavefall.Core.Models;
 
 namespace Stavefall.App.Controls;
 
-/// <summary>Zero-per-frame-allocation Skia overview timeline displaying note density, bar markers, loop highlight, and playhead cursor.</summary>
-public sealed class TopTimelineControl : Control, IDisposable
+/// <summary>Pure Skia zero-per-frame-allocation overview timeline renderer displaying note density, bars, loop highlight, and playhead.</summary>
+public sealed class TopTimelineRenderer : IDisposable
 {
-    private const int DensityBucketCount = 256, TouchHoldThresholdMs = 400;
+    internal const int TouchHoldThresholdMs = 400;
+    private const int DensityBucketCount = 256;
     private const double TouchMoveSlopPx = 8.0;
 
-    private readonly SkiaRenderCache.SkiaDrawOperation _drawOp;
+    private readonly Action? _onInvalidate;
+    private readonly Action? _onStartHoldTimer;
+    private readonly Action? _onStopHoldTimer;
     private readonly SkiaRenderCache.SkiaSurfaceCache _surfaceCache = new();
     private readonly SkiaRenderCache.SurfaceRecorder _recordFg;
     private readonly Lock _drawSync = new();
@@ -30,9 +28,8 @@ public sealed class TopTimelineControl : Control, IDisposable
     private CanvasTheme _theme = CanvasTheme.Light;
     private ContrastColors? _contrast;
     private int _loopDragAnchorBar = 1, _loopDragCurrentBar = 1;
-    private DispatcherTimer? _touchHoldTimer;
-    private int? _activeTouchPointerId;
-    private Point _touchPressOrigin;
+    private uint? _activeTouchPointerId;
+    private double _touchPressOriginX, _touchPressOriginY;
     private long _touchStartTimestamp;
 
     private SkiaRenderCache.CachedTextBlob[] _barLabelBlobs = [];
@@ -40,13 +37,16 @@ public sealed class TopTimelineControl : Control, IDisposable
     private SkiaRenderCache.SkiaPaintBundle? _paints;
     private SKPaint? _cursorPaint;
 
-    /// <summary>Initializes a new instance of <see cref="TopTimelineControl"/>.</summary>
-    public TopTimelineControl()
+    /// <summary>Initializes a new instance of <see cref="TopTimelineRenderer"/>.</summary>
+    public TopTimelineRenderer(Action? onInvalidate = null, Action? onStartHoldTimer = null, Action? onStopHoldTimer = null)
     {
-        _drawOp = new SkiaRenderCache.SkiaDrawOperation(DrawFrame);
+        _onInvalidate = onInvalidate;
+        _onStartHoldTimer = onStartHoldTimer;
+        _onStopHoldTimer = onStopHoldTimer;
         _recordFg = RecordStaticForeground;
-        ClipToBounds = true;
     }
+
+    private void InvalidateVisual() => _onInvalidate?.Invoke();
 
     /// <summary>Raised when the user clicks or drags on the timeline to seek to a song position in milliseconds.</summary>
     public event Action<double>? SeekRequested;
@@ -152,184 +152,245 @@ public sealed class TopTimelineControl : Control, IDisposable
         }
     }
 
-    /// <inheritdoc />
-    public override void Render(DrawingContext context)
+    /// <summary>Handles pointer-down input for mouse, touch, and pen; returns <see langword="true"/> when capture should be acquired.</summary>
+    public bool HandlePointerPressed(uint pointerId, double x, double y, double width, bool isTouchOrPen, bool isLeftPressed, bool isRightPressed, bool isShiftDown)
     {
-        _drawOp.UpdateBounds(new Rect(0, 0, Bounds.Width, Bounds.Height));
-        context.Custom(_drawOp);
-    }
+        SongModel? song;
+        double seekMs = -1.0;
+        bool shouldInvalidate = false;
+        bool startTimer = false;
+        bool stopTimer = false;
+        bool capture = false;
 
-    /// <inheritdoc />
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        DisposeTouchHoldTimer();
-        ResetGestureState();
-        DisposeResources();
-    }
-
-    /// <inheritdoc />
-    protected override void OnPointerPressed(PointerPressedEventArgs e)
-    {
-        base.OnPointerPressed(e);
-        if (_engine?.CurrentSong is not { DurationMs: > 0.0 } song || Bounds.Width <= 1.0)
+        lock (_drawSync)
         {
-            return;
-        }
-
-        PointerPoint pt = e.GetCurrentPoint(this);
-        if (pt.Properties.IsRightButtonPressed || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-        {
-            StopTouchHoldTimer();
-            ResetGestureState();
-            _isSelectingLoop = true;
-            _loopDragAnchorBar = _loopDragCurrentBar = MapPositionXToBarNumber(song, pt.Position.X);
-            e.Pointer.Capture(this);
-            InvalidateVisual();
-            e.Handled = true;
-            return;
-        }
-
-        if (pt.Pointer.Type == PointerType.Touch)
-        {
-            if (_activeTouchPointerId.HasValue)
+            song = _engine?.CurrentSong;
+            if (song is not { DurationMs: > 0.0 } || width <= 1.0)
             {
-                e.Handled = true;
-                return;
+                return false;
             }
-            _activeTouchPointerId = e.Pointer.Id;
-            _isPendingTouchGesture = true;
-            _isSeeking = _isSelectingLoop = false;
-            _touchPressOrigin = pt.Position;
-            _touchStartTimestamp = Stopwatch.GetTimestamp();
-            _loopDragAnchorBar = _loopDragCurrentBar = MapPositionXToBarNumber(song, pt.Position.X);
-            e.Pointer.Capture(this);
-            StartTouchHoldTimer();
-            e.Handled = true;
-            return;
+
+            if (isRightPressed || isShiftDown)
+            {
+                stopTimer = true;
+                ResetGestureStateLocked();
+                _isSelectingLoop = true;
+                _loopDragAnchorBar = _loopDragCurrentBar = MapPositionXToBarNumber(song, x, width);
+                shouldInvalidate = true;
+                capture = true;
+            }
+            else if (isTouchOrPen)
+            {
+                if (_activeTouchPointerId.HasValue)
+                {
+                    return false;
+                }
+                _activeTouchPointerId = pointerId;
+                _isPendingTouchGesture = true;
+                _isSeeking = _isSelectingLoop = false;
+                _touchPressOriginX = x;
+                _touchPressOriginY = y;
+                _touchStartTimestamp = Stopwatch.GetTimestamp();
+                _loopDragAnchorBar = _loopDragCurrentBar = MapPositionXToBarNumber(song, x, width);
+                startTimer = true;
+                capture = true;
+            }
+            else if (isLeftPressed)
+            {
+                stopTimer = true;
+                ResetGestureStateLocked();
+                _isSeeking = true;
+                seekMs = MapPositionXToSongMs(song, x, width);
+                capture = true;
+            }
         }
 
-        if (pt.Properties.IsLeftButtonPressed)
+        if (stopTimer)
         {
-            StopTouchHoldTimer();
-            ResetGestureState();
-            _isSeeking = true;
-            e.Pointer.Capture(this);
-            SeekRequested?.Invoke(MapPositionXToSongMs(song, pt.Position.X));
-            e.Handled = true;
+            _onStopHoldTimer?.Invoke();
+        }
+        if (startTimer)
+        {
+            _onStartHoldTimer?.Invoke();
+        }
+        if (seekMs >= 0.0)
+        {
+            SeekRequested?.Invoke(seekMs);
+        }
+        if (shouldInvalidate)
+        {
+            InvalidateVisual();
+        }
+        return capture;
+    }
+
+    /// <summary>Handles pointer movement during an active seek or loop-selection drag.</summary>
+    public bool HandlePointerMoved(uint pointerId, double x, double y, double width, bool isTouchOrPen)
+    {
+        double seekMs = -1.0;
+        bool shouldInvalidate = false;
+        bool stopTimer = false;
+        bool handled = false;
+
+        lock (_drawSync)
+        {
+            if (IsIgnoredTouchPointerLocked(pointerId, isTouchOrPen) || _engine?.CurrentSong is not { DurationMs: > 0.0 } song || width <= 1.0)
+            {
+                return false;
+            }
+
+            if (_isPendingTouchGesture)
+            {
+                if (Stopwatch.GetElapsedTime(_touchStartTimestamp).TotalMilliseconds >= TouchHoldThresholdMs)
+                {
+                    stopTimer = true;
+                    _isPendingTouchGesture = false;
+                    _isSelectingLoop = true;
+                    _loopDragCurrentBar = MapPositionXToBarNumber(song, x, width);
+                    shouldInvalidate = true;
+                }
+                else if (Math.Pow(x - _touchPressOriginX, 2) + Math.Pow(y - _touchPressOriginY, 2) > TouchMoveSlopPx * TouchMoveSlopPx)
+                {
+                    stopTimer = true;
+                    _isPendingTouchGesture = false;
+                    _isSeeking = true;
+                    seekMs = MapPositionXToSongMs(song, x, width);
+                }
+                handled = true;
+            }
+            else if (_isSelectingLoop)
+            {
+                int bar = MapPositionXToBarNumber(song, x, width);
+                if (bar != _loopDragCurrentBar)
+                {
+                    _loopDragCurrentBar = bar;
+                    shouldInvalidate = true;
+                }
+                handled = true;
+            }
+            else if (_isSeeking)
+            {
+                seekMs = MapPositionXToSongMs(song, x, width);
+                handled = true;
+            }
+        }
+
+        if (stopTimer)
+        {
+            _onStopHoldTimer?.Invoke();
+        }
+        if (seekMs >= 0.0)
+        {
+            SeekRequested?.Invoke(seekMs);
+        }
+        if (shouldInvalidate)
+        {
+            InvalidateVisual();
+        }
+        return handled;
+    }
+
+    /// <summary>Completes a seek or loop-selection gesture on pointer release.</summary>
+    public bool HandlePointerReleased(uint pointerId, double x, double width, bool isTouchOrPen)
+    {
+        double seekMs = -1.0;
+        int loopStart = -1, loopEnd = -1;
+        bool shouldInvalidate = false;
+
+        lock (_drawSync)
+        {
+            if (IsIgnoredTouchPointerLocked(pointerId, isTouchOrPen))
+            {
+                return false;
+            }
+
+            bool wasPending = _isPendingTouchGesture, wasSelecting = _isSelectingLoop, wasSeeking = _isSeeking;
+            if (!wasPending && !wasSelecting && !wasSeeking)
+            {
+                return false;
+            }
+
+            int anchorBar = _loopDragAnchorBar;
+            long touchStart = _touchStartTimestamp;
+            SongModel? song = _engine?.CurrentSong;
+            ResetGestureStateLocked();
+
+            if (wasPending)
+            {
+                if (song is { DurationMs: > 0.0 } && width > 1.0)
+                {
+                    if (Stopwatch.GetElapsedTime(touchStart).TotalMilliseconds >= TouchHoldThresholdMs && song.BarsSpan.Length > 0)
+                    {
+                        int endBar = MapPositionXToBarNumber(song, x, width);
+                        loopStart = Math.Min(anchorBar, endBar);
+                        loopEnd = Math.Max(anchorBar, endBar);
+                    }
+                    else
+                    {
+                        seekMs = MapPositionXToSongMs(song, x, width);
+                    }
+                }
+                shouldInvalidate = true;
+            }
+            else if (wasSelecting)
+            {
+                if (song is { BarsSpan.Length: > 0 } && width > 1.0)
+                {
+                    int endBar = MapPositionXToBarNumber(song, x, width);
+                    loopStart = Math.Min(anchorBar, endBar);
+                    loopEnd = Math.Max(anchorBar, endBar);
+                }
+                shouldInvalidate = true;
+            }
+        }
+
+        _onStopHoldTimer?.Invoke();
+        if (loopStart > 0 && loopEnd > 0)
+        {
+            LoopRangeSelected?.Invoke(loopStart, loopEnd);
+        }
+        else if (seekMs >= 0.0)
+        {
+            SeekRequested?.Invoke(seekMs);
+        }
+        if (shouldInvalidate)
+        {
+            InvalidateVisual();
+        }
+        return true;
+    }
+
+    /// <summary>Cancels any active gesture when pointer capture is lost.</summary>
+    public void HandlePointerCaptureLost()
+    {
+        bool hadState;
+        lock (_drawSync)
+        {
+            hadState = _isSeeking || _isSelectingLoop || _isPendingTouchGesture || _activeTouchPointerId.HasValue;
+            ResetGestureStateLocked();
+        }
+        _onStopHoldTimer?.Invoke();
+        if (hadState)
+        {
+            InvalidateVisual();
         }
     }
 
-    /// <inheritdoc />
-    protected override void OnPointerMoved(PointerEventArgs e)
+    /// <summary>Promotes a pending touch/pen hold gesture into loop-selection mode after <see cref="TouchHoldThresholdMs"/>.</summary>
+    public void HandleTouchHoldElapsed(double width)
     {
-        base.OnPointerMoved(e);
-        if (IsIgnoredTouchPointer(e.Pointer) || _engine?.CurrentSong is not { DurationMs: > 0.0 } song || Bounds.Width <= 1.0)
+        bool promoted = false;
+        lock (_drawSync)
         {
-            return;
-        }
-
-        Point pos = e.GetPosition(this);
-        if (_isPendingTouchGesture)
-        {
-            if (Stopwatch.GetElapsedTime(_touchStartTimestamp).TotalMilliseconds >= TouchHoldThresholdMs)
+            if (_isPendingTouchGesture && _engine?.CurrentSong is not null && width > 1.0)
             {
-                StopTouchHoldTimer();
                 _isPendingTouchGesture = false;
                 _isSelectingLoop = true;
-                _loopDragCurrentBar = MapPositionXToBarNumber(song, pos.X);
-                InvalidateVisual();
+                promoted = true;
             }
-            else if (Math.Pow(pos.X - _touchPressOrigin.X, 2) + Math.Pow(pos.Y - _touchPressOrigin.Y, 2) > TouchMoveSlopPx * TouchMoveSlopPx)
-            {
-                StopTouchHoldTimer();
-                _isPendingTouchGesture = false;
-                _isSeeking = true;
-                SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X));
-            }
-
-            e.Handled = true;
         }
-        else if (_isSelectingLoop)
+        if (promoted)
         {
-            int bar = MapPositionXToBarNumber(song, pos.X);
-            if (bar != _loopDragCurrentBar)
-            {
-                _loopDragCurrentBar = bar;
-                InvalidateVisual();
-            }
-            e.Handled = true;
-        }
-        else if (_isSeeking)
-        {
-            SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X));
-            e.Handled = true;
-        }
-    }
-
-    /// <inheritdoc />
-    protected override void OnPointerReleased(PointerReleasedEventArgs e)
-    {
-        base.OnPointerReleased(e);
-        if (IsIgnoredTouchPointer(e.Pointer))
-        {
-            return;
-        }
-
-        StopTouchHoldTimer();
-        bool wasPending = _isPendingTouchGesture, wasSelecting = _isSelectingLoop, wasSeeking = _isSeeking;
-        if (!wasPending && !wasSelecting && !wasSeeking)
-        {
-            return;
-        }
-
-        ResetGestureState();
-        if (Equals(e.Pointer.Captured, this))
-        {
-            e.Pointer.Capture(null);
-        }
-
-        SongModel? song = _engine?.CurrentSong;
-        if (wasPending)
-        {
-            if (song is { DurationMs: > 0.0 } && Bounds.Width > 1.0)
-            {
-                Point pos = e.GetPosition(this);
-                if (Stopwatch.GetElapsedTime(_touchStartTimestamp).TotalMilliseconds >= TouchHoldThresholdMs && song.BarsSpan.Length > 0)
-                {
-                    int endBar = MapPositionXToBarNumber(song, pos.X);
-                    LoopRangeSelected?.Invoke(Math.Min(_loopDragAnchorBar, endBar), Math.Max(_loopDragAnchorBar, endBar));
-                }
-                else
-                {
-                    SeekRequested?.Invoke(MapPositionXToSongMs(song, pos.X));
-                }
-            }
-
-            InvalidateVisual();
-        }
-        else if (wasSelecting)
-        {
-            if (song is { BarsSpan.Length: > 0 })
-            {
-                _loopDragCurrentBar = MapPositionXToBarNumber(song, e.GetPosition(this).X);
-                LoopRangeSelected?.Invoke(Math.Min(_loopDragAnchorBar, _loopDragCurrentBar), Math.Max(_loopDragAnchorBar, _loopDragCurrentBar));
-            }
-
-            InvalidateVisual();
-        }
-
-        e.Handled = true;
-    }
-
-    /// <inheritdoc />
-    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
-    {
-        base.OnPointerCaptureLost(e);
-        StopTouchHoldTimer();
-        if (_isSeeking || _isSelectingLoop || _isPendingTouchGesture || _activeTouchPointerId.HasValue)
-        {
-            ResetGestureState();
             InvalidateVisual();
         }
     }
@@ -337,8 +398,11 @@ public sealed class TopTimelineControl : Control, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        DisposeTouchHoldTimer();
-        ResetGestureState();
+        _onStopHoldTimer?.Invoke();
+        lock (_drawSync)
+        {
+            ResetGestureStateLocked();
+        }
         DisposeResources();
     }
 
@@ -497,58 +561,21 @@ public sealed class TopTimelineControl : Control, IDisposable
         canvas.DrawLine(x2, 0f, x2, height, p.StrokeSharp);
     }
 
-    private double MapPositionXToSongMs(SongModel song, double x) => Math.Clamp(x / Bounds.Width, 0.0, 1.0) * song.DurationMs;
+    private static double MapPositionXToSongMs(SongModel song, double x, double width) => Math.Clamp(x / width, 0.0, 1.0) * song.DurationMs;
 
-    private int MapPositionXToBarNumber(SongModel song, double x)
+    private static int MapPositionXToBarNumber(SongModel song, double x, double width)
     {
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
-        return bars.IsEmpty ? 1 : MetronomeScheduler.FindBarAtSongMs(bars, MapPositionXToSongMs(song, x)).BarNumber;
+        return bars.IsEmpty ? 1 : MetronomeScheduler.FindBarAtSongMs(bars, MapPositionXToSongMs(song, x, width)).BarNumber;
     }
 
-    private bool IsIgnoredTouchPointer(IPointer pointer)
-        => pointer.Type == PointerType.Touch && _activeTouchPointerId.HasValue && pointer.Id != _activeTouchPointerId.Value;
+    private bool IsIgnoredTouchPointerLocked(uint pointerId, bool isTouchOrPen)
+        => isTouchOrPen && _activeTouchPointerId.HasValue && pointerId != _activeTouchPointerId.Value;
 
-    private void ResetGestureState()
+    private void ResetGestureStateLocked()
     {
         _isSeeking = _isSelectingLoop = _isPendingTouchGesture = false;
         _activeTouchPointerId = null;
-    }
-
-    private void StartTouchHoldTimer()
-    {
-        _touchHoldTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(TouchHoldThresholdMs), DispatcherPriority.Input, OnTouchHoldTimerTick);
-        _touchHoldTimer.Stop();
-        _touchHoldTimer.Start();
-    }
-
-    private void StopTouchHoldTimer()
-    {
-        if (_touchHoldTimer is { IsEnabled: true })
-        {
-            _touchHoldTimer.Stop();
-        }
-    }
-
-    private void DisposeTouchHoldTimer()
-    {
-        if (_touchHoldTimer is null)
-        {
-            return;
-        }
-        _touchHoldTimer.Stop();
-        _touchHoldTimer.Tick -= OnTouchHoldTimerTick;
-        _touchHoldTimer = null;
-    }
-
-    private void OnTouchHoldTimerTick(object? sender, EventArgs e)
-    {
-        StopTouchHoldTimer();
-        if (_isPendingTouchGesture && _engine?.CurrentSong is not null && Bounds.Width > 1.0)
-        {
-            _isPendingTouchGesture = false;
-            _isSelectingLoop = true;
-            InvalidateVisual();
-        }
     }
 
     private void EnsureResources()

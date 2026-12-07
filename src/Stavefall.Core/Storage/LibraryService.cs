@@ -3,22 +3,31 @@ using System.Globalization;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
+using Stavefall.Core.Notation;
 
 namespace Stavefall.Core.Storage;
 
-/// <summary>Manages local MIDI library storage, copying validated MIDI files and persisting metadata in <c>library.json</c>.</summary>
+/// <summary>Manages local song library storage, copying validated MIDI and MusicXML files and persisting metadata in <c>library.json</c>.</summary>
 public sealed class LibraryService
 {
     private const string IndexFileName = "library.json", LogCategory = "Library";
     private readonly MidiFileImporter _importer;
+    private readonly MusicXmlImporter _musicXmlImporter;
     private readonly string _indexFilePath;
     private readonly StoragePathCoordinator _coordinator;
 
     /// <summary>Initializes a new instance of <see cref="LibraryService"/>.</summary>
     public LibraryService(string? libraryDirectory = null, MidiFileImporter? importer = null)
+        : this(libraryDirectory, importer, null)
+    {
+    }
+
+    /// <summary>Initializes a new instance of <see cref="LibraryService"/> with explicit MIDI and MusicXML importers.</summary>
+    public LibraryService(string? libraryDirectory, MidiFileImporter? importer, MusicXmlImporter? musicXmlImporter)
     {
         LibraryDirectory = string.IsNullOrWhiteSpace(libraryDirectory) ? Path.Combine(StoragePathResolver.ResolveDefaultAppDataDirectory(), "Library") : Path.GetFullPath(libraryDirectory);
         _importer = importer ?? new MidiFileImporter();
+        _musicXmlImporter = musicXmlImporter ?? new MusicXmlImporter();
         _indexFilePath = Path.Combine(LibraryDirectory, IndexFileName);
         _coordinator = StoragePathCoordinator.ForPath(_indexFilePath);
     }
@@ -59,10 +68,30 @@ public sealed class LibraryService
         return Path.Combine(LibraryDirectory, safeFileName);
     }
 
-    /// <summary>Validates and imports a MIDI file into the library.</summary>
+    /// <summary>Returns <see langword="true"/> when <paramref name="filePath"/> has a MusicXML file extension (<c>.musicxml</c>, <c>.mxl</c>, or <c>.xml</c>).</summary>
+    public static bool IsMusicXmlFile(string? filePath)
+    {
+        string ext = Path.GetExtension(filePath ?? string.Empty);
+        return ext.Equals(".musicxml", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".mxl", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".xml", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Parses a song file using <see cref="MusicXmlImporter"/> for MusicXML files or <see cref="MidiFileImporter"/> for MIDI files.</summary>
+    public SongImportResult ParseSongFile(string sourceFilePath)
+        => IsMusicXmlFile(sourceFilePath) ? _musicXmlImporter.ImportFile(sourceFilePath) : _importer.Import(sourceFilePath);
+
+    /// <summary>Invalidates any cached index state so the next read re-loads from disk.</summary>
+    public void InvalidateCache()
+    {
+        _coordinator.IndexCache = null;
+        _coordinator.LastKnownGood = null;
+    }
+
+    /// <summary>Validates and imports a MIDI or MusicXML file into the library.</summary>
     public SongImportResult ImportFile(string sourceFilePath)
     {
-        SongImportResult parsed = _importer.Import(sourceFilePath);
+        SongImportResult parsed = ParseSongFile(sourceFilePath);
         return !parsed.IsSuccess || parsed.Song is null ? parsed : _coordinator.ExecuteSync(() => CommitBatchCore([sourceFilePath], [parsed])[0]);
     }
 
@@ -149,7 +178,7 @@ public sealed class LibraryService
         for (int i = 0; i < sourcePaths.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            results[i] = _importer.Import(sourcePaths[i]);
+            results[i] = ParseSongFile(sourcePaths[i]);
         }
         return results;
     }

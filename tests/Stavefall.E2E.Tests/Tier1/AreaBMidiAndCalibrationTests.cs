@@ -13,12 +13,13 @@ public sealed class AreaBMidiAndCalibrationTests
         => (uint)(status | (data1 << 8) | (data2 << 16));
 
     [Fact]
-    public void T1_B_01_DeviceEnumerationAndAutoSelect_PrioritizesSavedDeviceThenFp10OverRoland()
+    public void T1_B_01_DeviceEnumerationAndAutoSelect_PrioritizesSavedDeviceThenNeutralFirstPhysical()
     {
         using var temp = new IsolatedTempDir("t1_b_01");
         var settingsStore = new SettingsStore(temp.RootPath);
         settingsStore.Save(new AppSettings
         {
+            OutputMode = MidiOutputMode.PianoMidiOut,
             LastInputDeviceName = "Generic USB MIDI",
             LastOutputDeviceName = "Generic USB MIDI"
         });
@@ -40,33 +41,37 @@ public sealed class AreaBMidiAndCalibrationTests
         Assert.Equal("Generic USB MIDI", manager.CurrentOutputDevice!.Name);
         Assert.Contains("Generic USB MIDI", manager.StatusMessage, StringComparison.Ordinal);
 
-        // Without a saved device, FP-10 wins over other Roland devices and generic ports.
+        // Without a saved device, neutral selection picks the single eligible physical device
+        // and filters out virtual/loopback/synth ports regardless of manufacturer name.
         using var freshTemp = new IsolatedTempDir("t1_b_01_fresh");
         using var freshInput = new MockMidiInput();
         using var freshOutput = new MockMidiOutput();
-        freshInput.SetDevices("Generic USB MIDI", "Roland Digital Piano", "Roland FP-10");
-        freshOutput.SetDevices("Microsoft GS Wavetable Synth", "Generic USB MIDI", "Roland Digital Piano", "Roland FP-10");
-        using var freshManager = new MidiDeviceManager(freshInput, freshOutput, new SettingsStore(freshTemp.RootPath));
-        Assert.Equal("Roland FP-10", freshManager.CurrentInputDevice?.Name);
-        Assert.Equal("Roland FP-10", freshManager.CurrentOutputDevice?.Name);
-        Assert.True(freshManager.CurrentInputDevice!.IsRolandOrFp10);
-        Assert.True(freshManager.CurrentOutputDevice!.IsRolandOrFp10);
+        freshInput.SetDevices("loopMIDI Port", "Studio USB Keyboard");
+        freshOutput.SetDevices("Microsoft GS Wavetable Synth", "Studio USB Keyboard");
+        var freshStore = new SettingsStore(freshTemp.RootPath);
+        freshStore.Save(new AppSettings { OutputMode = MidiOutputMode.PianoMidiOut });
+        using var freshManager = new MidiDeviceManager(freshInput, freshOutput, freshStore);
+        Assert.Equal("Studio USB Keyboard", freshManager.CurrentInputDevice?.Name);
+        Assert.Equal("Studio USB Keyboard", freshManager.CurrentOutputDevice?.Name);
 
-        // The user's saved device wins over a Roland name match; without a saved device,
-        // "Roland" takes precedence, and excludeGsWavetable skips Microsoft GS Wavetable Synth.
+        // With multiple physical devices and no saved device, selection stays neutral (user chooses rather than biasing toward Roland/FP-10).
         MidiDeviceInfo[] candidates =
         [
             new MidiDeviceInfo(0, "Microsoft GS Wavetable Synth", false),
             new MidiDeviceInfo(1, "Generic USB MIDI", false),
-            new MidiDeviceInfo(2, "Roland RD-2000", true)
+            new MidiDeviceInfo(2, "Roland FP-10", true)
         ];
 
         MidiDeviceInfo? preferredSaved = MidiDeviceManager.SelectPreferredDevice(candidates, savedDeviceName: "Generic USB MIDI", excludeGsWavetable: true);
         Assert.Equal("Generic USB MIDI", preferredSaved?.Name);
 
-        MidiDeviceInfo? preferredWithoutFp10 = MidiDeviceManager.SelectPreferredDevice(candidates, savedDeviceName: null, excludeGsWavetable: true);
-        Assert.NotNull(preferredWithoutFp10);
-        Assert.Equal("Roland RD-2000", preferredWithoutFp10!.Name);
+        // Without a saved device, neutral selection picks the first eligible physical device (skips MS GS Wavetable, no Roland bias).
+        MidiDeviceInfo? preferredNeutral = MidiDeviceManager.SelectPreferredDevice(candidates, savedDeviceName: null, excludeGsWavetable: true);
+        Assert.Equal("Generic USB MIDI", preferredNeutral?.Name);
+
+        // When a saved device is unplugged and multiple physical devices exist, selection returns null rather than guessing.
+        MidiDeviceInfo? preferredMissingSaved = MidiDeviceManager.SelectPreferredDevice(candidates, savedDeviceName: "Disconnected Piano", excludeGsWavetable: true);
+        Assert.Null(preferredMissingSaved);
     }
 
     [Fact]
@@ -163,25 +168,30 @@ public sealed class AreaBMidiAndCalibrationTests
     }
 
     [Fact]
-    public void T1_B_04_SetOutputMode_SwitchesAcrossPianoGsSynthAndNoneAndPersists()
+    public void T1_B_04_SetOutputMode_SwitchesAcrossBuiltInPianoMidiOutGsSynthAndNoneAndPersists()
     {
         using var temp = new IsolatedTempDir("t1_b_04");
         var settingsStore = new SettingsStore(temp.RootPath);
 
         using var input = new MockMidiInput();
         using var output = new MockMidiOutput();
-        input.SetDevices("Roland FP-10");
-        output.SetStandardDevices(includeFp10: true, includeGeneric: true, includeGsSynth: true);
+        input.SetDevices("USB Piano");
+        output.SetDevices("USB Piano", MockMidiOutput.GsWavetableSynthName);
 
         using var manager = new MidiDeviceManager(input, output, settingsStore);
 
-        // 1. Default PianoMidiOut selects Roland FP-10.
+        // 1. Default BuiltInPiano leaves external MIDI output disconnected until selected.
+        Assert.Equal(MidiOutputMode.BuiltInPiano, manager.OutputMode);
+        Assert.Equal(MidiConnectionState.Disconnected, manager.OutputState);
+
+        // 2. Switch to PianoMidiOut -> opens physical MIDI output.
+        manager.SetOutputMode(MidiOutputMode.PianoMidiOut);
         Assert.Equal(MidiOutputMode.PianoMidiOut, manager.OutputMode);
-        Assert.Equal("Roland FP-10", manager.CurrentOutputDevice?.Name);
+        Assert.Equal("USB Piano", manager.CurrentOutputDevice?.Name);
         output.SendNoteOn(0, 60, 100);
         Assert.Single(output.NoteOns);
 
-        // 2. Switch to Microsoft GS Wavetable Synth.
+        // 3. Switch to Microsoft GS Wavetable Synth.
         manager.SetOutputMode(MidiOutputMode.GsWavetableSynth);
         Assert.Equal(MidiOutputMode.GsWavetableSynth, manager.OutputMode);
         Assert.Equal(MockMidiOutput.GsWavetableSynthName, manager.CurrentOutputDevice?.Name);
@@ -190,7 +200,7 @@ public sealed class AreaBMidiAndCalibrationTests
         Assert.True(output.AllNotesOffCount >= 1);
         Assert.Equal(MidiOutputMode.GsWavetableSynth, settingsStore.Load().OutputMode);
 
-        // 3. Switch to None -> SendAllNotesOff + Close + persist.
+        // 4. Switch to None -> SendAllNotesOff + Close + persist.
         int allOffBeforeNone = output.AllNotesOffCount;
         manager.SetOutputMode(MidiOutputMode.None);
         Assert.Equal(MidiOutputMode.None, manager.OutputMode);
@@ -225,7 +235,7 @@ public sealed class AreaBMidiAndCalibrationTests
         Assert.Equal(72, c5);
         Assert.Equal(76, e5);
 
-        // Avalonia key names and literal punctuation.
+        // Standard key names and literal punctuation.
         Assert.True(KeyboardMidiMapper.TryParseKeyName("Z", out MidiKeyboardKey parsedZ) && parsedZ == MidiKeyboardKey.Z);
         Assert.True(KeyboardMidiMapper.TryParseKeyName("OemComma", out MidiKeyboardKey parsedComma) && parsedComma == MidiKeyboardKey.Comma);
         Assert.True(KeyboardMidiMapper.TryParseKeyName(",", out MidiKeyboardKey parsedLitComma) && parsedLitComma == MidiKeyboardKey.Comma);

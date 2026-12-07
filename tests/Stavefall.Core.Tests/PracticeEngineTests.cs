@@ -3419,6 +3419,165 @@ public sealed class PracticeEngineTests
         }
     }
 
+    [Fact]
+    public void WaitMode_AnticipatedHoldSatisfies_StaleRepeatedHoldRejected_SimultaneousChordEnforced_AndRestrikeUnpenalized()
+    {
+        // Notes:
+        // 0: C4 (60) @ 300ms (single note - satisfied by anticipated hold pressed at 200ms after Play())
+        // 1: C4 (60) @ 500ms (repeated pitch - stale hold from 200ms MUST NOT satisfy!)
+        // 2: E4 (64) @ 1000ms + 3: G4 (67) @ 1000ms (multi-note chord: NoteOff(64) un-satisfies, restrike(64) unpenalized)
+        SongModel song = new(
+            Id: "wait-pedagogy",
+            Title: "Wait Pedagogy",
+            FilePath: "wait-pedagogy.mid",
+            MidiFormat: 0,
+            Ppqn: 480,
+            DurationMs: 2000.0,
+            TotalTicks: 1920,
+            ExcludedDrumNoteCount: 0,
+            Tracks: [new SongTrack(0, "Piano", 4, 0, 63, 60, 67, HandAssignment.Right)],
+            Notes:
+            [
+                new SongNote(0, 0, 0, 60, 80, 288, 120, 300.0, 125.0, HandAssignment.Right),
+                new SongNote(1, 0, 0, 60, 80, 480, 120, 500.0, 125.0, HandAssignment.Right),
+                new SongNote(2, 0, 0, 64, 80, 960, 480, 1000.0, 500.0, HandAssignment.Right),
+                new SongNote(3, 0, 0, 67, 80, 960, 480, 1000.0, 500.0, HandAssignment.Right)
+            ],
+            TempoChanges: [new TempoChange(0, 0.0, 500_000, 120.0)],
+            TimeSignatures: [new TimeSignatureChange(0, 0.0, 4, 4)],
+            KeySignatures: [new KeySignatureChange(0, 0.0, 0, false)],
+            Bars: [new BarMarker(1, 0, 1920, 0.0, 2000.0, 4, 4)]);
+
+        var clock = new FakePracticeClock();
+        var queue = new MidiInputQueue();
+        using var engine = new PracticeEngine(clock, queue);
+        engine.LoadSong(song);
+        engine.SetTrackAssignments(new Dictionary<int, HandAssignment> { [0] = HandAssignment.Right });
+        engine.SetMode(PracticeMode.Wait);
+        engine.Play();
+
+        // Advance to 200ms and hold C4 (100ms before Note 0 @ 300ms -> within 150ms WaitAnticipationMs).
+        clock.AdvanceMs(200.0);
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 60, 80, MidiEventKind.NoteOn));
+        engine.Update(clock.NowTicks);
+
+        // Advance to 350ms -> Note 0 @ 300ms is satisfied smoothly by anticipated hold without pausing in Wait!
+        clock.AdvanceMs(150.0);
+        engine.Update(clock.NowTicks);
+        Assert.Equal(NoteGrade.Perfect, engine.Snapshot.NoteGrades[0]);
+
+        // Advance to 550ms -> C4 is STILL held from 200ms (consumed + stale > 150ms): MUST wait at Note 1 (500ms)!
+        clock.AdvanceMs(200.0);
+        engine.Update(clock.NowTicks);
+        Assert.Equal(PracticeState.WaitingForChord, engine.Snapshot.State);
+        Assert.Equal(500.0, engine.Snapshot.CurrentSongMs, precision: 2);
+        Assert.True(engine.Snapshot.WaitTargetKeys[60]);
+        Assert.False(engine.Snapshot.WaitSatisfiedKeys[60]);
+
+        // Release and re-press C4 to satisfy Note 1, then advance to chord at 1000ms (E4 + G4).
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x80, 60, 0, MidiEventKind.NoteOff));
+        clock.AdvanceMs(1.0);
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 60, 80, MidiEventKind.NoteOn));
+        clock.AdvanceMs(600.0);
+        engine.Update(clock.NowTicks);
+        Assert.Equal(PracticeState.WaitingForChord, engine.Snapshot.State);
+        Assert.Equal(1000.0, engine.Snapshot.CurrentSongMs, precision: 2);
+        Assert.Equal(2, engine.Snapshot.WaitRemainingPitchCount);
+
+        // Press E4 (64), then re-strike E4 (64) while still held -> zero WrongNoteCount!
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 64, 80, MidiEventKind.NoteOn));
+        engine.Update(clock.NowTicks);
+        Assert.Equal(1, engine.Snapshot.WaitRemainingPitchCount);
+        Assert.True(engine.Snapshot.WaitSatisfiedKeys[64]);
+
+        clock.AdvanceMs(1.0);
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 64, 80, MidiEventKind.NoteOn));
+        engine.Update(clock.NowTicks);
+        Assert.Equal(0, engine.Snapshot.WrongNoteCount);
+        Assert.Equal(1, engine.Snapshot.WaitRemainingPitchCount);
+
+        // Release E4 (64) BEFORE pressing G4 (67) -> E4 un-satisfies so pecking one finger at a time cannot advance!
+        clock.AdvanceMs(1.0);
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x80, 64, 0, MidiEventKind.NoteOff));
+        engine.Update(clock.NowTicks);
+        Assert.False(engine.Snapshot.WaitSatisfiedKeys[64]);
+        Assert.Equal(2, engine.Snapshot.WaitRemainingPitchCount);
+        Assert.Equal(NoteGrade.Pending, engine.Snapshot.NoteGrades[2]);
+
+        // Press G4 (67) -> still waiting for E4 (64).
+        clock.AdvanceMs(1.0);
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 67, 80, MidiEventKind.NoteOn));
+        engine.Update(clock.NowTicks);
+        Assert.Equal(PracticeState.WaitingForChord, engine.Snapshot.State);
+        Assert.Equal(1, engine.Snapshot.WaitRemainingPitchCount);
+
+        // Now press E4 (64) while holding G4 (67) -> chord completes and grades cleanly with 0 WrongNotes!
+        clock.AdvanceMs(1.0);
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 64, 80, MidiEventKind.NoteOn));
+        engine.Update(clock.NowTicks);
+        Assert.Equal(PracticeState.Playing, engine.Snapshot.State);
+        Assert.Equal(0, engine.Snapshot.WrongNoteCount);
+        Assert.Equal(4, engine.Snapshot.PerfectCount);
+    }
+
+    [Fact]
+    public void ListenMode_DispatchesCc64AndStopSendsPerNoteOffCc64ZeroAndResetsInputState()
+    {
+        SongModel song = new(
+            Id: "cc64-silence",
+            Title: "CC64 Silence",
+            FilePath: "cc64.mid",
+            MidiFormat: 0,
+            Ppqn: 480,
+            DurationMs: 2000.0,
+            TotalTicks: 1920,
+            ExcludedDrumNoteCount: 0,
+            Tracks: [new SongTrack(0, "Piano", 1, 0, 60, 60, 60, HandAssignment.Right)],
+            Notes: [new SongNote(0, 0, 0, 60, 90, 0, 960, 0.0, 1000.0, HandAssignment.Right)],
+            TempoChanges: [new TempoChange(0, 0.0, 500_000, 120.0)],
+            TimeSignatures: [new TimeSignatureChange(0, 0.0, 4, 4)],
+            KeySignatures: [new KeySignatureChange(0, 0.0, 0, false)],
+            Bars: [new BarMarker(1, 0, 1920, 0.0, 2000.0, 4, 4)])
+        {
+            ControlChanges =
+            [
+                new SongControlChange(0, 0.0, 0, 64, 127),
+                new SongControlChange(960, 1000.0, 0, 64, 0)
+            ]
+        };
+
+        var clock = new FakePracticeClock();
+        var queue = new MidiInputQueue();
+        var output = new FakeMidiOutput();
+        using var engine = new PracticeEngine(clock, queue, output);
+        engine.LoadSong(song);
+        engine.SetMode(PracticeMode.Listen);
+        engine.Play();
+
+        // Hold an input key and pedal too, then advance 100ms while note 60 and CC64=127 are sounding.
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0x90, 64, 80, MidiEventKind.NoteOn));
+        queue.Enqueue(new MidiInputEvent(clock.NowTicks, 0xB0, 64, 127, MidiEventKind.Sustain));
+        clock.AdvanceMs(100.0);
+        engine.Update(clock.NowTicks);
+
+        Assert.Contains(output.SentMessages, m => m == ("CC", 0, 64, 127));
+        Assert.Contains(output.SentMessages, m => m == ("NoteOn", 0, 60, 90));
+        Assert.True(engine.Snapshot.ActiveInputKeys[64]);
+        Assert.True(engine.Snapshot.IsSustainPressed);
+
+        // Stop mid-note -> sends CC64=0, per-note NoteOff(0, 60), SendAllNotesOff(), and resets held input/sustain/playback keys.
+        output.SentMessages.Clear();
+        engine.Stop();
+
+        Assert.Contains(output.SentMessages, m => m == ("CC", 0, 64, 0));
+        Assert.Contains(output.SentMessages, m => m == ("NoteOff", 0, 60, 0));
+        Assert.True(output.SendAllNotesOffCount > 0);
+        Assert.False(engine.Snapshot.ActiveInputKeys[64]);
+        Assert.False(engine.Snapshot.ActivePlaybackKeys[60]);
+        Assert.False(engine.Snapshot.IsSustainPressed);
+        Assert.Equal(0, engine.Snapshot.SustainPedalValue);
+    }
+
     private static SongModel LoadSample(string fileName)
     {
         string path = Path.Combine(TestRepoPaths.GetRepoRoot(), "samples", fileName);

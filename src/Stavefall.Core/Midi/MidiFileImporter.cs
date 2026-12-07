@@ -15,6 +15,7 @@ public sealed class MidiFileImporter
     private const int ParallelTrackCountThreshold = 2, MaxTrackParseParallelism = 4;
     private const long ParallelTrackBytesThreshold = 10_000;
     private const string LogCategory = "MidiImport";
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private readonly MidiImportLimits _limits;
 
@@ -117,6 +118,7 @@ public sealed class MidiFileImporter
             var rawTempos = new List<RawMetaEvent>(4);
             var rawTimeSigs = new List<RawMetaEvent>(4);
             var rawKeySigs = new List<RawMetaEvent>(4);
+            var rawControlChanges = new List<RawControlChange>(16);
             int noteCount = 0, excludedDrumCount = 0;
             long eventCounter = 0;
 
@@ -156,6 +158,10 @@ public sealed class MidiFileImporter
                         {
                             rawKeySigs.AddRange(ks);
                         }
+                        if (trackResults[t].ControlChanges is { Count: > 0 } ccs)
+                        {
+                            rawControlChanges.AddRange(ccs);
+                        }
                     }
 
                     if (noteCount > 0)
@@ -191,11 +197,12 @@ public sealed class MidiFileImporter
                 try
                 {
                     List<RawMetaEvent>? seqT = rawTempos, seqM = rawTimeSigs, seqK = rawKeySigs;
+                    List<RawControlChange>? seqCc = rawControlChanges;
                     for (int t = 0; t < trackCount; t++)
                     {
                         rawTracks[t] = ParseTrackSpan(
                             data.Slice(trackSlices![t].Offset, trackSlices[t].Length), t, includeDrumChannel, false, _limits.MaxTrackEventCount, ref eventCounter,
-                            head, tail, ref pending, ref rawNotes, ref noteCount, ref excludedDrumCount, ref seqT, ref seqM, ref seqK);
+                            head, tail, ref pending, ref rawNotes, ref noteCount, ref excludedDrumCount, ref seqT, ref seqM, ref seqK, ref seqCc);
                     }
                 }
                 finally
@@ -222,6 +229,7 @@ public sealed class MidiFileImporter
             TempoChange[] tempoChanges = BuildTempoChanges(rawTempos, ppqn);
             TimeSignatureChange[] timeSignatures = BuildTimeSignatures(rawTimeSigs, ppqn, tempoChanges);
             KeySignatureChange[] keySignatures = BuildKeySignatures(rawKeySigs, ppqn, tempoChanges);
+            SongControlChange[] controlChanges = BuildControlChanges(rawControlChanges, ppqn, tempoChanges);
             SongTrack[] tracks = AssignDefaultTrackHands(rawTracks, out HandAssignment[] trackHands, out int melodicTrackCount);
             bool singleMelodicTrack = melodicTrackCount == 1;
 
@@ -261,7 +269,10 @@ public sealed class MidiFileImporter
 
             string? warning = excludedDrumCount > 0 ? string.Create(CultureInfo.InvariantCulture, $"Excluded {excludedDrumCount} drum note(s) on MIDI channel 10.") : null;
             return SongImportResult.Success(
-                new SongModel(string.Empty, ResolveTitle(displayName, tracks), sourcePath, midiFormat, ppqn, durationMs, maxNoteEndTick, excludedDrumCount, tracks, sortedNotes, tempoChanges, timeSignatures, keySignatures, bars),
+                new SongModel(string.Empty, ResolveTitle(displayName, tracks), sourcePath, midiFormat, ppqn, durationMs, maxNoteEndTick, excludedDrumCount, tracks, sortedNotes, tempoChanges, timeSignatures, keySignatures, bars)
+                {
+                    ControlChanges = controlChanges
+                },
                 warning);
         }
         catch (MidiImportLimitExceededException ex)
@@ -447,11 +458,12 @@ public sealed class MidiFileImporter
         RawNote[] localNotes = ArrayPool<RawNote>.Shared.Rent(512);
         int noteCount = 0, excludedDrumCount = 0;
         List<RawMetaEvent>? tempos = null, timeSigs = null, keySigs = null;
+        List<RawControlChange>? controlChanges = null;
 
         try
         {
-            RawTrackData td = ParseTrackSpan(trackSpan, trackIndex, includeDrumChannel, true, maxEvents, ref sharedEventCount, head, tail, ref pending, ref localNotes, ref noteCount, ref excludedDrumCount, ref tempos, ref timeSigs, ref keySigs);
-            return new TrackParseResult(td, localNotes, noteCount, excludedDrumCount, tempos, timeSigs, keySigs);
+            RawTrackData td = ParseTrackSpan(trackSpan, trackIndex, includeDrumChannel, true, maxEvents, ref sharedEventCount, head, tail, ref pending, ref localNotes, ref noteCount, ref excludedDrumCount, ref tempos, ref timeSigs, ref keySigs, ref controlChanges);
+            return new TrackParseResult(td, localNotes, noteCount, excludedDrumCount, tempos, timeSigs, keySigs, controlChanges);
         }
         catch { ArrayPool<RawNote>.Shared.Return(localNotes, clearArray: false); throw; }
         finally
@@ -465,7 +477,8 @@ public sealed class MidiFileImporter
     private static RawTrackData ParseTrackSpan(
         ReadOnlySpan<byte> track, int trackIndex, bool includeDrumChannel, bool isParallel, int maxEvents, ref long eventCounter,
         int[] head, int[] tail, ref PendingNoteOn[] pending, ref RawNote[] rawNotes, ref int noteCount, ref int excludedDrumCount,
-        ref List<RawMetaEvent>? rawTempos, ref List<RawMetaEvent>? rawTimeSigs, ref List<RawMetaEvent>? rawKeySigs)
+        ref List<RawMetaEvent>? rawTempos, ref List<RawMetaEvent>? rawTimeSigs, ref List<RawMetaEvent>? rawKeySigs,
+        ref List<RawControlChange>? rawControlChanges)
     {
         head.AsSpan(0, QueueSlotCount).Fill(-1);
         int pendingAllocated = 0, freeHead = -1, trackNoteCount = 0, trackDrumCount = 0, minPitch = int.MaxValue, maxPitch = int.MinValue, pos = 0, eventSeq = 0, localBatch = 0;
@@ -574,7 +587,7 @@ public sealed class MidiFileImporter
                 }
                 else if (metaType == 0x03 && trackName is null)
                 {
-                    string cleaned = Encoding.UTF8.GetString(payload).Trim('\0', ' ', '\t', '\r', '\n');
+                    string cleaned = DecodeMidiText(payload).Trim('\0', ' ', '\t', '\r', '\n');
                     if (!string.IsNullOrEmpty(cleaned))
                     {
                         trackName = cleaned;
@@ -646,6 +659,21 @@ public sealed class MidiFileImporter
                 {
                     ClosePendingNote((channel << 7) | noteNumber, channel, noteNumber, trackIndex, tick, includeDrumChannel, head, tail, pending, ref freeHead, ref rawNotes, ref noteCount, ref excludedDrumCount, ref trackNoteCount, ref trackDrumCount, ref pitchSum, ref minPitch, ref maxPitch);
                 }
+                else if (msgType == 0xB0 && noteNumber == 64 && (includeDrumChannel || channel != DrumChannelZeroBased))
+                {
+                    (rawControlChanges ??= new List<RawControlChange>(16)).Add(new RawControlChange(tick, trackIndex, seq, channel, 64, velocity));
+                }
+            }
+        }
+
+        for (int key = 0; key < QueueSlotCount; key++)
+        {
+            while (head[key] >= 0)
+            {
+                int channel = key >> 7;
+                int noteNumber = key & 0x7F;
+                long endTick = Math.Max(pending[head[key]].StartTick + 1L, tick);
+                ClosePendingNote(key, channel, noteNumber, trackIndex, endTick, includeDrumChannel, head, tail, pending, ref freeHead, ref rawNotes, ref noteCount, ref excludedDrumCount, ref trackNoteCount, ref trackDrumCount, ref pitchSum, ref minPitch, ref maxPitch);
             }
         }
 
@@ -654,6 +682,18 @@ public sealed class MidiFileImporter
             throw TooManyEvents(maxEvents);
         }
         return new RawTrackData(trackIndex, trackName ?? string.Create(CultureInfo.InvariantCulture, $"Track {trackIndex + 1}"), trackNoteCount, trackDrumCount, trackNoteCount > 0 ? (double)pitchSum / trackNoteCount : 0.0, trackNoteCount > 0 ? minPitch : 0, trackNoteCount > 0 ? maxPitch : 0);
+    }
+
+    private static string DecodeMidiText(ReadOnlySpan<byte> payload)
+    {
+        try
+        {
+            return StrictUtf8.GetString(payload);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.Latin1.GetString(payload);
+        }
     }
 
     private static MidiImportLimitExceededException TooManyEvents(int maxEvents)
@@ -846,6 +886,24 @@ public sealed class MidiFileImporter
         return result;
     }
 
+    private static SongControlChange[] BuildControlChanges(List<RawControlChange> rawEvents, int ppqn, TempoChange[] tempoChanges)
+    {
+        if (rawEvents.Count == 0)
+        {
+            return [];
+        }
+        rawEvents.Sort(static (a, b) => a.Tick.CompareTo(b.Tick) is int c1 && c1 != 0 ? c1 : a.TrackIndex.CompareTo(b.TrackIndex) is int c2 && c2 != 0 ? c2 : a.EventSeq.CompareTo(b.EventSeq));
+        var result = new SongControlChange[rawEvents.Count];
+        int cursor = 0;
+        double ppqnMsFactor = ppqn * 1000.0;
+        for (int i = 0; i < rawEvents.Count; i++)
+        {
+            RawControlChange cc = rawEvents[i];
+            result[i] = new SongControlChange(cc.Tick, AdvanceTempoCursorMs(tempoChanges, ref cursor, cc.Tick, ppqnMsFactor), cc.Channel, cc.Controller, cc.Value);
+        }
+        return result;
+    }
+
     private static SongTrack[] AssignDefaultTrackHands(RawTrackData[] rawTracks, out HandAssignment[] trackHands, out int melodicCount)
     {
         trackHands = new HandAssignment[rawTracks.Length];
@@ -983,10 +1041,12 @@ public sealed class MidiFileImporter
     private readonly record struct RawTrackData(int TrackIndex, string Name, int NoteCount, int DrumNoteCount, double AveragePitch, int MinPitch, int MaxPitch);
     private readonly record struct RawNote(long StartTick, long DurationTicks, int TrackIndex, int Channel, int NoteNumber, int Velocity, int Sequence);
     private readonly record struct RawMetaEvent(long Tick, int TrackIndex, int EventSeq, long ArgA, int ArgB);
-    private struct TrackParseResult(RawTrackData td, RawNote[]? notes, int nc, int dc, List<RawMetaEvent>? t, List<RawMetaEvent>? ts, List<RawMetaEvent>? ks)
+    private readonly record struct RawControlChange(long Tick, int TrackIndex, int EventSeq, int Channel, byte Controller, byte Value);
+    private struct TrackParseResult(RawTrackData td, RawNote[]? notes, int nc, int dc, List<RawMetaEvent>? t, List<RawMetaEvent>? ts, List<RawMetaEvent>? ks, List<RawControlChange>? cc)
     {
         public RawTrackData TrackData = td; public RawNote[]? Notes = notes; public int NoteCount = nc, ExcludedDrumCount = dc;
         public List<RawMetaEvent>? Tempos = t, TimeSigs = ts, KeySigs = ks;
+        public List<RawControlChange>? ControlChanges = cc;
     }
 
     private sealed class RawNoteComparer : IComparer<RawNote>

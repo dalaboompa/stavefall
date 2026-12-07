@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.Core.Storage;
@@ -47,7 +48,13 @@ internal static class AtomicFileHelper
         string tempPath = Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp"));
         try
         {
-            File.WriteAllText(tempPath, contents);
+            using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(fs, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            {
+                writer.Write(contents);
+                writer.Flush();
+                fs.Flush(flushToDisk: true);
+            }
             ReplaceWithRetry(tempPath, destinationPath);
         }
         finally { TryDeleteFileBestEffort(tempPath); }

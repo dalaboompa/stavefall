@@ -34,7 +34,9 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Null(settings.LastInputDeviceName);
         Assert.Null(settings.LastOutputDeviceName);
-        Assert.Equal(MidiOutputMode.PianoMidiOut, settings.OutputMode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, settings.OutputMode);
+        Assert.True(settings.MidiThruEnabled);
+        Assert.Null(settings.LanguageTag);
         Assert.Equal(0.0, settings.LatencyOffsetMs);
         Assert.Equal(50, settings.PerfectMs);
         Assert.Equal(100, settings.GoodMs);
@@ -69,7 +71,9 @@ public sealed class SettingsStoreTests : IDisposable
             PracticeMode = PracticeMode.Listen,
             ShowAllPracticeControls = true,
             TextScalePercent = 125,
-            StarterSongsOffered = true
+            StarterSongsOffered = true,
+            MidiThruEnabled = false,
+            LanguageTag = "ar-SA"
         };
 
         AppSettings saved = store.Save(custom);
@@ -84,6 +88,9 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(PracticeMode.Wait, reset.PracticeMode);
         Assert.False(reset.ShowAllPracticeControls);
         Assert.Equal(0, reset.TextScalePercent);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, reset.OutputMode);
+        Assert.True(reset.MidiThruEnabled);
+        Assert.Null(reset.LanguageTag);
         Assert.Equal(reset, store.Load());
     }
 
@@ -118,7 +125,9 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(100, loaded.GoodMs);
         Assert.Equal(150, loaded.OkMs);
         Assert.Equal(60, loaded.SplitPoint);
-        Assert.Equal(MidiOutputMode.PianoMidiOut, loaded.OutputMode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, loaded.OutputMode);
+        Assert.True(loaded.MidiThruEnabled);
+        Assert.Null(loaded.LanguageTag);
         Assert.Equal(1.0, loaded.FallSpeed);
         Assert.True(loaded.ShowNoteNames);
         Assert.Equal(AppSettings.DefaultRightHandColor, loaded.RightHandColor);
@@ -157,14 +166,17 @@ public sealed class SettingsStoreTests : IDisposable
             Theme = "Neon",
             FallSpeed = double.PositiveInfinity,
             RightHandColor = "blue",
-            LeftHandColor = "#12Z"
+            LeftHandColor = "#12Z",
+            LanguageTag = "  en-us  "
         };
 
         AppSettings normalized = invalid.Normalize();
 
         Assert.Null(normalized.LastInputDeviceName);
         Assert.Equal("Roland FP-10", normalized.LastOutputDeviceName);
-        Assert.Equal(MidiOutputMode.PianoMidiOut, normalized.OutputMode);
+        Assert.Equal(MidiOutputMode.BuiltInPiano, normalized.OutputMode);
+        Assert.Equal("en-US", normalized.LanguageTag);
+        Assert.Null((new AppSettings { LanguageTag = "bad tag!@#" }).Normalize().LanguageTag);
         Assert.Equal(0.0, normalized.LatencyOffsetMs);
         Assert.Equal(120, normalized.PerfectMs);
         Assert.Equal(120, normalized.GoodMs);
@@ -368,7 +380,9 @@ public sealed class SettingsStoreTests : IDisposable
             RightHandColor = "#112233",
             LeftHandColor = "#445566",
             QuantizationGrid = QuantizationGrid.ThirtySecond,
-            ViewMode = PracticeViewMode.SplitView
+            ViewMode = PracticeViewMode.SplitView,
+            MidiThruEnabled = false,
+            LanguageTag = "ar-SA"
         };
 
         string sourceGenSettingsJson = JsonSerializer.Serialize(settings, StavefallJsonContext.Default.AppSettings);

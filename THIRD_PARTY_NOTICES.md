@@ -1,56 +1,48 @@
 # Third-Party Notices
 
-Stavefall includes or depends on the following third-party open-source packages and font assets. All runtime dependencies have been verified for `win-x64` and `win-arm64` compatibility and permissive open-source licensing.
+Stavefall includes or depends on the following third-party open-source packages, runtime frameworks, and font assets. All runtime dependencies have been verified for `win-x64` and `win-arm64` compatibility and permissive open-source licensing.
 
 ---
 
-## 1. Runtime NuGet Dependencies (`Stavefall.App`, `Stavefall.Core`, `Stavefall.Midi`)
+## 1. Runtime Framework & NuGet Dependencies (`Stavefall.App`, `Stavefall.Core`, `Stavefall.Midi`)
 
-The following 21 packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0/win-x64` and `net10.0/win-arm64`). Only the `Win32` native assets matching the target architecture (`av_libglesv2.dll`, `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`) are included in Windows builds; `Stavefall.Core` and `Stavefall.Midi` contain zero native dependencies (`Melanchall.DryWetMidi.Nativeless` is pure managed IL).
+Stavefall ships as a self-contained `.NET 10` WinUI 3 desktop application:
+
+- **`.NET 10` Runtime (`Microsoft.NETCore.App` / `Microsoft.WindowsDesktop.App`):** MIT License — © .NET Foundation and Contributors (`https://github.com/dotnet/runtime`).
+
+The following 8 NuGet packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0-windows10.0.19041.0/win-x64` and `net10.0-windows10.0.19041.0/win-arm64`). `Stavefall.Core` and `Stavefall.Midi` are pure managed IL with zero third-party NuGet dependencies and zero native binaries.
 
 | Package | Version | License | Copyright / Author | Project URL |
 |---|---|---|---|---|
-| `Avalonia` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Angle.Windows.Natives` | 2.1.25547.20250602 | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors / Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.BuildServices` | 11.3.2 | MIT | Copyright 2023-2025 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Fonts.Inter` | 11.3.12 | MIT (package) / SIL OFL 1.1 (Inter font) | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Remote.Protocol` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Skia` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Themes.Fluent` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Win32` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
 | `CommunityToolkit.Mvvm` | 8.4.2 | MIT | (c) .NET Foundation and Contributors. All rights reserved. | https://github.com/CommunityToolkit/dotnet |
-| `HarfBuzzSharp` | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `HarfBuzzSharp.NativeAssets.Linux` | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `HarfBuzzSharp.NativeAssets.macOS` | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `HarfBuzzSharp.NativeAssets.WebAssembly` | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `HarfBuzzSharp.NativeAssets.Win32` | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `Melanchall.DryWetMidi.Nativeless` | 8.0.3 | MIT | Copyright © Melanchall 2025 | https://github.com/melanchall/drywetmidi |
-| `MicroCom.Runtime` | 0.11.0 | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
-| `SkiaSharp` | 2.88.9 | MIT | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2018 Microsoft Corporation | https://github.com/mono/SkiaSharp |
-| `SkiaSharp.NativeAssets.Linux` | 2.88.9 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `SkiaSharp.NativeAssets.macOS` | 2.88.9 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `SkiaSharp.NativeAssets.WebAssembly` | 2.88.9 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
-| `SkiaSharp.NativeAssets.Win32` | 2.88.9 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
+| `Microsoft.Web.WebView2` | 1.0.2903.40 | Microsoft Software License (Redistributable) | © Microsoft Corporation. All rights reserved. | https://aka.ms/webview |
+| `Microsoft.Windows.SDK.BuildTools` | 10.0.22621.756 | Microsoft Software License (Build Tooling) | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
+| `Microsoft.WindowsAppSDK` | 1.7.260224002 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `SkiaSharp` | 4.159.0 | MIT | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2026 Microsoft Corporation | https://github.com/mono/SkiaSharp |
+| `SkiaSharp.NativeAssets.Win32` | 4.159.0 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
+| `SkiaSharp.NativeAssets.WinUI` | 4.159.0 | MIT (SkiaSharp) / BSD-3-Clause (ANGLE) | © Microsoft Corporation / The ANGLE Project Authors | https://github.com/mono/SkiaSharp |
+| `SkiaSharp.Views.WinUI` | 4.159.0 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
 
 ---
 
-## 2. Bundled Font Assets
+## 2. Bundled Font & Repertoire Assets
 
-| Asset | Version | License | Copyright / Reserved Font Name |
+| Asset | Version | License | Copyright / Attribution |
 |---|---|---|---|
 | `src/Stavefall.App/Assets/Fonts/Bravura.otf` | 1.482 | SIL Open Font License, Version 1.1 (OFL-1.1) | Copyright 2026, Steinberg Media Technologies GmbH (`http://www.steinberg.net/`), with Reserved Font Name `"Bravura"` |
-| Inter font (bundled via `Avalonia.Fonts.Inter`) | — | SIL Open Font License, Version 1.1 (OFL-1.1) | The Inter Project Authors |
+| `src/Stavefall.App/Assets/StarterSongs/*.mid` | 1.0.0 | MIT (Arrangements) / Public Domain (Compositions) | Public-domain piano compositions arranged for Stavefall (`src/Stavefall.App/Assets/StarterSongs/README.md`) |
+
+UI typography uses the system-installed Windows `Segoe UI Variable` font family via WinUI 3 Fluent 2 resources (no third-party UI font binary is redistributed).
 
 ---
 
 ## 3. Development & Test Dependencies (Not Shipped in Published Binaries)
 
-The following packages are referenced solely by `tests/Stavefall.Core.Tests` and `tests/Stavefall.E2E.Tests` and are not included in published `Stavefall.App` binaries:
+The following packages are referenced solely by `tests/Stavefall.Core.Tests`, `tests/Stavefall.App.Tests`, `tests/Stavefall.E2E.Tests`, and `benchmarks/Stavefall.Benchmarks` and are **not** included in published `Stavefall.App` binaries:
 
 | Package | Version | License | Copyright / Author | Project URL |
 |---|---|---|---|---|
-| `Avalonia.Headless` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| `Avalonia.Headless.XUnit` | 11.3.12 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
+| `Melanchall.DryWetMidi.Nativeless` | 8.0.3 | MIT | Copyright © Melanchall 2025 | https://github.com/melanchall/drywetmidi |
 | `Microsoft.CodeCoverage` | 17.14.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/vstest |
 | `Microsoft.NET.Test.Sdk` | 17.14.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/vstest |
 | `Microsoft.TestPlatform.ObjectModel` | 17.14.1 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/vstest |
@@ -71,7 +63,7 @@ Build-time SDK tooling (not shipped in published binaries): `Microsoft.NETCore.A
 
 ## 4. License Texts
 
-### MIT License (Applies to MIT-licensed packages listed above)
+### MIT License (Applies to `.NET 10` Runtime and MIT-licensed packages listed above)
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy of
@@ -94,7 +86,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-### BSD 3-Clause License (`Avalonia.Angle.Windows.Natives` / ANGLE)
+### BSD 3-Clause License (`SkiaSharp.NativeAssets.WinUI` / ANGLE)
 
 ```text
 Copyright 2018 The ANGLE Project Authors.
@@ -133,7 +125,7 @@ POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-### SIL Open Font License, Version 1.1 (`Bravura.otf` and Inter Font)
+### SIL Open Font License, Version 1.1 (`Bravura.otf`)
 
 ```text
 Copyright 2026, Steinberg Media Technologies GmbH (http://www.steinberg.net/),
@@ -226,7 +218,7 @@ COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 INCLUDING ANY GENERAL, SPECIAL, INDIRECT, OR CONSEQUENTIAL DAMAGES,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS
-IN THE FONT SOFTWARE.
+IN THE SOFTWARE.
 ```
 
 ---

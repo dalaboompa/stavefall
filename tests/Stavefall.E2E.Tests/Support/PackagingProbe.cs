@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Reflection.PortableExecutable;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -26,18 +25,20 @@ internal sealed record PublishedArchiveInspection(
     long ZipSizeBytes,
     long ExeSizeBytes,
     int ZipFileEntryCount,
-    IReadOnlyList<string> LooseUnexpectedEntries,
+    bool HasResourcesPri,
+    bool HasBravuraFont,
+    bool HasAppIcon,
+    bool HasPdbFiles,
     IReadOnlyList<string> LicenceCompanionEntries,
     Machine HostMachine,
     Subsystem HostSubsystem,
     bool HostHasCorHeader,
-    int BundleMajorVersion,
-    int BundleFileCount,
     IReadOnlyList<NativeBinaryInspection> NativeBinaries,
     IReadOnlyList<ManagedAssemblyInspection> KeyManagedAssemblies,
     IReadOnlyDictionary<string, IReadOnlyList<string>> DepsRuntimeTargetsByPackage,
     IReadOnlyList<string> DryWetMidiPackagesInDeps,
-    IReadOnlyList<string> BenchmarkPackagesInDeps);
+    IReadOnlyList<string> BenchmarkPackagesInDeps,
+    IReadOnlyList<string> AvaloniaPackagesInDeps);
 
 internal sealed record ProjectAssetPackage(
     string Id,
@@ -50,7 +51,8 @@ internal static class PackagingProbe
     /// <summary>Licence files expected beside the executable in every release archive.</summary>
     public static readonly string[] LicenceCompanionFiles = ["THIRD_PARTY_NOTICES.md", "LICENSE.txt"];
 
-    public const long MaxSingleFileBytes = 83_886_080L; // 80 MiB = 80 * 1024 * 1024
+    /// <summary>Self-contained WinUI 3 + Windows App SDK + SkiaSharp + .NET 10 R2R zip cap (150 MiB).</summary>
+    public const long MaxPublishedZipBytes = 157_286_400L;
 
     public static readonly string[] ExpectedSamples =
     [
@@ -59,19 +61,11 @@ internal static class PackagingProbe
         "tempo_and_meter_changes.mid"
     ];
 
-    public static readonly string[] ExpectedWindowsNativeDlls =
+    public static readonly string[] RequiredWinUiNativeDlls =
     [
-        "av_libglesv2.dll",
-        "libHarfBuzzSharp.dll",
-        "libSkiaSharp.dll"
-    ];
-
-    private static readonly byte[] SingleFileBundleSignature =
-    [
-        0x8B, 0x12, 0x02, 0xB9, 0x6A, 0x61, 0x20, 0x38,
-        0x72, 0x7B, 0x93, 0x02, 0x14, 0xD7, 0xA0, 0x32,
-        0x13, 0xF5, 0xB9, 0xE6, 0xEF, 0xAE, 0x33, 0x18,
-        0xEE, 0x3B, 0x2D, 0xCE, 0x24, 0xB3, 0x6A, 0xAE
+        "libSkiaSharp.dll",
+        "SkiaSharp.Views.WinUI.Native.dll",
+        "Microsoft.ui.xaml.dll"
     ];
 
     private static readonly HashSet<string> PermissiveLicenses = new(StringComparer.OrdinalIgnoreCase)
@@ -111,9 +105,15 @@ internal static class PackagingProbe
         using ZipArchive zip = ZipFile.OpenRead(zipPath);
 
         int zipFileEntryCount = 0;
-        var looseUnexpectedEntries = new List<string>();
+        bool hasResourcesPri = false;
+        bool hasBravuraFont = false;
+        bool hasAppIcon = false;
+        bool hasPdbFiles = false;
         var licenceCompanionEntries = new List<string>();
+        var nativeBinaries = new List<NativeBinaryInspection>();
+        var keyManagedAssemblies = new List<ManagedAssemblyInspection>();
         ZipArchiveEntry? exeEntry = null;
+        ZipArchiveEntry? depsEntry = null;
 
         foreach (ZipArchiveEntry entry in zip.Entries)
         {
@@ -122,40 +122,65 @@ internal static class PackagingProbe
                 continue;
             }
 
-            if (LicenceCompanionFiles.Contains(entry.FullName, StringComparer.OrdinalIgnoreCase))
+            zipFileEntryCount++;
+            string normalized = entry.FullName.Replace('\\', '/');
+
+            if (LicenceCompanionFiles.Contains(normalized, StringComparer.OrdinalIgnoreCase))
             {
-                // Licence texts must ship beside the executable (MIT / OFL notice requirements); they are not code.
-                licenceCompanionEntries.Add(entry.FullName);
+                licenceCompanionEntries.Add(normalized);
                 continue;
             }
 
-            zipFileEntryCount++;
-            if (string.Equals(entry.FullName, "Stavefall.App.exe", StringComparison.OrdinalIgnoreCase))
+            if (normalized.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase))
+            {
+                hasPdbFiles = true;
+            }
+
+            if (normalized.Equals("resources.pri", StringComparison.OrdinalIgnoreCase))
+            {
+                hasResourcesPri = true;
+            }
+            else if (normalized.Equals("Assets/Fonts/Bravura.otf", StringComparison.OrdinalIgnoreCase))
+            {
+                hasBravuraFont = true;
+            }
+            else if (normalized.Equals("Assets/stavefall.ico", StringComparison.OrdinalIgnoreCase))
+            {
+                hasAppIcon = true;
+            }
+            else if (normalized.Equals("Stavefall.App.exe", StringComparison.OrdinalIgnoreCase))
             {
                 exeEntry = entry;
             }
-            else
+            else if (normalized.Equals("Stavefall.App.deps.json", StringComparison.OrdinalIgnoreCase))
             {
-                string descriptor = entry.FullName;
-                if (entry.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
-                    entry.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        using Stream looseStream = entry.Open();
-                        using var looseMs = new MemoryStream();
-                        looseStream.CopyTo(looseMs);
-                        looseMs.Position = 0;
-                        using var loosePe = new PEReader(looseMs);
-                        descriptor = $"{entry.FullName} (PE Machine={loosePe.PEHeaders.CoffHeader.Machine})";
-                    }
-                    catch
-                    {
-                        descriptor = $"{entry.FullName} (non-PE binary)";
-                    }
-                }
-
-                looseUnexpectedEntries.Add(descriptor);
+                depsEntry = entry;
+            }
+            else if (normalized.Equals("Stavefall.App.dll", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("Stavefall.Core.dll", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Equals("Stavefall.Midi.dll", StringComparison.OrdinalIgnoreCase))
+            {
+                byte[] managedBytes = ReadEntryBytes(entry);
+                using var managedStream = new MemoryStream(managedBytes, writable: false);
+                using var managedPe = new PEReader(managedStream);
+                CorHeader? cor = managedPe.PEHeaders.CorHeader;
+                int nativeHeaderSize = cor?.ManagedNativeHeaderDirectory.Size ?? 0;
+                keyManagedAssemblies.Add(new ManagedAssemblyInspection(
+                    normalized,
+                    managedPe.PEHeaders.CoffHeader.Machine,
+                    cor is not null,
+                    nativeHeaderSize > 0,
+                    nativeHeaderSize));
+            }
+            else if (RequiredWinUiNativeDlls.Contains(entry.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                byte[] nativeBytes = ReadEntryBytes(entry);
+                using var nativeStream = new MemoryStream(nativeBytes, writable: false);
+                using var nativePe = new PEReader(nativeStream);
+                nativeBinaries.Add(new NativeBinaryInspection(
+                    normalized,
+                    nativePe.PEHeaders.CoffHeader.Machine,
+                    nativeBytes.LongLength));
             }
         }
 
@@ -164,16 +189,12 @@ internal static class PackagingProbe
             throw new InvalidDataException($"Archive '{zipPath}' does not contain Stavefall.App.exe.");
         }
 
-        byte[] exeBytes;
-        using (Stream entryStream = exeEntry.Open())
-        using (var ms = new MemoryStream())
+        if (depsEntry is null)
         {
-            entryStream.CopyTo(ms);
-            exeBytes = ms.ToArray();
+            throw new InvalidDataException($"Archive '{zipPath}' does not contain Stavefall.App.deps.json.");
         }
 
-        long exeSizeBytes = exeBytes.LongLength;
-
+        byte[] exeBytes = ReadEntryBytes(exeEntry);
         Machine hostMachine;
         Subsystem hostSubsystem;
         bool hostHasCorHeader;
@@ -185,102 +206,29 @@ internal static class PackagingProbe
             hostHasCorHeader = hostPe.PEHeaders.CorHeader is not null;
         }
 
-        int sigIndex = FindBundleSignatureOffset(exeBytes);
-        if (sigIndex < 8)
-        {
-            throw new InvalidDataException($"Could not locate .NET Single-File Bundle signature inside '{zipPath}'.");
-        }
-
-        long headerOffset = BitConverter.ToInt64(exeBytes, sigIndex - 8);
-        using var bundleStream = new MemoryStream(exeBytes, writable: false);
-        bundleStream.Position = headerOffset;
-        using var reader = new BinaryReader(bundleStream, Encoding.UTF8, leaveOpen: true);
-
-        uint majorVersion = reader.ReadUInt32();
-        _ = reader.ReadUInt32(); // minorVersion
-        int fileCount = reader.ReadInt32();
-        _ = reader.ReadString(); // bundleId
-        long depsOffset = reader.ReadInt64();
-        long depsSize = reader.ReadInt64();
-        _ = reader.ReadInt64(); // runtimeConfigOffset
-        _ = reader.ReadInt64(); // runtimeConfigSize
-        _ = reader.ReadUInt64(); // flags
-
-        var nativeBinaries = new List<NativeBinaryInspection>();
-        var keyManagedAssemblies = new List<ManagedAssemblyInspection>();
-        byte[]? depsBytes = null;
-
-        for (int i = 0; i < fileCount; i++)
-        {
-            long offset = reader.ReadInt64();
-            long size = reader.ReadInt64();
-            long compressedSize = majorVersion >= 6 ? reader.ReadInt64() : 0L;
-            byte fileType = reader.ReadByte();
-            string relativePath = reader.ReadString();
-
-            if (fileType == 2) // NativeBinary
-            {
-                byte[] nativeBytes = ExtractEntryBytes(exeBytes, offset, size, compressedSize);
-                using var nativeStream = new MemoryStream(nativeBytes, writable: false);
-                using var nativePe = new PEReader(nativeStream);
-                nativeBinaries.Add(new NativeBinaryInspection(
-                    relativePath,
-                    nativePe.PEHeaders.CoffHeader.Machine,
-                    size));
-            }
-            else if (fileType == 1 && (
-                relativePath.Equals("Stavefall.App.dll", StringComparison.OrdinalIgnoreCase) ||
-                relativePath.Equals("Stavefall.Core.dll", StringComparison.OrdinalIgnoreCase) ||
-                relativePath.Equals("Stavefall.Midi.dll", StringComparison.OrdinalIgnoreCase)))
-            {
-                byte[] managedBytes = ExtractEntryBytes(exeBytes, offset, size, compressedSize);
-                using var managedStream = new MemoryStream(managedBytes, writable: false);
-                using var managedPe = new PEReader(managedStream);
-                CorHeader? cor = managedPe.PEHeaders.CorHeader;
-                int nativeHeaderSize = cor?.ManagedNativeHeaderDirectory.Size ?? 0;
-                keyManagedAssemblies.Add(new ManagedAssemblyInspection(
-                    relativePath,
-                    managedPe.PEHeaders.CoffHeader.Machine,
-                    cor is not null,
-                    nativeHeaderSize > 0,
-                    nativeHeaderSize));
-            }
-            else if (relativePath.Equals("Stavefall.App.deps.json", StringComparison.OrdinalIgnoreCase))
-            {
-                depsBytes = ExtractEntryBytes(exeBytes, offset, size, compressedSize);
-            }
-        }
-
-        if (depsBytes is null && depsOffset > 0 && depsSize > 0)
-        {
-            depsBytes = ExtractEntryBytes(exeBytes, depsOffset, depsSize, 0L);
-        }
-
-        if (depsBytes is null)
-        {
-            throw new InvalidDataException($"Embedded Stavefall.App.deps.json was not found inside '{zipPath}'.");
-        }
-
-        (Dictionary<string, IReadOnlyList<string>> depsTargets, List<string> dryWetMidiPackages, List<string> benchmarkPackages) =
+        byte[] depsBytes = ReadEntryBytes(depsEntry);
+        (Dictionary<string, IReadOnlyList<string>> depsTargets, List<string> dryWetMidiPackages, List<string> benchmarkPackages, List<string> avaloniaPackages) =
             ParseDepsJson(depsBytes);
 
         return new PublishedArchiveInspection(
             ZipPath: zipPath,
             ZipSizeBytes: zipSizeBytes,
-            ExeSizeBytes: exeSizeBytes,
+            ExeSizeBytes: exeBytes.LongLength,
             ZipFileEntryCount: zipFileEntryCount,
-            LooseUnexpectedEntries: looseUnexpectedEntries,
+            HasResourcesPri: hasResourcesPri,
+            HasBravuraFont: hasBravuraFont,
+            HasAppIcon: hasAppIcon,
+            HasPdbFiles: hasPdbFiles,
             LicenceCompanionEntries: licenceCompanionEntries,
             HostMachine: hostMachine,
             HostSubsystem: hostSubsystem,
             HostHasCorHeader: hostHasCorHeader,
-            BundleMajorVersion: (int)majorVersion,
-            BundleFileCount: fileCount,
             NativeBinaries: nativeBinaries,
             KeyManagedAssemblies: keyManagedAssemblies,
             DepsRuntimeTargetsByPackage: depsTargets,
             DryWetMidiPackagesInDeps: dryWetMidiPackages,
-            BenchmarkPackagesInDeps: benchmarkPackages);
+            BenchmarkPackagesInDeps: benchmarkPackages,
+            AvaloniaPackagesInDeps: avaloniaPackages);
     }
 
     public static IReadOnlyList<string> GetDisallowedBenchmarkEntriesInDepsFile(string depsJsonPath)
@@ -291,21 +239,26 @@ internal static class PackagingProbe
         }
 
         byte[] bytes = File.ReadAllBytes(depsJsonPath);
-        (_, _, List<string> benchmarkPackages) = ParseDepsJson(bytes);
+        (_, _, List<string> benchmarkPackages, _) = ParseDepsJson(bytes);
         return benchmarkPackages;
     }
 
     public static string ExtractExeFromZip(string zipPath, string destinationDirectory)
     {
+        if (Directory.Exists(destinationDirectory))
+        {
+            Directory.Delete(destinationDirectory, recursive: true);
+        }
+
         Directory.CreateDirectory(destinationDirectory);
+        ZipFile.ExtractToDirectory(zipPath, destinationDirectory, overwriteFiles: true);
+
         string destExe = Path.Combine(destinationDirectory, "Stavefall.App.exe");
+        if (!File.Exists(destExe))
+        {
+            throw new InvalidDataException($"Archive '{zipPath}' did not contain Stavefall.App.exe at root.");
+        }
 
-        using ZipArchive zip = ZipFile.OpenRead(zipPath);
-        ZipArchiveEntry exeEntry = zip.Entries.FirstOrDefault(e =>
-            string.Equals(e.Name, "Stavefall.App.exe", StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidDataException($"Archive '{zipPath}' does not contain Stavefall.App.exe.");
-
-        exeEntry.ExtractToFile(destExe, overwrite: true);
         return destExe;
     }
 
@@ -319,7 +272,6 @@ internal static class PackagingProbe
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(projectAssetsJsonPath));
         JsonElement root = doc.RootElement;
 
-        // Collect autoReferenced SDK build tools (e.g., Microsoft.NET.ILLink.Tasks injected during dotnet publish).
         var autoReferencedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (root.TryGetProperty("project", out JsonElement projectElem) &&
             projectElem.TryGetProperty("frameworks", out JsonElement frameworksElem))
@@ -348,7 +300,6 @@ internal static class PackagingProbe
             return result;
         }
 
-        // Inspect RID-agnostic target (or first target) and merge native RIDs across all targets.
         var byPackageKey = new Dictionary<string, (string Id, string Version, HashSet<string> NativeRids)>(StringComparer.OrdinalIgnoreCase);
 
         foreach (JsonProperty target in targetsElem.EnumerateObject())
@@ -385,14 +336,7 @@ internal static class PackagingProbe
                     nativeElem.EnumerateObject().Any())
                 {
                     int targetSlash = target.Name.IndexOf('/');
-                    if (targetSlash > 0)
-                    {
-                        entry.NativeRids.Add(target.Name[(targetSlash + 1)..]);
-                    }
-                    else
-                    {
-                        entry.NativeRids.Add("rid-agnostic");
-                    }
+                    entry.NativeRids.Add(targetSlash > 0 ? target.Name[(targetSlash + 1)..] : "rid-agnostic");
                 }
 
                 if (pkgProp.Value.TryGetProperty("runtimeTargets", out JsonElement rtElem) &&
@@ -450,7 +394,11 @@ internal static class PackagingProbe
 
         if (string.IsNullOrWhiteSpace(licenseValue))
         {
-            return (true, null, licenseType, false);
+            string? licenseUrl = metadata?.Elements().FirstOrDefault(e => e.Name.LocalName == "licenseUrl")?.Value.Trim();
+            bool isMicrosoftSdkUrl = !string.IsNullOrWhiteSpace(licenseUrl) &&
+                (licenseUrl.Contains("aka.ms/WinSDKLicenseURL", StringComparison.OrdinalIgnoreCase) ||
+                 licenseUrl.Contains("microsoft.com", StringComparison.OrdinalIgnoreCase));
+            return (true, licenseUrl, "url", isMicrosoftSdkUrl);
         }
 
         foreach (string forbidden in ForbiddenLicenseSubstrings)
@@ -463,11 +411,9 @@ internal static class PackagingProbe
 
         if (string.Equals(licenseType, "expression", StringComparison.OrdinalIgnoreCase))
         {
-            bool permissive = IsPermissiveSpdxExpression(licenseValue);
-            return (true, licenseValue, licenseType, permissive);
+            return (true, licenseValue, licenseType, IsPermissiveSpdxExpression(licenseValue));
         }
 
-        // type="file" (e.g. LICENSE for BSD-3-Clause ANGLE): check referenced file inside package folder if present.
         if (string.Equals(licenseType, "file", StringComparison.OrdinalIgnoreCase))
         {
             string licenseFile = Path.Combine(nugetRoot, lowerId, lowerVer, licenseValue);
@@ -482,11 +428,12 @@ internal static class PackagingProbe
                     }
                 }
 
-                bool looksPermissive =
+                bool looksAcceptable =
                     licenseText.Contains("Redistribution and use in source and binary forms", StringComparison.OrdinalIgnoreCase) ||
                     licenseText.Contains("Permission is hereby granted, free of charge", StringComparison.OrdinalIgnoreCase) ||
-                    licenseText.Contains("Apache License", StringComparison.OrdinalIgnoreCase);
-                return (true, licenseValue, licenseType, looksPermissive);
+                    licenseText.Contains("Apache License", StringComparison.OrdinalIgnoreCase) ||
+                    licenseText.Contains("MICROSOFT SOFTWARE LICENSE TERMS", StringComparison.OrdinalIgnoreCase);
+                return (true, licenseValue, licenseType, looksAcceptable);
             }
         }
 
@@ -542,6 +489,14 @@ internal static class PackagingProbe
         }
     }
 
+    private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
+    {
+        using Stream stream = entry.Open();
+        using var ms = new MemoryStream();
+        stream.CopyTo(ms);
+        return ms.ToArray();
+    }
+
     private static bool IsPermissiveSpdxExpression(string expression)
     {
         string trimmed = expression.Trim();
@@ -568,7 +523,7 @@ internal static class PackagingProbe
         return true;
     }
 
-    private static (Dictionary<string, IReadOnlyList<string>> RuntimeTargets, List<string> DryWetMidiPackages, List<string> BenchmarkPackages) ParseDepsJson(byte[] depsBytes)
+    private static (Dictionary<string, IReadOnlyList<string>> RuntimeTargets, List<string> DryWetMidiPackages, List<string> BenchmarkPackages, List<string> AvaloniaPackages) ParseDepsJson(byte[] depsBytes)
     {
         using JsonDocument doc = JsonDocument.Parse(depsBytes);
         JsonElement targets = doc.RootElement.GetProperty("targets");
@@ -582,8 +537,7 @@ internal static class PackagingProbe
 
         JsonProperty target = default;
         bool foundTarget = false;
-        if (!string.IsNullOrWhiteSpace(runtimeTargetName) &&
-            targets.TryGetProperty(runtimeTargetName, out _))
+        if (!string.IsNullOrWhiteSpace(runtimeTargetName) && targets.TryGetProperty(runtimeTargetName, out _))
         {
             foreach (JsonProperty prop in targets.EnumerateObject())
             {
@@ -606,6 +560,7 @@ internal static class PackagingProbe
         var runtimeTargetsByPkg = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var dryWetMidiPackages = new List<string>();
         var benchmarkPackages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var avaloniaPackages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         static bool IsDisallowedBenchmarkName(string name) =>
             name.Contains("Stavefall.Benchmarks", StringComparison.OrdinalIgnoreCase) ||
@@ -616,6 +571,11 @@ internal static class PackagingProbe
             if (IsDisallowedBenchmarkName(pkg.Name))
             {
                 benchmarkPackages.Add(pkg.Name);
+            }
+
+            if (pkg.Name.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase))
+            {
+                avaloniaPackages.Add(pkg.Name);
             }
 
             if (pkg.Name.StartsWith("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase))
@@ -670,10 +630,19 @@ internal static class PackagingProbe
                 {
                     benchmarkPackages.Add(lib.Name);
                 }
+
+                if (lib.Name.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase))
+                {
+                    avaloniaPackages.Add(lib.Name);
+                }
             }
         }
 
-        return (runtimeTargetsByPkg, dryWetMidiPackages, benchmarkPackages.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList());
+        return (
+            runtimeTargetsByPkg,
+            dryWetMidiPackages,
+            benchmarkPackages.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
+            avaloniaPackages.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     private static string? TryExtractRidFromRuntimePath(string assetPath)
@@ -690,33 +659,5 @@ internal static class PackagingProbe
         }
 
         return null;
-    }
-
-    private static int FindBundleSignatureOffset(byte[] exeBytes)
-    {
-        ReadOnlySpan<byte> haystack = exeBytes;
-        ReadOnlySpan<byte> needle = SingleFileBundleSignature;
-        return haystack.IndexOf(needle);
-    }
-
-    private static byte[] ExtractEntryBytes(byte[] exeBytes, long offset, long size, long compressedSize)
-    {
-        if (offset < 0 || size < 0 || compressedSize < 0)
-        {
-            throw new InvalidDataException($"Invalid bundle entry bounds: offset={offset}, size={size}, compressedSize={compressedSize}.");
-        }
-
-        if (compressedSize == 0)
-        {
-            byte[] raw = new byte[size];
-            Buffer.BlockCopy(exeBytes, (int)offset, raw, 0, (int)size);
-            return raw;
-        }
-
-        using var compressedStream = new MemoryStream(exeBytes, (int)offset, (int)compressedSize, writable: false);
-        using var deflate = new DeflateStream(compressedStream, CompressionMode.Decompress);
-        byte[] decompressed = new byte[size];
-        deflate.ReadExactly(decompressed, 0, (int)size);
-        return decompressed;
     }
 }

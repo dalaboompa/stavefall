@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Stavefall.App.Localization;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Storage;
 using Stavefall.Midi.Devices;
@@ -17,7 +17,7 @@ public sealed partial class HandColorPresetItem : ObservableObject
     {
         Name = name;
         HexColor = hexColor;
-        SwatchBrush = new SolidColorBrush(Color.Parse(hexColor));
+        SwatchColorArgb = HexColorParser.ParseOrDefault(hexColor);
     }
 
     /// <summary>Gets the display name of the color preset.</summary>
@@ -30,8 +30,8 @@ public sealed partial class HandColorPresetItem : ObservableObject
     {
         get;
     }
-    /// <summary>Gets the brush rendered inside the swatch dot.</summary>
-    public ISolidColorBrush SwatchBrush
+    /// <summary>Gets the packed <c>0xAARRGGBB</c> color value rendered inside the swatch dot.</summary>
+    public uint SwatchColorArgb
     {
         get;
     }
@@ -39,7 +39,6 @@ public sealed partial class HandColorPresetItem : ObservableObject
     [ObservableProperty] private bool _isActive;
 }
 
-/// <summary>View model for the Settings page covering all 13 <see cref="AppSettings"/> properties and MIDI devices.</summary>
 /// <summary>A text size choice in Settings; <see cref="Percent"/> 0 follows the Windows text size.</summary>
 public sealed record TextSizeOption(int Percent, string Label)
 {
@@ -47,6 +46,7 @@ public sealed record TextSizeOption(int Percent, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>View model for the Settings page covering all <see cref="AppSettings"/> properties and MIDI devices.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private static readonly AppSettings DefaultSettings = new AppSettings().Normalize();
@@ -60,7 +60,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Func<Func<AppSettings, AppSettings>, AppSettings> _applyAndPersistSettings;
     private readonly Action _resetAllToDefaults, _openCalibration;
     private readonly BatchObservableCollection<MidiDeviceOption> _inputDeviceOptions = [], _outputDeviceOptions = [];
-    private string _cachedRightBrushHex = AppSettings.DefaultRightHandColor, _cachedLeftBrushHex = AppSettings.DefaultLeftHandColor;
     private bool _suppressSync;
 
     /// <summary>Initializes a new instance of <see cref="SettingsViewModel"/>.</summary>
@@ -75,27 +74,54 @@ public sealed partial class SettingsViewModel : ObservableObject
         _openCalibration = openCalibration ?? throw new ArgumentNullException(nameof(openCalibration));
         RightHandPresetChips = PresetDefs.Select(static p => new HandColorPresetItem(p.Name, p.Hex)).ToList();
         LeftHandPresetChips = PresetDefs.Select(static p => new HandColorPresetItem(p.Name, p.Hex)).ToList();
-        TextSizeOptions =
-        [
-            new TextSizeOption(0, $"Windows setting ({Math.Round(SystemTextScale.Current * 100).ToString(CultureInfo.InvariantCulture)}%)"),
-            .. AppSettings.TextScalePercentOptions.Select(static p => new TextSizeOption(p, $"{p.ToString(CultureInfo.InvariantCulture)}%")),
-        ];
+        TextSizeOptions = BuildTextSizeOptions(UiPlatformServices.ThemeService.SystemTextScaleFactor);
         SyncFromSettings(initialSettings);
         SyncFromDevices();
+    }
+
+    private static List<TextSizeOption> BuildTextSizeOptions(double systemScaleFactor) =>
+    [
+        new TextSizeOption(
+            0,
+            LocalizationService.Format(
+                "Settings_WindowsTextScaleFormat",
+                Math.Round(systemScaleFactor * 100).ToString(CultureInfo.CurrentCulture))),
+        .. AppSettings.TextScalePercentOptions.Select(static p => new TextSizeOption(p, $"{p.ToString(CultureInfo.CurrentCulture)}%")),
+    ];
+
+    /// <summary>Refreshes the Windows text-size label after a live OS <c>TextScaleFactorChanged</c> notification.</summary>
+    public void RefreshSystemTextScaleLabel(double systemScaleFactor)
+    {
+        int selectedPercent = SelectedTextSize?.Percent ?? 0;
+        _suppressSync = true;
+        try
+        {
+            TextSizeOptions = BuildTextSizeOptions(systemScaleFactor);
+            OnPropertyChanged(nameof(TextSizeOptions));
+            SelectedTextSize = TextSizeOptions.FirstOrDefault(o => o.Percent == selectedPercent) ?? TextSizeOptions[0];
+            OnPropertyChanged(nameof(SelectedTextSize));
+        }
+        finally { _suppressSync = false; }
     }
 
     /// <summary>Gets the interface text size choices: follow Windows, then fixed sizes.</summary>
     public IReadOnlyList<TextSizeOption> TextSizeOptions
     {
-        get;
+        get; private set;
     }
     /// <summary>Gets or sets the selected interface text size.</summary>
     [ObservableProperty] private TextSizeOption? _selectedTextSize;
 
     /// <summary>Gets the available theme options.</summary>
-    public IReadOnlyList<string> ThemeOptions { get; } = ["System", "Light", "Dark"];
+    public IReadOnlyList<string> ThemeOptions { get; private set; } = ["System", "Light", "Dark"];
     /// <summary>Gets the available MIDI playback output modes.</summary>
-    public IReadOnlyList<MidiOutputMode> OutputModes { get; } = [MidiOutputMode.PianoMidiOut, MidiOutputMode.GsWavetableSynth, MidiOutputMode.None];
+    public IReadOnlyList<MidiOutputMode> OutputModes { get; private set; } = [MidiOutputMode.BuiltInPiano, MidiOutputMode.PianoMidiOut, MidiOutputMode.GsWavetableSynth, MidiOutputMode.None];
+    private readonly LocalizationService _localization = LocalizationService.Instance;
+
+    /// <summary>Gets the available display language options.</summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions => _localization.SupportedLanguages;
+    /// <summary>Gets or sets the selected display language option.</summary>
+    [ObservableProperty] private LanguageOption? _selectedLanguage;
     /// <summary>Gets the preset hex color choices for hand color buttons.</summary>
     public IReadOnlyList<string> ColorPresets { get; } = Array.ConvertAll(PresetDefs, static p => p.Hex);
     /// <summary>Gets the right-hand preset swatch items derived from <see cref="ColorPresets"/>.</summary>
@@ -118,9 +144,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Gets a tooltip explaining the current MIDI output port enablement state.</summary>
     public string OutputDeviceSelectionToolTip => SelectedOutputMode switch
     {
-        MidiOutputMode.PianoMidiOut => "Select the MIDI output port used when Output Mode is PianoMidiOut.",
-        MidiOutputMode.GsWavetableSynth => "MIDI Output port selection is disabled while using the built-in GS Wavetable Synth.",
-        _ => "MIDI Output port selection is disabled while playback output is muted (None)."
+        MidiOutputMode.BuiltInPiano => LocalizationService.GetString("OutputToolTip_BuiltInPiano"),
+        MidiOutputMode.PianoMidiOut => LocalizationService.GetString("OutputToolTip_PianoMidiOut"),
+        MidiOutputMode.GsWavetableSynth => LocalizationService.GetString("OutputToolTip_GsWavetable"),
+        _ => LocalizationService.GetString("OutputToolTip_None")
     };
 
     /// <summary>Gets or sets the selected MIDI input device.</summary>
@@ -129,7 +156,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private MidiDeviceOption? _selectedOutputDevice;
     /// <summary>Gets or sets the selected MIDI output mode.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOutputDeviceSelectionEnabled)), NotifyPropertyChangedFor(nameof(OutputDeviceSelectionToolTip))]
-    private MidiOutputMode _selectedOutputMode = MidiOutputMode.PianoMidiOut;
+    private MidiOutputMode _selectedOutputMode = MidiOutputMode.BuiltInPiano;
+    /// <summary>Gets or sets a value indicating whether live MIDI controller notes route through to the active synthesizer.</summary>
+    [ObservableProperty] private bool _midiThruEnabled = true;
     /// <summary>Gets the current MIDI input status description.</summary>
     [ObservableProperty] private string _inputStatusText = "No MIDI input connected";
     /// <summary>Gets the current MIDI output status or warning description.</summary>
@@ -158,14 +187,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _defaultSplitPointLabel = "C4 (MIDI 60)";
     /// <summary>Gets or sets the right-hand hex color string.</summary>
     [ObservableProperty] private string _rightHandColor = AppSettings.DefaultRightHandColor;
-    /// <summary>Gets the live preview brush for the right-hand color.</summary>
-    [ObservableProperty] private ISolidColorBrush _rightHandPreviewBrush = new SolidColorBrush(Color.Parse(AppSettings.DefaultRightHandColor));
+    /// <summary>Gets the validated right-hand preview hex color.</summary>
+    [ObservableProperty] private string _rightHandPreviewHex = AppSettings.DefaultRightHandColor;
+    /// <summary>Gets the packed <c>0xAARRGGBB</c> color for the right-hand preview swatch.</summary>
+    [ObservableProperty] private uint _rightHandPreviewArgb = HexColorParser.ParseOrDefault(AppSettings.DefaultRightHandColor);
     /// <summary>Gets a value indicating whether <see cref="RightHandColor"/> is valid.</summary>
     [ObservableProperty] private bool _isRightHandColorValid = true;
     /// <summary>Gets or sets the left-hand hex color string.</summary>
     [ObservableProperty] private string _leftHandColor = AppSettings.DefaultLeftHandColor;
-    /// <summary>Gets the live preview brush for the left-hand color.</summary>
-    [ObservableProperty] private ISolidColorBrush _leftHandPreviewBrush = new SolidColorBrush(Color.Parse(AppSettings.DefaultLeftHandColor));
+    /// <summary>Gets the validated left-hand preview hex color.</summary>
+    [ObservableProperty] private string _leftHandPreviewHex = AppSettings.DefaultLeftHandColor;
+    /// <summary>Gets the packed <c>0xAARRGGBB</c> color for the left-hand preview swatch.</summary>
+    [ObservableProperty] private uint _leftHandPreviewArgb = HexColorParser.ParseOrDefault(AppSettings.DefaultLeftHandColor);
     /// <summary>Gets a value indicating whether <see cref="LeftHandColor"/> is valid.</summary>
     [ObservableProperty] private bool _isLeftHandColorValid = true;
 
@@ -184,19 +217,48 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedTheme = n.Theme;
             SelectedTextSize = TextSizeOptions.FirstOrDefault(o => o.Percent == n.TextScalePercent) ?? TextSizeOptions[0];
             FallSpeed = n.FallSpeed;
-            FallSpeedText = $"{n.FallSpeed.ToString("F2", CultureInfo.InvariantCulture)}x";
+            FallSpeedText = $"{n.FallSpeed.ToString("F2", CultureInfo.CurrentCulture)}x";
             ShowNoteNames = n.ShowNoteNames;
             DefaultSplitPoint = n.SplitPoint;
             DefaultSplitPointLabel = ViewModelHelpers.FormatSplitPointLabel(n.SplitPoint);
             RightHandColor = n.RightHandColor;
             LeftHandColor = n.LeftHandColor;
             IsRightHandColorValid = IsLeftHandColorValid = true;
-            UpdateBrush(n.RightHandColor, null, ref _cachedRightBrushHex, b => RightHandPreviewBrush = b);
-            UpdateBrush(n.LeftHandColor, null, ref _cachedLeftBrushHex, b => LeftHandPreviewBrush = b);
+            RightHandPreviewHex = n.RightHandColor;
+            RightHandPreviewArgb = HexColorParser.ParseOrDefault(n.RightHandColor);
+            LeftHandPreviewHex = n.LeftHandColor;
+            LeftHandPreviewArgb = HexColorParser.ParseOrDefault(n.LeftHandColor);
             SelectedOutputMode = n.OutputMode;
+            MidiThruEnabled = n.MidiThruEnabled;
+            SelectedLanguage = FindLanguageOption(n.LanguageTag);
             UpdatePresetActiveStates();
         }
         finally { _suppressSync = false; }
+    }
+
+    /// <summary>Refreshes localized labels and culture-formatted readouts when the active language changes.</summary>
+    public void RefreshLocalizedStrings()
+    {
+        string currentTheme = SelectedTheme;
+        MidiOutputMode currentOutputMode = SelectedOutputMode;
+        _suppressSync = true;
+        try
+        {
+            ThemeOptions = ["System", "Light", "Dark"];
+            OutputModes = [MidiOutputMode.BuiltInPiano, MidiOutputMode.PianoMidiOut, MidiOutputMode.GsWavetableSynth, MidiOutputMode.None];
+            OnPropertyChanged(nameof(ThemeOptions));
+            OnPropertyChanged(nameof(OutputModes));
+            SelectedTheme = currentTheme;
+            SelectedOutputMode = currentOutputMode;
+            OnPropertyChanged(nameof(SelectedTheme));
+            OnPropertyChanged(nameof(SelectedOutputMode));
+        }
+        finally { _suppressSync = false; }
+
+        RefreshSystemTextScaleLabel(UiPlatformServices.ThemeService.SystemTextScaleFactor);
+        FallSpeedText = $"{FallSpeed.ToString("F2", CultureInfo.CurrentCulture)}x";
+        OnPropertyChanged(nameof(OutputDeviceSelectionToolTip));
+        SyncFromDevices();
     }
 
     /// <summary>Synchronizes MIDI input/output device lists and connection status from <see cref="MidiDeviceManager"/>.</summary>
@@ -206,12 +268,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         _suppressSync = true;
         try
         {
-            ReconcileDeviceOptions(_inputDeviceOptions, s.InputDevices, s.CurrentInputDevice?.DeviceIndex ?? -1, "No MIDI input detected", out MidiDeviceOption? selIn);
+            ReconcileDeviceOptions(_inputDeviceOptions, s.InputDevices, s.CurrentInputDevice?.DeviceIndex ?? -1, LocalizationService.GetString("NoMidiInputDetected"), out MidiDeviceOption? selIn);
             if (!Equals(SelectedInputDevice, selIn))
             {
                 SelectedInputDevice = selIn;
             }
-            ReconcileDeviceOptions(_outputDeviceOptions, s.OutputDevices, s.CurrentOutputDevice?.DeviceIndex ?? -1, "No MIDI output detected", out MidiDeviceOption? selOut);
+            ReconcileDeviceOptions(_outputDeviceOptions, s.OutputDevices, s.CurrentOutputDevice?.DeviceIndex ?? -1, LocalizationService.GetString("NoMidiOutputDetected"), out MidiDeviceOption? selOut);
             if (!Equals(SelectedOutputDevice, selOut))
             {
                 SelectedOutputDevice = selOut;
@@ -219,10 +281,17 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedOutputMode = s.OutputMode;
             IsPortBusy = s.InputState == MidiConnectionState.PortBusy;
             InputStatusText = s.StatusMessage;
-            OutputStatusText = !string.IsNullOrWhiteSpace(s.WarningMessage) ? s.WarningMessage!
-                : s.OutputMode == MidiOutputMode.None ? "Playback output muted (None)"
-                : s.CurrentOutputDevice is not null ? $"Active output: {s.CurrentOutputDevice.DisambiguatedName}"
-                : "Waiting for MIDI output device";
+            OutputStatusText = s.OutputMode == MidiOutputMode.BuiltInPiano
+                ? LocalizationService.GetString("OutputStatus_BuiltInPiano")
+                : s.OutputMode == MidiOutputMode.None
+                    ? LocalizationService.GetString("OutputStatus_Muted")
+                    : s.OutputMode == MidiOutputMode.PianoMidiOut && s.OutputState != MidiConnectionState.Connected
+                        ? (!string.IsNullOrWhiteSpace(s.WarningMessage)
+                            ? $"{s.WarningMessage} {LocalizationService.GetString("AutoFallbackBuiltInPianoBanner")}"
+                            : LocalizationService.GetString("AutoFallbackBuiltInPianoBanner"))
+                        : !string.IsNullOrWhiteSpace(s.WarningMessage) ? s.WarningMessage!
+                        : s.CurrentOutputDevice is not null ? LocalizationService.Format("OutputStatus_ActiveFormat", s.CurrentOutputDevice.DisambiguatedName)
+                        : LocalizationService.GetString("OutputStatus_Waiting");
         }
         finally { _suppressSync = false; }
     }
@@ -316,6 +385,20 @@ public sealed partial class SettingsViewModel : ObservableObject
             _deviceManager.SetOutputMode(value);
         }
     }
+    partial void OnMidiThruEnabledChanged(bool value)
+    {
+        if (!_suppressSync)
+        {
+            _applyAndPersistSettings(s => s with { MidiThruEnabled = value });
+        }
+    }
+    partial void OnSelectedLanguageChanged(LanguageOption? value)
+    {
+        if (!_suppressSync && value is not null)
+        {
+            _applyAndPersistSettings(s => s with { LanguageTag = value.Tag });
+        }
+    }
     partial void OnSelectedTextSizeChanged(TextSizeOption? value)
     {
         if (!_suppressSync && value is not null)
@@ -341,17 +424,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         AppSettings saved = _applyAndPersistSettings(s => s with { LatencyOffsetMs = offset });
         if ((decimal)saved.LatencyOffsetMs != value.Value)
         {
-            decimal clamped = (decimal)saved.LatencyOffsetMs;
             SyncFromSettings(saved);
-            ViewModelHelpers.PostResync(() => { _suppressSync = true; try { LatencyOffsetMs = null; LatencyOffsetMs = clamped; } finally { _suppressSync = false; } });
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(LatencyOffsetMs)));
         }
     }
 
-    partial void OnPerfectMsChanged(decimal? value) => ApplyTimingWindow(value, 500, s => s.PerfectMs, (s, v) => s with { PerfectMs = v }, v => PerfectMs = v);
-    partial void OnGoodMsChanged(decimal? value) => ApplyTimingWindow(value, 1000, s => s.GoodMs, (s, v) => s with { GoodMs = v }, v => GoodMs = v);
-    partial void OnOkMsChanged(decimal? value) => ApplyTimingWindow(value, 2000, s => s.OkMs, (s, v) => s with { OkMs = v }, v => OkMs = v);
+    partial void OnPerfectMsChanged(decimal? value) => ApplyTimingWindow(value, 500, s => s.PerfectMs, (s, v) => s with { PerfectMs = v }, nameof(PerfectMs));
+    partial void OnGoodMsChanged(decimal? value) => ApplyTimingWindow(value, 1000, s => s.GoodMs, (s, v) => s with { GoodMs = v }, nameof(GoodMs));
+    partial void OnOkMsChanged(decimal? value) => ApplyTimingWindow(value, 2000, s => s.OkMs, (s, v) => s with { OkMs = v }, nameof(OkMs));
 
-    private void ApplyTimingWindow(decimal? value, int max, Func<AppSettings, int> read, Func<AppSettings, int, AppSettings> mutate, Action<decimal?> setProp)
+    private void ApplyTimingWindow(decimal? value, int max, Func<AppSettings, int> read, Func<AppSettings, int, AppSettings> mutate, string propName)
     {
         if (_suppressSync || !value.HasValue)
         {
@@ -360,10 +442,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         int clamped = Math.Clamp((int)Math.Round(value.Value), 1, max);
         AppSettings saved = _applyAndPersistSettings(s => mutate(s, clamped));
         SyncFromSettings(saved);
-        int actual = read(saved);
-        if (actual != value.Value)
+        if (read(saved) != value.Value)
         {
-            ViewModelHelpers.PostResync(() => { _suppressSync = true; try { setProp(null); setProp(actual); } finally { _suppressSync = false; } });
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(propName));
         }
     }
 
@@ -384,7 +465,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnFallSpeedChanged(double value)
     {
         double clamped = double.IsFinite(value) ? Math.Clamp(value, 0.25, 4.0) : DefaultSettings.FallSpeed;
-        FallSpeedText = $"{clamped.ToString("F2", CultureInfo.InvariantCulture)}x";
+        FallSpeedText = $"{clamped.ToString("F2", CultureInfo.CurrentCulture)}x";
         if (_suppressSync)
         {
             return;
@@ -414,23 +495,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     partial void OnRightHandColorChanged(string value) =>
-        ApplyHandColor(value, ref _cachedRightBrushHex, v => IsRightHandColorValid = v, b => RightHandPreviewBrush = b, v => RightHandColor = v, s => s.RightHandColor, (s, v) => s with { RightHandColor = v }, nameof(RightHandColor));
+        ApplyHandColor(value, v => IsRightHandColorValid = v, (hex, argb) => { RightHandPreviewHex = hex; RightHandPreviewArgb = argb; }, v => RightHandColor = v, s => s.RightHandColor, (s, v) => s with { RightHandColor = v }, nameof(RightHandColor));
 
     partial void OnLeftHandColorChanged(string value) =>
-        ApplyHandColor(value, ref _cachedLeftBrushHex, v => IsLeftHandColorValid = v, b => LeftHandPreviewBrush = b, v => LeftHandColor = v, s => s.LeftHandColor, (s, v) => s with { LeftHandColor = v }, nameof(LeftHandColor));
+        ApplyHandColor(value, v => IsLeftHandColorValid = v, (hex, argb) => { LeftHandPreviewHex = hex; LeftHandPreviewArgb = argb; }, v => LeftHandColor = v, s => s.LeftHandColor, (s, v) => s with { LeftHandColor = v }, nameof(LeftHandColor));
 
     private void ApplyHandColor(
-        string value, ref string cachedHex, Action<bool> setValid, Action<ISolidColorBrush> setBrush,
+        string value, Action<bool> setValid, Action<string, uint> setPreview,
         Action<string> setProp, Func<AppSettings, string> read, Func<AppSettings, string, AppSettings> mutate, string propName)
     {
         if (_suppressSync)
         {
             return;
         }
-        if (TryParseValidHex(value, out string normalizedHex, out Color parsed))
+        if (HexColorParser.TryParse(value, out string normalizedHex, out uint argb))
         {
             setValid(true);
-            UpdateBrush(normalizedHex, parsed, ref cachedHex, setBrush);
+            setPreview(normalizedHex, argb);
             AppSettings saved = _applyAndPersistSettings(s => mutate(s, normalizedHex));
             string savedHex = read(saved);
             if (!string.Equals(value, savedHex, StringComparison.Ordinal))
@@ -438,7 +519,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 _suppressSync = true;
                 setProp(savedHex);
                 _suppressSync = false;
-                ViewModelHelpers.PostResync(() => { _suppressSync = true; try { setProp(string.Empty); setProp(savedHex); } finally { _suppressSync = false; } });
+                ViewModelHelpers.PostResync(() => OnPropertyChanged(propName));
             }
         }
         else
@@ -448,36 +529,26 @@ public sealed partial class SettingsViewModel : ObservableObject
         UpdatePresetActiveStates();
     }
 
-    private static void UpdateBrush(string hex, Color? parsed, ref string cachedHex, Action<ISolidColorBrush> setBrush)
+    private LanguageOption FindLanguageOption(string? languageTag)
     {
-        if (!string.Equals(cachedHex, hex, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(languageTag))
         {
-            cachedHex = hex;
-            setBrush(new SolidColorBrush(parsed ?? Color.Parse(hex)));
+            return LanguageOptions[0];
         }
-    }
-
-    private static bool TryParseValidHex(string? candidate, out string normalizedHex, out Color color)
-    {
-        normalizedHex = string.Empty;
-        color = default;
-        if (string.IsNullOrWhiteSpace(candidate))
+        for (int i = 0; i < LanguageOptions.Count; i++)
         {
-            return false;
+            if (string.Equals(LanguageOptions[i].Tag, languageTag, StringComparison.OrdinalIgnoreCase))
+            {
+                return LanguageOptions[i];
+            }
         }
-        string trimmed = candidate.Trim();
-        if (trimmed[0] != '#' || (trimmed.Length != 7 && trimmed.Length != 9) || !trimmed.AsSpan(1).ToString().All(Uri.IsHexDigit) || !Color.TryParse(trimmed, out color))
-        {
-            return false;
-        }
-        normalizedHex = trimmed.ToUpperInvariant();
-        return true;
+        return LanguageOptions[0];
     }
 
     private void UpdatePresetActiveStates()
     {
-        string? rightHex = TryParseValidHex(RightHandColor, out string rNorm, out _) ? rNorm : null;
-        string? leftHex = TryParseValidHex(LeftHandColor, out string lNorm, out _) ? lNorm : null;
+        string? rightHex = HexColorParser.TryParse(RightHandColor, out string rNorm, out _) ? rNorm : null;
+        string? leftHex = HexColorParser.TryParse(LeftHandColor, out string lNorm, out _) ? lNorm : null;
         for (int i = 0; i < RightHandPresetChips.Count; i++)
         {
             RightHandPresetChips[i].IsActive = rightHex is not null && string.Equals(RightHandPresetChips[i].HexColor, rightHex, StringComparison.OrdinalIgnoreCase);

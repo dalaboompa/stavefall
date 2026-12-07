@@ -36,7 +36,9 @@ public enum MidiOutputMode
     /// <summary>Send MIDI output to the Windows Microsoft GS Wavetable Synth if available.</summary>
     GsWavetableSynth = 1,
     /// <summary>Disable MIDI playback output.</summary>
-    None = 2
+    None = 2,
+    /// <summary>Play audio through the built-in low-latency piano synthesizer.</summary>
+    BuiltInPiano = 3
 }
 
 /// <summary>Describes an enumerated Windows MIDI input or output device.</summary>
@@ -119,6 +121,8 @@ public interface IMidiOutput : IDisposable
     void SendControlChange(int channel, int controller, int value);
     /// <summary>Silences all active notes and releases sustain across all 16 MIDI channels.</summary>
     void SendAllNotesOff();
+    /// <summary>Gets a value indicating whether this output targets a virtual or built-in synthesizer rather than external hardware.</summary>
+    bool IsVirtualOrBuiltIn => false;
     /// <summary>Closes the currently open MIDI output device, if any.</summary>
     void Close();
 }

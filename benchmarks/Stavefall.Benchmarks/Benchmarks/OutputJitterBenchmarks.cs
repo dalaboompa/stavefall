@@ -18,7 +18,6 @@ internal static class OutputJitterBenchmarks
     internal static OutputJitterReport Run(string sampleTwoHandsPath, string scratchRoot)
     {
         Console.WriteLine("[Suite 10] Wake Latency & Output Jitter (output_jitter: MIDI NoteOn->Wake & StopwatchOutputScheduler under 45ms UI hitches)...");
-        BenchmarkAvaloniaHost.EnsureSetup();
 
         LatencyStatsUs wakeStats = MeasureWakeLatency(sampleTwoHandsPath, scratchRoot, warmup: 5, trials: 20);
         (int hitchDispatched, LatencyStatsMs noteErrorMs, int beatCount, LatencyStatsMs beatErrorMs) =

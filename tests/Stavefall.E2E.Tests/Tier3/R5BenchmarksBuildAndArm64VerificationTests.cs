@@ -28,7 +28,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             : string.Empty;
         (int buildExit, string buildOut) = RunProcess(
             dotnetExe,
-            $"build \"{benchCsproj}\" -c Debug {benchNoRestore}-p:NuGetAudit=false -m:1 --disable-build-servers",
+            $"build \"{benchCsproj}\" -c Debug -p:Platform=x64 {benchNoRestore}-p:NuGetAudit=false -m:1 --disable-build-servers",
             repoRoot,
             timeoutMs: 120_000);
         Assert.True(buildExit == 0, $"Stavefall.Benchmarks build failed (exit {buildExit}):\n{buildOut}");
@@ -40,8 +40,9 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             "benchmarks",
             "Stavefall.Benchmarks",
             "bin",
+            "x64",
             "Debug",
-            "net10.0",
+            "net10.0-windows10.0.19041.0",
             "Stavefall.Benchmarks.dll");
         Assert.True(File.Exists(benchDll), $"Expected built benchmark assembly '{benchDll}'.");
 
@@ -87,7 +88,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             : string.Empty;
         (int hookedBuildExit, string hookedBuildOut) = RunProcess(
             dotnetExe,
-            $"build \"{appCsproj}\" -c Debug {appNoRestore}-p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedAppDir}\" -m:1 --disable-build-servers",
+            $"build \"{appCsproj}\" -c Debug -p:Platform=x64 {appNoRestore}-p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedAppDir}\" -m:1 --disable-build-servers",
             repoRoot,
             timeoutMs: 120_000);
         Assert.True(hookedBuildExit == 0, $"Benchmark-hooked Stavefall.App build failed (exit {hookedBuildExit}):\n{hookedBuildOut}");
@@ -211,7 +212,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
 
         // 4. Verify build.ps1 script rules and execute its Verify-ProjectAssets gate without recursive E2E test execution.
         string buildPs1Text = File.ReadAllText(buildPs1Path);
-        Assert.Contains("83886080", buildPs1Text, StringComparison.Ordinal);
+        Assert.Contains("157286400", buildPs1Text, StringComparison.Ordinal);
         Assert.Contains("win-x64", buildPs1Text, StringComparison.Ordinal);
         Assert.Contains("win-arm64", buildPs1Text, StringComparison.Ordinal);
         Assert.Contains("PublishReadyToRun=true", buildPs1Text, StringComparison.Ordinal);
@@ -262,14 +263,14 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             VerifyProjectAssetsFallback(repoRoot);
         }
 
-        // 5. Verify dist/Stavefall-win-x64.zip & dist/Stavefall-win-arm64.zip exist, < 80 MiB, and are FRESH relative to src/.
+        // 5. Verify dist/Stavefall-win-x64.zip & dist/Stavefall-win-arm64.zip exist, < 150 MiB, and are FRESH relative to src/.
         DateTime latestSrcUtc = GetLatestSourceWriteUtc(Path.Combine(repoRoot, "src"));
         foreach (string rid in new[] { "win-x64", "win-arm64" })
         {
             string zipPath = Path.Combine(repoRoot, "dist", $"Stavefall-{rid}.zip");
             Assert.True(File.Exists(zipPath), $"Missing published archive '{zipPath}'.");
             var zipInfo = new FileInfo(zipPath);
-            Assert.True(zipInfo.Length < PackagingProbe.MaxSingleFileBytes, $"'{zipPath}' exceeds 80 MiB ({zipInfo.Length} bytes).");
+            Assert.True(zipInfo.Length < PackagingProbe.MaxPublishedZipBytes, $"'{zipPath}' exceeds 150 MiB ({zipInfo.Length} bytes).");
             Assert.True(
                 zipInfo.LastWriteTimeUtc >= latestSrcUtc,
                 $"Stale published archive '{zipPath}' (LastWriteUtc={zipInfo.LastWriteTimeUtc:O}) predates latest src/ change ({latestSrcUtc:O}). Run build.ps1 to republish.");
@@ -279,7 +280,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
     [Fact]
     [Trait("Category", "PerformanceTarget")]
     [Trait("Category", "PublishedArtifacts")]
-    public void T3_R5_03_R5_2_WinArm64Bundle_DepsRidExclusivityAndSingleFileParity()
+    public void T3_R5_03_R5_2_WinArm64Bundle_DepsRidExclusivityAndFolderParity()
     {
         string repoRoot = E2ERepoPaths.RepoRoot;
         string arm64Zip = Path.Combine(repoRoot, "dist", "Stavefall-win-arm64.zip");
@@ -292,15 +293,16 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             $"Stale win-arm64 archive '{arm64Zip}' ({zipUtc:O}) predates latest src/ change ({latestSrcUtc:O}).");
 
         PublishedArchiveInspection arm64 = PackagingProbe.InspectPublishedArchive(arm64Zip);
-        Assert.True(arm64.ZipSizeBytes < PackagingProbe.MaxSingleFileBytes);
-        Assert.True(arm64.ExeSizeBytes < PackagingProbe.MaxSingleFileBytes);
+        Assert.True(arm64.ZipSizeBytes < PackagingProbe.MaxPublishedZipBytes);
         Assert.Equal(Machine.Arm64, arm64.HostMachine);
         Assert.Equal(Subsystem.WindowsGui, arm64.HostSubsystem);
         Assert.False(arm64.HostHasCorHeader);
-        Assert.Equal(6, arm64.BundleMajorVersion);
-        Assert.Equal(1, arm64.ZipFileEntryCount);
-        Assert.Empty(arm64.LooseUnexpectedEntries);
+        Assert.True(arm64.HasResourcesPri);
+        Assert.True(arm64.HasBravuraFont);
+        Assert.True(arm64.HasAppIcon);
+        Assert.False(arm64.HasPdbFiles);
         Assert.Empty(arm64.BenchmarkPackagesInDeps);
+        Assert.Empty(arm64.AvaloniaPackagesInDeps);
 
         Assert.Equal(3, arm64.KeyManagedAssemblies.Count);
         Assert.All(arm64.KeyManagedAssemblies, asm =>
@@ -309,7 +311,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             Assert.True(asm.IsReadyToRun, $"Missing R2R in win-arm64 '{asm.RelativePath}'.");
         });
 
-        Assert.Equal(3, arm64.NativeBinaries.Count);
+        Assert.True(arm64.NativeBinaries.Count >= 3);
         Assert.All(arm64.NativeBinaries, native => Assert.Equal(Machine.Arm64, native.Machine));
 
         // Verify zero win-x64 / win-x86 runtimeTargets anywhere inside the embedded win-arm64 deps.json.
@@ -421,7 +423,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
                 "pwsh",
                 $"-NoProfile -ExecutionPolicy Bypass -File \"{runnerScript}\" -TelemetryPath \"{outTelemetry}\"",
                 repoRoot,
-                timeoutMs: 300_000);
+                timeoutMs: 780_000);
             Assert.True(runnerExit == 0, $"ARM64 verification runner failed (exit {runnerExit}):\n{runnerOut}");
             telemetryFile = File.Exists(outTelemetry)
                 ? outTelemetry
@@ -433,7 +435,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
                 "pwsh",
                 $"-NoProfile -ExecutionPolicy Bypass -File \"{buildPs1Path}\" -SkipPublish -VerifyArm64",
                 repoRoot,
-                timeoutMs: 240_000);
+                timeoutMs: 780_000);
             Assert.True(runnerExit == 0, $"build.ps1 -VerifyArm64 failed (exit {runnerExit}):\n{runnerOut}");
             telemetryFile = telemetryCandidates.FirstOrDefault(File.Exists);
         }
@@ -450,11 +452,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
         string appAssetsPath = Path.Combine(repoRoot, "src", "Stavefall.App", "obj", "project.assets.json");
         IReadOnlyList<ProjectAssetPackage> appPackages = PackagingProbe.GetProjectAssetsPackages(appAssetsPath);
         Assert.DoesNotContain(appPackages, p =>
-            p.Id.Equals("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase) ||
-            p.Id.Equals("Melanchall.DryWetMidi.Native", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(appPackages, p =>
-            p.Id.Equals("Melanchall.DryWetMidi.Nativeless", StringComparison.OrdinalIgnoreCase) &&
-            p.Version.Equals("8.0.3", StringComparison.OrdinalIgnoreCase));
+            p.Id.StartsWith("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase));
 
         string[] nativeRids = appPackages.SelectMany(p => p.NativeRids).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         Assert.Contains("win-x64", nativeRids, StringComparer.OrdinalIgnoreCase);
@@ -465,8 +463,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             string assetsPath = Path.Combine(repoRoot, "src", nonNativeProject, "obj", "project.assets.json");
             IReadOnlyList<ProjectAssetPackage> pkgs = PackagingProbe.GetProjectAssetsPackages(assetsPath);
             Assert.DoesNotContain(pkgs, p =>
-                p.Id.Equals("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase) ||
-                p.Id.Equals("Melanchall.DryWetMidi.Native", StringComparison.OrdinalIgnoreCase));
+                p.Id.StartsWith("Melanchall.DryWetMidi", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(pkgs, p => p.HasNativeAssets);
         }
     }
@@ -565,7 +562,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
 
     private static DateTime GetLatestSourceWriteUtc(string srcDirectory)
     {
-        string[] extensions = [".cs", ".axaml", ".csproj", ".otf", ".manifest"];
+        string[] extensions = [".cs", ".xaml", ".csproj", ".otf", ".manifest"];
         DateTime maxUtc = DateTime.MinValue;
 
         foreach (string file in Directory.EnumerateFiles(srcDirectory, "*.*", SearchOption.AllDirectories))

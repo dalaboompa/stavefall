@@ -1,8 +1,8 @@
 using System.Globalization;
-using Avalonia.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stavefall.App.Audio;
+using Stavefall.App.Input;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Timing;
 using Stavefall.Midi.Devices;
@@ -21,7 +21,7 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     private readonly Action _requestWake;
     private readonly LatencyCalibrator _calibrator;
     private readonly object _calibratorLock = new();
-    private readonly HashSet<Key> _heldTapKeys = [];
+    private readonly HashSet<AppKey> _heldTapKeys = [];
     private readonly List<MidiInputEvent> _drainBuffer = new(64);
 
     private int _lastBeatIndex = -1, _lastMatchedTapCount = -1, _lastBeatCounterBeat = -1, _activeClickNote = -1;
@@ -82,7 +82,7 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     /// <summary>Gets the measured latency offset in milliseconds.</summary>
     [ObservableProperty] private double _resultOffsetMs;
     /// <summary>Gets the formatted measured offset string.</summary>
-    [ObservableProperty] private string _resultOffsetText = "0.0 ms";
+    [ObservableProperty] private string _resultOffsetText = $"{0.0.ToString("F1", CultureInfo.CurrentCulture)} ms";
     /// <summary>Gets the detailed summary or failure explanation for the completed calibration run.</summary>
     [ObservableProperty] private string _resultDetailsText = "Press Start, listen to the 4 lead-in beats, then tap along with the 8 target beats.";
     /// <summary>Gets a value indicating whether the last completed calibration succeeded.</summary>
@@ -231,9 +231,9 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     [RelayCommand] public void TapBeat() => RecordTapAtTicks(_clock.NowTicks);
 
     /// <summary>Handles a keyboard tap key-down event with repeat suppression.</summary>
-    public bool HandleTapKeyDown(Key key)
+    public bool HandleTapKeyDown(AppKey key)
     {
-        if (key is not (Key.Space or Key.Enter))
+        if (key is not (AppKey.Space or AppKey.Enter))
         {
             return false;
         }
@@ -245,7 +245,7 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Releases a held keyboard tap key so subsequent presses register.</summary>
-    public void HandleTapKeyUp(Key key) => _heldTapKeys.Remove(key);
+    public void HandleTapKeyUp(AppKey key) => _heldTapKeys.Remove(key);
 
     /// <summary>Saves the measured offset via the host callback and closes the dialog.</summary>
     [RelayCommand]
@@ -305,7 +305,7 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         IsResultSuccess = false;
         CanSave = false;
         ResultOffsetMs = 0.0;
-        ResultOffsetText = "0.0 ms";
+        ResultOffsetText = $"{0.0.ToString("F1", CultureInfo.CurrentCulture)} ms";
         ResultDetailsText = isStart ? "Tap any piano key, Spacebar, or the Tap button in time with the beat." : "Press Start, listen to the 4 lead-in beats, then tap along with the 8 target beats.";
         StartButtonText = isStart ? "Restart" : "Start Calibration";
         if (!isStart)
@@ -364,10 +364,10 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         if (res.IsSuccess)
         {
             PhaseText = "Calibration Complete";
-            ResultOffsetText = $"{(res.OffsetMs > 0.0 ? "+" : string.Empty)}{res.OffsetMs.ToString("F1", CultureInfo.InvariantCulture)} ms";
+            ResultOffsetText = $"{(res.OffsetMs > 0.0 ? "+" : string.Empty)}{res.OffsetMs.ToString("F1", CultureInfo.CurrentCulture)} ms";
             ResultDetailsText = res.RejectedOutlierCount > 0
-                ? $"Kept {res.KeptTapCount} of {res.MatchedTapCount} taps ({res.RejectedOutlierCount} outlier(s) filtered). Click Save & Apply to use this offset."
-                : $"Kept {res.KeptTapCount} consistent taps. Click Save & Apply to use this offset.";
+                ? string.Create(CultureInfo.CurrentCulture, $"Kept {res.KeptTapCount} of {res.MatchedTapCount} taps ({res.RejectedOutlierCount} outlier(s) filtered). Click Save & Apply to use this offset.")
+                : string.Create(CultureInfo.CurrentCulture, $"Kept {res.KeptTapCount} consistent taps. Click Save & Apply to use this offset.");
         }
         else
         {

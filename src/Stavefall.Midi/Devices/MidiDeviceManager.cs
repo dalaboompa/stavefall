@@ -19,11 +19,20 @@ public sealed record MidiDeviceStateSnapshot(
     string? WarningMessage,
     bool HasPerformedInitialRefresh);
 
-/// <summary>Coordinates MIDI input/output discovery, Roland FP-10 auto-selection, output routing, port-busy reporting, and hotplug handling.</summary>
+/// <summary>Coordinates MIDI input/output discovery, neutral device selection, output routing, port-busy reporting, and staged hotplug handling.</summary>
 public sealed class MidiDeviceManager : IDisposable
 {
-    /// <summary>Default debounce delay used to coalesce bursts of OS device-change notifications.</summary>
+    /// <summary>Default initial debounce delay used to coalesce bursts of OS device-change notifications.</summary>
     public static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Default staged USB hotplug retry delays (250 ms, 1000 ms, 2500 ms) from device-change notification.</summary>
+    public static readonly IReadOnlyList<TimeSpan> DefaultHotplugRetryDelays =
+    [
+        TimeSpan.FromMilliseconds(250),
+        TimeSpan.FromMilliseconds(1000),
+        TimeSpan.FromMilliseconds(2500)
+    ];
+
     /// <summary>Default interval for optional background device-list polling.</summary>
     public static readonly TimeSpan DefaultPollingInterval = TimeSpan.FromSeconds(2);
     private const string GsWavetableName = "Microsoft GS Wavetable Synth";
@@ -35,7 +44,10 @@ public sealed class MidiDeviceManager : IDisposable
     private readonly SettingsStore _settingsStore;
     private readonly MidiInputQueue _inputQueue;
     private readonly TimeSpan _debounceDelay;
+    private readonly IReadOnlyList<TimeSpan> _hotplugRetryDelays;
+    private readonly IReadOnlyList<IMidiDeviceBackend>? _backends;
     private readonly bool _ownsDevices;
+    private readonly bool _ownsBackends;
     private readonly object _operationLock = new();
     private readonly object _sync = new();
 
@@ -44,7 +56,10 @@ public sealed class MidiDeviceManager : IDisposable
     private bool _manualInputDisconnect, _manualOutputDisconnect, _hasPerformedInitialRefresh, _disposed;
     private string? _lastInputError, _lastOutputWarning;
     private MidiOutputMode _outputMode;
-    private Timer? _debounceTimer, _pollTimer;
+    private CancellationTokenSource? _hotplugCts;
+    private long _hotplugGeneration;
+    private int _hotplugExecutedStageCount;
+    private Timer? _pollTimer;
     private int _clearBarrierDepth, _inFlightInputEnqueues;
     private MidiDeviceStateSnapshot _snapshot;
 
@@ -54,11 +69,47 @@ public sealed class MidiDeviceManager : IDisposable
         bool enableBackgroundPolling = false, AppSettings? initialSettings = null, bool deferInitialRefresh = false)
         : this(new WinMmMidiInput(clock), new WinMmMidiOutput(), settingsStore, inputQueue, DefaultDebounceDelay, enableBackgroundPolling, ownsDevices: true, initialSettings, deferInitialRefresh) { }
 
+    /// <summary>
+    /// Initializes a <see cref="MidiDeviceManager"/> aggregating one or more <see cref="IMidiDeviceBackend"/>
+    /// providers (such as WinRT BLE/multi-client and WinMM).
+    /// </summary>
+    public MidiDeviceManager(
+        IReadOnlyList<IMidiDeviceBackend> backends,
+        SettingsStore settingsStore,
+        IPracticeClock? clock = null,
+        MidiInputQueue? inputQueue = null,
+        TimeSpan? debounceDelay = null,
+        bool enableBackgroundPolling = false,
+        bool ownsBackends = true,
+        AppSettings? initialSettings = null,
+        bool deferInitialRefresh = false,
+        IReadOnlyList<TimeSpan>? hotplugRetryDelays = null)
+        : this(
+            new BackendAggregatedMidiInput(backends ?? throw new ArgumentNullException(nameof(backends)), clock),
+            new BackendAggregatedMidiOutput(backends),
+            settingsStore,
+            inputQueue,
+            debounceDelay,
+            enableBackgroundPolling,
+            ownsDevices: true,
+            initialSettings,
+            deferInitialRefresh,
+            hotplugRetryDelays)
+    {
+        _backends = backends;
+        _ownsBackends = ownsBackends;
+        for (int i = 0; i < _backends.Count; i++)
+        {
+            _backends[i].DevicesChanged += OnBackendDevicesChanged;
+        }
+    }
+
     /// <summary>Initializes a <see cref="MidiDeviceManager"/> with injectable <see cref="IMidiInput"/> and <see cref="IMidiOutput"/> instances.</summary>
     public MidiDeviceManager(
         IMidiInput input, IMidiOutput output, SettingsStore settingsStore, MidiInputQueue? inputQueue = null,
         TimeSpan? debounceDelay = null, bool enableBackgroundPolling = false, bool ownsDevices = true,
-        AppSettings? initialSettings = null, bool deferInitialRefresh = false)
+        AppSettings? initialSettings = null, bool deferInitialRefresh = false,
+        IReadOnlyList<TimeSpan>? hotplugRetryDelays = null)
     {
         _input = input ?? throw new ArgumentNullException(nameof(input));
         _output = output ?? throw new ArgumentNullException(nameof(output));
@@ -69,6 +120,7 @@ public sealed class MidiDeviceManager : IDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(debounceDelay), "Debounce delay cannot be negative.");
         }
+        _hotplugRetryDelays = ResolveHotplugRetryDelays(_debounceDelay, hotplugRetryDelays);
 
         _ownsDevices = ownsDevices;
         _settings = initialSettings?.Normalize() ?? _settingsStore.Load();
@@ -127,15 +179,43 @@ public sealed class MidiDeviceManager : IDisposable
     /// <summary>Gets a value indicating whether the initial device scan has completed.</summary>
     public bool HasPerformedInitialRefresh => CurrentSnapshot.HasPerformedInitialRefresh;
 
+    /// <summary>Gets the current hotplug retry generation counter for diagnostics and tests.</summary>
+    internal long HotplugGenerationForTest => Interlocked.Read(ref _hotplugGeneration);
+
+    /// <summary>Gets the number of staged hotplug refresh attempts executed for diagnostics and tests.</summary>
+    internal int HotplugExecutedStageCountForTest => Volatile.Read(ref _hotplugExecutedStageCount);
+
     /// <summary>
-    /// Selects the MIDI device to open automatically, in this order:
-    /// the device the user last chose (<paramref name="savedDeviceName"/>), a Roland FP-10, any other Roland device,
-    /// then a generic fallback. With no saved device (first run) the fallback is the first eligible device, so any
-    /// class-compliant keyboard connects on first launch. When a saved device exists but is unplugged, the fallback is
-    /// used only if exactly one eligible device remains, so a multi-device setup is never switched silently.
+    /// Selects the MIDI device to open automatically in neutral priority order:
+    /// the device the user last chose (<paramref name="savedDeviceName"/>), then the first eligible physical
+    /// (non-virtual, non-loopback) device on first run. When a saved device exists but is unplugged, the fallback
+    /// is used only if exactly one eligible physical device remains, so a multi-device setup is never switched silently.
     /// </summary>
     public static MidiDeviceInfo? SelectPreferredDevice(IReadOnlyList<MidiDeviceInfo> devices, string? savedDeviceName, bool excludeGsWavetable = false)
         => SelectPreferredDeviceCore(devices, savedDeviceName, excludeGsWavetable, allowGenericFallback: true);
+
+    /// <summary>
+    /// Determines whether <paramref name="name"/> identifies a known virtual loopback driver or software
+    /// synthesizer (such as <c>loopMIDI</c>, <c>LoopBe</c>, <c>MIDI Yoke</c>, <c>Maple</c>,
+    /// <c>Microsoft GS Wavetable Synth</c>, or <c>VirtualMIDISynth</c>) that should be excluded from automatic
+    /// physical-device selection.
+    /// </summary>
+    public static bool IsVirtualOrLoopbackPort(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return true;
+        }
+
+        return name.Contains("loopback", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("loopMIDI", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("LoopBe", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("MIDI Yoke", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Maple", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Microsoft GS Wavetable", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("GS Wavetable", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("VirtualMIDISynth", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Core of <see cref="SelectPreferredDevice"/>. <paramref name="allowGenericFallback"/> is false while a previously
@@ -145,8 +225,8 @@ public sealed class MidiDeviceManager : IDisposable
     {
         ArgumentNullException.ThrowIfNull(devices);
         string? trimmedSaved = string.IsNullOrWhiteSpace(savedDeviceName) ? null : savedDeviceName.Trim();
-        MidiDeviceInfo? fp10Match = null, rolandMatch = null, firstGeneric = null;
-        int genericCount = 0;
+        MidiDeviceInfo? firstEligible = null;
+        int eligibleCount = 0;
         for (int i = 0; i < devices.Count; i++)
         {
             MidiDeviceInfo d = devices[i];
@@ -158,54 +238,57 @@ public sealed class MidiDeviceManager : IDisposable
             {
                 return d;
             }
-            if (fp10Match is null && MidiDeviceInfo.MatchesFp10(d.Name))
-            {
-                fp10Match = d;
-            }
-            if (rolandMatch is null && MidiDeviceInfo.MatchesRolandOrFp10(d.Name))
-            {
-                rolandMatch = d;
-            }
             if (IsAutoSelectableGenericDevice(d.Name))
             {
-                firstGeneric ??= d;
-                genericCount++;
+                firstEligible ??= d;
+                eligibleCount++;
             }
         }
 
-        if (fp10Match is not null)
-        {
-            return fp10Match;
-        }
-        if (rolandMatch is not null)
-        {
-            return rolandMatch;
-        }
         if (!allowGenericFallback)
         {
             return null;
         }
-        return trimmedSaved is null || genericCount == 1 ? firstGeneric : null;
+        return trimmedSaved is null || eligibleCount == 1 ? firstEligible : null;
     }
 
-    /// <summary>Excludes software synths and loopback endpoints from the generic auto-select fallback.</summary>
+    /// <summary>Excludes software synths and virtual/loopback endpoints from the generic auto-select fallback.</summary>
     private static bool IsAutoSelectableGenericDevice(string? name)
-        => !string.IsNullOrWhiteSpace(name)
-            && !IsGsWavetableDevice(name)
-            && !name.Contains("loopback", StringComparison.OrdinalIgnoreCase);
+        => !string.IsNullOrWhiteSpace(name) && !IsVirtualOrLoopbackPort(name);
 
-    /// <summary>Schedules a debounced device rescan in response to an OS device-change notification.</summary>
+    /// <summary>Schedules staged hotplug device rescans (250 ms -> 1000 ms -> 2500 ms) in response to an OS device-change notification.</summary>
     public void NotifyDeviceChanged()
     {
+        long generation;
+        CancellationTokenSource cts;
+        CancellationToken token;
+        CancellationTokenSource? previousCts;
         lock (_sync)
         {
             if (_disposed)
             {
                 return;
             }
-            _debounceTimer ??= new Timer(static s => ((MidiDeviceManager)s!).OnDebounceTimerTick(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            _debounceTimer.Change(_debounceDelay, Timeout.InfiniteTimeSpan);
+
+            generation = Interlocked.Increment(ref _hotplugGeneration);
+            previousCts = _hotplugCts;
+            cts = new CancellationTokenSource();
+            token = cts.Token;
+            _hotplugCts = cts;
         }
+
+        if (previousCts is not null)
+        {
+            try
+            {
+                previousCts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        _ = RunStagedHotplugRetriesAsync(generation, cts, token);
     }
 
     /// <summary>Performs the initial device scan if construction used <c>deferInitialRefresh: true</c>.</summary>
@@ -291,7 +374,7 @@ public sealed class MidiDeviceManager : IDisposable
             }
 
             IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), CurrentSnapshot.OutputDevices);
-            if (mode == MidiOutputMode.None)
+            if (mode is MidiOutputMode.None or MidiOutputMode.BuiltInPiano)
             {
                 SilenceAndCloseOutput();
                 lock (_sync)
@@ -610,7 +693,8 @@ public sealed class MidiDeviceManager : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        Timer? debounceToDispose, pollToDispose;
+        CancellationTokenSource? hotplugToCancel;
+        Timer? pollToDispose;
         lock (_sync)
         {
             if (_disposed)
@@ -618,14 +702,31 @@ public sealed class MidiDeviceManager : IDisposable
                 return;
             }
             _disposed = true;
-            debounceToDispose = _debounceTimer;
-            _debounceTimer = null;
+            Interlocked.Increment(ref _hotplugGeneration);
+            hotplugToCancel = _hotplugCts;
+            _hotplugCts = null;
             pollToDispose = _pollTimer;
             _pollTimer = null;
         }
 
-        debounceToDispose?.Dispose();
+        if (hotplugToCancel is not null)
+        {
+            try
+            {
+                hotplugToCancel.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
         pollToDispose?.Dispose();
+        if (_backends is not null)
+        {
+            for (int i = 0; i < _backends.Count; i++)
+            {
+                _backends[i].DevicesChanged -= OnBackendDevicesChanged;
+            }
+        }
         _input.MessageReceived -= OnInputMessageReceived;
         _input.StateChanged -= OnInputStateChanged;
         if (_output is IMidiOutputStatusNotifier outputNotifier)
@@ -641,6 +742,13 @@ public sealed class MidiDeviceManager : IDisposable
                 _input.Dispose();
                 _output.Dispose();
             }
+            if (_ownsBackends && _backends is not null)
+            {
+                for (int i = 0; i < _backends.Count; i++)
+                {
+                    _backends[i].Dispose();
+                }
+            }
         }
     }
 
@@ -651,7 +759,7 @@ public sealed class MidiDeviceManager : IDisposable
         {
             outputMode = _outputMode;
         }
-        if (outputMode == MidiOutputMode.None)
+        if (outputMode is MidiOutputMode.None or MidiOutputMode.BuiltInPiano)
         {
             if (_output.State != MidiConnectionState.Disconnected)
             {
@@ -1071,16 +1179,105 @@ public sealed class MidiDeviceManager : IDisposable
         catch (Exception ex) { AppLog.Warn("MidiDeviceManager", "Transient error during background MIDI device poll.", ex); }
     }
 
-    private void OnDebounceTimerTick()
+    private void OnBackendDevicesChanged() => NotifyDeviceChanged();
+
+    private async Task RunStagedHotplugRetriesAsync(long generation, CancellationTokenSource cts, CancellationToken token)
     {
         try
         {
-            if (!IsDisposed())
+            TimeSpan elapsed = TimeSpan.Zero;
+            for (int stage = 0; stage < _hotplugRetryDelays.Count; stage++)
             {
+                TimeSpan targetDelay = _hotplugRetryDelays[stage];
+                TimeSpan stepDelay = targetDelay > elapsed ? targetDelay - elapsed : TimeSpan.Zero;
+                elapsed = targetDelay;
+
+                if (stepDelay > TimeSpan.Zero)
+                {
+                    await Task.Delay(stepDelay, token).ConfigureAwait(false);
+                }
+
+                if (token.IsCancellationRequested || IsDisposed() || Interlocked.Read(ref _hotplugGeneration) != generation)
+                {
+                    return;
+                }
+
+                Interlocked.Increment(ref _hotplugExecutedStageCount);
                 RefreshDevices();
+
+                if (HasSettledAfterHotplugStage())
+                {
+                    return;
+                }
             }
         }
-        catch (Exception ex) { AppLog.Error("MidiDeviceManager", "Unhandled error during debounced MIDI device refresh.", ex); }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("MidiDeviceManager", "Unhandled error during staged MIDI device refresh.", ex);
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                if (ReferenceEquals(_hotplugCts, cts))
+                {
+                    _hotplugCts = null;
+                }
+            }
+            cts.Dispose();
+        }
+    }
+
+    private bool HasSettledAfterHotplugStage()
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                return true;
+            }
+
+            bool inputSettled = _manualInputDisconnect || _input.State == MidiConnectionState.Connected;
+            bool needsPhysicalOutput = _outputMode is MidiOutputMode.PianoMidiOut or MidiOutputMode.GsWavetableSynth;
+            bool outputSettled = !needsPhysicalOutput
+                || _manualOutputDisconnect
+                || _output.State == MidiConnectionState.Connected
+                || _desiredOutputDevice is null;
+
+            return inputSettled && outputSettled;
+        }
+    }
+
+    private static IReadOnlyList<TimeSpan> ResolveHotplugRetryDelays(TimeSpan debounceDelay, IReadOnlyList<TimeSpan>? explicitDelays)
+    {
+        if (explicitDelays is { Count: > 0 })
+        {
+            var copy = new TimeSpan[explicitDelays.Count];
+            for (int i = 0; i < explicitDelays.Count; i++)
+            {
+                if (explicitDelays[i] < TimeSpan.Zero)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(explicitDelays), "Hotplug retry delay cannot be negative.");
+                }
+                copy[i] = explicitDelays[i];
+            }
+            return copy;
+        }
+
+        if (debounceDelay == DefaultDebounceDelay)
+        {
+            return DefaultHotplugRetryDelays;
+        }
+
+        return
+        [
+            debounceDelay,
+            TimeSpan.FromTicks(debounceDelay.Ticks * 4),
+            TimeSpan.FromTicks(debounceDelay.Ticks * 10)
+        ];
     }
 
     private bool OpenDevice(bool isInput, int deviceIndex, out string? errorMessage)
@@ -1131,7 +1328,7 @@ public sealed class MidiDeviceManager : IDisposable
                 }
             }
 
-            if (!MidiDeviceInfo.MatchesRolandOrFp10(desiredDevice.Name) && (desiredDevice.DuplicateOrdinal > 0 || desiredDevice.HasHardwareIds))
+            if (desiredDevice.DuplicateOrdinal > 0 || desiredDevice.HasHardwareIds)
             {
                 return SelectPreferredDeviceCore(devices, savedDeviceName: null, excludeGsWavetable, allowGenericFallback: false);
             }

@@ -527,24 +527,27 @@ public sealed class MidiFileImporterTests : IDisposable
     }
 
     [Fact]
-    public void Import_UnclosedNoteOn_HandlesCleanlyWithoutThrowing()
+    public void Import_UnclosedNoteOn_SynthesizesNoteOffWithMinimumNonZeroDuration()
     {
-        // Closed note followed by unclosed NoteOn: closed note imports cleanly without throwing.
+        // Closed note followed by unclosed NoteOn at track end: synthesizes NoteOff with non-zero duration.
         byte[] mixedTrack =
         [
             0x00, 0x90, 0x3C, 0x50,
             0x83, 0x60, 0x80, 0x3C, 0x00,
-            0x00, 0x90, 0x40, 0x50, // Unclosed E4
+            0x00, 0x90, 0x40, 0x50, // Unclosed E4 at tick 480 (EOT also at tick 480)
             0x00, 0xFF, 0x2F, 0x00
         ];
 
         string mixedPath = WriteRawSmf("unclosed_mixed.mid", format: 0, ppqn: 480, mixedTrack);
         SongImportResult mixedResult = _importer.Import(mixedPath);
         Assert.True(mixedResult.IsSuccess, mixedResult.ErrorMessage);
-        Assert.Single(mixedResult.Song!.Notes);
+        Assert.Equal(2, mixedResult.Song!.Notes.Count);
         Assert.Equal(60, mixedResult.Song.Notes[0].NoteNumber);
+        Assert.Equal(480L, mixedResult.Song.Notes[0].DurationTicks);
+        Assert.Equal(64, mixedResult.Song.Notes[1].NoteNumber);
+        Assert.True(mixedResult.Song.Notes[1].DurationTicks >= 1L);
 
-        // Only unclosed NoteOn: returns clean empty-playable-notes failure without throwing.
+        // Only unclosed NoteOn ending at EOT tick 480: synthesizes NoteOff at tick 480.
         byte[] onlyUnclosedTrack =
         [
             0x00, 0x90, 0x3C, 0x50,
@@ -553,8 +556,58 @@ public sealed class MidiFileImporterTests : IDisposable
 
         string onlyUnclosedPath = WriteRawSmf("unclosed_only.mid", format: 0, ppqn: 480, onlyUnclosedTrack);
         SongImportResult onlyUnclosedResult = _importer.Import(onlyUnclosedPath);
-        Assert.False(onlyUnclosedResult.IsSuccess);
-        Assert.False(string.IsNullOrWhiteSpace(onlyUnclosedResult.ErrorMessage));
+        Assert.True(onlyUnclosedResult.IsSuccess, onlyUnclosedResult.ErrorMessage);
+        SongNote synthesized = Assert.Single(onlyUnclosedResult.Song!.Notes);
+        Assert.Equal(60, synthesized.NoteNumber);
+        Assert.Equal(0L, synthesized.StartTick);
+        Assert.Equal(480L, synthesized.DurationTicks);
+    }
+
+    [Fact]
+    public void Import_Latin1AndUtf8TrackMetadata_DecodesCleanlyWithoutReplacementChar()
+    {
+        // Latin-1 "Für Elise" (0xFC for 'ü')
+        byte[] latin1Name = [0x46, 0xFC, 0x72, 0x20, 0x45, 0x6C, 0x69, 0x73, 0x65];
+        var latin1Track = new List<byte> { 0x00, 0xFF, 0x03, (byte)latin1Name.Length };
+        latin1Track.AddRange(latin1Name);
+        latin1Track.AddRange([0x00, 0x90, 0x3C, 0x50, 0x83, 0x60, 0x80, 0x3C, 0x00, 0x00, 0xFF, 0x2F, 0x00]);
+
+        string latin1Path = WriteRawSmf("latin1_fur_elise.mid", format: 0, ppqn: 480, [.. latin1Track]);
+        SongImportResult latin1Result = _importer.Import(latin1Path);
+        Assert.True(latin1Result.IsSuccess, latin1Result.ErrorMessage);
+        Assert.Equal("Für Elise", latin1Result.Song!.Tracks[0].Name);
+        Assert.DoesNotContain('\uFFFD', latin1Result.Song.Tracks[0].Name);
+
+        // Strict UTF-8 "Für Elise — Café"
+        byte[] utf8Name = System.Text.Encoding.UTF8.GetBytes("Für Elise — Café");
+        var utf8Track = new List<byte> { 0x00, 0xFF, 0x03, (byte)utf8Name.Length };
+        utf8Track.AddRange(utf8Name);
+        utf8Track.AddRange([0x00, 0x90, 0x3C, 0x50, 0x83, 0x60, 0x80, 0x3C, 0x00, 0x00, 0xFF, 0x2F, 0x00]);
+
+        string utf8Path = WriteRawSmf("utf8_fur_elise.mid", format: 0, ppqn: 480, [.. utf8Track]);
+        SongImportResult utf8Result = _importer.Import(utf8Path);
+        Assert.True(utf8Result.IsSuccess, utf8Result.ErrorMessage);
+        Assert.Equal("Für Elise — Café", utf8Result.Song!.Tracks[0].Name);
+    }
+
+    [Fact]
+    public void Import_SustainPedalCc64Events_PopulatesSortedSongControlChanges()
+    {
+        var track = new TrackChunk(
+            new SetTempoEvent(500_000) { DeltaTime = 0 },
+            new ControlChangeEvent((SevenBitNumber)64, (SevenBitNumber)127) { Channel = (FourBitNumber)0, DeltaTime = 0 },
+            new NoteOnEvent((SevenBitNumber)60, (SevenBitNumber)80) { Channel = (FourBitNumber)0, DeltaTime = 0 },
+            new ControlChangeEvent((SevenBitNumber)64, (SevenBitNumber)0) { Channel = (FourBitNumber)0, DeltaTime = 480 },
+            new NoteOffEvent((SevenBitNumber)60, (SevenBitNumber)0) { Channel = (FourBitNumber)0, DeltaTime = 0 });
+
+        string path = WriteMidiFile("sustain_cc64.mid", MidiFileFormat.SingleTrack, 480, track);
+        SongImportResult result = _importer.Import(path);
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        SongModel song = result.Song!;
+        Assert.Equal(2, song.ControlChanges.Count);
+        Assert.Equal(new SongControlChange(0L, 0.0, 0, 64, 127), song.ControlChanges[0]);
+        Assert.Equal(new SongControlChange(480L, 500.0, 0, 64, 0), song.ControlChanges[1]);
     }
 
     [Fact]

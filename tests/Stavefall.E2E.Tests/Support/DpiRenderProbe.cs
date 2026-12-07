@@ -1,9 +1,4 @@
 using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media.Imaging;
-using Avalonia.Skia.Helpers;
-using Avalonia.Threading;
 using SkiaSharp;
 
 namespace Stavefall.E2E.Tests.Support;
@@ -58,45 +53,16 @@ internal static class DpiRenderProbe
 
     public static readonly IReadOnlyList<double> DpiScales = [1.0, 1.25, 1.5, 2.0, 2.5];
 
-    public static SKBitmap RenderControlAtDpi(
-        Control control,
+    public static SKBitmap RenderAtDpi(
+        Action<SKCanvas, float, float> draw,
         double logicalWidth,
         double logicalHeight,
         double scale)
     {
-        ArgumentNullException.ThrowIfNull(control);
+        ArgumentNullException.ThrowIfNull(draw);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(logicalWidth, 0.0);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(logicalHeight, 0.0);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(scale, 0.0);
-
-        control.Measure(new Size(logicalWidth, logicalHeight));
-        control.Arrange(new Rect(0, 0, logicalWidth, logicalHeight));
-
-        int pxW = Math.Max(1, (int)Math.Ceiling(logicalWidth * scale));
-        int pxH = Math.Max(1, (int)Math.Ceiling(logicalHeight * scale));
-        var dpi = new Vector(96.0 * scale, 96.0 * scale);
-
-        using var rtb = new RenderTargetBitmap(new PixelSize(pxW, pxH), dpi);
-        rtb.Render(control);
-
-        var bitmap = new SKBitmap(pxW, pxH, SKColorType.Bgra8888, SKAlphaType.Premul);
-        rtb.CopyPixels(new PixelRect(0, 0, pxW, pxH), bitmap.GetPixels(), bitmap.ByteCount, bitmap.RowBytes);
-        return bitmap;
-    }
-
-    public static async Task<SKBitmap> RenderControlViaDrawingContextHelperAsync(
-        Control control,
-        double logicalWidth,
-        double logicalHeight,
-        double scale = 1.0)
-    {
-        ArgumentNullException.ThrowIfNull(control);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(logicalWidth, 0.0);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(logicalHeight, 0.0);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(scale, 0.0);
-
-        control.Measure(new Size(logicalWidth, logicalHeight));
-        control.Arrange(new Rect(0, 0, logicalWidth, logicalHeight));
 
         int pxW = Math.Max(1, (int)Math.Ceiling(logicalWidth * scale));
         int pxH = Math.Max(1, (int)Math.Ceiling(logicalHeight * scale));
@@ -105,11 +71,10 @@ internal static class DpiRenderProbe
             ?? throw new InvalidOperationException($"Failed to create SKSurface of size {pxW}x{pxH}.");
 
         surface.Canvas.Clear(SKColors.Transparent);
-        await RenderViaDrawingContextHelperAsync(
-            surface.Canvas,
-            control,
-            new Rect(0, 0, logicalWidth, logicalHeight),
-            new Vector(96.0 * scale, 96.0 * scale)).ConfigureAwait(false);
+        surface.Canvas.Save();
+        surface.Canvas.Scale((float)scale, (float)scale);
+        draw(surface.Canvas, (float)logicalWidth, (float)logicalHeight);
+        surface.Canvas.Restore();
         surface.Canvas.Flush();
 
         var bitmap = new SKBitmap(pxW, pxH, SKColorType.Bgra8888, SKAlphaType.Premul);
@@ -117,17 +82,6 @@ internal static class DpiRenderProbe
         using SKPixmap pixmap = snapshot.PeekPixels();
         pixmap.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0);
         return bitmap;
-    }
-
-    public static Task RenderViaDrawingContextHelperAsync(
-        SKCanvas canvas,
-        Visual visual,
-        Rect clipRect,
-        Vector dpi)
-    {
-        ArgumentNullException.ThrowIfNull(canvas);
-        ArgumentNullException.ThrowIfNull(visual);
-        return DrawingContextHelper.RenderAsync(canvas, visual, clipRect, dpi);
     }
 
     public static DpiSharpnessMetrics AnalyzeSharpness(SKBitmap bitmap, SKRectI? region = null)
@@ -211,30 +165,5 @@ internal static class DpiRenderProbe
             IntermediateGrayPixels: intermediateGray,
             IntermediateGrayRatio: intermediateRatio,
             HasNonUniformPixels: hasNonUniform);
-    }
-
-    public static Size MeasureWindowLayoutAtProfile(Window window, int width, int height)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
-
-        window.Width = width;
-        window.Height = height;
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
-        return window.Bounds.Size;
-    }
-
-    public static Size MeasureControlLayoutAtSize(Control control, double width, double height)
-    {
-        ArgumentNullException.ThrowIfNull(control);
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, 0.0);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, 0.0);
-
-        control.Measure(new Size(width, height));
-        control.Arrange(new Rect(0, 0, width, height));
-        return control.Bounds.Size;
     }
 }
