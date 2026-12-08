@@ -733,4 +733,46 @@
   <data name="Practice_WaitingForKeyFormat" xml:space="preserve">
     <value>اضغط {0} للبدء</value>
   </data>
+  <data name="Library_SearchPlaceholder" xml:space="preserve">
+    <value>ابحث في المقطوعات...</value>
+  </data>
+  <data name="Library_SearchAutomationName" xml:space="preserve">
+    <value>البحث في مكتبة المقطوعات</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>مسح البحث</value>
+  </data>
+  <data name="Library_SortAutomationName" xml:space="preserve">
+    <value>فرز مكتبة المقطوعات</value>
+  </data>
+  <data name="Library_SearchEmptyTitle" xml:space="preserve">
+    <value>لا توجد مقطوعات مطابقة</value>
+  </data>
+  <data name="Library_SearchEmptySubtitle" xml:space="preserve">
+    <value>جرّب عنواناً أو اسم ملف آخر، أو امسح عامل تصفية البحث.</value>
+  </data>
+  <data name="LibrarySort_Default" xml:space="preserve">
+    <value>الترتيب الافتراضي</value>
+  </data>
+  <data name="LibrarySort_TitleAsc" xml:space="preserve">
+    <value>العنوان (أ–ي)</value>
+  </data>
+  <data name="LibrarySort_TitleDesc" xml:space="preserve">
+    <value>العنوان (ي–أ)</value>
+  </data>
+  <data name="LibrarySort_RecentlyPracticed" xml:space="preserve">
+    <value>الأحدث تدريباً</value>
+  </data>
+  <data name="LibrarySort_BestScoreDesc" xml:space="preserve">
+    <value>أعلى نتيجة</value>
+  </data>
+  <data name="LibrarySort_DurationAsc" xml:space="preserve">
+    <value>المدة (الأقصر)</value>
+  </data>
+  <data name="LibrarySort_DurationDesc" xml:space="preserve">
+    <value>المدة (الأطول)</value>
+  </data>
+  <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
+    <value>المضافة حديثاً</value>
+  </data>
 </root>

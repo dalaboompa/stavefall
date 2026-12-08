@@ -192,6 +192,18 @@ public sealed partial class LocalizationService : ObservableObject
     public string LibraryHandAssignmentTitle => Lookup("Library_HandAssignmentTitle");
     /// <summary>Gets the localized Library Hand Assignment description.</summary>
     public string LibraryHandAssignmentDesc => Lookup("Library_HandAssignmentDesc");
+    /// <summary>Gets the localized Library search box placeholder text.</summary>
+    public string LibrarySearchPlaceholder => Lookup("Library_SearchPlaceholder");
+    /// <summary>Gets the localized Library search box automation name.</summary>
+    public string LibrarySearchAutomationName => Lookup("Library_SearchAutomationName");
+    /// <summary>Gets the localized Library clear search button label.</summary>
+    public string LibraryClearSearch => Lookup("Library_ClearSearch");
+    /// <summary>Gets the localized Library sort selector automation name.</summary>
+    public string LibrarySortAutomationName => Lookup("Library_SortAutomationName");
+    /// <summary>Gets the localized Library empty search results title.</summary>
+    public string LibrarySearchEmptyTitle => Lookup("Library_SearchEmptyTitle");
+    /// <summary>Gets the localized Library empty search results subtitle.</summary>
+    public string LibrarySearchEmptySubtitle => Lookup("Library_SearchEmptySubtitle");
 
     /// <summary>Gets the localized common On toggle label.</summary>
     public string CommonOn => Lookup("Common_On");

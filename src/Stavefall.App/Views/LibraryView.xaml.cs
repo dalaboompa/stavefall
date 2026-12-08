@@ -2,10 +2,12 @@ using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Stavefall.App.Localization;
 using Stavefall.App.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.System;
 using WinRT.Interop;
 
 namespace Stavefall.App.Views;
@@ -16,17 +18,28 @@ public sealed partial class LibraryView : UserControl
     private const double StackBreakpointPx = 860.0;
     private LibraryViewModel? _boundVm;
     private bool _isStackedLayout;
+    private bool _languageSubscribed;
 
     /// <summary>Initializes a new instance of <see cref="LibraryView"/>.</summary>
     public LibraryView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        Loaded += OnViewLoaded;
         SizeChanged += OnViewSizeChanged;
         Unloaded += OnViewUnloaded;
     }
 
     private LibraryViewModel? ViewModel => DataContext as LibraryViewModel;
+
+    private void OnViewLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_languageSubscribed)
+        {
+            _languageSubscribed = true;
+            LocalizationService.Instance.LanguageChanged += OnLocalizationLanguageChanged;
+        }
+    }
 
     private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
@@ -44,10 +57,30 @@ public sealed partial class LibraryView : UserControl
 
     private void OnViewUnloaded(object sender, RoutedEventArgs e)
     {
+        if (_languageSubscribed)
+        {
+            _languageSubscribed = false;
+            LocalizationService.Instance.LanguageChanged -= OnLocalizationLanguageChanged;
+        }
         if (_boundVm is not null)
         {
             _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
             _boundVm = null;
+        }
+    }
+
+    private void OnLocalizationLanguageChanged()
+    {
+        RefreshComboBoxItemTemplate(LibrarySortComboBox);
+    }
+
+    private static void RefreshComboBoxItemTemplate(ComboBox combo)
+    {
+        DataTemplate? template = combo.ItemTemplate;
+        if (template is not null)
+        {
+            combo.ItemTemplate = null;
+            combo.ItemTemplate = template;
         }
     }
 
@@ -151,6 +184,15 @@ public sealed partial class LibraryView : UserControl
         if (ViewModel is { } vm && vm.DismissBannerCommand.CanExecute(null))
         {
             vm.DismissBannerCommand.Execute(null);
+        }
+    }
+
+    private void OnSearchTextBoxKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && ViewModel is { HasSearchQuery: true } vm)
+        {
+            vm.ClearSearchCommand.Execute(null);
+            e.Handled = true;
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,6 +24,10 @@ public sealed partial class LibrarySongItemViewModel : ObservableObject
 
     /// <summary>Gets the underlying persisted <see cref="LibraryEntry"/>.</summary>
     public LibraryEntry Entry { get; private set; } = null!;
+    internal int OriginalIndex
+    {
+        get; set;
+    }
     /// <summary>Gets the unique library entry identifier.</summary>
     public string Id => Entry.Id;
     /// <summary>Gets the display title of the song.</summary>
@@ -155,13 +160,35 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
 /// <summary>View model managing song import, library listing, error banners, and per-song hand preferences.</summary>
 public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
+    private static readonly SearchValues<char> SearchWhitespace = SearchValues.Create(" \t\r\n");
+    private static readonly Comparison<LibrarySongItemViewModel> DefaultComparison = CompareDefault;
+    private static readonly Comparison<LibrarySongItemViewModel> TitleAscComparison = CompareTitleAscending;
+    private static readonly Comparison<LibrarySongItemViewModel> TitleDescComparison = CompareTitleDescending;
+    private static readonly Comparison<LibrarySongItemViewModel> RecentlyPracticedComparison = CompareRecentlyPracticed;
+    private static readonly Comparison<LibrarySongItemViewModel> BestScoreDescComparison = CompareBestScoreDescending;
+    private static readonly Comparison<LibrarySongItemViewModel> DurationAscComparison = CompareDurationAscending;
+    private static readonly Comparison<LibrarySongItemViewModel> DurationDescComparison = CompareDurationDescending;
+    private static readonly Comparison<LibrarySongItemViewModel> RecentlyAddedComparison = CompareRecentlyAdded;
+    private static readonly IComparer<LibrarySongItemViewModel> DefaultComparer = Comparer<LibrarySongItemViewModel>.Create(DefaultComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> TitleAscComparer = Comparer<LibrarySongItemViewModel>.Create(TitleAscComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> TitleDescComparer = Comparer<LibrarySongItemViewModel>.Create(TitleDescComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> RecentlyPracticedComparer = Comparer<LibrarySongItemViewModel>.Create(RecentlyPracticedComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> BestScoreDescComparer = Comparer<LibrarySongItemViewModel>.Create(BestScoreDescComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> DurationAscComparer = Comparer<LibrarySongItemViewModel>.Create(DurationAscComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> DurationDescComparer = Comparer<LibrarySongItemViewModel>.Create(DurationDescComparison);
+    private static readonly IComparer<LibrarySongItemViewModel> RecentlyAddedComparer = Comparer<LibrarySongItemViewModel>.Create(RecentlyAddedComparison);
+
     private readonly LibraryService _libraryService;
     private readonly MidiFileImporter _importer;
     private readonly MusicXmlImporter _musicXmlImporter = new();
+    private readonly List<LibrarySongItemViewModel> _allSongs = [];
+    private readonly Dictionary<string, LibrarySongItemViewModel> _songById = new(StringComparer.Ordinal);
+    private readonly List<LibrarySongItemViewModel> _filteredBuffer = [];
     private readonly BatchObservableCollection<LibrarySongItemViewModel> _songs = [];
     private readonly BatchObservableCollection<TrackHandItemViewModel> _trackConfigs = [];
+    private readonly Action<LibrarySortOrder>? _onSortOrderChanged;
     private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint;
-    private bool _suppressPreferencePersistence, _deferNextSelectionHydration, _isSelectedSongHydrated;
+    private bool _suppressPreferencePersistence, _suppressSortPersistence, _preservingSelectionDuringSync, _deferNextSelectionHydration, _isSelectedSongHydrated;
     private SongModel? _selectedSongModel;
     private CtsSlot _hydrationCts, _practiceCts, _splitPersistCts;
     private int _hydrationVersion, _practiceVersion, _splitPersistVersion;
@@ -172,9 +199,22 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     /// <summary>Initializes a new instance of <see cref="LibraryViewModel"/>.</summary>
     public LibraryViewModel(LibraryService libraryService, MidiFileImporter? importer = null, bool deferInitialSelectionHydration = false)
+        : this(libraryService, importer, deferInitialSelectionHydration, LibrarySortOrder.Default, null)
+    {
+    }
+
+    /// <summary>Initializes a new instance of <see cref="LibraryViewModel"/> with an initial sort order and persistence callback.</summary>
+    public LibraryViewModel(
+        LibraryService libraryService,
+        MidiFileImporter? importer,
+        bool deferInitialSelectionHydration,
+        LibrarySortOrder initialSortOrder,
+        Action<LibrarySortOrder>? onSortOrderChanged = null)
     {
         _libraryService = libraryService ?? throw new ArgumentNullException(nameof(libraryService));
         _importer = importer ?? new MidiFileImporter();
+        _selectedSortOrder = Enum.IsDefined(initialSortOrder) ? initialSortOrder : LibrarySortOrder.Default;
+        _onSortOrderChanged = onSortOrderChanged;
         RefreshSongsInternal(selectEntryId: null, hydrateSelection: !deferInitialSelectionHydration);
     }
 
@@ -189,11 +229,25 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     }
     internal bool IsSelectedSongHydrated => _isSelectedSongHydrated;
 
-    /// <summary>Gets the observable list of imported library songs.</summary>
+    /// <summary>Gets the observable list of visible library songs after search filtering and sorting.</summary>
     public ObservableCollection<LibrarySongItemViewModel> Songs => _songs;
     /// <summary>Gets the observable list of track hand configurations for the selected multi-track song.</summary>
     public ObservableCollection<TrackHandItemViewModel> TrackConfigs => _trackConfigs;
+    /// <summary>Gets the available sort orders shown in the library sort selector.</summary>
+    public IReadOnlyList<LibrarySortOrder> SortOptions { get; private set; } = CreateSortOptions();
 
+    /// <summary>Gets or sets the search query filtering the song library by title or file name.</summary>
+    [ObservableProperty] private string _searchQuery = string.Empty;
+    /// <summary>Gets or sets the active sort order applied to the song library.</summary>
+    [ObservableProperty] private LibrarySortOrder _selectedSortOrder;
+    /// <summary>Gets a value indicating whether <see cref="SearchQuery"/> is non-empty.</summary>
+    [ObservableProperty] private bool _hasSearchQuery;
+    /// <summary>Gets a value indicating whether any songs match the active search query.</summary>
+    [ObservableProperty] private bool _hasMatchingSongs;
+    /// <summary>Gets a value indicating whether the library has songs but none match the active search query.</summary>
+    [ObservableProperty] private bool _isSearchEmpty;
+    /// <summary>Gets the total number of songs in the library regardless of active search filtering.</summary>
+    [ObservableProperty] private int _totalSongCount;
     /// <summary>Gets or sets the currently selected song in the library list.</summary>
     [ObservableProperty] private LibrarySongItemViewModel? _selectedSong;
     /// <summary>Gets a value indicating whether at least one song exists in the library.</summary>
@@ -246,16 +300,55 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Updates <see cref="SelectedSortOrder"/> from externally persisted settings without re-saving.</summary>
+    public void ApplyExternalSortOrder(LibrarySortOrder sortOrder)
+    {
+        LibrarySortOrder normalized = Enum.IsDefined(sortOrder) ? sortOrder : LibrarySortOrder.Default;
+        if (SelectedSortOrder == normalized)
+        {
+            return;
+        }
+        _suppressSortPersistence = true;
+        try
+        {
+            SelectedSortOrder = normalized;
+        }
+        finally
+        {
+            _suppressSortPersistence = false;
+        }
+    }
+
     /// <summary>Refreshes culture-sensitive and localized labels across library items.</summary>
     public void RefreshLocalizedStrings()
     {
-        for (int i = 0; i < _songs.Count; i++)
+        for (int i = 0; i < _allSongs.Count; i++)
         {
-            _songs[i].RefreshLocalizedLabels();
+            _allSongs[i].RefreshLocalizedLabels();
         }
         for (int i = 0; i < _trackConfigs.Count; i++)
         {
             _trackConfigs[i].RefreshLocalizedLabels();
+        }
+
+        LibrarySortOrder currentSortOrder = SelectedSortOrder;
+        _suppressSortPersistence = true;
+        try
+        {
+            SortOptions = CreateSortOptions();
+            OnPropertyChanged(nameof(SortOptions));
+            SelectedSortOrder = currentSortOrder;
+            OnPropertyChanged(nameof(SelectedSortOrder));
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SelectedSortOrder)));
+        }
+        finally
+        {
+            _suppressSortPersistence = false;
+        }
+
+        if (SelectedSortOrder is LibrarySortOrder.TitleAscending or LibrarySortOrder.TitleDescending)
+        {
+            ApplyFilterAndSort();
         }
     }
 
@@ -273,26 +366,97 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private void ApplyLoadedEntries(IReadOnlyList<LibraryEntry> entries, string? targetId, bool hydrateSelection)
     {
-        var nextItems = new LibrarySongItemViewModel[entries.Count];
-        LibrarySongItemViewModel? toSelect = null;
+        _allSongs.Clear();
         for (int i = 0; i < entries.Count; i++)
         {
-            var item = new LibrarySongItemViewModel(entries[i]);
-            nextItems[i] = item;
-            if (targetId is not null && string.Equals(item.Id, targetId, StringComparison.Ordinal))
+            LibraryEntry entry = entries[i];
+            if (_songById.TryGetValue(entry.Id, out LibrarySongItemViewModel? existing))
             {
-                toSelect = item;
+                existing.OriginalIndex = i;
+                if (!Equals(existing.Entry, entry))
+                {
+                    existing.UpdateFrom(entry);
+                }
+                _allSongs.Add(existing);
+            }
+            else
+            {
+                var created = new LibrarySongItemViewModel(entry)
+                {
+                    OriginalIndex = i
+                };
+                _allSongs.Add(created);
             }
         }
 
-        _songs.ReplaceAll(nextItems);
-        HasSongs = _songs.Count > 0;
-        _deferNextSelectionHydration = !hydrateSelection;
-        try
+        _songById.Clear();
+        for (int i = 0; i < _allSongs.Count; i++)
         {
-            SelectedSong = toSelect ?? (_songs.Count > 0 ? _songs[0] : null);
+            LibrarySongItemViewModel item = _allSongs[i];
+            _songById[item.Id] = item;
         }
-        finally { _deferNextSelectionHydration = false; }
+
+        HasSongs = _allSongs.Count > 0;
+        TotalSongCount = _allSongs.Count;
+        PopulateFilteredBuffer();
+
+        LibrarySongItemViewModel? toSelect = null;
+        if (targetId is not null)
+        {
+            for (int i = 0; i < _filteredBuffer.Count; i++)
+            {
+                if (string.Equals(_filteredBuffer[i].Id, targetId, StringComparison.Ordinal))
+                {
+                    toSelect = _filteredBuffer[i];
+                    break;
+                }
+            }
+        }
+        toSelect ??= _filteredBuffer.Count > 0 ? _filteredBuffer[0] : null;
+
+        if (toSelect is not null && ReferenceEquals(SelectedSong, toSelect))
+        {
+            _preservingSelectionDuringSync = true;
+            try
+            {
+                _songs.SyncTo(_filteredBuffer);
+                HasMatchingSongs = _songs.Count > 0;
+                IsSearchEmpty = HasSongs && _songs.Count == 0;
+                if (!ReferenceEquals(SelectedSong, toSelect))
+                {
+                    SelectedSong = toSelect;
+                    ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SelectedSong)));
+                }
+            }
+            finally
+            {
+                _preservingSelectionDuringSync = false;
+            }
+
+            if (hydrateSelection && !_isSelectedSongHydrated)
+            {
+                if (UseAsyncBackgroundWork)
+                {
+                    _ = HydrateSelectedSongAsync();
+                }
+                else
+                {
+                    HydrateSongItem(toSelect);
+                }
+            }
+        }
+        else
+        {
+            _songs.SyncTo(_filteredBuffer);
+            HasMatchingSongs = _songs.Count > 0;
+            IsSearchEmpty = HasSongs && _songs.Count == 0;
+            _deferNextSelectionHydration = !hydrateSelection;
+            try
+            {
+                SelectedSong = toSelect;
+            }
+            finally { _deferNextSelectionHydration = false; }
+        }
     }
 
     /// <summary>Refreshes a single song's stats from persisted storage.</summary>
@@ -306,14 +470,183 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     internal void ApplyUpdatedEntry(LibraryEntry updated)
     {
-        for (int i = 0; i < _songs.Count; i++)
+        ArgumentNullException.ThrowIfNull(updated);
+        if (!_songById.TryGetValue(updated.Id, out LibrarySongItemViewModel? item))
         {
-            if (string.Equals(_songs[i].Id, updated.Id, StringComparison.Ordinal))
+            return;
+        }
+        item.UpdateFrom(updated);
+        if (SelectedSortOrder is LibrarySortOrder.RecentlyPracticed or LibrarySortOrder.BestScoreDescending)
+        {
+            ApplyFilterAndSort();
+        }
+    }
+
+    internal void ApplyFilterAndSort()
+    {
+        PopulateFilteredBuffer();
+        LibrarySongItemViewModel? preserved = SelectedSong;
+        if (preserved is not null && _filteredBuffer.Contains(preserved))
+        {
+            _preservingSelectionDuringSync = true;
+            try
             {
-                _songs[i].UpdateFrom(updated);
-                break;
+                _songs.SyncTo(_filteredBuffer);
+                HasMatchingSongs = _songs.Count > 0;
+                IsSearchEmpty = HasSongs && _songs.Count == 0;
+                if (!ReferenceEquals(SelectedSong, preserved))
+                {
+                    SelectedSong = preserved;
+                    ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SelectedSong)));
+                }
+            }
+            finally
+            {
+                _preservingSelectionDuringSync = false;
             }
         }
+        else
+        {
+            _songs.SyncTo(_filteredBuffer);
+            HasMatchingSongs = _songs.Count > 0;
+            IsSearchEmpty = HasSongs && _songs.Count == 0;
+            if (SelectedSong is not null)
+            {
+                SelectedSong = null;
+            }
+        }
+    }
+
+    private void PopulateFilteredBuffer()
+    {
+        _filteredBuffer.Clear();
+        string query = SearchQuery;
+        for (int i = 0; i < _allSongs.Count; i++)
+        {
+            LibrarySongItemViewModel item = _allSongs[i];
+            if (MatchesQuery(item.Entry, query))
+            {
+                _filteredBuffer.Add(item);
+            }
+        }
+
+        if (SelectedSortOrder != LibrarySortOrder.Default && _filteredBuffer.Count > 1)
+        {
+            _filteredBuffer.Sort(GetComparison(SelectedSortOrder));
+        }
+    }
+
+    internal static bool MatchesQuery(LibraryEntry entry, string? query)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ReadOnlySpan<char> remaining = query.AsSpan().Trim();
+        if (remaining.IsEmpty)
+        {
+            return true;
+        }
+
+        ReadOnlySpan<char> title = entry.Title.AsSpan();
+        ReadOnlySpan<char> fileName = entry.FileName.AsSpan();
+        while (!remaining.IsEmpty)
+        {
+            int sep = remaining.IndexOfAny(SearchWhitespace);
+            ReadOnlySpan<char> token;
+            if (sep < 0)
+            {
+                token = remaining;
+                remaining = ReadOnlySpan<char>.Empty;
+            }
+            else
+            {
+                token = remaining[..sep];
+                remaining = remaining[(sep + 1)..].TrimStart();
+            }
+
+            if (token.IsEmpty)
+            {
+                continue;
+            }
+
+            if (!title.Contains(token, StringComparison.OrdinalIgnoreCase)
+                && !fileName.Contains(token, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    internal static Comparison<LibrarySongItemViewModel> GetComparison(LibrarySortOrder sortOrder) => sortOrder switch
+    {
+        LibrarySortOrder.TitleAscending => TitleAscComparison,
+        LibrarySortOrder.TitleDescending => TitleDescComparison,
+        LibrarySortOrder.RecentlyPracticed => RecentlyPracticedComparison,
+        LibrarySortOrder.BestScoreDescending => BestScoreDescComparison,
+        LibrarySortOrder.DurationAscending => DurationAscComparison,
+        LibrarySortOrder.DurationDescending => DurationDescComparison,
+        LibrarySortOrder.RecentlyAdded => RecentlyAddedComparison,
+        _ => DefaultComparison
+    };
+
+    internal static IComparer<LibrarySongItemViewModel> GetComparer(LibrarySortOrder sortOrder) => sortOrder switch
+    {
+        LibrarySortOrder.TitleAscending => TitleAscComparer,
+        LibrarySortOrder.TitleDescending => TitleDescComparer,
+        LibrarySortOrder.RecentlyPracticed => RecentlyPracticedComparer,
+        LibrarySortOrder.BestScoreDescending => BestScoreDescComparer,
+        LibrarySortOrder.DurationAscending => DurationAscComparer,
+        LibrarySortOrder.DurationDescending => DurationDescComparer,
+        LibrarySortOrder.RecentlyAdded => RecentlyAddedComparer,
+        _ => DefaultComparer
+    };
+
+    private static LibrarySortOrder[] CreateSortOptions() =>
+    [
+        LibrarySortOrder.Default,
+        LibrarySortOrder.TitleAscending,
+        LibrarySortOrder.TitleDescending,
+        LibrarySortOrder.RecentlyPracticed,
+        LibrarySortOrder.BestScoreDescending,
+        LibrarySortOrder.DurationAscending,
+        LibrarySortOrder.DurationDescending,
+        LibrarySortOrder.RecentlyAdded
+    ];
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        if (value is null)
+        {
+            SearchQuery = string.Empty;
+            return;
+        }
+        HasSearchQuery = !string.IsNullOrEmpty(value);
+        ApplyFilterAndSort();
+    }
+
+    partial void OnSelectedSortOrderChanged(LibrarySortOrder value)
+    {
+        if (!Enum.IsDefined(value))
+        {
+            _suppressSortPersistence = true;
+            try
+            {
+                SelectedSortOrder = LibrarySortOrder.Default;
+                OnPropertyChanged(nameof(SelectedSortOrder));
+                ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SelectedSortOrder)));
+            }
+            finally
+            {
+                _suppressSortPersistence = false;
+            }
+            return;
+        }
+
+        if (!_suppressSortPersistence)
+        {
+            _onSortOrderChanged?.Invoke(value);
+        }
+        ApplyFilterAndSort();
     }
 
     /// <summary>Validates and imports one or more MIDI files into the library.</summary>
@@ -437,6 +770,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         IsBannerWarning = isWarning;
         BannerMessage = msg;
         HasBanner = true;
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        if (!string.IsNullOrEmpty(SearchQuery))
+        {
+            SearchQuery = string.Empty;
+        }
     }
 
     [RelayCommand]
@@ -661,6 +1003,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedSongChanged(LibrarySongItemViewModel? value)
     {
+        if (_preservingSelectionDuringSync)
+        {
+            return;
+        }
         _hydrationCts.Cancel();
         HasSelectedSong = value is not null;
         if (_trackConfigs.Count > 0)
@@ -842,5 +1188,201 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             }
             PreferencesUpdated?.Invoke(SelectedSong.Id, overrides, split);
         }
+    }
+
+    private static int CompareTieBreakers(LibrarySongItemViewModel x, LibrarySongItemViewModel y)
+    {
+        int cmp = x.OriginalIndex.CompareTo(y.OriginalIndex);
+        return cmp != 0 ? cmp : string.CompareOrdinal(x.Id, y.Id);
+    }
+
+    private static double SafeDuration(double durationMs) => double.IsFinite(durationMs) ? durationMs : 0.0;
+
+    private static double SafeScore(double score) => double.IsFinite(score) ? score : double.NegativeInfinity;
+
+    private static int CompareDefault(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        return CompareTieBreakers(x, y);
+    }
+
+    private static int CompareTitleAscending(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        int cmp = CultureInfo.CurrentCulture.CompareInfo.Compare(x.Title, y.Title, CompareOptions.IgnoreCase);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+        cmp = StringComparer.OrdinalIgnoreCase.Compare(x.Title, y.Title);
+        return cmp != 0 ? cmp : CompareTieBreakers(x, y);
+    }
+
+    private static int CompareTitleDescending(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        int cmp = CultureInfo.CurrentCulture.CompareInfo.Compare(y.Title, x.Title, CompareOptions.IgnoreCase);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+        cmp = StringComparer.OrdinalIgnoreCase.Compare(y.Title, x.Title);
+        return cmp != 0 ? cmp : CompareTieBreakers(x, y);
+    }
+
+    private static int CompareRecentlyPracticed(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        DateTime? tx = x.Entry.LastPracticedUtc;
+        DateTime? ty = y.Entry.LastPracticedUtc;
+        int cmp = ty.HasValue.CompareTo(tx.HasValue);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+        if (tx.HasValue && ty.HasValue)
+        {
+            cmp = ty.Value.CompareTo(tx.Value);
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+        }
+        return CompareTieBreakers(x, y);
+    }
+
+    private static int CompareBestScoreDescending(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        double? sx = x.Entry.BestScore;
+        double? sy = y.Entry.BestScore;
+        int cmp = sy.HasValue.CompareTo(sx.HasValue);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+        if (sx.HasValue && sy.HasValue)
+        {
+            cmp = SafeScore(sy.Value).CompareTo(SafeScore(sx.Value));
+            if (cmp != 0)
+            {
+                return cmp;
+            }
+        }
+        return CompareTieBreakers(x, y);
+    }
+
+    private static int CompareDurationAscending(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        int cmp = SafeDuration(x.Entry.DurationMs).CompareTo(SafeDuration(y.Entry.DurationMs));
+        return cmp != 0 ? cmp : CompareTieBreakers(x, y);
+    }
+
+    private static int CompareDurationDescending(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        int cmp = SafeDuration(y.Entry.DurationMs).CompareTo(SafeDuration(x.Entry.DurationMs));
+        return cmp != 0 ? cmp : CompareTieBreakers(x, y);
+    }
+
+    private static int CompareRecentlyAdded(LibrarySongItemViewModel? x, LibrarySongItemViewModel? y)
+    {
+        if (ReferenceEquals(x, y))
+        {
+            return 0;
+        }
+        if (x is null)
+        {
+            return -1;
+        }
+        if (y is null)
+        {
+            return 1;
+        }
+        int cmp = y.Entry.ImportedUtc.CompareTo(x.Entry.ImportedUtc);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+        cmp = y.OriginalIndex.CompareTo(x.OriginalIndex);
+        return cmp != 0 ? cmp : string.CompareOrdinal(x.Id, y.Id);
     }
 }

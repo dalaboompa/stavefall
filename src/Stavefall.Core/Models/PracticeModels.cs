@@ -80,6 +80,27 @@ public enum PracticeViewMode
     SplitView = 2
 }
 
+/// <summary>Selects the ordering applied to songs in the Song Library.</summary>
+public enum LibrarySortOrder
+{
+    /// <summary>Preserves the library insertion and starter curriculum order.</summary>
+    Default = 0,
+    /// <summary>Orders songs alphabetically by title from A to Z.</summary>
+    TitleAscending = 1,
+    /// <summary>Orders songs alphabetically by title from Z to A.</summary>
+    TitleDescending = 2,
+    /// <summary>Orders practiced songs first from most recently practiced to oldest.</summary>
+    RecentlyPracticed = 3,
+    /// <summary>Orders scored songs first from highest best score to lowest.</summary>
+    BestScoreDescending = 4,
+    /// <summary>Orders songs from shortest duration to longest.</summary>
+    DurationAscending = 5,
+    /// <summary>Orders songs from longest duration to shortest.</summary>
+    DurationDescending = 6,
+    /// <summary>Orders songs from most recently imported to oldest.</summary>
+    RecentlyAdded = 7
+}
+
 /// <summary>Persistent index record for a song stored in the local Stavefall library.</summary>
 public sealed record LibraryEntry(
     string Id, string Title, string FileName, double DurationMs, int TrackCount, int NoteCount, DateTime ImportedUtc,

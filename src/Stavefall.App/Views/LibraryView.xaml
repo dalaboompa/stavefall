@@ -84,8 +84,68 @@
 
             <!-- Borderless Fluent 2 Song List -->
             <Grid x:Name="SongListCard" Grid.Row="0" Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Search & Sort Bar -->
+                <Grid
+                    x:Name="LibraryFilterBar"
+                    Grid.Row="0"
+                    Visibility="{Binding HasSongs, Converter={StaticResource BoolToVisibility}}"
+                    Margin="0,0,4,10"
+                    ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="110" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox
+                        x:Name="LibrarySearchTextBox"
+                        Grid.Column="0"
+                        Style="{StaticResource FluentTextBoxStyle}"
+                        Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        PlaceholderText="{x:Bind loc:LocalizationService.Instance.LibrarySearchPlaceholder, Mode=OneWay}"
+                        AutomationProperties.AutomationId="LibrarySearchTextBox"
+                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibrarySearchAutomationName, Mode=OneWay}"
+                        KeyDown="OnSearchTextBoxKeyDown" />
+
+                    <Button
+                        x:Name="LibraryClearSearchButton"
+                        Grid.Column="1"
+                        Style="{StaticResource FluentIconButtonStyle}"
+                        Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}}"
+                        Command="{Binding ClearSearchCommand}"
+                        AutomationProperties.AutomationId="LibraryClearSearchButton"
+                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                    </Button>
+
+                    <ComboBox
+                        x:Name="LibrarySortComboBox"
+                        Grid.Column="2"
+                        Style="{StaticResource FluentComboBoxStyle}"
+                        MinWidth="164"
+                        MaxWidth="220"
+                        ItemsSource="{Binding SortOptions}"
+                        SelectedItem="{Binding SelectedSortOrder, Mode=TwoWay}"
+                        AutomationProperties.AutomationId="LibrarySortComboBox"
+                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibrarySortAutomationName, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.LibrarySortAutomationName, Mode=OneWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource LibrarySortOrderDisplay}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+
                 <!-- Empty State -->
                 <Border
+                    Grid.Row="1"
                     Visibility="{Binding HasSongs, Converter={StaticResource InverseBoolToVisibility}}"
                     Style="{StaticResource FluentCardBorderStyle}"
                     Padding="32">
@@ -124,7 +184,8 @@
                 <!-- Populated Song List (Windows 11 Media Player / Settings list style) -->
                 <ListView
                     x:Name="SongListView"
-                    Visibility="{Binding HasSongs, Converter={StaticResource BoolToVisibility}}"
+                    Grid.Row="1"
+                    Visibility="{Binding HasMatchingSongs, Converter={StaticResource BoolToVisibility}}"
                     ItemsSource="{Binding Songs}"
                     SelectedItem="{Binding SelectedSong, Mode=TwoWay}"
                     SelectionMode="Single"
@@ -217,6 +278,47 @@
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
+
+                <!-- Empty Search Results State -->
+                <Border
+                    x:Name="EmptySearchStateCard"
+                    Grid.Row="1"
+                    Visibility="{Binding IsSearchEmpty, Converter={StaticResource BoolToVisibility}}"
+                    Style="{StaticResource FluentCardBorderStyle}"
+                    Padding="32">
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="12"
+                        MaxWidth="360">
+                        <Border
+                            Width="56"
+                            Height="56"
+                            CornerRadius="8"
+                            Background="{ThemeResource FluentAccentSubtleFillBrush}"
+                            HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE721;" FontSize="24" Foreground="{ThemeResource FluentAccentBrush}" />
+                        </Border>
+                        <TextBlock
+                            Text="{x:Bind loc:LocalizationService.Instance.LibrarySearchEmptyTitle, Mode=OneWay}"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            HorizontalAlignment="Center" />
+                        <TextBlock
+                            Text="{x:Bind loc:LocalizationService.Instance.LibrarySearchEmptySubtitle, Mode=OneWay}"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                            TextWrapping="Wrap"
+                            TextAlignment="Center" />
+                        <Button
+                            x:Name="LibraryEmptyClearSearchButton"
+                            Style="{StaticResource FluentAccentTouchButtonStyle}"
+                            HorizontalAlignment="Center"
+                            Command="{Binding ClearSearchCommand}"
+                            Content="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}"
+                            AutomationProperties.AutomationId="LibraryEmptyClearSearchButton"
+                            AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
             </Grid>
 
             <!-- Song Setup & Hand Split Side Panel -->

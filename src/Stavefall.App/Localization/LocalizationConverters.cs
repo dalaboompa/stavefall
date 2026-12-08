@@ -82,3 +82,28 @@ public sealed class PlayModeStartReadinessDisplayConverter : IValueConverter
     /// <inheritdoc />
     public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
 }
+
+/// <summary>Converts <see cref="LibrarySortOrder"/> into localized sort option labels.</summary>
+public sealed class LibrarySortOrderDisplayConverter : IValueConverter
+{
+    /// <summary>Formats a <see cref="LibrarySortOrder"/> into localized user-facing text.</summary>
+    public static string Format(LibrarySortOrder sortOrder) => sortOrder switch
+    {
+        LibrarySortOrder.Default => LocalizationService.GetString("LibrarySort_Default"),
+        LibrarySortOrder.TitleAscending => LocalizationService.GetString("LibrarySort_TitleAsc"),
+        LibrarySortOrder.TitleDescending => LocalizationService.GetString("LibrarySort_TitleDesc"),
+        LibrarySortOrder.RecentlyPracticed => LocalizationService.GetString("LibrarySort_RecentlyPracticed"),
+        LibrarySortOrder.BestScoreDescending => LocalizationService.GetString("LibrarySort_BestScoreDesc"),
+        LibrarySortOrder.DurationAscending => LocalizationService.GetString("LibrarySort_DurationAsc"),
+        LibrarySortOrder.DurationDescending => LocalizationService.GetString("LibrarySort_DurationDesc"),
+        LibrarySortOrder.RecentlyAdded => LocalizationService.GetString("LibrarySort_RecentlyAdded"),
+        _ => sortOrder.ToString()
+    };
+
+    /// <inheritdoc />
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is LibrarySortOrder sortOrder ? Format(sortOrder) : value?.ToString() ?? string.Empty;
+
+    /// <inheritdoc />
+    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+}

@@ -733,4 +733,46 @@
   <data name="Practice_WaitingForKeyFormat" xml:space="preserve">
     <value>Press {0} to start</value>
   </data>
+  <data name="Library_SearchPlaceholder" xml:space="preserve">
+    <value>Search songs...</value>
+  </data>
+  <data name="Library_SearchAutomationName" xml:space="preserve">
+    <value>Search song library</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="Library_SortAutomationName" xml:space="preserve">
+    <value>Sort song library</value>
+  </data>
+  <data name="Library_SearchEmptyTitle" xml:space="preserve">
+    <value>No matching songs</value>
+  </data>
+  <data name="Library_SearchEmptySubtitle" xml:space="preserve">
+    <value>Try another title or file name, or clear your search filter.</value>
+  </data>
+  <data name="LibrarySort_Default" xml:space="preserve">
+    <value>Default Order</value>
+  </data>
+  <data name="LibrarySort_TitleAsc" xml:space="preserve">
+    <value>Title (A–Z)</value>
+  </data>
+  <data name="LibrarySort_TitleDesc" xml:space="preserve">
+    <value>Title (Z–A)</value>
+  </data>
+  <data name="LibrarySort_RecentlyPracticed" xml:space="preserve">
+    <value>Recently Practiced</value>
+  </data>
+  <data name="LibrarySort_BestScoreDesc" xml:space="preserve">
+    <value>Best Score (High–Low)</value>
+  </data>
+  <data name="LibrarySort_DurationAsc" xml:space="preserve">
+    <value>Duration (Shortest)</value>
+  </data>
+  <data name="LibrarySort_DurationDesc" xml:space="preserve">
+    <value>Duration (Longest)</value>
+  </data>
+  <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
+    <value>Recently Added</value>
+  </data>
 </root>

@@ -30,6 +30,8 @@ public sealed record AppSettings
     public const int MinPlayModeCountdownSeconds = 0;
     /// <summary>Maximum allowed Play Along start-readiness countdown duration in seconds.</summary>
     public const int MaxPlayModeCountdownSeconds = 10;
+    /// <summary>Default sort order for the Song Library.</summary>
+    public const LibrarySortOrder DefaultLibrarySortOrder = LibrarySortOrder.Default;
 
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
     public string? LastInputDeviceName
@@ -101,6 +103,8 @@ public sealed record AppSettings
     public PlayModeStartReadiness PlayModeStartReadiness { get; init; } = DefaultPlayModeStartReadiness;
     /// <summary>Gets the Play Along start-readiness countdown duration in seconds (0–10).</summary>
     public int PlayModeCountdownSeconds { get; init; } = DefaultPlayModeCountdownSeconds;
+    /// <summary>Gets the persisted sort order for the Song Library.</summary>
+    public LibrarySortOrder LibrarySortOrder { get; init; } = DefaultLibrarySortOrder;
 
     /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
     public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];
@@ -129,7 +133,8 @@ public sealed record AppSettings
             TextScalePercent = TextScalePercentOptions.Contains(TextScalePercent) ? TextScalePercent : 0,
             LanguageTag = NormalizeLanguageTag(LanguageTag),
             PlayModeStartReadiness = Enum.IsDefined(PlayModeStartReadiness) ? PlayModeStartReadiness : DefaultPlayModeStartReadiness,
-            PlayModeCountdownSeconds = Math.Clamp(PlayModeCountdownSeconds, MinPlayModeCountdownSeconds, MaxPlayModeCountdownSeconds)
+            PlayModeCountdownSeconds = Math.Clamp(PlayModeCountdownSeconds, MinPlayModeCountdownSeconds, MaxPlayModeCountdownSeconds),
+            LibrarySortOrder = Enum.IsDefined(LibrarySortOrder) ? LibrarySortOrder : DefaultLibrarySortOrder
         };
     }
 

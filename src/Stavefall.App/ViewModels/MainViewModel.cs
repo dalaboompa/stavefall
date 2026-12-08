@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -125,7 +125,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _keyboardMapper = keyboardMapper ?? new KeyboardMidiMapper(_clock);
-        Library = new LibraryViewModel(_libraryService, null, deferStartupWork) { UseAsyncBackgroundWork = UseAsyncBackgroundWork };
+        Library = new LibraryViewModel(
+            _libraryService,
+            null,
+            deferStartupWork,
+            _settings.LibrarySortOrder,
+            order => ApplyAndPersistSettings(s => s with { LibrarySortOrder = order }))
+        {
+            UseAsyncBackgroundWork = UseAsyncBackgroundWork
+        };
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
         Practice = new PracticeViewModel(_engine, _settingsStore, _settings, RequestWake, ApplyAndPersistSettings) { UseAsyncBackgroundWork = UseAsyncBackgroundWork };
         Progress = new ProgressViewModel(_runHistoryStore, _libraryService) { UseAsyncBackgroundWork = UseAsyncBackgroundWork };
@@ -152,7 +160,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Practice.VirtualPianoKeyTriggered += OnVirtualPianoKeyTriggered;
         Library.PracticeRequested += OnLibraryPracticeRequested;
         Library.PreferencesUpdated += OnLibraryPreferencesUpdated;
-        Library.Songs.CollectionChanged += OnLibrarySongsCollectionChanged;
+        Library.PropertyChanged += OnLibraryPropertyChanged;
 
         _suppressDeviceSync = true;
         SelectedOutputMode = _deviceManager.OutputMode;
@@ -277,6 +285,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Library.ReportImportError($"Could not open file '{Path.GetFileName(filePath)}': file not found.");
             return;
         }
+        Library.SearchQuery = string.Empty;
         int imported = await Library.ImportFilesAsync([filePath]).ConfigureAwait(true);
         if (!_disposed && imported > 0 && Library.SelectedSong is { } songItem)
         {
@@ -862,7 +871,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Practice.VirtualPianoKeyTriggered -= OnVirtualPianoKeyTriggered;
         Library.PracticeRequested -= OnLibraryPracticeRequested;
         Library.PreferencesUpdated -= OnLibraryPreferencesUpdated;
-        Library.Songs.CollectionChanged -= OnLibrarySongsCollectionChanged;
+        Library.PropertyChanged -= OnLibraryPropertyChanged;
 
         _keyboardMapper.ReleaseAll();
         _engine.Stop();
@@ -1173,12 +1182,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void UpdateStatusText(MidiDeviceStateSnapshot snapshot)
     {
         string suffix = snapshot.InputState != MidiConnectionState.Connected && IsKeyboardPianoEnabled ? " (computer keyboard fallback active)" : string.Empty;
-        StatusText = $"MIDI Backend: {MidiBackendInfo.BackendName} | {snapshot.StatusMessage}{suffix} | Library songs: {Library.Songs.Count}";
+        string next = $"MIDI Backend: {MidiBackendInfo.BackendName} | {snapshot.StatusMessage}{suffix} | Library songs: {Library.TotalSongCount}";
+        if (!string.Equals(StatusText, next, StringComparison.Ordinal))
+        {
+            StatusText = next;
+        }
     }
 
-    private void OnLibrarySongsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnLibraryPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!_disposed)
+        if (!_disposed && string.Equals(e.PropertyName, nameof(LibraryViewModel.TotalSongCount), StringComparison.Ordinal))
         {
             UpdateStatusText(_deviceManager.CurrentSnapshot);
         }
@@ -1362,6 +1375,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LocalizationService.Instance.ApplyLanguage(_settings.LanguageTag);
         Practice.ApplyExternalSettings(_settings);
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
+        Library.ApplyExternalSortOrder(_settings.LibrarySortOrder);
         _suppressThemeSync = true;
         try
         {

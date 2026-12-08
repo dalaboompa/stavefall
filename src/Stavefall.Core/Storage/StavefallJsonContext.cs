@@ -50,6 +50,7 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         string? languageTag = d.LanguageTag;
         PlayModeStartReadiness playModeStartReadiness = d.PlayModeStartReadiness;
         int playModeCountdownSeconds = d.PlayModeCountdownSeconds;
+        LibrarySortOrder librarySortOrder = d.LibrarySortOrder;
 
         while (reader.Read())
         {
@@ -79,7 +80,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                     MidiThruEnabled = midiThruEnabled,
                     LanguageTag = languageTag,
                     PlayModeStartReadiness = playModeStartReadiness,
-                    PlayModeCountdownSeconds = playModeCountdownSeconds
+                    PlayModeCountdownSeconds = playModeCountdownSeconds,
+                    LibrarySortOrder = librarySortOrder
                 };
             }
 
@@ -202,6 +204,11 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                 ReadNext(ref reader);
                 playModeCountdownSeconds = ReadInt32(ref reader);
             }
+            else if (reader.ValueTextEquals("librarySortOrder"u8))
+            {
+                ReadNext(ref reader);
+                librarySortOrder = ReadEnum<LibrarySortOrder>(ref reader);
+            }
             else
             {
                 ReadNext(ref reader);
@@ -238,6 +245,7 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         writer.WriteString("languageTag"u8, value.LanguageTag);
         WriteEnum(writer, "playModeStartReadiness"u8, value.PlayModeStartReadiness);
         writer.WriteNumber("playModeCountdownSeconds"u8, value.PlayModeCountdownSeconds);
+        WriteEnum(writer, "librarySortOrder"u8, value.LibrarySortOrder);
         writer.WriteEndObject();
     }
 

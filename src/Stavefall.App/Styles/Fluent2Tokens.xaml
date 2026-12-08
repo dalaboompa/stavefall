@@ -16,6 +16,7 @@
     <loc:HandAssignmentDisplayConverter x:Key="HandAssignmentDisplay" />
     <loc:ThemeDisplayConverter x:Key="ThemeDisplay" />
     <loc:PlayModeStartReadinessDisplayConverter x:Key="PlayModeStartReadinessDisplay" />
+    <loc:LibrarySortOrderDisplayConverter x:Key="LibrarySortOrderDisplay" />
     <conv:DecimalToDoubleConverter x:Key="DecimalToDouble" />
     <conv:IntToDoubleConverter x:Key="IntToDouble" />
     <conv:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibility" />
