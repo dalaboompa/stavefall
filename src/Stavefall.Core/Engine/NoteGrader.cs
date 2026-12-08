@@ -42,6 +42,7 @@ public sealed class NoteGrader
     private ComboReplayEvent[] _comboReplayBuffer = new ComboReplayEvent[256];
     private int _noteCount, _barCount, _wrongNoteHistoryCount;
     private long _nextEventSequence;
+    private double _startChordNoLatencyEndMs = double.NegativeInfinity;
 
     /// <summary>Initializes a new instance of <see cref="NoteGrader"/>.</summary>
     public NoteGrader(GradingWindows? windows = null) => Windows = (windows ?? new GradingWindows()).Normalize();
@@ -93,6 +94,7 @@ public sealed class NoteGrader
     /// <summary>Gets a read-only span over the per-note grades for the active song.</summary>
     public ReadOnlySpan<NoteGrade> NoteGrades => _noteGrades.AsSpan(0, _noteCount);
     internal ReadOnlySpan<bool> SkippedNotes => _skipExpiration.AsSpan(0, _noteCount);
+    internal double StartChordNoLatencyEndMs => _startChordNoLatencyEndMs;
 
     /// <summary>Updates the active grading windows and latency offset.</summary>
     public void UpdateWindows(GradingWindows windows)
@@ -137,8 +139,18 @@ public sealed class NoteGrader
         EnsureCapacity(ref _comboReplayBuffer, Math.Max(256, neededReplay), Math.Max(512, neededReplay * 2));
         _wrongNoteHistoryCount = 0;
         _nextEventSequence = 0;
+        _startChordNoLatencyEndMs = double.NegativeInfinity;
         PerfectCount = GoodCount = OkCount = MissCount = WrongNoteCount = Combo = MaxCombo = 0;
     }
+
+    internal void SetStartChordNoLatencyEndMs(double endMs)
+        => _startChordNoLatencyEndMs = double.IsFinite(endMs) ? endMs : double.NegativeInfinity;
+
+    internal void ClearStartChordNoLatency()
+        => _startChordNoLatencyEndMs = double.NegativeInfinity;
+
+    private double GetEffectiveLatencyOffsetMs(double noteStartTimeMs)
+        => noteStartTimeMs <= _startChordNoLatencyEndMs ? 0.0 : Windows.LatencyOffsetMs;
 
     private static void EnsureCapacity<T>(ref T[] buf, int needed, int maxKeep)
     {
@@ -203,7 +215,7 @@ public sealed class NoteGrader
                 continue;
             }
 
-            double deltaRealMs = ComputeDeltaRealMs(inputRealMs, (note.StartTimeMs - anchorSongMs) / tempoScale, Windows.LatencyOffsetMs);
+            double deltaRealMs = ComputeDeltaRealMs(inputRealMs, (note.StartTimeMs - anchorSongMs) / tempoScale, GetEffectiveLatencyOffsetMs(note.StartTimeMs));
             if (deltaRealMs < -Windows.OkMs)
             {
                 break;
@@ -274,7 +286,7 @@ public sealed class NoteGrader
                 break;
             }
 
-            double deltaRealMs = ComputeDeltaRealMs(inputRealMs, (candidate.StartTimeMs - anchorSongMs) / tempoScale, Windows.LatencyOffsetMs);
+            double deltaRealMs = ComputeDeltaRealMs(inputRealMs, (candidate.StartTimeMs - anchorSongMs) / tempoScale, GetEffectiveLatencyOffsetMs(candidate.StartTimeMs));
             if (deltaRealMs > maxLateAbsorbMs)
             {
                 break;
@@ -321,7 +333,7 @@ public sealed class NoteGrader
                 searchStartIndex++;
                 continue;
             }
-            if (ComputeDeltaRealMs(nowRealMs, (note.StartTimeMs - anchorSongMs) / tempoScale, Windows.LatencyOffsetMs) <= Windows.OkMs)
+            if (ComputeDeltaRealMs(nowRealMs, (note.StartTimeMs - anchorSongMs) / tempoScale, GetEffectiveLatencyOffsetMs(note.StartTimeMs)) <= Windows.OkMs)
             {
                 break;
             }
@@ -454,6 +466,7 @@ public sealed class NoteGrader
         }
 
         _wrongNoteHistoryCount = keptWrongNotes;
+        _startChordNoLatencyEndMs = double.NegativeInfinity;
         RecomputeComboFromSequences(start, keptWrongNotes);
     }
 
@@ -488,6 +501,10 @@ public sealed class NoteGrader
         int combo = 0, maxCombo = 0;
         for (int i = 0; i < replayCount; i++)
         {
+            if (i > 0 && _comboReplayBuffer[i].Sequence == _comboReplayBuffer[i - 1].Sequence)
+            {
+                continue;
+            }
             if (_comboReplayBuffer[i].IsHit)
             {
                 if (++combo > maxCombo)

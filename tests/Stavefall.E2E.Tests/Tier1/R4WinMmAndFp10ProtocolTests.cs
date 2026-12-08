@@ -168,7 +168,12 @@ public sealed class R4WinMmAndFp10ProtocolTests
         SongImportResult import = new MidiFileImporter().Import(midiPath);
         Assert.True(import.IsSuccess, import.ErrorMessage);
 
-        var engine = new PracticeEngine(clock, manager.InputQueue, null, settingsStore.Load());
+        AppSettings settings = settingsStore.Load() with
+        {
+            PlayModeStartReadiness = PlayModeStartReadiness.Countdown,
+            PlayModeCountdownSeconds = 0
+        };
+        var engine = new PracticeEngine(clock, manager.InputQueue, null, settings);
         engine.LoadSong(import.Song!);
         engine.SetCountInEnabled(false);
         engine.SetMode(PracticeMode.PlayAlong);

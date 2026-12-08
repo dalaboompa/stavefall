@@ -24,14 +24,12 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryTitle, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock
-                    Text="{x:Bind loc:LocalizationService.Instance.LibrarySubtitle, Mode=OneWay}"
-                    Style="{StaticResource BodyTextBlockStyle}"
-                    Foreground="{ThemeResource FluentTextSecondaryBrush}"
-                    TextWrapping="Wrap" />
-            </StackPanel>
+            <TextBlock
+                Grid.Column="0"
+                Text="{x:Bind loc:LocalizationService.Instance.LibraryTitle, Mode=OneWay}"
+                Style="{StaticResource TitleTextBlockStyle}"
+                OpticalMarginAlignment="TrimSideBearings"
+                VerticalAlignment="Center" />
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button
@@ -137,8 +135,9 @@
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Padding" Value="4,3" />
-                            <Setter Property="Margin" Value="0,0,0,4" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Margin" Value="0,0,0,8" />
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
@@ -246,11 +245,6 @@
                             Visibility="{Binding HasSelectedSong, Converter={StaticResource BoolToVisibility}}"
                             Spacing="16">
                             <StackPanel Spacing="6">
-                                <TextBlock
-                                    Text="{x:Bind loc:LocalizationService.Instance.LibrarySelectedPiece, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource FluentAccentBrush}" />
                                 <TextBlock
                                     Text="{Binding SelectedSong.Title}"
                                     Style="{StaticResource SubtitleTextBlockStyle}"

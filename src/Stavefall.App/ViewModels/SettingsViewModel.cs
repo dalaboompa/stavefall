@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stavefall.App.Localization;
 using Stavefall.Core.Midi;
+using Stavefall.Core.Models;
 using Stavefall.Core.Storage;
 using Stavefall.Midi.Devices;
 
@@ -116,6 +117,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> ThemeOptions { get; private set; } = ["System", "Light", "Dark"];
     /// <summary>Gets the available MIDI playback output modes.</summary>
     public IReadOnlyList<MidiOutputMode> OutputModes { get; private set; } = [MidiOutputMode.BuiltInPiano, MidiOutputMode.PianoMidiOut, MidiOutputMode.GsWavetableSynth, MidiOutputMode.None];
+    /// <summary>Gets the available Play Along start-readiness options.</summary>
+    public IReadOnlyList<PlayModeStartReadiness> PlayModeStartReadinessOptions { get; private set; } = [PlayModeStartReadiness.Countdown, PlayModeStartReadiness.WaitForFirstKey];
     private readonly LocalizationService _localization = LocalizationService.Instance;
 
     /// <summary>Gets the available display language options.</summary>
@@ -173,6 +176,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private decimal? _goodMs = DefaultSettings.GoodMs;
     /// <summary>Gets or sets the OK grading timing window in milliseconds (1–2000).</summary>
     [ObservableProperty] private decimal? _okMs = DefaultSettings.OkMs;
+    /// <summary>Gets or sets the Play Along start-readiness behavior.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPlayModeCountdownEnabled))]
+    private PlayModeStartReadiness _selectedPlayModeStartReadiness = AppSettings.DefaultPlayModeStartReadiness;
+    /// <summary>Gets a value indicating whether the Play Along countdown duration input is enabled.</summary>
+    public bool IsPlayModeCountdownEnabled => SelectedPlayModeStartReadiness == PlayModeStartReadiness.Countdown;
+    /// <summary>Gets or sets the Play Along start-readiness countdown duration in seconds (0–10).</summary>
+    [ObservableProperty] private decimal? _playModeCountdownSeconds = DefaultSettings.PlayModeCountdownSeconds;
     /// <summary>Gets or sets the selected theme name.</summary>
     [ObservableProperty] private string _selectedTheme = AppSettings.DefaultTheme;
     /// <summary>Gets or sets the falling-note speed multiplier (0.25–4.0).</summary>
@@ -214,6 +224,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             PerfectMs = n.PerfectMs;
             GoodMs = n.GoodMs;
             OkMs = n.OkMs;
+            SelectedPlayModeStartReadiness = n.PlayModeStartReadiness;
+            PlayModeCountdownSeconds = n.PlayModeCountdownSeconds;
             SelectedTheme = n.Theme;
             SelectedTextSize = TextSizeOptions.FirstOrDefault(o => o.Percent == n.TextScalePercent) ?? TextSizeOptions[0];
             FallSpeed = n.FallSpeed;
@@ -241,17 +253,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         string currentTheme = SelectedTheme;
         MidiOutputMode currentOutputMode = SelectedOutputMode;
+        PlayModeStartReadiness currentReadiness = SelectedPlayModeStartReadiness;
         _suppressSync = true;
         try
         {
             ThemeOptions = ["System", "Light", "Dark"];
             OutputModes = [MidiOutputMode.BuiltInPiano, MidiOutputMode.PianoMidiOut, MidiOutputMode.GsWavetableSynth, MidiOutputMode.None];
+            PlayModeStartReadinessOptions = [PlayModeStartReadiness.Countdown, PlayModeStartReadiness.WaitForFirstKey];
             OnPropertyChanged(nameof(ThemeOptions));
             OnPropertyChanged(nameof(OutputModes));
+            OnPropertyChanged(nameof(PlayModeStartReadinessOptions));
             SelectedTheme = currentTheme;
             SelectedOutputMode = currentOutputMode;
+            SelectedPlayModeStartReadiness = currentReadiness;
             OnPropertyChanged(nameof(SelectedTheme));
             OnPropertyChanged(nameof(SelectedOutputMode));
+            OnPropertyChanged(nameof(SelectedPlayModeStartReadiness));
         }
         finally { _suppressSync = false; }
 
@@ -432,6 +449,35 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnPerfectMsChanged(decimal? value) => ApplyTimingWindow(value, 500, s => s.PerfectMs, (s, v) => s with { PerfectMs = v }, nameof(PerfectMs));
     partial void OnGoodMsChanged(decimal? value) => ApplyTimingWindow(value, 1000, s => s.GoodMs, (s, v) => s with { GoodMs = v }, nameof(GoodMs));
     partial void OnOkMsChanged(decimal? value) => ApplyTimingWindow(value, 2000, s => s.OkMs, (s, v) => s with { OkMs = v }, nameof(OkMs));
+
+    partial void OnSelectedPlayModeStartReadinessChanged(PlayModeStartReadiness value)
+    {
+        if (_suppressSync)
+        {
+            return;
+        }
+        AppSettings saved = _applyAndPersistSettings(s => s with { PlayModeStartReadiness = value });
+        if (saved.PlayModeStartReadiness != value)
+        {
+            SyncFromSettings(saved);
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SelectedPlayModeStartReadiness)));
+        }
+    }
+
+    partial void OnPlayModeCountdownSecondsChanged(decimal? value)
+    {
+        if (_suppressSync || !value.HasValue)
+        {
+            return;
+        }
+        int clamped = Math.Clamp((int)Math.Round(value.Value), AppSettings.MinPlayModeCountdownSeconds, AppSettings.MaxPlayModeCountdownSeconds);
+        AppSettings saved = _applyAndPersistSettings(s => s with { PlayModeCountdownSeconds = clamped });
+        SyncFromSettings(saved);
+        if (saved.PlayModeCountdownSeconds != value.Value)
+        {
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(PlayModeCountdownSeconds)));
+        }
+    }
 
     private void ApplyTimingWindow(decimal? value, int max, Func<AppSettings, int> read, Func<AppSettings, int, AppSettings> mutate, string propName)
     {

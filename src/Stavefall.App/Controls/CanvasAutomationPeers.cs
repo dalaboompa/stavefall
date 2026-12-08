@@ -90,6 +90,26 @@ public sealed class FallingNotesAutomationPeer : FrameworkElementAutomationPeer
                 $"Count-in beat {snapshot.CountInBeatIndex} of {snapshot.CountInTotalBeats}.");
         }
 
+        if (snapshot.IsReadyCountdown)
+        {
+            return string.Create(
+                CultureInfo.CurrentCulture,
+                $"Starting in {snapshot.ReadyCountdownRemainingSeconds} seconds.");
+        }
+
+        if (snapshot.IsWaitingForStartKey)
+        {
+            if (snapshot.WaitStartKeyTargetCount == 1 && snapshot.WaitStartKeyPitch is >= 0 and < 128)
+            {
+                return string.Create(
+                    CultureInfo.CurrentCulture,
+                    $"Press {SkiaRenderCache.NoteNames[snapshot.WaitStartKeyPitch]} to start.");
+            }
+            return snapshot.WaitStartKeyTargetCount > 1
+                ? "Press the highlighted keys to start."
+                : "Press the highlighted key to start.";
+        }
+
         if (snapshot.IsWaitingForChord)
         {
             return snapshot.WaitRemainingPitchCount > 0
@@ -178,6 +198,23 @@ public sealed class SheetMusicAutomationPeer : FrameworkElementAutomationPeer
 
     internal static string BuildHelpText(string? baseHelp, in SheetMusicRenderer.SheetMusicAccessibilitySnapshot snapshot)
     {
+        if (snapshot.IsReadyCountdown)
+        {
+            return string.Create(
+                CultureInfo.CurrentCulture,
+                $"Starting in {snapshot.ReadyCountdownRemainingSeconds} seconds. Drag or Shift+wheel to pan; pinch or Ctrl+wheel to zoom.");
+        }
+
+        if (snapshot.IsWaitingForStartKey)
+        {
+            string prompt = snapshot.WaitStartKeyTargetCount == 1 && snapshot.WaitStartKeyPitch is >= 0 and < 128
+                ? $"Press {SkiaRenderCache.NoteNames[snapshot.WaitStartKeyPitch]} to start."
+                : snapshot.WaitStartKeyTargetCount > 1
+                    ? "Press the highlighted keys to start."
+                    : "Press the highlighted key to start.";
+            return $"{prompt} Drag or Shift+wheel to pan; pinch or Ctrl+wheel to zoom.";
+        }
+
         if (snapshot.IsWaitingForChord)
         {
             return "Waiting for chord. Drag or Shift+wheel to pan; pinch or Ctrl+wheel to zoom.";

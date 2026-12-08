@@ -10,6 +10,7 @@ internal sealed class SheetGlyphSet : IDisposable
 
     public readonly float StaffSpace;
     public readonly SKFont SmuflFont, BarNumFont;
+    public readonly SKRect BraceBounds;
     public SkiaRenderCache.CachedTextBlob Brace, GClef, FClef, WholeHead, HalfHead, BlackHead, Dot, Flat, Natural, Sharp;
     public readonly SkiaRenderCache.CachedTextBlob[] TimeSigDigits = new SkiaRenderCache.CachedTextBlob[10];
     public readonly SkiaRenderCache.CachedTextBlob[] Flags = new SkiaRenderCache.CachedTextBlob[6];
@@ -21,6 +22,7 @@ internal sealed class SheetGlyphSet : IDisposable
         SmuflFont = new SKFont(FluentSkiaTypography.SharedBravuraTypeface, staffSpace * 4f);
         BarNumFont = new SKFont(FluentSkiaTypography.SharedUiTypeface, 12f);
         Brace = SkiaRenderCache.CreateTextBlob("\uE000", SmuflFont, 16);
+        BraceBounds = Brace.Bounds;
         GClef = SkiaRenderCache.CreateTextBlob("\uE050", SmuflFont, 16);
         FClef = SkiaRenderCache.CreateTextBlob("\uE062", SmuflFont, 16);
         WholeHead = SkiaRenderCache.CreateTextBlob("\uE0A2", SmuflFont, 16);

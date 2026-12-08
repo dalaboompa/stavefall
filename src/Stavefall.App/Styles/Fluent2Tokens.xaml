@@ -15,6 +15,7 @@
     <loc:PracticeHandDisplayConverter x:Key="PracticeHandDisplay" />
     <loc:HandAssignmentDisplayConverter x:Key="HandAssignmentDisplay" />
     <loc:ThemeDisplayConverter x:Key="ThemeDisplay" />
+    <loc:PlayModeStartReadinessDisplayConverter x:Key="PlayModeStartReadinessDisplay" />
     <conv:DecimalToDoubleConverter x:Key="DecimalToDouble" />
     <conv:IntToDoubleConverter x:Key="IntToDouble" />
     <conv:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibility" />

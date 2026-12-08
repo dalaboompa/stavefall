@@ -205,7 +205,7 @@ public sealed class M6SheetMusicTests : IDisposable
     [Fact]
     public void SwitchingViewModesMidPlayback_PreservesEngineStateTempoLoopComboAndMonotonicTime()
     {
-        using var harness = CreateHarness();
+        using var harness = CreateHarness(new AppSettings { PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
         string samplePath = Path.Combine(TestRepoPaths.GetRepoRoot(), "samples", "simple_two_hands.mid");
         SongModel song = new MidiFileImporter().Import(samplePath).Song!;
 
@@ -702,10 +702,14 @@ public sealed class M6SheetMusicTests : IDisposable
         Assert.Equal(64, engine.SplitPoint);
     }
 
-    private TestHarness CreateHarness()
+    private TestHarness CreateHarness(AppSettings? initialSettings = null)
     {
         var clock = new FakePracticeClock();
         var settingsStore = new SettingsStore(_settingsDir);
+        if (initialSettings is not null)
+        {
+            settingsStore.Save(initialSettings);
+        }
         var libraryService = new LibraryService(_libraryDir);
         var runHistoryStore = new RunHistoryStore(_historyDir, libraryService);
 

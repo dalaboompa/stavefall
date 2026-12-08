@@ -628,6 +628,7 @@ public sealed class R3ConcurrencyRaceAndAllocationBoundaryTests
         int songCollectionEvents = 0;
         harness.ViewModel.Library.Songs.CollectionChanged += (_, _) => songCollectionEvents++;
         harness.Engine.SetMode(PracticeMode.PlayAlong);
+        harness.Engine.SetPlayModeStartReadiness(PlayModeStartReadiness.Countdown, 0);
         harness.Engine.Play();
         harness.Clock.AdvanceMs(2000.0);
         harness.Engine.Update(harness.Clock.NowTicks);

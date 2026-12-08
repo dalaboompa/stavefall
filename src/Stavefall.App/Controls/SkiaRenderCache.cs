@@ -9,15 +9,19 @@ internal static class SkiaRenderCache
     private static readonly float[] SrgbToLinearLut = CreateSrgbToLinearLut();
 
     public static readonly string[] PitchClassNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    public static readonly string[] FlatPitchClassNames = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
     public static readonly bool[] IsBlackKeyTable = CreateBlackKeyTable();
-    public static readonly string[] NoteNames = CreateNoteNames(wrongPrefix: false);
-    public static readonly string[] WrongNoteLabels = CreateNoteNames(wrongPrefix: true);
+    public static readonly string[] NoteNames = CreateNoteNames(wrongPrefix: false, flat: false);
+    public static readonly string[] FlatNoteNames = CreateNoteNames(wrongPrefix: false, flat: true);
+    public static readonly string[] WrongNoteLabels = CreateNoteNames(wrongPrefix: true, flat: false);
+    public static readonly string[] WrongFlatNoteLabels = CreateNoteNames(wrongPrefix: true, flat: true);
 
     internal delegate void SurfaceRecorder(SKCanvas canvas, float width, float height, int pxW, int pxH, float scaleX, float scaleY);
 
     internal struct CachedTextBlob
     {
         public SKTextBlob? Blob;
+        public SKRect Bounds;
         public float MidX, MidY, Width, AdvanceX;
     }
 
@@ -149,14 +153,15 @@ internal static class SkiaRenderCache
         if (glyphCount <= 0)
         {
             SKRect fb = blob.Bounds;
-            return new CachedTextBlob { Blob = blob, MidX = fb.MidX, MidY = fb.MidY, Width = fb.Width, AdvanceX = fb.Width };
+            return new CachedTextBlob { Blob = blob, Bounds = fb, MidX = fb.MidX, MidY = fb.MidY, Width = fb.Width, AdvanceX = fb.Width };
         }
 
         Span<ushort> glyphs = glyphCount <= stackallocLimit ? stackalloc ushort[glyphCount] : new ushort[glyphCount];
         font.GetGlyphs(text, glyphs);
         float advance = font.MeasureText(glyphs, out SKRect tight);
         float width = tight.Width > 0f ? tight.Width : advance;
-        return new CachedTextBlob { Blob = blob, MidX = tight.MidX, MidY = tight.MidY, Width = width, AdvanceX = advance > 0f ? advance : width };
+        SKRect bounds = tight.Width > 0f ? tight : blob.Bounds;
+        return new CachedTextBlob { Blob = blob, Bounds = bounds, MidX = tight.MidX, MidY = tight.MidY, Width = width, AdvanceX = advance > 0f ? advance : width };
     }
 
     public static void DisposeBlob(ref CachedTextBlob entry)
@@ -307,12 +312,13 @@ internal static class SkiaRenderCache
         return table;
     }
 
-    private static string[] CreateNoteNames(bool wrongPrefix)
+    private static string[] CreateNoteNames(bool wrongPrefix, bool flat)
     {
+        string[] pitchClasses = flat ? FlatPitchClassNames : PitchClassNames;
         var names = new string[128];
         for (int p = 0; p < 128; p++)
         {
-            string name = $"{PitchClassNames[p % 12]}{(p / 12) - 1}";
+            string name = $"{pitchClasses[p % 12]}{(p / 12) - 1}";
             names[p] = wrongPrefix ? $"Wrong: {name}" : name;
         }
 

@@ -154,6 +154,7 @@ internal static class BenchmarkHook
         }
         await SettleFrameAndBackgroundAsync(window);
         vm.Practice.SelectedMode = PracticeMode.PlayAlong;
+        vm.Engine.SetPlayModeStartReadiness(PlayModeStartReadiness.Countdown, 0);
         vm.Practice.CountInEnabled = false;
         vm.Practice.MetronomeEnabled = true;
         if (!vm.Practice.IsPlaying)
@@ -331,6 +332,7 @@ internal static class BenchmarkHook
         await SetThemeAsync(window, root, isDark: true);
         vm.Practice.SelectedViewMode = FindViewMode(vm.Practice, PracticeViewMode.FallingNotes);
         vm.Practice.SelectedMode = PracticeMode.PlayAlong;
+        vm.Engine.SetPlayModeStartReadiness(PlayModeStartReadiness.Countdown, 0);
         vm.Practice.CountInEnabled = false;
         vm.Practice.ShowNoteNames = true;
         await vm.Library.PracticeSongAsync(practiceSong);

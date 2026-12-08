@@ -75,6 +75,7 @@ public sealed partial class SettingsView : UserControl
     private void OnLocalizationLanguageChanged()
     {
         RefreshComboBoxItemTemplate(SettingsOutputModeComboBox);
+        RefreshComboBoxItemTemplate(PlayModeStartReadinessComboBox);
         RefreshComboBoxItemTemplate(SettingsThemeComboBox);
     }
 
@@ -105,6 +106,7 @@ public sealed partial class SettingsView : UserControl
         ApplyResponsiveCard(OutputPortCtrlCol, SettingsOutputDeviceComboBox, compact);
         ApplyResponsiveCard(DiscoveryCtrlCol, DiscoveryActionsPanel, compact);
         ApplyResponsiveCard(LatencyCtrlCol, LatencyActionsPanel, compact);
+        ApplyResponsiveCard(PlayModeReadinessCtrlCol, PlayModeReadinessActionsPanel, compact);
         ApplyResponsiveCard(ThemeCtrlCol, SettingsThemeComboBox, compact);
         ApplyResponsiveCard(TextSizeCtrlCol, SettingsTextSizeComboBox, compact);
         ApplyResponsiveCard(LanguageCtrlCol, SettingsLanguageComboBox, compact);

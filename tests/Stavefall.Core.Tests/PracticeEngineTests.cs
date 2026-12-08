@@ -3085,7 +3085,7 @@ public sealed class PracticeEngineTests
         {
             var clock = new FakePracticeClock();
             var queue = new MidiInputQueue();
-            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = 100.0 });
+            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = 100.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(BuildTwoHandLatencySong());
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Right);
@@ -3112,7 +3112,7 @@ public sealed class PracticeEngineTests
         // Switch at 960ms (after shifted window closed, before 1000ms nominal time) -> no retroactive Miss on Note 1
         {
             var clock = new FakePracticeClock();
-            var engine = new PracticeEngine(clock, settings: new AppSettings { LatencyOffsetMs = -200.0 });
+            var engine = new PracticeEngine(clock, settings: new AppSettings { LatencyOffsetMs = -200.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(BuildTwoHandLatencySong());
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Right);
@@ -3132,7 +3132,7 @@ public sealed class PracticeEngineTests
         {
             var clock = new FakePracticeClock();
             var queue = new MidiInputQueue();
-            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0 });
+            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(BuildTwoHandLatencySong());
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Right);
@@ -3234,7 +3234,7 @@ public sealed class PracticeEngineTests
 
             var clock = new FakePracticeClock();
             var queue = new MidiInputQueue();
-            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = 245.0 });
+            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = 245.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(seed189Song);
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Left);
@@ -3306,7 +3306,7 @@ public sealed class PracticeEngineTests
         {
             var clock = new FakePracticeClock();
             var queue = new MidiInputQueue();
-            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0 });
+            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(BuildEdgeBSong());
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Right);
@@ -3316,7 +3316,7 @@ public sealed class PracticeEngineTests
             engine.Update(clock.NowTicks);
             engine.SetHand(PracticeHand.Left); // lateWindow = -50ms => skips Note 1 @ 980ms, sets SearchStart = 2
 
-            engine.ApplySettings(new AppSettings { LatencyOffsetMs = 0.0 });
+            engine.ApplySettings(new AppSettings { LatencyOffsetMs = 0.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             long beforeSeek = GC.GetAllocatedBytesForCurrentThread();
             engine.SeekToMs(950.0); // non-backward, no graded notes >= 1 => must clear _skipExpiration[1..]
             Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - beforeSeek);
@@ -3357,7 +3357,7 @@ public sealed class PracticeEngineTests
         {
             var clock = new FakePracticeClock();
             var queue = new MidiInputQueue();
-            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0 });
+            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(BuildEdgeBSong());
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Right);
@@ -3367,7 +3367,7 @@ public sealed class PracticeEngineTests
             engine.Update(clock.NowTicks);
             engine.SetHand(PracticeHand.Left); // skips Note 1 @ 980ms
 
-            engine.ApplySettings(new AppSettings { LatencyOffsetMs = 0.0 });
+            engine.ApplySettings(new AppSettings { LatencyOffsetMs = 0.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             long beforeSetHand = GC.GetAllocatedBytesForCurrentThread();
             engine.SetHand(PracticeHand.Both); // widens search start back to Note 1 -> must clear _skipExpiration[1..]
             Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - beforeSetHand);
@@ -3395,7 +3395,7 @@ public sealed class PracticeEngineTests
         {
             var clock = new FakePracticeClock();
             var queue = new MidiInputQueue();
-            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0 });
+            var engine = new PracticeEngine(clock, queue, settings: new AppSettings { LatencyOffsetMs = -200.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.LoadSong(BuildEdgeBSong());
             engine.SetMode(PracticeMode.PlayAlong);
             engine.SetHand(PracticeHand.Right);
@@ -3406,7 +3406,7 @@ public sealed class PracticeEngineTests
             engine.SetHand(PracticeHand.Left); // skips Note 1 @ 980ms
 
             engine.SetMode(PracticeMode.Listen);
-            engine.ApplySettings(new AppSettings { LatencyOffsetMs = 0.0 });
+            engine.ApplySettings(new AppSettings { LatencyOffsetMs = 0.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
             engine.SetMode(PracticeMode.PlayAlong); // must clear stale _skipExpiration[1..] from Listen -> PlayAlong
 
             clock.AdvanceMs(30.0); // 980ms

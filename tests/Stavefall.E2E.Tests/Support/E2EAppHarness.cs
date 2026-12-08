@@ -11,7 +11,7 @@ namespace Stavefall.E2E.Tests.Support;
 internal sealed class E2EAppHarness : IDisposable
 {
     /// <summary>Settings used when a test passes none: PlayAlong mode with every Practice toolbar option visible.</summary>
-    public static AppSettings FullToolbarPlayAlongSettings { get; } = new() { PracticeMode = PracticeMode.PlayAlong, ShowAllPracticeControls = true };
+    public static AppSettings FullToolbarPlayAlongSettings { get; } = new() { PracticeMode = PracticeMode.PlayAlong, ShowAllPracticeControls = true, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 };
 
     private bool _ownsTempDir;
     private bool _disposed;

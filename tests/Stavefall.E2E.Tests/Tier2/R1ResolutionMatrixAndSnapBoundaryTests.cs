@@ -495,7 +495,7 @@ public sealed class R1ResolutionMatrixAndSnapBoundaryTests
                 int r = bytes[o + 2];
                 int lum = (r + g + b) / 3;
 
-                if (lum < 120 || r - b > 30)
+                if (lum < 120 || r - b > 30 || b - r > 50 || g - r > 50)
                 {
                     hasDarkInk = true;
                     break;

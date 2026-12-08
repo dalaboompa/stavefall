@@ -152,7 +152,7 @@ public sealed class M2ConcurrencyAndPerfTests : IDisposable
     public async Task MainViewModel_P08_StopwatchOutputScheduler_SingleClickPerBeat_AndWaitStopsSpinning()
     {
         var settingsStore = new SettingsStore(_settingsDir);
-        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.None, PracticeMode = PracticeMode.PlayAlong });
+        settingsStore.Save(new AppSettings { OutputMode = MidiOutputMode.None, PracticeMode = PracticeMode.PlayAlong, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
         var libraryService = new LibraryService(_libraryDir);
         var runHistoryStore = new RunHistoryStore(_historyDir, libraryService);
         using var fakeInput = new FakeMidiInput();

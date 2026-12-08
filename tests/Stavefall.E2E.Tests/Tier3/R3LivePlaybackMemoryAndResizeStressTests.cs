@@ -37,7 +37,9 @@ public sealed class R3LivePlaybackMemoryAndResizeStressTests
                 ViewMode = PracticeViewMode.SplitView,
                 OutputMode = MidiOutputMode.None,
                 // New users start in Wait mode, which holds at the first chord; these tests measure a song that plays on.
-                PracticeMode = PracticeMode.PlayAlong
+                PracticeMode = PracticeMode.PlayAlong,
+                PlayModeStartReadiness = PlayModeStartReadiness.Countdown,
+                PlayModeCountdownSeconds = 0
             },
             seededMidiPath);
 

@@ -117,7 +117,7 @@ public sealed class AreaDPracticeModesAndHistoryTests
 
         var clock = new FakePracticeClock();
         var queue = new MidiInputQueue();
-        var settings = new AppSettings { LatencyOffsetMs = 25.0 };
+        var settings = new AppSettings { LatencyOffsetMs = 25.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 };
         var engine = new PracticeEngine(clock: clock, inputQueue: queue, settings: settings);
 
         engine.LoadSong(song);

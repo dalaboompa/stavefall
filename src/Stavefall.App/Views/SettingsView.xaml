@@ -351,6 +351,65 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource FluentSettingsCardStyle}">
+                    <Grid ColumnSpacing="16" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="PlayModeReadinessCtrlCol" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <FontIcon Grid.Row="0" Grid.Column="0" Glyph="&#xE768;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeStartReadiness, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeStartReadinessDesc, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <controls:WrapPanel x:Name="PlayModeReadinessActionsPanel" Grid.Row="0" Grid.Column="2" HorizontalSpacing="8" VerticalSpacing="8" VerticalAlignment="Center">
+                            <ComboBox
+                                x:Name="PlayModeStartReadinessComboBox"
+                                Style="{StaticResource FluentComboBoxStyle}"
+                                Width="200"
+                                ItemsSource="{Binding PlayModeStartReadinessOptions}"
+                                SelectedItem="{Binding SelectedPlayModeStartReadiness, Mode=TwoWay}"
+                                AutomationProperties.AutomationId="PlayModeStartReadinessComboBox"
+                                AutomationProperties.Name="Play-mode start readiness">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource PlayModeStartReadinessDisplay}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock
+                                    Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeCountdownSeconds, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                    VerticalAlignment="Center" />
+                                <NumberBox
+                                    x:Name="PlayModeCountdownSecondsNumberBox"
+                                    Style="{StaticResource FluentNumberBoxStyle}"
+                                    Width="104"
+                                    Minimum="0"
+                                    Maximum="10"
+                                    SmallChange="1"
+                                    SpinButtonPlacementMode="Compact"
+                                    ValidationMode="InvalidInputOverwritten"
+                                    IsEnabled="{Binding IsPlayModeCountdownEnabled}"
+                                    Value="{Binding PlayModeCountdownSeconds, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}"
+                                    AutomationProperties.AutomationId="PlayModeCountdownSecondsNumberBox"
+                                    AutomationProperties.Name="Play-mode ready countdown seconds" />
+                            </StackPanel>
+                        </controls:WrapPanel>
+                    </Grid>
+                </Border>
+
                 <!-- SECTION 3: Appearance & Practice Display -->
                 <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionAppearance, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
 

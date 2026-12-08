@@ -166,9 +166,6 @@
   <data name="Library_Title" xml:space="preserve">
     <value>مكتبة المقطوعات</value>
   </data>
-  <data name="Library_Subtitle" xml:space="preserve">
-    <value>اختر مقطوعة للمبتدئين أو اسحب ملفات MIDI (.mid, .midi) أو MusicXML (.musicxml, .mxl) وأفلتها هنا للاستيراد.</value>
-  </data>
   <data name="Library_ImportButton" xml:space="preserve">
     <value>استيراد مقطوعة</value>
   </data>
@@ -189,9 +186,6 @@
   </data>
   <data name="Library_SongSetupHint" xml:space="preserve">
     <value>اختر مقطوعة من القائمة لمعاينة مساراتها وتحديد اليد اليمنى واليسرى وبدء التدريب.</value>
-  </data>
-  <data name="Library_SelectedPiece" xml:space="preserve">
-    <value>المقطوعة المحددة</value>
   </data>
   <data name="Library_StartPracticeButton" xml:space="preserve">
     <value>بدء التدريب</value>
@@ -711,5 +705,32 @@
   </data>
   <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
     <value>اكتمل التدريب</value>
+  </data>
+  <data name="Settings_PlayModeStartReadiness" xml:space="preserve">
+    <value>جاهزية بدء وضع العزف المتزامن</value>
+  </data>
+  <data name="Settings_PlayModeStartReadinessDesc" xml:space="preserve">
+    <value>اختر ما إذا كان وضع العزف المتزامن ينتظر عداً تنازلياً أو مفتاحك المتوقع الأول عند البدء أو الاستئناف.</value>
+  </data>
+  <data name="Settings_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>العد التنازلي (ث)</value>
+  </data>
+  <data name="PlayModeReadiness_Countdown" xml:space="preserve">
+    <value>عد تنازلي للاستعداد</value>
+  </data>
+  <data name="PlayModeReadiness_WaitForFirstKey" xml:space="preserve">
+    <value>انتظار المفتاح الأول</value>
+  </data>
+  <data name="Practice_ReadyCountdownFormat" xml:space="preserve">
+    <value>يبدأ خلال {0}...</value>
+  </data>
+  <data name="Practice_WaitingForFirstKey" xml:space="preserve">
+    <value>اضغط المفتاح المظلل للبدء</value>
+  </data>
+  <data name="Practice_WaitingForChordStart" xml:space="preserve">
+    <value>اضغط المفاتيح المظللة للبدء</value>
+  </data>
+  <data name="Practice_WaitingForKeyFormat" xml:space="preserve">
+    <value>اضغط {0} للبدء</value>
   </data>
 </root>

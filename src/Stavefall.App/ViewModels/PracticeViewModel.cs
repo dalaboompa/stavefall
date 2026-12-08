@@ -42,7 +42,9 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     private int _lastTempoPercent = -1, _lastCombo = -1, _lastRoundedAccuracyTenths = -1;
     private int _lastLoopStartBar = -1, _lastLoopEndBar = -1, _lastSpeedTrainerCleanPassCount = -1;
     private int _lastSpeedTrainerAccTenths = -2, _lastSpeedTrainerThresholdTenths = -1, _lastHandAssignmentVersion = -1, _scoredHandVersion = -1;
-    private bool _lastIsPlaying, _lastIsSustain, _lastMetronomeBeatActive, _lastIsLoopEnabled, _lastSpeedTrainerEnabled;
+    private int _lastReadyCountdownRemainingSeconds = -1, _lastWaitStartKeyPitch = -1, _lastWaitStartKeyTargetCount = -1;
+    private bool _lastIsPlaying, _lastIsSustain, _lastMetronomeBeatActive, _lastIsLoopEnabled, _lastSpeedTrainerEnabled, _lastIsReadyCountdown, _lastIsWaitingForStartKey;
+    private static readonly string[] PitchNoteNames = CreatePitchNoteNames();
     private PracticeMode _lastMode = (PracticeMode)(-1);
     private PracticeHand _lastHand = (PracticeHand)(-1);
     private SongModel? _scoredSong;
@@ -199,6 +201,14 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _speedTrainerStatusText = LocalizationService.GetString("Practice_SpeedTrainerDefaultStatus");
     /// <summary>Gets a value indicating whether sheet-music quantization is currently running in the background.</summary>
     [ObservableProperty] private bool _isQuantizing;
+    /// <summary>Gets a value indicating whether a Play Along start-readiness countdown is currently active.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsReadinessActive))] private bool _isReadyCountdown;
+    /// <summary>Gets a value indicating whether Play Along mode is currently waiting for the first expected key.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsReadinessActive))] private bool _isWaitingForStartKey;
+    /// <summary>Gets a value indicating whether Play Along start readiness (countdown or wait-for-first-key) is currently active.</summary>
+    public bool IsReadinessActive => IsReadyCountdown || IsWaitingForStartKey;
+    /// <summary>Gets the localized status text displayed for active Play Along start readiness.</summary>
+    [ObservableProperty] private string _readinessBannerText = string.Empty;
 
     /// <summary>Refreshes culture-sensitive and localized readouts after a runtime language change.</summary>
     public void RefreshLocalizedStrings()
@@ -312,7 +322,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     public void SyncFromSnapshot(bool force = false)
     {
         PracticeRenderSnapshot snap = _engine.Snapshot;
-        bool playing = snap.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord;
+        bool playing = snap.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey;
         if (force || playing != _lastIsPlaying)
         {
             _lastIsPlaying = playing;
@@ -382,6 +392,31 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             _lastIsSustain = snap.IsSustainPressed;
             IsSustainPressed = snap.IsSustainPressed;
+        }
+
+        if (force
+            || snap.IsReadyCountdown != _lastIsReadyCountdown
+            || snap.ReadyCountdownRemainingSeconds != _lastReadyCountdownRemainingSeconds
+            || snap.IsWaitingForStartKey != _lastIsWaitingForStartKey
+            || snap.WaitStartKeyPitch != _lastWaitStartKeyPitch
+            || snap.WaitStartKeyTargetCount != _lastWaitStartKeyTargetCount)
+        {
+            _lastIsReadyCountdown = snap.IsReadyCountdown;
+            _lastReadyCountdownRemainingSeconds = snap.ReadyCountdownRemainingSeconds;
+            _lastIsWaitingForStartKey = snap.IsWaitingForStartKey;
+            _lastWaitStartKeyPitch = snap.WaitStartKeyPitch;
+            _lastWaitStartKeyTargetCount = snap.WaitStartKeyTargetCount;
+            IsReadyCountdown = snap.IsReadyCountdown;
+            IsWaitingForStartKey = snap.IsWaitingForStartKey;
+            ReadinessBannerText = snap.IsReadyCountdown
+                ? LocalizationService.Format("Practice_ReadyCountdownFormat", snap.ReadyCountdownRemainingSeconds)
+                : snap.IsWaitingForStartKey
+                    ? (snap.WaitStartKeyTargetCount == 1 && snap.WaitStartKeyPitch is >= 0 and < 128
+                        ? LocalizationService.Format("Practice_WaitingForKeyFormat", PitchNoteNames[snap.WaitStartKeyPitch])
+                        : snap.WaitStartKeyTargetCount > 1
+                            ? LocalizationService.GetString("Practice_WaitingForChordStart")
+                            : LocalizationService.GetString("Practice_WaitingForFirstKey"))
+                    : string.Empty;
         }
 
         bool metroActive = (snap.MetronomeEnabled || snap.IsCountingIn) && snap.MetronomeFlashIntensity > 0.25f;
@@ -459,7 +494,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        if (_engine.Snapshot.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord)
+        if (_engine.Snapshot.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
         {
             _engine.Pause();
         }
@@ -902,4 +937,15 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
 
     private static int SnapTempoTo5(int percent, int min, int max) =>
         Math.Clamp((int)(Math.Round(Math.Clamp(percent, min, max) / 5.0, MidpointRounding.AwayFromZero) * 5), min, max);
+
+    private static string[] CreatePitchNoteNames()
+    {
+        string[] classes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        var names = new string[128];
+        for (int p = 0; p < 128; p++)
+        {
+            names[p] = $"{classes[p % 12]}{(p / 12) - 1}";
+        }
+        return names;
+    }
 }

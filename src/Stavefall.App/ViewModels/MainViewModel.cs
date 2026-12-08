@@ -537,7 +537,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return true;
         }
         PracticeRenderSnapshot snap = _engine.Snapshot;
-        if (snap.State is PracticeState.Playing or PracticeState.CountingIn || !_deviceManager.InputQueue.IsEmpty)
+        if (snap.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.ReadyCountdown || !_deviceManager.InputQueue.IsEmpty)
         {
             return true;
         }
@@ -1348,7 +1348,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void PauseActivePracticeWhenLeaving()
     {
         _keyboardMapper.ReleaseAll();
-        if (IsPracticeActive && _engine.Snapshot.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord)
+        if (IsPracticeActive && _engine.Snapshot.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
         {
             _engine.Pause();
             Practice.SyncFromSnapshot(force: true);

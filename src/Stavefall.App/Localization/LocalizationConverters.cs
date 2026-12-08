@@ -63,3 +63,22 @@ public sealed class ThemeDisplayConverter : IValueConverter
     /// <inheritdoc />
     public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
 }
+
+/// <summary>Converts <see cref="PlayModeStartReadiness"/> into localized readiness mode labels.</summary>
+public sealed class PlayModeStartReadinessDisplayConverter : IValueConverter
+{
+    /// <summary>Formats a <see cref="PlayModeStartReadiness"/> into localized user-facing text.</summary>
+    public static string Format(PlayModeStartReadiness readiness) => readiness switch
+    {
+        PlayModeStartReadiness.Countdown => LocalizationService.GetString("PlayModeReadiness_Countdown"),
+        PlayModeStartReadiness.WaitForFirstKey => LocalizationService.GetString("PlayModeReadiness_WaitForFirstKey"),
+        _ => readiness.ToString()
+    };
+
+    /// <inheritdoc />
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is PlayModeStartReadiness readiness ? Format(readiness) : value?.ToString() ?? string.Empty;
+
+    /// <inheritdoc />
+    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+}

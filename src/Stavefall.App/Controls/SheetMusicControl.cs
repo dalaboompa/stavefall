@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Numerics;
 using SkiaSharp;
@@ -12,11 +13,13 @@ namespace Stavefall.App.Controls;
 /// <summary>Pure Skia zero-per-frame-allocation renderer for a grand staff (Treble and Bass) with Bravura SMuFL notation.</summary>
 public sealed class SheetMusicRenderer : IDisposable
 {
-    private const int MeasuresPerChunk = 2, MaxLoggedWorkerFailures = 3, MaxSheetPointerSlots = 4;
+    private const int MeasuresPerChunk = 2, MaxLoggedWorkerFailures = 3, MaxSheetPointerSlots = 4, MaxCachedCountdownSeconds = 10;
     internal const int MaxRetainedChunks = 48;
     private const float CanonicalStaffSpace = 9.5f, MinUserZoom = 0.60f, MaxUserZoom = 2.25f;
 
     private static int s_loggedWorkerFailures;
+    private static readonly string[] ReadyCountdownStrings = CreateReadyCountdownStrings();
+    private static readonly string[] WaitStartKeyStrings = CreateWaitStartKeyStrings();
     private static readonly int[] TrebleSharpSteps = [8, 5, 9, 6, 3, 7, 4], BassSharpSteps = [6, 3, 7, 4, 1, 5, 2];
     private static readonly int[] TrebleFlatSteps = [4, 7, 3, 6, 2, 5, 1], BassFlatSteps = [2, 5, 1, 4, 0, 3, -1];
     private static readonly int[] RequiredSmuflCodepoints =
@@ -167,6 +170,7 @@ public sealed class SheetMusicRenderer : IDisposable
 
     private readonly record struct MeasureLayout(
         int BarNumber, float StartX, float EndX, float ContentStartX, float ContentWidth,
+        int SlotsPerMeasure, float BeatZeroX, double LastNoteFraction, float LastNoteX,
         double StartTimeMs, double EndTimeMs, int Numerator, int Denominator, bool ShowTimeSignature,
         sbyte KeyFifths, sbyte PreviousKeyFifths, bool ShowKeySignature,
         int TrebleEventStart, int TrebleEventCount, int BassEventStart, int BassEventCount,
@@ -190,8 +194,18 @@ public sealed class SheetMusicRenderer : IDisposable
         public HandAssignment Hand;
         public AccidentalKind Accidental;
         public bool NeedsSecondDisplacement, IsTiedToNext;
-        public float HeadX, HeadY, AccidentalX;
+        public float HeadX, HeadY, AccidentalX, LabelX;
     }
+
+    private readonly record struct EventLayoutMetrics(
+        int StartSlot,
+        bool IsRest,
+        bool IsWholeMeasureRest,
+        bool HasTopZoneInk,
+        float LeftExtent,
+        float PrefixLeftExtent,
+        float RightExtent,
+        float TopZoneLeftExtent);
 
     internal readonly record struct KeySignatureRenderPlan(
         int NaturalCount,
@@ -212,7 +226,12 @@ public sealed class SheetMusicRenderer : IDisposable
         int MeasureCount,
         PracticeHand ActiveHand,
         PracticeMode Mode,
-        bool IsWaitingForChord);
+        bool IsWaitingForChord,
+        bool IsReadyCountdown = false,
+        int ReadyCountdownRemainingSeconds = 0,
+        bool IsWaitingForStartKey = false,
+        int WaitStartKeyTargetCount = 0,
+        int WaitStartKeyPitch = -1);
 
     private readonly record struct RenderBeam(int FirstEventIndex, int LastEventIndex, int MaxBeamCount, StemDirection StemDirection, float StartX, float StartY, float EndX, float EndY);
     private struct SheetPointerSlot
@@ -223,12 +242,15 @@ public sealed class SheetMusicRenderer : IDisposable
     private readonly Action? _onInvalidate;
     private readonly Lock _drawSync = new();
     private readonly SkiaRenderCache.CachedTextBlob[] _noteNameBlobs = new SkiaRenderCache.CachedTextBlob[128];
+    private readonly SkiaRenderCache.CachedTextBlob[] _flatNoteNameBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _wrongNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _fingeringBlobs = new SkiaRenderCache.CachedTextBlob[6];
+    private readonly SkiaRenderCache.CachedTextBlob[] _readyCountdownBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountdownSeconds + 1];
+    private readonly SkiaRenderCache.CachedTextBlob[] _waitStartKeyBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly CachedWrongMarker[] _cachedWrongMarkers = new CachedWrongMarker[PracticeRenderSnapshot.MaxWrongNoteMarkers];
     private readonly SheetPointerSlot[] _activePointers = new SheetPointerSlot[MaxSheetPointerSlots];
 
-    private SkiaRenderCache.CachedTextBlob _noSongBlob, _waitingBlob;
+    private SkiaRenderCache.CachedTextBlob _noSongBlob, _waitingBlob, _waitStartChordBlob, _waitStartGenericBlob;
     private MeasureLayout[] _measureLayouts = [];
     private RenderEvent[] _renderEvents = [];
     private RenderNote[] _renderNotes = [];
@@ -252,6 +274,7 @@ public sealed class SheetMusicRenderer : IDisposable
     private double _pinchStartDistance;
     private float _cachedWidth = -1f, _cachedHeight = -1f, _cachedStaffSpace = -1f, _renderScale = 1f;
     private float _trebleTopY, _trebleBottomY, _bassTopY, _bassBottomY, _headerWidth, _totalDocWidth;
+    private float _braceOriginX = 4f, _systemLineX = 12f, _clefX = 16f, _keySigStartX = 44f;
     private SheetGlyphSet? _glyphs;
     private SkiaRenderCache.SkiaPaintBundle? _uiPaints;
     private SKFont? _noteNameFont, _fingeringFont, _bannerFont;
@@ -377,6 +400,10 @@ public sealed class SheetMusicRenderer : IDisposable
                     if (value)
                     {
                         _scoreBlobsWarmed = false;
+                    }
+                    if (_resourcesReady && _cachedStaffSpace > 0f && _cachedScore is not null)
+                    {
+                        RebuildScoreLayout();
                     }
                 }
             }
@@ -664,6 +691,16 @@ public sealed class SheetMusicRenderer : IDisposable
         }
     }
 
+    internal (float CursorDocX, float CameraDocX) GetCursorAndCameraDocXForTest(double songMs)
+    {
+        lock (_drawSync)
+        {
+            int hint = 0;
+            int measureIdx = FindMeasureIndexAtSongMs(songMs, ref hint);
+            return (ComputeDocXAtSongMs(measureIdx, songMs), ComputeCameraDocXAtSongMs(measureIdx, songMs));
+        }
+    }
+
     internal (int MidiNoteNumber, float HeadX, float AccidentalX, bool NeedsSecondDisplacement)[] GetRenderedNotePositionsForTest()
     {
         lock (_drawSync)
@@ -736,7 +773,12 @@ public sealed class SheetMusicRenderer : IDisposable
                 MeasureCount: score?.Measures.Count ?? 0,
                 ActiveHand: snapshot?.Hand ?? PracticeHand.Both,
                 Mode: snapshot?.Mode ?? PracticeMode.PlayAlong,
-                IsWaitingForChord: snapshot?.IsWaitingForChord ?? false);
+                IsWaitingForChord: snapshot?.IsWaitingForChord ?? false,
+                IsReadyCountdown: snapshot?.IsReadyCountdown ?? false,
+                ReadyCountdownRemainingSeconds: snapshot?.ReadyCountdownRemainingSeconds ?? 0,
+                IsWaitingForStartKey: snapshot?.IsWaitingForStartKey ?? false,
+                WaitStartKeyTargetCount: snapshot?.WaitStartKeyTargetCount ?? 0,
+                WaitStartKeyPitch: snapshot?.WaitStartKeyPitch ?? -1);
         }
     }
 
@@ -854,12 +896,11 @@ public sealed class SheetMusicRenderer : IDisposable
         PracticeRenderSnapshot? snapshot = _engine?.Snapshot;
         double currentMs = snapshot?.CurrentSongMs ?? 0.0;
         int cursorMeasureIdx = FindMeasureIndexAtSongMs(currentMs, ref _lastCursorMeasureIdx);
-        float cursorDocX = (uint)cursorMeasureIdx < (uint)_measureLayouts.Length
-            ? _measureLayouts[cursorMeasureIdx].ContentStartX + (float)GetMeasureFractionAtSongMs(cursorMeasureIdx, currentMs) * _measureLayouts[cursorMeasureIdx].ContentWidth
-            : _headerWidth;
+        float cursorDocX = ComputeDocXAtSongMs(cursorMeasureIdx, currentMs);
+        float cameraDocX = ComputeCameraDocXAtSongMs(cursorMeasureIdx, currentMs);
 
         float viewportW = Math.Max(40f, rightMarginX - _headerWidth), maxScroll = Math.Max(0f, _totalDocWidth - viewportW);
-        float scrollX = Math.Clamp(Math.Clamp(cursorDocX - viewportW * 0.28f, 0f, maxScroll) + _manualScrollOffsetX, 0f, maxScroll);
+        float scrollX = Math.Clamp(Math.Clamp(cameraDocX - viewportW * 0.28f, 0f, maxScroll) + _manualScrollOffsetX, 0f, maxScroll);
         float worldOffsetX = _headerWidth - scrollX;
 
         int firstVisible = FindFirstVisibleMeasure(scrollX), lastVisible = FindLastVisibleMeasure(scrollX + viewportW, firstVisible);
@@ -890,7 +931,7 @@ public sealed class SheetMusicRenderer : IDisposable
         float cursorScreenX = worldOffsetX + cursorDocX;
         if (cursorScreenX >= _headerWidth - 2f && cursorScreenX <= rightMarginX + 2f)
         {
-            _uiPaints.StrokeSharp.Color = snapshot is { IsWaitingForChord: true }
+            _uiPaints.StrokeSharp.Color = snapshot is { IsWaitingForChord: true } || snapshot is { IsWaitingForStartKey: true }
                 ? _theme.Color(0xEBFCE100, 0xEB9D5D00)
                 : _theme.Color(0xE1FF99A4, 0xE1C42B1C);
             _uiPaints.StrokeSharp.StrokeWidth = 2.2f;
@@ -924,7 +965,7 @@ public sealed class SheetMusicRenderer : IDisposable
 
         _uiPaints!.FillSharp.Color = bg;
         canvas.DrawRect(0f, 0f, _headerWidth, scaledHeight, _uiPaints.FillSharp);
-        DrawGrandStaffLinesSnapped(canvas, 12f, _headerWidth, s, _trebleTopY);
+        DrawGrandStaffLinesSnapped(canvas, _systemLineX, _headerWidth, s, _trebleTopY);
         if (_stickyHeaderPicture is not null)
         {
             canvas.Save();
@@ -936,6 +977,28 @@ public sealed class SheetMusicRenderer : IDisposable
         {
             DrawStickyHeaderAt(canvas, s, _trebleTopY);
         }
+
+        _uiPaints.FillSharp.Color = _theme.Color(0xFFF3F3F3, 0xFF111827);
+        DrawGrandStaffVerticalBarSnapped(canvas, _systemLineX, _trebleTopY, _bassBottomY, 1.5f, _uiPaints.FillSharp);
+    }
+
+    private static void DrawGrandStaffVerticalBarSnapped(SKCanvas canvas, float logicalX, float trebleTopY, float bassBottomY, float logicalStroke, SKPaint fillPaint)
+    {
+        SKMatrix m = canvas.TotalMatrix;
+        int strokePx = SkiaRenderCache.ComputeSnappedStrokePx(MathF.Abs(m.ScaleX), logicalStroke);
+        if (m.SkewX == 0f && m.SkewY == 0f && MathF.Abs(m.ScaleY) > 1e-5f)
+        {
+            int linePxH = SkiaRenderCache.ComputeSnappedStrokePx(MathF.Abs(m.ScaleY), 1f);
+            int halfY = linePxH >> 1;
+            float devTop = MathF.Round(m.TransY + trebleTopY * m.ScaleY) - halfY;
+            float devBot = MathF.Round(m.TransY + bassBottomY * m.ScaleY) + (linePxH - halfY);
+            float snappedLogicalTop = (devTop - m.TransY) / m.ScaleY;
+            float snappedLogicalBot = (devBot - m.TransY) / m.ScaleY;
+            SkiaRenderCache.DrawSnappedVerticalBar(canvas, logicalX, snappedLogicalTop, snappedLogicalBot, strokePx, fillPaint);
+            return;
+        }
+
+        SkiaRenderCache.DrawSnappedVerticalBar(canvas, logicalX, trebleTopY, bassBottomY, strokePx, fillPaint);
     }
 
     private void DrawGrandStaffLinesSnapped(SKCanvas canvas, float startX, float endX, float s, float trebleTopY)
@@ -980,35 +1043,30 @@ public sealed class SheetMusicRenderer : IDisposable
     private void DrawStickyHeaderAt(SKCanvas canvas, float s, float trebleTopY)
     {
         float trebleBottomY = trebleTopY + 4f * s, bassBottomY = trebleTopY + 15.5f * s;
-        SKColor color = _theme.Color(0xFFF3F3F3, 0xFF111827);
-        _uiPaints!.FillAa.Color = color;
-        _uiPaints.StrokeSharp.Color = color;
-        _uiPaints.StrokeSharp.StrokeWidth = 1.5f;
-        canvas.DrawLine(12f, trebleTopY, 12f, bassBottomY, _uiPaints.StrokeSharp);
+        _uiPaints!.FillAa.Color = _theme.Color(0xFFF3F3F3, 0xFF111827);
 
         SheetGlyphSet g = _glyphs!;
         if (g.Brace.Blob is not null)
         {
             canvas.Save();
-            canvas.Translate(4f, bassBottomY);
+            canvas.Translate(_braceOriginX, bassBottomY);
             canvas.Scale(0.85f, (bassBottomY - trebleTopY) / Math.Max(1f, 4f * s));
             canvas.DrawText(g.Brace.Blob, 0f, 0f, _uiPaints.FillAa);
             canvas.Restore();
         }
 
-        const float clefX = 16f;
         if (g.GClef.Blob is not null)
         {
-            canvas.DrawText(g.GClef.Blob, clefX, trebleBottomY - s, _uiPaints.FillAa);
+            canvas.DrawText(g.GClef.Blob, _clefX, trebleBottomY - s, _uiPaints.FillAa);
         }
         if (g.FClef.Blob is not null)
         {
-            canvas.DrawText(g.FClef.Blob, clefX, bassBottomY - 3f * s, _uiPaints.FillAa);
+            canvas.DrawText(g.FClef.Blob, _clefX, bassBottomY - 3f * s, _uiPaints.FillAa);
         }
         sbyte fifths = _cachedScore?.InitialKeyFifths ?? 0;
         if (fifths != 0)
         {
-            DrawKeySignatureGlyphs(canvas, clefX + Math.Max(g.GClef.AdvanceX, 2.8f * s) + 0.35f * s, fifths, false, s, trebleBottomY, bassBottomY, g, _uiPaints.FillAa);
+            DrawKeySignatureGlyphs(canvas, _keySigStartX, fifths, false, s, trebleBottomY, bassBottomY, g, _uiPaints.FillAa);
         }
     }
 
@@ -1157,18 +1215,31 @@ public sealed class SheetMusicRenderer : IDisposable
             canvas.Restore();
         }
 
+        if (_currentLayoutSnapshot is not null && _measureLayouts.Length > 0)
+        {
+            _uiPaints!.FillSharp.Color = _theme.Color(0xFF64748B, 0xFF475569);
+            for (int m = firstVisible; m <= lastVisible; m++)
+            {
+                MeasureLayout ml = _measureLayouts[m];
+                float barStroke = m == _measureLayouts.Length - 1 ? 2.2f : 1.2f;
+                DrawGrandStaffVerticalBarSnapped(canvas, worldOffsetX + ml.EndX, _trebleTopY, _bassBottomY, barStroke, _uiPaints.FillSharp);
+            }
+        }
+
         ReadOnlySpan<NoteGrade> grades = snapshot is not null ? snapshot.NoteGrades : default;
         ReadOnlySpan<bool> waitTargets = snapshot is not null ? snapshot.WaitTargetKeys : default, waitSatisfied = snapshot is not null ? snapshot.WaitSatisfiedKeys : default;
         PracticeHand activeHand = snapshot?.Hand ?? PracticeHand.Both;
-        bool isGraded = snapshot is { Mode: not PracticeMode.Listen }, isWaiting = snapshot is { IsWaitingForChord: true }, hasGlyphColor = false;
-        double waitTimeMs = snapshot?.WaitChordTimeMs ?? 0.0;
+        bool isGraded = snapshot is { Mode: not PracticeMode.Listen }, isWaiting = snapshot is { IsWaitingForChord: true } || snapshot is { IsWaitingForStartKey: true }, hasGlyphColor = false;
+        double waitTimeMs = snapshot is { IsWaitingForStartKey: true } ? snapshot.WaitStartKeyTimeMs : (snapshot?.WaitChordTimeMs ?? 0.0);
         SKColor lastGlyphColor = default;
 
-        for (int m = firstVisible; m <= lastVisible; m++)
+        int dynFirst = Math.Max(0, firstVisible - 1);
+        int dynLast = Math.Min(_measureLayouts.Length - 1, lastVisible + 1);
+        for (int m = dynFirst; m <= dynLast; m++)
         {
             MeasureLayout ml = _measureLayouts[m];
-            DrawDynamicStaffEvents(canvas, ml.TrebleEventStart, ml.TrebleEventCount, worldOffsetX, _trebleTopY, s, inkColor, bg, grades, waitTargets, waitSatisfied, activeHand, isGraded, isWaiting, waitTimeMs, ref lastGlyphColor, ref hasGlyphColor);
-            DrawDynamicStaffEvents(canvas, ml.BassEventStart, ml.BassEventCount, worldOffsetX, _trebleTopY, s, inkColor, bg, grades, waitTargets, waitSatisfied, activeHand, isGraded, isWaiting, waitTimeMs, ref lastGlyphColor, ref hasGlyphColor);
+            DrawDynamicStaffEvents(canvas, ml.TrebleEventStart, ml.TrebleEventCount, ml.KeyFifths, worldOffsetX, _trebleTopY, s, inkColor, bg, grades, waitTargets, waitSatisfied, activeHand, isGraded, isWaiting, waitTimeMs, ref lastGlyphColor, ref hasGlyphColor);
+            DrawDynamicStaffEvents(canvas, ml.BassEventStart, ml.BassEventCount, ml.KeyFifths, worldOffsetX, _trebleTopY, s, inkColor, bg, grades, waitTargets, waitSatisfied, activeHand, isGraded, isWaiting, waitTimeMs, ref lastGlyphColor, ref hasGlyphColor);
         }
     }
 
@@ -1180,7 +1251,7 @@ public sealed class SheetMusicRenderer : IDisposable
             _headerPictureLayoutVersion = _layoutVersion;
             _headerPictureTheme = _theme;
             using var headerRec = new SKPictureRecorder();
-            DrawStickyHeaderAt(headerRec.BeginRecording(new SKRect(0f, -2f * s, _headerWidth + 4f, 17.5f * s)), s, 0f);
+            DrawStickyHeaderAt(headerRec.BeginRecording(new SKRect(0f, -3f * s, _headerWidth + 4f, 18.5f * s)), s, 0f);
             _stickyHeaderPicture = headerRec.EndRecording();
         }
 
@@ -1201,7 +1272,7 @@ public sealed class SheetMusicRenderer : IDisposable
     private static SKPicture RecordChunkPicture(SKPictureRecorder rec, ScoreLayoutSnapshot layout, SheetGlyphSet glyphs, SkiaRenderCache.SkiaPaintBundle paints, int mStart, int mEnd, CanvasTheme theme)
     {
         float s = layout.StaffSpace, padY = Math.Max(220f, 24f * s);
-        SKCanvas recCanvas = rec.BeginRecording(new SKRect(layout.Measures[mStart].StartX - 32f, -padY, layout.Measures[mEnd].EndX + 32f, 15.5f * s + padY));
+        SKCanvas recCanvas = rec.BeginRecording(new SKRect(layout.Measures[mStart].StartX - 64f, -padY, layout.Measures[mEnd].EndX + 64f, 15.5f * s + padY));
         RecordMeasureRangeCore(recCanvas, layout, glyphs, paints, mStart, mEnd, theme);
         return rec.EndRecording();
     }
@@ -1343,9 +1414,6 @@ public sealed class SheetMusicRenderer : IDisposable
         for (int m = mStart; m <= mEnd; m++)
         {
             MeasureLayout ml = layout.Measures[m];
-            paints.StrokeSharp.Color = lineColor;
-            paints.StrokeSharp.StrokeWidth = m == layout.Measures.Length - 1 ? 2.2f : 1.2f;
-            canvas.DrawLine(ml.EndX, 0f, ml.EndX, relBassBottomY, paints.StrokeSharp);
 
             if ((uint)m < (uint)layout.BarNumBlobs.Length && layout.BarNumBlobs[m].Blob is not null)
             {
@@ -1539,7 +1607,7 @@ public sealed class SheetMusicRenderer : IDisposable
         }
     }
 
-    private void DrawDynamicStaffEvents(SKCanvas canvas, int evtStart, int evtCount, float worldOffsetX, float staffOffsetY, float s, SKColor inkColor, SKColor paperBg, ReadOnlySpan<NoteGrade> grades, ReadOnlySpan<bool> waitTargets, ReadOnlySpan<bool> waitSatisfied, PracticeHand activeHand, bool isGraded, bool isWaiting, double waitTimeMs, ref SKColor lastGlyphColor, ref bool hasGlyphColor)
+    private void DrawDynamicStaffEvents(SKCanvas canvas, int evtStart, int evtCount, sbyte keyFifths, float worldOffsetX, float staffOffsetY, float s, SKColor inkColor, SKColor paperBg, ReadOnlySpan<NoteGrade> grades, ReadOnlySpan<bool> waitTargets, ReadOnlySpan<bool> waitSatisfied, PracticeHand activeHand, bool isGraded, bool isWaiting, double waitTimeMs, ref SKColor lastGlyphColor, ref bool hasGlyphColor)
     {
         SheetGlyphSet g = _glyphs!;
         for (int i = 0; i < evtCount; i++)
@@ -1601,12 +1669,13 @@ public sealed class SheetMusicRenderer : IDisposable
                 }
                 if (_showNoteNames && (uint)rn.MidiNoteNumber < 128u)
                 {
-                    SkiaRenderCache.CachedTextBlob nameBlob = GetOrCreatePitchBlob(_noteNameBlobs, rn.MidiNoteNumber, _noteNameFont, wrongPrefix: false);
+                    bool useFlat = (rn.Accidental == AccidentalKind.Flat) || (rn.Accidental == AccidentalKind.None && keyFifths < 0);
+                    SkiaRenderCache.CachedTextBlob nameBlob = GetOrCreatePitchBlob(useFlat ? _flatNoteNameBlobs : _noteNameBlobs, rn.MidiNoteNumber, _noteNameFont, wrongPrefix: false, useFlat: useFlat);
                     if (nameBlob.Blob is not null)
                     {
                         _uiPaints!.FillAa.Color = ContrastColors.EnsureMinimumContrast(noteColor, paperBg, 4.5);
                         hasGlyphColor = false;
-                        canvas.DrawText(nameBlob.Blob, hx + headW + (ev.IsDotted ? 0.9f * s : 0.28f * s), hy - nameBlob.MidY, _uiPaints.FillAa);
+                        canvas.DrawText(nameBlob.Blob, worldOffsetX + rn.LabelX, hy - nameBlob.MidY, _uiPaints.FillAa);
                     }
                 }
             }
@@ -1763,7 +1832,7 @@ public sealed class SheetMusicRenderer : IDisposable
             StaffKind staff = mk.NoteNumber >= 60 ? StaffKind.Treble : StaffKind.Bass;
             int step = SheetMusicQuantizer.ComputeStaffStep(mk.NoteNumber, staff, ml.KeyFifths, out _, out _);
             float relBottom = staff == StaffKind.Treble ? relTrebleBottomY : relBassBottomY;
-            _cachedWrongMarkers[i] = new CachedWrongMarker(mk.NoteNumber, mk.SongTimeMs, ml.ContentStartX + (float)GetMeasureFractionAtSongMs(mIdx, mk.SongTimeMs) * ml.ContentWidth, relBottom - step * 0.5f * s, relBottom, step);
+            _cachedWrongMarkers[i] = new CachedWrongMarker(mk.NoteNumber, mk.SongTimeMs, ComputeDocXAtSongMs(mIdx, mk.SongTimeMs), relBottom - step * 0.5f * s, relBottom, step);
         }
 
         _cachedWrongMarkerCount = count;
@@ -1813,7 +1882,32 @@ public sealed class SheetMusicRenderer : IDisposable
 
     private void DrawStatusPills(SKCanvas canvas, PracticeRenderSnapshot snapshot, float width)
     {
-        if (snapshot.IsWaitingForChord && _showsWaitingPill && _waitingBlob.Blob is not null)
+        if (snapshot.IsReadyCountdown && _showsWaitingPill)
+        {
+            int sec = Math.Clamp(snapshot.ReadyCountdownRemainingSeconds, 0, MaxCachedCountdownSeconds);
+            ref SkiaRenderCache.CachedTextBlob blob = ref _readyCountdownBlobs[sec];
+            if (blob.Blob is null && _bannerFont is not null)
+            {
+                blob = SkiaRenderCache.CreateTextBlob(ReadyCountdownStrings[sec], _bannerFont);
+            }
+            if (blob.Blob is not null)
+            {
+                float pillW = blob.Width + 22f;
+                SKColor accent = _theme.Color(0xFF60CDFF, 0xFF005FB8);
+                DrawStatusPill(canvas, new SKRect(12f, 8f, 12f + pillW, 32f), 4f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), accent, _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
+            }
+        }
+        else if (snapshot.IsWaitingForStartKey && _showsWaitingPill)
+        {
+            SkiaRenderCache.CachedTextBlob blob = SelectWaitStartKeyBlob(snapshot);
+            if (blob.Blob is not null)
+            {
+                float pillW = blob.Width + 22f;
+                SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
+                DrawStatusPill(canvas, new SKRect(12f, 8f, 12f + pillW, 32f), 4f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, blob);
+            }
+        }
+        else if (snapshot.IsWaitingForChord && _showsWaitingPill && _waitingBlob.Blob is not null)
         {
             float pillW = _waitingBlob.Width + 22f;
             SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
@@ -1916,7 +2010,7 @@ public sealed class SheetMusicRenderer : IDisposable
         return SkiaRenderCache.WithAlpha(_theme.Hand(hand == HandAssignment.Left ? _leftHandColor : _rightHandColor, hand == HandAssignment.Left), isActiveHand ? (byte)245 : (byte)95);
     }
 
-    private static SkiaRenderCache.CachedTextBlob GetOrCreatePitchBlob(SkiaRenderCache.CachedTextBlob[] table, int pitch, SKFont? font, bool wrongPrefix)
+    private static SkiaRenderCache.CachedTextBlob GetOrCreatePitchBlob(SkiaRenderCache.CachedTextBlob[] table, int pitch, SKFont? font, bool wrongPrefix, bool useFlat = false)
     {
         if ((uint)pitch >= 128u || font is null)
         {
@@ -1925,7 +2019,10 @@ public sealed class SheetMusicRenderer : IDisposable
         ref SkiaRenderCache.CachedTextBlob entry = ref table[pitch];
         if (entry.Blob is null)
         {
-            entry = SkiaRenderCache.CreateTextBlob(wrongPrefix ? SkiaRenderCache.WrongNoteLabels[pitch] : SkiaRenderCache.NoteNames[pitch], font);
+            string label = wrongPrefix
+                ? (useFlat ? SkiaRenderCache.WrongFlatNoteLabels[pitch] : SkiaRenderCache.WrongNoteLabels[pitch])
+                : (useFlat ? SkiaRenderCache.FlatNoteNames[pitch] : SkiaRenderCache.NoteNames[pitch]);
+            entry = SkiaRenderCache.CreateTextBlob(label, font);
         }
         return entry;
     }
@@ -1946,9 +2043,10 @@ public sealed class SheetMusicRenderer : IDisposable
                 mask &= mask - 1;
                 if (_showNoteNames)
                 {
-                    _ = GetOrCreatePitchBlob(_noteNameBlobs, p, _noteNameFont, wrongPrefix: false);
+                    _ = GetOrCreatePitchBlob(_noteNameBlobs, p, _noteNameFont, wrongPrefix: false, useFlat: false);
+                    _ = GetOrCreatePitchBlob(_flatNoteNameBlobs, p, _noteNameFont, wrongPrefix: false, useFlat: true);
                 }
-                _ = GetOrCreatePitchBlob(_wrongNoteBlobs, p, _bannerFont, wrongPrefix: true);
+                _ = GetOrCreatePitchBlob(_wrongNoteBlobs, p, _bannerFont, wrongPrefix: true, useFlat: false);
             }
         }
 
@@ -2011,6 +2109,47 @@ public sealed class SheetMusicRenderer : IDisposable
         return span <= 1e-6 ? 0.0 : Math.Clamp((songMs - ml.StartTimeMs) / span, 0.0, 1.0);
     }
 
+    private float ComputeDocXAtSongMs(int measureIndex, double songMs)
+    {
+        if ((uint)measureIndex >= (uint)_measureLayouts.Length)
+        {
+            return _headerWidth;
+        }
+        MeasureLayout ml = _measureLayouts[measureIndex];
+        double f = GetMeasureFractionAtSongMs(measureIndex, songMs);
+        float nextAnchorX = measureIndex + 1 < _measureLayouts.Length
+            ? _measureLayouts[measureIndex + 1].BeatZeroX
+            : ml.EndX;
+
+        if (ml.LastNoteFraction <= 1e-6)
+        {
+            return ml.BeatZeroX + (float)f * (nextAnchorX - ml.BeatZeroX);
+        }
+        if (f <= ml.LastNoteFraction)
+        {
+            double u = f / ml.LastNoteFraction;
+            return ml.BeatZeroX + (float)u * (ml.LastNoteX - ml.BeatZeroX);
+        }
+
+        double tailSpan = 1.0 - ml.LastNoteFraction;
+        double tailU = tailSpan <= 1e-6 ? 1.0 : Math.Clamp((f - ml.LastNoteFraction) / tailSpan, 0.0, 1.0);
+        return ml.LastNoteX + (float)tailU * (nextAnchorX - ml.LastNoteX);
+    }
+
+    private float ComputeCameraDocXAtSongMs(int measureIndex, double songMs)
+    {
+        if ((uint)measureIndex >= (uint)_measureLayouts.Length)
+        {
+            return _headerWidth;
+        }
+        MeasureLayout ml = _measureLayouts[measureIndex];
+        double f = GetMeasureFractionAtSongMs(measureIndex, songMs);
+        float nextAnchorX = measureIndex + 1 < _measureLayouts.Length
+            ? _measureLayouts[measureIndex + 1].BeatZeroX
+            : ml.EndX;
+        return ml.BeatZeroX + (float)f * (nextAnchorX - ml.BeatZeroX);
+    }
+
     private static float InterpolateBeamY(RenderBeam beam, float x)
     {
         float span = beam.EndX - beam.StartX;
@@ -2064,6 +2203,8 @@ public sealed class SheetMusicRenderer : IDisposable
         }
         _noSongBlob = SkiaRenderCache.CreateTextBlob("Select a song from the Library to view sheet music", _bannerFont);
         _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord", _bannerFont);
+        _waitStartChordBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted keys to start", _bannerFont);
+        _waitStartGenericBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted key to start", _bannerFont);
         _resourcesReady = true;
     }
 
@@ -2094,7 +2235,47 @@ public sealed class SheetMusicRenderer : IDisposable
         {
             RebuildScoreLayout();
         }
-        _headerWidth = 48f + Math.Abs((int)(_cachedScore?.InitialKeyFifths ?? 0)) * (1.25f * s) + 0.5f * s;
+        UpdateHeaderMetrics(s, _cachedScore?.InitialKeyFifths ?? 0);
+    }
+
+    private void UpdateHeaderMetrics(float s, sbyte fifths)
+    {
+        const float braceScaleX = 0.85f;
+        SKRect braceBounds = _glyphs?.BraceBounds ?? default;
+        float braceLeftRel = braceBounds.Left * braceScaleX;
+        float braceRightRel = braceBounds.Width > 0f ? braceBounds.Right * braceScaleX : 8f;
+        float minBraceOriginX = 2.5f - braceLeftRel;
+        float desiredSystemLineX = Math.Max(16f, minBraceOriginX + braceRightRel + 2.5f);
+        float systemLineX = Math.Min(20f, desiredSystemLineX);
+        float braceOriginX = Math.Max(2f - braceLeftRel, systemLineX - 2.5f - braceRightRel);
+        float clefX = systemLineX + 4f;
+        float clefAdvance = _glyphs is not null ? Math.Max(_glyphs.GClef.AdvanceX, 2.8f * s) : 2.8f * s;
+        float keySigStartX = clefX + clefAdvance + 0.35f * s;
+
+        float headerWidth;
+        int drawn = Math.Min(7, Math.Abs((int)fifths));
+        if (drawn > 0 && _glyphs is not null)
+        {
+            SkiaRenderCache.CachedTextBlob blob = fifths > 0 ? _glyphs.Sharp : _glyphs.Flat;
+            float stepX = Math.Max(blob.AdvanceX + 0.15f * s, 1.05f * s);
+            float glyphRightExtent = Math.Max(blob.Bounds.Right, blob.Width);
+            headerWidth = keySigStartX + (drawn - 1) * stepX + glyphRightExtent + 0.5f * s;
+        }
+        else if (drawn > 0)
+        {
+            headerWidth = keySigStartX + drawn * 1.25f * s + 0.5f * s;
+        }
+        else
+        {
+            float clefRightExtent = _glyphs is not null ? Math.Max(clefAdvance, _glyphs.GClef.Bounds.Right) : clefAdvance;
+            headerWidth = clefX + clefRightExtent + 0.5f * s;
+        }
+
+        _braceOriginX = braceOriginX;
+        _systemLineX = systemLineX;
+        _clefX = clefX;
+        _keySigStartX = keySigStartX;
+        _headerWidth = headerWidth;
     }
 
     private void RebuildScoreLayout()
@@ -2118,11 +2299,11 @@ public sealed class SheetMusicRenderer : IDisposable
             _renderNotes = [];
             _renderBeams = [];
             _totalDocWidth = 0f;
-            _headerWidth = 48f;
+            UpdateHeaderMetrics(s > 0f ? s : CanonicalStaffSpace, 0);
             return;
         }
 
-        _headerWidth = 48f + Math.Abs((int)score.InitialKeyFifths) * (1.25f * s) + 0.5f * s;
+        UpdateHeaderMetrics(s, score.InitialKeyFifths);
         IReadOnlyList<QuantizedMeasure> measures = score.Measures;
         int mCount = measures.Count, totalEvents = 0, totalNotes = 0, totalBeams = 0;
         var barNumBlobs = new SkiaRenderCache.CachedTextBlob[mCount];
@@ -2147,67 +2328,265 @@ public sealed class SheetMusicRenderer : IDisposable
         _renderEvents = new RenderEvent[totalEvents];
         _renderNotes = new RenderNote[totalNotes];
         _renderBeams = new RenderBeam[totalBeams];
-        float headW = Math.Max(s * 1.18f, _glyphs.BlackHead.Width), slotWidth = Math.Max(11f, s * 2.15f), docX = 0f;
-        int evtWrite = 0, noteWrite = 0, beamWrite = 0;
-
-        for (int m = 0; m < mCount; m++)
+        EventLayoutMetrics[] metrics = ArrayPool<EventLayoutMetrics>.Shared.Rent(Math.Max(1, totalEvents));
+        try
         {
-            QuantizedMeasure qm = measures[m];
-            float leadingPad = 1.2f * s;
-            if (m > 0 && qm.ShowKeySignature)
-            {
-                KeySignatureRenderPlan plan = ComputeKeySignaturePlan(qm.PreviousKeyFifths, qm.KeyFifths);
-                int glyphTotal = plan.NaturalCount + plan.AccidentalCount;
-                float separatorGap = plan.NaturalCount > 0 && plan.AccidentalCount > 0 ? 0.35f * s : 0f;
-                leadingPad += glyphTotal * 1.15f * s + separatorGap + 0.8f * s;
-            }
-            if (qm.ShowTimeSignature)
-            {
-                leadingPad += (qm.Numerator >= 10 || qm.Denominator >= 10 ? 3.6f : 2.9f) * s;
-            }
-            float minContentW = Math.Max(110f, qm.SlotsPerMeasure * slotWidth), contentStart = docX + leadingPad, endX = contentStart + minContentW + 0.9f * s;
+            float headW = Math.Max(s * 1.18f, _glyphs.BlackHead.Width), slotWidth = Math.Max(11f, s * 2.15f), docX = 0f;
+            float minEventGap = 0.4f * s;
+            int evtWrite = 0, noteWrite = 0, beamWrite = 0;
 
-            int trebleStart = evtWrite;
-            PopulateStaffRenderEvents(qm.TrebleEvents, qm.TrebleBeams, StaffKind.Treble, qm.SlotsPerMeasure, contentStart, minContentW, s, headW, ref evtWrite, ref noteWrite, ref beamWrite, out int trebleBeamStart);
-            int bassStart = evtWrite;
-            PopulateStaffRenderEvents(qm.BassEvents, qm.BassBeams, StaffKind.Bass, qm.SlotsPerMeasure, contentStart, minContentW, s, headW, ref evtWrite, ref noteWrite, ref beamWrite, out int bassBeamStart);
+            for (int m = 0; m < mCount; m++)
+            {
+                QuantizedMeasure qm = measures[m];
+                int slotsPerMeasure = Math.Max(1, qm.SlotsPerMeasure);
+                int trebleStart = evtWrite;
+                PopulateStaffEventsRelative(qm.TrebleEvents, StaffKind.Treble, qm.KeyFifths, s, headW, metrics, ref evtWrite, ref noteWrite);
+                int trebleCount = evtWrite - trebleStart;
+                int bassStart = evtWrite;
+                PopulateStaffEventsRelative(qm.BassEvents, StaffKind.Bass, qm.KeyFifths, s, headW, metrics, ref evtWrite, ref noteWrite);
+                int bassCount = evtWrite - bassStart;
 
-            _measureLayouts[m] = new MeasureLayout(
-                qm.BarNumber, docX, endX, contentStart, minContentW, qm.StartTimeMs, qm.EndTimeMs, qm.Numerator, qm.Denominator, qm.ShowTimeSignature,
-                qm.KeyFifths, qm.PreviousKeyFifths, qm.ShowKeySignature, trebleStart, qm.TrebleEvents.Count, bassStart, qm.BassEvents.Count,
-                trebleBeamStart, qm.TrebleBeams.Count, bassBeamStart, qm.BassBeams.Count);
-            docX = endX;
+                float contentW = Math.Max(110f, qm.SlotsPerMeasure * slotWidth);
+                ComputeRequiredStaffWidth(metrics, trebleStart, trebleCount, slotsPerMeasure, minEventGap, ref contentW);
+                ComputeRequiredStaffWidth(metrics, bassStart, bassCount, slotsPerMeasure, minEventGap, ref contentW);
+
+                float prefixRight = MeasurePrefixRight(qm, m > 0, s, _glyphs);
+                float leadingPad = prefixRight > 0f ? prefixRight + 0.55f * s : 1.2f * s;
+                float barNumRight = (uint)m < (uint)barNumBlobs.Length && barNumBlobs[m].Blob is not null ? 4f + barNumBlobs[m].Width : 0f;
+                UpdateLeadingPadForEvents(metrics, trebleStart, trebleCount, slotsPerMeasure, contentW, prefixRight, s, m > 0, barNumRight, ref leadingPad);
+                UpdateLeadingPadForEvents(metrics, bassStart, bassCount, slotsPerMeasure, contentW, prefixRight, s, m > 0, barNumRight, ref leadingPad);
+
+                float contentStart = docX + leadingPad;
+                float maxRightRel = 0f;
+                UpdateMaxRightRel(metrics, trebleStart, trebleCount, slotsPerMeasure, contentW, ref maxRightRel);
+                UpdateMaxRightRel(metrics, bassStart, bassCount, slotsPerMeasure, contentW, ref maxRightRel);
+                float trailingPad = Math.Max(0.9f * s, (maxRightRel + 0.6f * s) - contentW);
+                float endX = contentStart + contentW + trailingPad;
+
+                ApplyMeasureEventPositions(metrics, trebleStart, trebleCount, slotsPerMeasure, contentStart, contentW);
+                ApplyMeasureEventPositions(metrics, bassStart, bassCount, slotsPerMeasure, contentStart, contentW);
+
+                BuildStaffBeams(qm.TrebleBeams, StaffKind.Treble, trebleStart, s, ref beamWrite, out int trebleBeamStart);
+                BuildStaffBeams(qm.BassBeams, StaffKind.Bass, bassStart, s, ref beamWrite, out int bassBeamStart);
+
+                int lastNoteSlot = 0;
+                for (int i = trebleStart; i < trebleStart + trebleCount; i++)
+                {
+                    if (!metrics[i].IsRest && metrics[i].StartSlot > lastNoteSlot)
+                    {
+                        lastNoteSlot = metrics[i].StartSlot;
+                    }
+                }
+                for (int i = bassStart; i < bassStart + bassCount; i++)
+                {
+                    if (!metrics[i].IsRest && metrics[i].StartSlot > lastNoteSlot)
+                    {
+                        lastNoteSlot = metrics[i].StartSlot;
+                    }
+                }
+                lastNoteSlot = Math.Clamp(lastNoteSlot, 0, slotsPerMeasure - 1);
+                float beatZeroX = contentStart + (0.5f / slotsPerMeasure) * contentW;
+                double lastNoteFraction = (double)lastNoteSlot / slotsPerMeasure;
+                float lastNoteX = contentStart + ((lastNoteSlot + 0.5f) / slotsPerMeasure) * contentW;
+
+                _measureLayouts[m] = new MeasureLayout(
+                    qm.BarNumber, docX, endX, contentStart, contentW,
+                    slotsPerMeasure, beatZeroX, lastNoteFraction, lastNoteX,
+                    qm.StartTimeMs, qm.EndTimeMs, qm.Numerator, qm.Denominator, qm.ShowTimeSignature,
+                    qm.KeyFifths, qm.PreviousKeyFifths, qm.ShowKeySignature, trebleStart, qm.TrebleEvents.Count, bassStart, qm.BassEvents.Count,
+                    trebleBeamStart, qm.TrebleBeams.Count, bassBeamStart, qm.BassBeams.Count);
+                docX = endX;
+            }
+
+            for (int m = 0; m < mCount; m++)
+            {
+                MeasureLayout ml = _measureLayouts[m];
+                ResolveStaffTieTargets(m, ml.TrebleEventStart, ml.TrebleEventCount, isTreble: true);
+                ResolveStaffTieTargets(m, ml.BassEventStart, ml.BassEventCount, isTreble: false);
+            }
+
+            _totalDocWidth = docX;
+            _currentLayoutSnapshot = new ScoreLayoutSnapshot { LayoutVersion = _layoutVersion, StaffSpace = s, Measures = _measureLayouts, Events = _renderEvents, Notes = _renderNotes, Beams = _renderBeams, BarNumBlobs = barNumBlobs };
         }
-
-        for (int m = 0; m < mCount; m++)
+        finally
         {
-            MeasureLayout ml = _measureLayouts[m];
-            ResolveStaffTieTargets(m, ml.TrebleEventStart, ml.TrebleEventCount, isTreble: true);
-            ResolveStaffTieTargets(m, ml.BassEventStart, ml.BassEventCount, isTreble: false);
+            ArrayPool<EventLayoutMetrics>.Shared.Return(metrics, clearArray: false);
         }
-
-        _totalDocWidth = docX;
-        _currentLayoutSnapshot = new ScoreLayoutSnapshot { LayoutVersion = _layoutVersion, StaffSpace = s, Measures = _measureLayouts, Events = _renderEvents, Notes = _renderNotes, Beams = _renderBeams, BarNumBlobs = barNumBlobs };
     }
 
-    private void PopulateStaffRenderEvents(IReadOnlyList<QuantizedChordEvent> srcEvents, IReadOnlyList<QuantizedBeamGroup> srcBeams, StaffKind staff, int slotsPerMeasure, float contentStart, float contentWidth, float s, float headW, ref int evtWrite, ref int noteWrite, ref int beamWrite, out int beamStartOut)
+    private static float MeasurePrefixRight(QuantizedMeasure qm, bool allowKeySig, float s, SheetGlyphSet g)
+    {
+        float cursorX = 0.7f * s;
+        float maxRight = 0f;
+        if (allowKeySig && qm.ShowKeySignature)
+        {
+            KeySignatureRenderPlan plan = ComputeKeySignaturePlan(qm.PreviousKeyFifths, qm.KeyFifths);
+            if (plan.NaturalsFirst)
+            {
+                cursorX += MeasureKeySignatureRangeWidth(cursorX, plan.NaturalFifths, plan.NaturalStartIndex, plan.NaturalCount, isCancellation: true, s, g, ref maxRight);
+                if (plan.NaturalCount > 0 && plan.AccidentalCount > 0)
+                {
+                    cursorX += 0.35f * s;
+                }
+                cursorX += MeasureKeySignatureRangeWidth(cursorX, plan.AccidentalFifths, 0, plan.AccidentalCount, isCancellation: false, s, g, ref maxRight);
+            }
+            else
+            {
+                cursorX += MeasureKeySignatureRangeWidth(cursorX, plan.AccidentalFifths, 0, plan.AccidentalCount, isCancellation: false, s, g, ref maxRight);
+                if (plan.AccidentalCount > 0 && plan.NaturalCount > 0)
+                {
+                    cursorX += 0.35f * s;
+                }
+                cursorX += MeasureKeySignatureRangeWidth(cursorX, plan.NaturalFifths, plan.NaturalStartIndex, plan.NaturalCount, isCancellation: true, s, g, ref maxRight);
+            }
+            cursorX += 0.5f * s;
+        }
+
+        if (qm.ShowTimeSignature)
+        {
+            float numW = MeasureTimeSigNumberWidth(qm.Numerator, s, g.TimeSigDigits);
+            float denW = MeasureTimeSigNumberWidth(qm.Denominator, s, g.TimeSigDigits);
+            maxRight = Math.Max(maxRight, cursorX + Math.Max(numW, denW));
+        }
+
+        return maxRight;
+    }
+
+    private static float MeasureKeySignatureRangeWidth(float startX, sbyte fifths, int startIndex, int count, bool isCancellation, float s, SheetGlyphSet g, ref float maxRight)
+    {
+        if (fifths == 0 || count <= 0)
+        {
+            return 0f;
+        }
+        SkiaRenderCache.CachedTextBlob blob = isCancellation ? g.Natural : fifths > 0 ? g.Sharp : g.Flat;
+        if (blob.Blob is null)
+        {
+            return 0f;
+        }
+        int endIndex = Math.Min(7, startIndex + count);
+        int drawn = Math.Max(0, endIndex - startIndex);
+        if (drawn == 0)
+        {
+            return 0f;
+        }
+        float stepX = Math.Max(blob.AdvanceX + 0.15f * s, 1.05f * s);
+        float glyphRight = Math.Max(blob.Bounds.Right, blob.Width);
+        maxRight = Math.Max(maxRight, startX + (drawn - 1) * stepX + glyphRight);
+        return drawn * stepX;
+    }
+
+    private static float MeasureTimeSigNumberWidth(int value, float s, SkiaRenderCache.CachedTextBlob[] digits)
+    {
+        int clamped = Math.Clamp(value, 0, 99);
+        if (clamped >= 10)
+        {
+            SkiaRenderCache.CachedTextBlob b1 = digits[clamped / 10], b2 = digits[clamped % 10];
+            float w1 = Math.Max(b1.Bounds.Right, b1.Width);
+            float w2 = Math.Max(b1.AdvanceX, 1.3f * s) + Math.Max(b2.Bounds.Right, b2.Width);
+            return Math.Max(w1, w2);
+        }
+
+        SkiaRenderCache.CachedTextBlob b = digits[clamped];
+        return 0.35f * s + Math.Max(b.Bounds.Right, b.Width);
+    }
+
+    private static void ComputeRequiredStaffWidth(EventLayoutMetrics[] metrics, int start, int count, int slotsPerMeasure, float minEventGap, ref float contentW)
+    {
+        for (int i = 0; i + 1 < count; i++)
+        {
+            EventLayoutMetrics cur = metrics[start + i];
+            EventLayoutMetrics next = metrics[start + i + 1];
+            if (cur.IsWholeMeasureRest || next.IsWholeMeasureRest || next.StartSlot <= cur.StartSlot)
+            {
+                continue;
+            }
+            float du = (next.StartSlot - cur.StartSlot) / (float)slotsPerMeasure;
+            float req = (cur.RightExtent + minEventGap + next.LeftExtent) / du;
+            if (req > contentW)
+            {
+                contentW = req;
+            }
+        }
+    }
+
+    private static void UpdateLeadingPadForEvents(EventLayoutMetrics[] metrics, int start, int count, int slotsPerMeasure, float contentW, float prefixRight, float s, bool checkBarNum, float barNumRight, ref float leadingPad)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            EventLayoutMetrics em = metrics[start + i];
+            float u = em.IsWholeMeasureRest ? 0.5f : (em.StartSlot + 0.5f) / slotsPerMeasure;
+            float slotOffset = u * contentW;
+            if (prefixRight > 0f)
+            {
+                leadingPad = Math.Max(leadingPad, prefixRight + 0.55f * s + em.PrefixLeftExtent - slotOffset);
+            }
+            else if (!em.IsRest)
+            {
+                leadingPad = Math.Max(leadingPad, 0.45f * s + em.PrefixLeftExtent - slotOffset);
+            }
+
+            if (checkBarNum && em.HasTopZoneInk && barNumRight > 0f)
+            {
+                leadingPad = Math.Max(leadingPad, barNumRight + 0.45f * s + em.TopZoneLeftExtent - slotOffset);
+            }
+        }
+    }
+
+    private static void UpdateMaxRightRel(EventLayoutMetrics[] metrics, int start, int count, int slotsPerMeasure, float contentW, ref float maxRightRel)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            EventLayoutMetrics em = metrics[start + i];
+            float u = em.IsWholeMeasureRest ? 0.5f : (em.StartSlot + 0.5f) / slotsPerMeasure;
+            maxRightRel = Math.Max(maxRightRel, u * contentW + em.RightExtent);
+        }
+    }
+
+    private void ApplyMeasureEventPositions(EventLayoutMetrics[] metrics, int start, int count, int slotsPerMeasure, float contentStart, float contentW)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            EventLayoutMetrics em = metrics[start + i];
+            float cx = em.IsWholeMeasureRest ? contentStart + contentW * 0.5f : contentStart + ((em.StartSlot + 0.5f) / slotsPerMeasure) * contentW;
+            ref RenderEvent ev = ref _renderEvents[start + i];
+            ev.CenterX += cx;
+            ev.StemX += cx;
+            for (int n = 0; n < ev.NoteCount; n++)
+            {
+                ref RenderNote rn = ref _renderNotes[ev.NoteStart + n];
+                rn.HeadX += cx;
+                rn.AccidentalX += cx;
+                rn.LabelX += cx;
+            }
+        }
+    }
+
+    private void PopulateStaffEventsRelative(IReadOnlyList<QuantizedChordEvent> srcEvents, StaffKind staff, sbyte keyFifths, float s, float headW, EventLayoutMetrics[] metrics, ref int evtWrite, ref int noteWrite)
     {
         const float stemThickness = 1.25f;
-        int localEvtStart = evtWrite;
+        const int maxAccLanes = 32;
+        SheetGlyphSet g = _glyphs!;
         float staffBottomY = staff == StaffKind.Treble ? 4f * s : 15.5f * s, middleLineY = staffBottomY - 2f * s;
+        float accLanePitch = Math.Max(1.05f * s, Math.Max(g.Sharp.Width, Math.Max(g.Flat.Width, g.Natural.Width)) + 0.15f * s);
+        float minAccVertSep = 2.4f * s;
+        float labelGap = Math.Max(2.5f, 0.3f * s);
+        float labelVertThreshold = _noteNameFont?.Size ?? 10f;
+        Span<float> laneLastY = stackalloc float[maxAccLanes];
+        Span<float> labelRightStack = stackalloc float[128];
 
         for (int e = 0; e < srcEvents.Count; e++)
         {
             QuantizedChordEvent qce = srcEvents[e];
-            float centerX = qce.IsWholeMeasureRest ? contentStart + contentWidth * 0.5f : contentStart + ((qce.StartSlot + 0.5f) / Math.Max(1, slotsPerMeasure)) * contentWidth;
-            float headBaseX = centerX - headW * 0.5f, stemX = qce.StemDirection == StemDirection.Up ? headBaseX + headW - stemThickness * 0.5f : headBaseX + stemThickness * 0.5f;
+            float headBaseX = -headW * 0.5f;
+            float stemX = qce.StemDirection == StemDirection.Up ? headBaseX + headW - stemThickness * 0.5f : headBaseX + stemThickness * 0.5f;
             float minNoteY = staffBottomY - qce.MaxStaffStep * 0.5f * s, maxNoteY = staffBottomY - qce.MinStaffStep * 0.5f * s;
             float stemStartY = qce.StemDirection == StemDirection.Up ? maxNoteY : minNoteY;
             float stemEndY = qce.StemDirection == StemDirection.Up ? Math.Min(minNoteY - 3.5f * s, middleLineY) : Math.Max(maxNoteY + 3.5f * s, middleLineY);
 
             int noteStart = noteWrite, nCount = qce.Noteheads.Count;
             bool anyAcc = false;
-            float leftmostHeadX = headBaseX;
+            float leftmostHeadX = headBaseX, maxHeadRightX = headBaseX + headW;
+
             for (int n = 0; n < nCount; n++)
             {
                 QuantizedNotehead qnh = qce.Noteheads[n];
@@ -2224,29 +2603,207 @@ public sealed class SheetMusicRenderer : IDisposable
                 {
                     leftmostHeadX = hx;
                 }
+                if (hx + headW > maxHeadRightX)
+                {
+                    maxHeadRightX = hx + headW;
+                }
                 if (qnh.Accidental != AccidentalKind.None)
                 {
                     anyAcc = true;
                 }
                 float accX = qnh.NeedsSecondDisplacement && qce.StemDirection == StemDirection.Down ? headBaseX - headW * 0.88f - 1.15f * s : hx - 1.15f * s;
                 byte fingering = ResolveNoteheadFingering(qnh);
-                _renderNotes[noteWrite++] = new RenderNote { SongNoteIndex = qnh.SongNoteIndex, MidiNoteNumber = qnh.MidiNoteNumber, Fingering = fingering, Hand = qnh.Hand, StaffStep = qnh.StaffStep, Accidental = qnh.Accidental, NeedsSecondDisplacement = qnh.NeedsSecondDisplacement, HeadX = hx, HeadY = staffBottomY - qnh.StaffStep * 0.5f * s, AccidentalX = accX };
+                _renderNotes[noteWrite++] = new RenderNote
+                {
+                    SongNoteIndex = qnh.SongNoteIndex,
+                    MidiNoteNumber = qnh.MidiNoteNumber,
+                    Fingering = fingering,
+                    Hand = qnh.Hand,
+                    StaffStep = qnh.StaffStep,
+                    Accidental = qnh.Accidental,
+                    NeedsSecondDisplacement = qnh.NeedsSecondDisplacement,
+                    HeadX = hx,
+                    HeadY = staffBottomY - qnh.StaffStep * 0.5f * s,
+                    AccidentalX = accX
+                };
             }
 
-            if (anyAcc && nCount > 1)
+            if (anyAcc)
             {
-                float minAccX = leftmostHeadX - 1.15f * s;
-                int accLane = 0;
-                for (int n = nCount - 1; n >= 0; n--)
+                float minAccX = Math.Min(leftmostHeadX - 1.15f * s, leftmostHeadX - 4.0f);
+                if (nCount == 1)
                 {
-                    ref RenderNote rn = ref _renderNotes[noteStart + n];
-                    if (rn.Accidental != AccidentalKind.None)
+                    _renderNotes[noteStart].AccidentalX = minAccX;
+                }
+                else
+                {
+                    laneLastY.Fill(float.NaN);
+                    for (int n = nCount - 1; n >= 0; n--)
                     {
-                        rn.AccidentalX = minAccX - (accLane++ % 2) * (0.95f * s);
+                        ref RenderNote rn = ref _renderNotes[noteStart + n];
+                        if (rn.Accidental == AccidentalKind.None)
+                        {
+                            continue;
+                        }
+                        int chosenLane = maxAccLanes - 1;
+                        for (int lane = 0; lane < maxAccLanes; lane++)
+                        {
+                            if (float.IsNaN(laneLastY[lane]) || MathF.Abs(rn.HeadY - laneLastY[lane]) >= minAccVertSep)
+                            {
+                                chosenLane = lane;
+                                break;
+                            }
+                        }
+                        laneLastY[chosenLane] = rn.HeadY;
+                        rn.AccidentalX = minAccX - chosenLane * accLanePitch;
                     }
                 }
             }
 
+            float leftExt, prefixLeftExt, rightExt, topZoneLeftExt = 0f;
+            bool hasTopZoneInk = false;
+
+            if (qce.IsRest)
+            {
+                SkiaRenderCache.CachedTextBlob restBlob = g.Rests[Math.Clamp(BitOperations.TrailingZeroCount((uint)qce.DurationKind), 0, 5)];
+                float restW = restBlob.Width > 0f ? restBlob.Width : s;
+                leftExt = restW * 0.5f;
+                prefixLeftExt = leftExt;
+                rightExt = restW * 0.5f + (qce.IsDotted ? 0.35f * s + g.Dot.Width : 0f);
+            }
+            else
+            {
+                float dotPad = qce.IsDotted ? Math.Max(0.9f * s, 0.35f * s + g.Dot.Width + 0.28f * s) : 0.28f * s;
+                float baseLabelX = maxHeadRightX + dotPad;
+                float maxLabelRightX = maxHeadRightX;
+
+                if (_showNoteNames && _noteNameFont is not null && nCount > 0)
+                {
+                    Span<float> prevLabelRight = nCount <= labelRightStack.Length ? labelRightStack[..nCount] : new float[nCount];
+                    for (int n = 0; n < nCount; n++)
+                    {
+                        ref RenderNote rn = ref _renderNotes[noteStart + n];
+                        if ((uint)rn.MidiNoteNumber >= 128u)
+                        {
+                            rn.LabelX = baseLabelX;
+                            prevLabelRight[n] = baseLabelX;
+                            continue;
+                        }
+                        bool useFlat = (rn.Accidental == AccidentalKind.Flat) || (rn.Accidental == AccidentalKind.None && keyFifths < 0);
+                        SkiaRenderCache.CachedTextBlob nameBlob = GetOrCreatePitchBlob(useFlat ? _flatNoteNameBlobs : _noteNameBlobs, rn.MidiNoteNumber, _noteNameFont, wrongPrefix: false, useFlat: useFlat);
+                        float w = nameBlob.Width;
+                        float lx = baseLabelX;
+                        bool adjusted;
+                        do
+                        {
+                            adjusted = false;
+                            for (int k = 0; k < n; k++)
+                            {
+                                if (MathF.Abs(_renderNotes[noteStart + k].HeadY - rn.HeadY) < labelVertThreshold)
+                                {
+                                    float pkLeft = _renderNotes[noteStart + k].LabelX;
+                                    float pkRight = prevLabelRight[k];
+                                    if (lx < pkRight + labelGap && lx + w + labelGap > pkLeft)
+                                    {
+                                        lx = pkRight + labelGap;
+                                        adjusted = true;
+                                    }
+                                }
+                            }
+                        } while (adjusted);
+
+                        rn.LabelX = lx;
+                        prevLabelRight[n] = lx + w;
+                        if (lx + w > maxLabelRightX)
+                        {
+                            maxLabelRightX = lx + w;
+                        }
+                    }
+                }
+                else
+                {
+                    for (int n = 0; n < nCount; n++)
+                    {
+                        _renderNotes[noteStart + n].LabelX = baseLabelX;
+                    }
+                }
+
+                float haloRadius = Math.Max(headW * 0.72f, 0.85f * s);
+                leftExt = -leftmostHeadX;
+                rightExt = maxHeadRightX;
+
+                for (int n = 0; n < nCount; n++)
+                {
+                    RenderNote rn = _renderNotes[noteStart + n];
+                    if (rn.Accidental != AccidentalKind.None)
+                    {
+                        SkiaRenderCache.CachedTextBlob accBlob = rn.Accidental == AccidentalKind.Sharp ? g.Sharp : rn.Accidental == AccidentalKind.Flat ? g.Flat : g.Natural;
+                        float accLeft = rn.AccidentalX + Math.Min(0f, accBlob.Bounds.Left);
+                        leftExt = Math.Max(leftExt, -accLeft);
+                        if (staff == StaffKind.Treble && rn.StaffStep >= 6)
+                        {
+                            hasTopZoneInk = true;
+                            topZoneLeftExt = Math.Max(topZoneLeftExt, -accLeft);
+                        }
+                    }
+
+                    if (rn.NeedsSecondDisplacement && (rn.StaffStep <= -2 || rn.StaffStep >= 10))
+                    {
+                        float ledgerPad = Math.Max(headW * 0.22f, 0.25f * s);
+                        leftExt = Math.Max(leftExt, -(rn.HeadX - ledgerPad));
+                        rightExt = Math.Max(rightExt, rn.HeadX + headW + ledgerPad);
+                    }
+
+                    if (staff == StaffKind.Treble)
+                    {
+                        if (rn.StaffStep >= 8)
+                        {
+                            hasTopZoneInk = true;
+                            topZoneLeftExt = Math.Max(topZoneLeftExt, -(rn.HeadX + headW * 0.5f - haloRadius));
+                        }
+                        if (rn.Fingering is >= 1 and <= 5 && _fingeringBlobs[rn.Fingering].Blob is not null)
+                        {
+                            hasTopZoneInk = true;
+                            float fHalf = _fingeringBlobs[rn.Fingering].Width * 0.5f;
+                            topZoneLeftExt = Math.Max(topZoneLeftExt, -(rn.HeadX + headW * 0.5f - fHalf));
+                        }
+                    }
+                }
+
+                if (qce.MinStaffStep <= -2 || qce.MaxStaffStep >= 10)
+                {
+                    float ledgerHalfW = Math.Max(headW * 0.72f, 0.9f * s);
+                    leftExt = Math.Max(leftExt, ledgerHalfW);
+                    rightExt = Math.Max(rightExt, ledgerHalfW);
+                }
+
+                if (staff == StaffKind.Treble && qce.DurationKind != NoteDurationKind.Whole && qce.StemDirection == StemDirection.Up && stemEndY <= -0.35f * s)
+                {
+                    hasTopZoneInk = true;
+                    topZoneLeftExt = Math.Max(topZoneLeftExt, -(stemX - 1f));
+                }
+
+                prefixLeftExt = Math.Max(leftExt, -(leftmostHeadX + headW * 0.5f - haloRadius));
+                if (qce.IsDotted)
+                {
+                    rightExt = Math.Max(rightExt, maxHeadRightX + 0.35f * s + g.Dot.Width);
+                }
+                if (qce.BeamGroupId < 0 && qce.DurationKind is NoteDurationKind.Eighth or NoteDurationKind.Sixteenth or NoteDurationKind.ThirtySecond)
+                {
+                    int flagIdx = ((BitOperations.TrailingZeroCount((uint)qce.DurationKind) - 3) * 2) + (qce.StemDirection == StemDirection.Down ? 1 : 0);
+                    SkiaRenderCache.CachedTextBlob flagBlob = g.Flags[flagIdx];
+                    if (flagBlob.Blob is not null)
+                    {
+                        rightExt = Math.Max(rightExt, stemX + Math.Max(flagBlob.Bounds.Right, flagBlob.Width));
+                    }
+                }
+                if (_showNoteNames)
+                {
+                    rightExt = Math.Max(rightExt, maxLabelRightX);
+                }
+            }
+
+            metrics[evtWrite] = new EventLayoutMetrics(qce.StartSlot, qce.IsRest, qce.IsWholeMeasureRest, hasTopZoneInk, leftExt, prefixLeftExt, rightExt, topZoneLeftExt);
             _renderEvents[evtWrite++] = new RenderEvent
             {
                 Staff = staff,
@@ -2258,7 +2815,7 @@ public sealed class SheetMusicRenderer : IDisposable
                 MinStaffStep = qce.MinStaffStep,
                 MaxStaffStep = qce.MaxStaffStep,
                 BeamGroupId = qce.BeamGroupId,
-                CenterX = centerX,
+                CenterX = 0f,
                 StemX = stemX,
                 StemStartY = stemStartY,
                 StemEndY = stemEndY,
@@ -2268,7 +2825,11 @@ public sealed class SheetMusicRenderer : IDisposable
                 TieTargetEventIndex = -1
             };
         }
+    }
 
+    private void BuildStaffBeams(IReadOnlyList<QuantizedBeamGroup> srcBeams, StaffKind staff, int localEvtStart, float s, ref int beamWrite, out int beamStartOut)
+    {
+        float staffBottomY = staff == StaffKind.Treble ? 4f * s : 15.5f * s;
         beamStartOut = beamWrite;
         for (int b = 0; b < srcBeams.Count; b++)
         {
@@ -2378,10 +2939,15 @@ public sealed class SheetMusicRenderer : IDisposable
             _glyphs = null;
             SkiaRenderCache.DisposeAndNull(ref _uiPaints);
             SkiaRenderCache.DisposeBlobArray(_noteNameBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatNoteNameBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_wrongNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_fingeringBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_readyCountdownBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_waitStartKeyBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlob(ref _noSongBlob);
             SkiaRenderCache.DisposeBlob(ref _waitingBlob);
+            SkiaRenderCache.DisposeBlob(ref _waitStartChordBlob);
+            SkiaRenderCache.DisposeBlob(ref _waitStartGenericBlob);
             SkiaRenderCache.DisposeAndNull(ref _noteNameFont);
             SkiaRenderCache.DisposeAndNull(ref _fingeringFont);
             SkiaRenderCache.DisposeAndNull(ref _bannerFont);
@@ -2391,5 +2957,39 @@ public sealed class SheetMusicRenderer : IDisposable
             _renderNotes = [];
             _renderBeams = [];
         }
+    }
+
+    private SkiaRenderCache.CachedTextBlob SelectWaitStartKeyBlob(PracticeRenderSnapshot snapshot)
+    {
+        if (snapshot.WaitStartKeyTargetCount == 1 && snapshot.WaitStartKeyPitch is >= 0 and < 128)
+        {
+            ref SkiaRenderCache.CachedTextBlob entry = ref _waitStartKeyBlobs[snapshot.WaitStartKeyPitch];
+            if (entry.Blob is null && _bannerFont is not null)
+            {
+                entry = SkiaRenderCache.CreateTextBlob(WaitStartKeyStrings[snapshot.WaitStartKeyPitch], _bannerFont);
+            }
+            return entry;
+        }
+        return snapshot.WaitStartKeyTargetCount > 1 ? _waitStartChordBlob : _waitStartGenericBlob;
+    }
+
+    private static string[] CreateReadyCountdownStrings()
+    {
+        var table = new string[MaxCachedCountdownSeconds + 1];
+        for (int sec = 0; sec <= MaxCachedCountdownSeconds; sec++)
+        {
+            table[sec] = $"Starting in {sec}...";
+        }
+        return table;
+    }
+
+    private static string[] CreateWaitStartKeyStrings()
+    {
+        var table = new string[128];
+        for (int p = 0; p < 128; p++)
+        {
+            table[p] = $"Press {SkiaRenderCache.NoteNames[p]} to start";
+        }
+        return table;
     }
 }

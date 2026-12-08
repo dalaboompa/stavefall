@@ -22,6 +22,14 @@ public sealed record AppSettings
     public const PracticeViewMode DefaultViewMode = PracticeViewMode.FallingNotes;
     /// <summary>Default practice mode for new users: Wait pauses until the right keys are pressed.</summary>
     public const PracticeMode DefaultPracticeMode = PracticeMode.Wait;
+    /// <summary>Default Play Along start-readiness behavior.</summary>
+    public const PlayModeStartReadiness DefaultPlayModeStartReadiness = PlayModeStartReadiness.WaitForFirstKey;
+    /// <summary>Default Play Along start-readiness countdown duration in seconds.</summary>
+    public const int DefaultPlayModeCountdownSeconds = 3;
+    /// <summary>Minimum allowed Play Along start-readiness countdown duration in seconds (<c>0</c> starts immediately).</summary>
+    public const int MinPlayModeCountdownSeconds = 0;
+    /// <summary>Maximum allowed Play Along start-readiness countdown duration in seconds.</summary>
+    public const int MaxPlayModeCountdownSeconds = 10;
 
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
     public string? LastInputDeviceName
@@ -89,6 +97,10 @@ public sealed record AppSettings
     {
         get; init;
     }
+    /// <summary>Gets the Play Along start-readiness behavior applied when starting or resuming playback.</summary>
+    public PlayModeStartReadiness PlayModeStartReadiness { get; init; } = DefaultPlayModeStartReadiness;
+    /// <summary>Gets the Play Along start-readiness countdown duration in seconds (0–10).</summary>
+    public int PlayModeCountdownSeconds { get; init; } = DefaultPlayModeCountdownSeconds;
 
     /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
     public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];
@@ -115,7 +127,9 @@ public sealed record AppSettings
             ViewMode = Enum.IsDefined(ViewMode) ? ViewMode : DefaultViewMode,
             PracticeMode = Enum.IsDefined(PracticeMode) ? PracticeMode : DefaultPracticeMode,
             TextScalePercent = TextScalePercentOptions.Contains(TextScalePercent) ? TextScalePercent : 0,
-            LanguageTag = NormalizeLanguageTag(LanguageTag)
+            LanguageTag = NormalizeLanguageTag(LanguageTag),
+            PlayModeStartReadiness = Enum.IsDefined(PlayModeStartReadiness) ? PlayModeStartReadiness : DefaultPlayModeStartReadiness,
+            PlayModeCountdownSeconds = Math.Clamp(PlayModeCountdownSeconds, MinPlayModeCountdownSeconds, MaxPlayModeCountdownSeconds)
         };
     }
 

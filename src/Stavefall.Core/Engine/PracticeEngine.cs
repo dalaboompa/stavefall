@@ -59,14 +59,15 @@ public sealed class PracticeEngine : IDisposable
     private PracticeState _state = PracticeState.Stopped;
     private PracticeMode _mode = PracticeMode.PlayAlong;
     private PracticeHand _hand = PracticeHand.Both;
+    private PlayModeStartReadiness _playModeStartReadiness = PlayModeStartReadiness.Countdown;
     private bool _autoPlayInactiveHand = true, _hasSongSplitOverride, _usesPitchSplit, _metronomeEnabled, _countInEnabled;
-    private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint, _splitPoint = HandSplitter.DefaultSplitPoint, _tempoPercent = DefaultTempoPercent;
+    private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint, _splitPoint = HandSplitter.DefaultSplitPoint, _tempoPercent = DefaultTempoPercent, _playModeCountdownSeconds;
     private double _tempoScale = 1.0;
     private SectionLoop _loop = SectionLoop.Disabled;
 
-    private long _lastUpdateTicks, _anchorTicks, _countInAnchorTicks, _waitEnteredTicks, _playStartedTicks = long.MaxValue;
+    private long _lastUpdateTicks, _anchorTicks, _countInAnchorTicks, _waitEnteredTicks, _playStartedTicks = long.MaxValue, _readyCountdownStartTicks, _readyCountdownDurationTicks;
     private bool _hasUpdated, _wasPausedDuringCountIn, _hasSeekedWhileStopped;
-    private double _anchorSongMs, _songTimeMs, _countInAnchorElapsedSongMs, _waitChordAnchorMs, _waitChordLatestOnsetMs;
+    private double _anchorSongMs, _songTimeMs, _countInAnchorElapsedSongMs, _waitChordAnchorMs, _waitChordLatestOnsetMs, _waitStartKeyAnchorMs;
     private int _waitMinNoteIndex, _autoPlayCursor, _scheduledAutoPlayCursor, _confirmedDispatchedAutoPlayCursor, _controlChangeCursor;
     private int _confirmedDispatchedCountInBeatIndex, _confirmedDispatchedPlaybackBeatIndex, _graderSearchStartIndex, _lastActiveNoteIndex = -1, _currentBarIndex, _waitChordTotalDistinctPitches;
     private ushort _activeSustainOutputChannelMask, _usedOutputChannelMask;
@@ -124,6 +125,10 @@ public sealed class PracticeEngine : IDisposable
     public bool MetronomeEnabled => _metronomeEnabled;
     /// <summary>Gets a value indicating whether the one-bar count-in is enabled before playback starts.</summary>
     public bool CountInEnabled => _countInEnabled;
+    /// <summary>Gets the active Play Along start-readiness behavior applied on start and resume.</summary>
+    public PlayModeStartReadiness PlayModeStartReadiness => _playModeStartReadiness;
+    /// <summary>Gets the configured Play Along start-readiness countdown duration in seconds (0–10).</summary>
+    public int PlayModeCountdownSeconds => _playModeCountdownSeconds;
     /// <summary>Gets the active timing grading windows and latency offset.</summary>
     public GradingWindows GradingWindows => _grader.Windows;
 
@@ -168,17 +173,74 @@ public sealed class PracticeEngine : IDisposable
         SyncSnapshot();
     }
 
-    /// <summary>Applies grading windows, latency offset, and default split point from <paramref name="settings"/>.</summary>
+    /// <summary>Applies grading windows, latency offset, default split point, and Play Along start readiness from <paramref name="settings"/>.</summary>
     public void ApplySettings(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         AppSettings normalized = settings.Normalize();
         _grader.UpdateWindows(GradingWindows.FromSettings(normalized));
         SetDefaultSplitPoint(normalized.SplitPoint);
+        SetPlayModeStartReadiness(normalized.PlayModeStartReadiness, normalized.PlayModeCountdownSeconds);
     }
 
     /// <summary>Alias for <see cref="ApplySettings"/>.</summary>
     public void UpdateSettings(AppSettings settings) => ApplySettings(settings);
+
+    /// <summary>Configures Play Along start readiness mode (<paramref name="readiness"/>) and countdown duration in seconds (<paramref name="countdownSeconds"/>, clamped to 0–10).</summary>
+    public void SetPlayModeStartReadiness(PlayModeStartReadiness readiness, int countdownSeconds)
+    {
+        if (!Enum.IsDefined(readiness))
+        {
+            return;
+        }
+
+        int clampedSeconds = Math.Clamp(countdownSeconds, AppSettings.MinPlayModeCountdownSeconds, AppSettings.MaxPlayModeCountdownSeconds);
+        _playModeStartReadiness = readiness;
+        _playModeCountdownSeconds = clampedSeconds;
+
+        long nowTicks = _clock.NowTicks;
+        if (_state == PracticeState.ReadyCountdown)
+        {
+            if (readiness == PlayModeStartReadiness.WaitForFirstKey)
+            {
+                BeginPlayAlongReadinessOrPlaying(_songTimeMs, nowTicks);
+                _playStartedTicks = nowTicks;
+                MarkAlreadyHeldKeysConsumed();
+            }
+            else if (clampedSeconds <= 0)
+            {
+                _anchorSongMs = _songTimeMs;
+                _anchorTicks = nowTicks;
+                _playStartedTicks = nowTicks;
+                MarkAlreadyHeldKeysConsumed();
+                _state = PracticeState.Playing;
+            }
+            else
+            {
+                _readyCountdownDurationTicks = _clock.MillisecondsToTicks(clampedSeconds * 1000.0);
+                if (nowTicks >= _readyCountdownStartTicks + _readyCountdownDurationTicks)
+                {
+                    _anchorSongMs = _songTimeMs;
+                    _anchorTicks = nowTicks;
+                    _playStartedTicks = nowTicks;
+                    MarkAlreadyHeldKeysConsumed();
+                    _state = PracticeState.Playing;
+                }
+            }
+        }
+        else if (_state == PracticeState.WaitingForStartKey)
+        {
+            if (readiness == PlayModeStartReadiness.Countdown)
+            {
+                Snapshot.ClearWaitKeys();
+                BeginPlayAlongReadinessOrPlaying(_songTimeMs, nowTicks);
+                _playStartedTicks = nowTicks;
+                MarkAlreadyHeldKeysConsumed();
+            }
+        }
+
+        SyncSnapshot();
+    }
 
     /// <summary>Starts or resumes playback from the current state.</summary>
     public void Play()
@@ -187,7 +249,8 @@ public sealed class PracticeEngine : IDisposable
         {
             return;
         }
-        if (_state is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord)
+        if (_state is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord
+            or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
         {
             return;
         }
@@ -205,6 +268,10 @@ public sealed class PracticeEngine : IDisposable
                 _countInAnchorTicks = nowTicks;
                 _state = PracticeState.CountingIn;
                 _metronome.ResetScheduledCountInCursor(_confirmedDispatchedCountInBeatIndex);
+            }
+            else if (_mode == PracticeMode.PlayAlong)
+            {
+                BeginPlayAlongReadinessOrPlaying(_songTimeMs, nowTicks);
             }
             else
             {
@@ -227,7 +294,7 @@ public sealed class PracticeEngine : IDisposable
         SyncSnapshot();
     }
 
-    /// <summary>Pauses active playback or count-in, silencing sounding MIDI notes while preserving position.</summary>
+    /// <summary>Pauses active playback, readiness, or count-in, rewinding Play Along playback to the last active-hand note or chord at or immediately before the pause point.</summary>
     public void Pause()
     {
         if (_song is null)
@@ -242,11 +309,30 @@ public sealed class PracticeEngine : IDisposable
             CancelAndReconcileScheduledOutput(nowTicks, _songTimeMs);
             _metronome.SilenceActiveClick(_midiOutput);
         }
+        else if (_state is PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
+        {
+            _wasPausedDuringCountIn = false;
+            Snapshot.ClearWaitKeys();
+            SilenceOutputNotes();
+        }
         else if (_state == PracticeState.Playing)
         {
-            _songTimeMs = ComputePlayingSongMs(nowTicks);
+            double pauseSongMs = Math.Clamp(ComputePlayingSongMs(nowTicks), GetStartPositionMs(), _song.DurationMs);
+            if (_loop.IsEnabled && _loop.EndTimeMs > _loop.StartTimeMs)
+            {
+                pauseSongMs = Math.Clamp(pauseSongMs, _loop.StartTimeMs, _loop.EndTimeMs);
+            }
             _wasPausedDuringCountIn = false;
             SilenceOutputNotes();
+
+            if (_mode != PracticeMode.PlayAlong)
+            {
+                _songTimeMs = _anchorSongMs = pauseSongMs;
+            }
+            else
+            {
+                RewindPlayAlongToPausePosition(pauseSongMs);
+            }
         }
         else if (_state == PracticeState.WaitingForChord)
         {
@@ -261,6 +347,7 @@ public sealed class PracticeEngine : IDisposable
         }
 
         _state = PracticeState.Paused;
+        _grader.ClearStartChordNoLatency();
         ReleaseTimerResolutionScope();
         SyncSnapshot();
     }
@@ -269,6 +356,8 @@ public sealed class PracticeEngine : IDisposable
     public void Stop()
     {
         SilenceOutputNotes();
+        Snapshot.ClearWaitKeys();
+        _grader.ClearStartChordNoLatency();
         _inputQueue.Clear(resetSustainState: true);
         _lastInputResetSequence = _inputQueue.ResetSequence;
         _drainBuffer.Clear();
@@ -279,6 +368,9 @@ public sealed class PracticeEngine : IDisposable
         Array.Clear(_waitInputNoteOnTicks);
         Array.Clear(_waitInputConsumed);
         _playStartedTicks = long.MaxValue;
+        _readyCountdownStartTicks = 0;
+        _readyCountdownDurationTicks = 0;
+        _waitStartKeyAnchorMs = 0.0;
         _wasPausedDuringCountIn = _hasSeekedWhileStopped = false;
         _state = PracticeState.Stopped;
         ReleaseTimerResolutionScope();
@@ -333,6 +425,7 @@ public sealed class PracticeEngine : IDisposable
 
         SilenceOutputNotes();
         Snapshot.ClearWaitKeys();
+        _grader.ClearStartChordNoLatency();
         _waitChordNoteCount = 0;
         _wasPausedDuringCountIn = false;
 
@@ -368,7 +461,8 @@ public sealed class PracticeEngine : IDisposable
             }
         }
 
-        if (_state is PracticeState.CountingIn or PracticeState.WaitingForChord)
+        if (_state is PracticeState.CountingIn or PracticeState.WaitingForChord
+            or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
         {
             _state = PracticeState.Playing;
         }
@@ -425,12 +519,20 @@ public sealed class PracticeEngine : IDisposable
         }
         long nowTicks = _clock.NowTicks;
         SilenceOutputNotes();
+        _grader.ClearStartChordNoLatency();
 
         if (_state == PracticeState.WaitingForChord)
         {
             Snapshot.ClearWaitKeys();
             _waitChordNoteCount = 0;
             _songTimeMs = _anchorSongMs = _waitChordAnchorMs;
+            _anchorTicks = nowTicks;
+            _state = PracticeState.Playing;
+        }
+        else if (_state is PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
+        {
+            Snapshot.ClearWaitKeys();
+            _anchorSongMs = _songTimeMs;
             _anchorTicks = nowTicks;
             _state = PracticeState.Playing;
         }
@@ -583,6 +685,12 @@ public sealed class PracticeEngine : IDisposable
                 _waitChordNoteCount = 0;
                 _state = PracticeState.Playing;
             }
+            else if (_state is PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
+            {
+                BeginPlayAlongReadinessOrPlaying(_loop.StartTimeMs, nowTicks);
+                _playStartedTicks = nowTicks;
+                MarkAlreadyHeldKeysConsumed();
+            }
             else if (_state == PracticeState.CountingIn || (_state == PracticeState.Paused && _wasPausedDuringCountIn))
             {
                 _metronome.PrepareCountIn(_song, _loop.StartTimeMs);
@@ -722,6 +830,21 @@ public sealed class PracticeEngine : IDisposable
             return hasWake;
         }
 
+        if (_state == PracticeState.ReadyCountdown)
+        {
+            long deadlineTicks = _readyCountdownStartTicks + _readyCountdownDurationTicks;
+            earliestTicks = Math.Min(earliestTicks, deadlineTicks);
+            long oneSecondTicks = Math.Max(1L, _clock.MillisecondsToTicks(1000.0));
+            long elapsedTicks = Math.Max(0L, nowTicks - _readyCountdownStartTicks);
+            long nextSecondBoundaryTicks = _readyCountdownStartTicks + ((elapsedTicks / oneSecondTicks) + 1) * oneSecondTicks;
+            if (nextSecondBoundaryTicks < deadlineTicks)
+            {
+                earliestTicks = Math.Min(earliestTicks, nextSecondBoundaryTicks);
+            }
+            nextWakeTicks = Math.Max(nowTicks, earliestTicks);
+            return true;
+        }
+
         if (_state == PracticeState.CountingIn)
         {
             earliestTicks = Math.Min(earliestTicks, _countInAnchorTicks + _clock.MillisecondsToTicks(Math.Max(0.0, (_metronome.CountInTotalSongMs - _countInAnchorElapsedSongMs) / _tempoScale)));
@@ -771,7 +894,7 @@ public sealed class PracticeEngine : IDisposable
                 ReadOnlySpan<NoteGrade> grades = _grader.NoteGrades;
                 ReadOnlySpan<bool> skipped = _grader.SkippedNotes;
                 ReadOnlySpan<HandAssignment> noteHands = Snapshot.NoteHands;
-                double expireSlack = (_grader.Windows.OkMs + _grader.Windows.LatencyOffsetMs) * _tempoScale;
+                double startChordNoLatencyEndMs = _grader.StartChordNoLatencyEndMs;
                 for (int i = Math.Max(0, _graderSearchStartIndex); i < Math.Min(grades.Length, notes.Length); i++)
                 {
                     SongNote note = notes[i];
@@ -781,6 +904,8 @@ public sealed class PracticeEngine : IDisposable
                     }
                     if (grades[i] == NoteGrade.Pending && !skipped[i] && (!_loop.IsEnabled || note.StartTick >= _loop.StartTick) && HandSplitter.IsHandActive(noteHands[i], _hand))
                     {
+                        double latencyOffset = note.StartTimeMs <= startChordNoLatencyEndMs ? 0.0 : _grader.Windows.LatencyOffsetMs;
+                        double expireSlack = (_grader.Windows.OkMs + latencyOffset) * _tempoScale;
                         earliestSongMs = Math.Min(earliestSongMs, note.StartTimeMs + expireSlack);
                         break;
                     }
@@ -948,6 +1073,14 @@ public sealed class PracticeEngine : IDisposable
         {
             ProcessCountInPhase(nowTicks, ref eventIndex);
         }
+        else if (_state == PracticeState.ReadyCountdown)
+        {
+            ProcessReadyCountdownPhase(nowTicks, ref eventIndex);
+        }
+        else if (_state == PracticeState.WaitingForStartKey)
+        {
+            ProcessWaitingForStartKeyPhase(nowTicks, ref eventIndex);
+        }
         if (_state is PracticeState.Playing or PracticeState.WaitingForChord)
         {
             ProcessActivePlaybackPhase(nowTicks, ref eventIndex);
@@ -959,6 +1092,99 @@ public sealed class PracticeEngine : IDisposable
         RetainUnconsumedEvents(eventIndex);
         ScheduleOutputLookahead(nowTicks);
         SyncSnapshot();
+    }
+
+    private void ProcessReadyCountdownPhase(long nowTicks, ref int eventIndex)
+    {
+        long deadlineTicks = _readyCountdownStartTicks + _readyCountdownDurationTicks;
+        while (_state == PracticeState.ReadyCountdown)
+        {
+            bool hasNextEvt = eventIndex < _drainBuffer.Count && _drainBuffer[eventIndex].TimestampTicks <= nowTicks;
+            long stepTargetTicks = hasNextEvt ? Math.Max(_readyCountdownStartTicks, _drainBuffer[eventIndex].TimestampTicks) : Math.Max(_readyCountdownStartTicks, nowTicks);
+            if (stepTargetTicks >= deadlineTicks)
+            {
+                _state = PracticeState.Playing;
+                _anchorTicks = deadlineTicks;
+                _anchorSongMs = _songTimeMs;
+                _playStartedTicks = deadlineTicks;
+                MarkAlreadyHeldKeysConsumed();
+                break;
+            }
+
+            if (!hasNextEvt)
+            {
+                break;
+            }
+            MidiInputEvent evt = _drainBuffer[eventIndex++];
+            bool isDualDup = evt.IsNoteOn && Snapshot.IsDualLayerDuplicate(evt.Channel, evt.NoteNumber, evt.TimestampTicks, _dualLayerWindowTicks);
+            ApplyPassiveInputEvent(evt, isDualDup);
+        }
+    }
+
+    private void ProcessWaitingForStartKeyPhase(long nowTicks, ref int eventIndex)
+    {
+        if (_song is null)
+        {
+            return;
+        }
+        while (_state == PracticeState.WaitingForStartKey && eventIndex < _drainBuffer.Count)
+        {
+            MidiInputEvent evt = _drainBuffer[eventIndex];
+            if (evt.TimestampTicks > nowTicks)
+            {
+                break;
+            }
+            eventIndex++;
+            bool isDualDup = evt.IsNoteOn && Snapshot.IsDualLayerDuplicate(evt.Channel, evt.NoteNumber, evt.TimestampTicks, _dualLayerWindowTicks);
+            ApplyPassiveInputEvent(evt, isDualDup);
+
+            if (evt.IsNoteOn && !isDualDup && evt.TimestampTicks >= _playStartedTicks && Snapshot.IsWaitTargetKey(evt.NoteNumber))
+            {
+                Snapshot.ClearWaitKeys();
+                _state = PracticeState.Playing;
+                _anchorSongMs = _songTimeMs;
+                _anchorTicks = evt.TimestampTicks;
+                _playStartedTicks = evt.TimestampTicks;
+
+                if (Math.Abs(_waitStartKeyAnchorMs - _songTimeMs) <= WaitChordToleranceMs)
+                {
+                    double matchedStartMs = _waitStartKeyAnchorMs;
+                    ReadOnlySpan<SongNote> notes = _song.NotesSpan;
+                    ReadOnlySpan<HandAssignment> noteHands = Snapshot.NoteHands;
+                    ReadOnlySpan<NoteGrade> grades = _grader.NoteGrades;
+                    ReadOnlySpan<bool> skipped = _grader.SkippedNotes;
+                    int searchStart = FindFirstNoteIndexAtOrAfterMs(notes, _waitStartKeyAnchorMs);
+                    for (int i = searchStart; i < notes.Length; i++)
+                    {
+                        SongNote note = notes[i];
+                        if ((_loop.IsEnabled && note.StartTick >= _loop.EndTick) || note.StartTimeMs - _waitStartKeyAnchorMs > WaitChordToleranceMs)
+                        {
+                            break;
+                        }
+                        if ((_loop.IsEnabled && note.StartTick < _loop.StartTick)
+                            || grades[i] != NoteGrade.Pending || skipped[i]
+                            || !HandSplitter.IsHandActive(noteHands[i], _hand))
+                        {
+                            continue;
+                        }
+                        if (note.NoteNumber == evt.NoteNumber)
+                        {
+                            matchedStartMs = note.StartTimeMs;
+                            break;
+                        }
+                    }
+
+                    _grader.SetStartChordNoLatencyEndMs(_waitStartKeyAnchorMs + WaitChordToleranceMs);
+                    GradeAndFlashInputNote(
+                        evt,
+                        (matchedStartMs - _anchorSongMs) / _tempoScale,
+                        _anchorSongMs,
+                        _songTimeMs,
+                        ResolveBarNumberAt(_songTimeMs));
+                }
+                break;
+            }
+        }
     }
 
     private void ProcessCountInPhase(long nowTicks, ref int eventIndex)
@@ -1555,14 +1781,27 @@ public sealed class PracticeEngine : IDisposable
 
     private void HandleHandChangeDuringWait()
     {
-        if (_state != PracticeState.WaitingForChord || _song is null)
+        if (_song is null)
         {
             return;
         }
-        EnterWaitState(_waitChordAnchorMs, _waitEnteredTicks);
-        if (_state == PracticeState.WaitingForChord && Snapshot.WaitRemainingPitchCount == 0)
+        if (_state == PracticeState.WaitingForChord)
         {
-            CompleteWaitChordAndResumePlaying(_waitChordAnchorMs, _clock.NowTicks);
+            EnterWaitState(_waitChordAnchorMs, _waitEnteredTicks);
+            if (_state == PracticeState.WaitingForChord && Snapshot.WaitRemainingPitchCount == 0)
+            {
+                CompleteWaitChordAndResumePlaying(_waitChordAnchorMs, _clock.NowTicks);
+            }
+        }
+        else if (_state == PracticeState.WaitingForStartKey)
+        {
+            if (!TryEnterWaitingForStartKey(_songTimeMs))
+            {
+                Snapshot.ClearWaitKeys();
+                _anchorSongMs = _songTimeMs;
+                _anchorTicks = _clock.NowTicks;
+                _state = PracticeState.Playing;
+            }
         }
     }
 
@@ -1581,11 +1820,219 @@ public sealed class PracticeEngine : IDisposable
             _countInAnchorTicks = nowTicks;
             _state = PracticeState.CountingIn;
         }
+        else if (_mode == PracticeMode.PlayAlong)
+        {
+            BeginPlayAlongReadinessOrPlaying(startMs, nowTicks);
+        }
         else
         {
             _anchorSongMs = _songTimeMs = startMs;
             _anchorTicks = nowTicks;
             _state = PracticeState.Playing;
+        }
+    }
+
+    private void BeginPlayAlongReadinessOrPlaying(double targetSongMs, long nowTicks)
+    {
+        _grader.ClearStartChordNoLatency();
+        _songTimeMs = _anchorSongMs = targetSongMs;
+        _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = _autoPlayCursor;
+        _metronome.ResetScheduledPlaybackCursor(targetSongMs);
+        _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
+
+        if (_playModeStartReadiness == PlayModeStartReadiness.Countdown)
+        {
+            Snapshot.ClearWaitKeys();
+            if (_playModeCountdownSeconds <= 0)
+            {
+                _anchorTicks = nowTicks;
+                _state = PracticeState.Playing;
+            }
+            else
+            {
+                _readyCountdownStartTicks = nowTicks;
+                _readyCountdownDurationTicks = _clock.MillisecondsToTicks(_playModeCountdownSeconds * 1000.0);
+                _state = PracticeState.ReadyCountdown;
+            }
+            return;
+        }
+
+        if (!TryEnterWaitingForStartKey(targetSongMs))
+        {
+            Snapshot.ClearWaitKeys();
+            _anchorTicks = nowTicks;
+            _state = PracticeState.Playing;
+        }
+    }
+
+    private bool TryEnterWaitingForStartKey(double targetSongMs)
+    {
+        if (_song is null)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<SongNote> notes = _song.NotesSpan;
+        ReadOnlySpan<HandAssignment> noteHands = Snapshot.NoteHands;
+        ReadOnlySpan<NoteGrade> grades = _grader.NoteGrades;
+        ReadOnlySpan<bool> skipped = _grader.SkippedNotes;
+
+        int searchStart = FindFirstNoteIndexAtOrAfterMs(notes, targetSongMs);
+        int firstIdx = -1;
+        double firstOnsetMs = 0.0;
+        for (int i = searchStart; i < notes.Length; i++)
+        {
+            SongNote note = notes[i];
+            if (_loop.IsEnabled && note.StartTick >= _loop.EndTick)
+            {
+                break;
+            }
+            if (note.StartTimeMs < targetSongMs - 1e-6 || (_loop.IsEnabled && note.StartTick < _loop.StartTick))
+            {
+                continue;
+            }
+            if (grades[i] == NoteGrade.Pending && !skipped[i] && HandSplitter.IsHandActive(noteHands[i], _hand))
+            {
+                firstIdx = i;
+                firstOnsetMs = note.StartTimeMs;
+                break;
+            }
+        }
+
+        if (firstIdx < 0)
+        {
+            return false;
+        }
+
+        Snapshot.ClearWaitKeys();
+        int distinctPitches = 0;
+        int singlePitch = -1;
+        for (int i = firstIdx; i < notes.Length; i++)
+        {
+            SongNote note = notes[i];
+            if ((_loop.IsEnabled && note.StartTick >= _loop.EndTick) || note.StartTimeMs - firstOnsetMs > WaitChordToleranceMs)
+            {
+                break;
+            }
+            if ((_loop.IsEnabled && note.StartTick < _loop.StartTick)
+                || grades[i] != NoteGrade.Pending || skipped[i]
+                || !HandSplitter.IsHandActive(noteHands[i], _hand))
+            {
+                continue;
+            }
+            if (!Snapshot.IsWaitTargetKey(note.NoteNumber))
+            {
+                Snapshot.SetWaitTargetKey(note.NoteNumber, true);
+                distinctPitches++;
+                singlePitch = distinctPitches == 1 ? note.NoteNumber : -1;
+            }
+        }
+
+        if (distinctPitches == 0)
+        {
+            return false;
+        }
+
+        _waitStartKeyAnchorMs = firstOnsetMs;
+        _state = PracticeState.WaitingForStartKey;
+        Snapshot.IsWaitingForStartKey = true;
+        Snapshot.WaitStartKeyTimeMs = firstOnsetMs;
+        Snapshot.WaitStartKeyPitch = singlePitch;
+        Snapshot.WaitStartKeyTargetCount = distinctPitches;
+        return true;
+    }
+
+    private void RewindPlayAlongToPausePosition(double pauseSongMs)
+    {
+        if (_song is null)
+        {
+            return;
+        }
+
+        ReadOnlySpan<SongNote> notes = _song.NotesSpan;
+        ReadOnlySpan<HandAssignment> noteHands = Snapshot.NoteHands;
+
+        int lo = 0, hi = notes.Length;
+        while (lo < hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            if (notes[mid].StartTimeMs <= pauseSongMs + 1e-6)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        int lastActiveIdx = -1;
+        for (int i = lo - 1; i >= 0; i--)
+        {
+            SongNote note = notes[i];
+            if (_loop.IsEnabled && (note.StartTick >= _loop.EndTick || note.StartTick < _loop.StartTick || note.StartTimeMs < _loop.StartTimeMs - 1e-6))
+            {
+                continue;
+            }
+            if (HandSplitter.IsHandActive(noteHands[i], _hand))
+            {
+                lastActiveIdx = i;
+                break;
+            }
+        }
+
+        if (lastActiveIdx < 0)
+        {
+            _songTimeMs = _anchorSongMs = pauseSongMs;
+            int firstIdx = FindFirstNoteIndexAtOrAfterMs(notes, pauseSongMs);
+            _autoPlayCursor = _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = _waitMinNoteIndex = _graderSearchStartIndex = firstIdx;
+            _controlChangeCursor = FindFirstControlChangeIndexAtOrAfterMs(_song.ControlChangesSpan, pauseSongMs);
+            _metronome.ResetPlaybackCursor(pauseSongMs);
+            _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
+            _grader.RewindFrom(firstIdx, pauseSongMs, _song, Snapshot);
+            if (firstIdx > 0)
+            {
+                _grader.MarkPendingNotesSkippedBefore(firstIdx);
+            }
+            Snapshot.TruncateWrongNoteMarkersFrom(pauseSongMs);
+            Snapshot.ClearTransientFeedback();
+        }
+        else
+        {
+            double lastOnsetMs = notes[lastActiveIdx].StartTimeMs;
+            double chordStartMs = lastOnsetMs;
+            for (int j = lastActiveIdx - 1; j >= 0; j--)
+            {
+                SongNote candidate = notes[j];
+                if (_loop.IsEnabled && candidate.StartTick < _loop.StartTick)
+                {
+                    break;
+                }
+                if (lastOnsetMs - candidate.StartTimeMs > WaitChordToleranceMs)
+                {
+                    break;
+                }
+                if (HandSplitter.IsHandActive(noteHands[j], _hand))
+                {
+                    chordStartMs = candidate.StartTimeMs;
+                }
+            }
+
+            double rewindMs = Math.Max(GetStartPositionMs(), chordStartMs);
+            int firstIdx = FindFirstNoteIndexAtOrAfterMs(notes, rewindMs);
+            _songTimeMs = _anchorSongMs = rewindMs;
+            _autoPlayCursor = _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = _waitMinNoteIndex = _graderSearchStartIndex = firstIdx;
+            _controlChangeCursor = FindFirstControlChangeIndexAtOrAfterMs(_song.ControlChangesSpan, rewindMs);
+            _metronome.ResetPlaybackCursor(rewindMs);
+            _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
+            _currentBarIndex = 0;
+            _grader.RewindFrom(firstIdx, rewindMs, _song, Snapshot);
+            if (firstIdx > 0)
+            {
+                _grader.MarkPendingNotesSkippedBefore(firstIdx);
+            }
+            Snapshot.TruncateWrongNoteMarkersFrom(rewindMs);
+            Snapshot.ClearTransientFeedback();
         }
     }
 
@@ -1602,11 +2049,13 @@ public sealed class PracticeEngine : IDisposable
             ReadOnlySpan<NoteGrade> grades = _grader.NoteGrades;
             ReadOnlySpan<bool> skipped = _grader.SkippedNotes;
             ReadOnlySpan<HandAssignment> noteHands = Snapshot.NoteHands;
-            double slack = Math.Max(0.0, _grader.Windows.OkMs + _grader.Windows.LatencyOffsetMs) * _tempoScale;
+            double startChordNoLatencyEndMs = _grader.StartChordNoLatencyEndMs;
             for (int i = _lastActiveNoteIndex; i >= Math.Max(0, _graderSearchStartIndex); i--)
             {
                 if (grades[i] == NoteGrade.Pending && !skipped[i] && HandSplitter.IsHandActive(noteHands[i], _hand))
                 {
+                    double latencyOffset = notes[i].StartTimeMs <= startChordNoLatencyEndMs ? 0.0 : _grader.Windows.LatencyOffsetMs;
+                    double slack = Math.Max(0.0, _grader.Windows.OkMs + latencyOffset) * _tempoScale;
                     completionMs = Math.Max(completionMs, notes[i].StartTimeMs + slack);
                     break;
                 }
@@ -2171,6 +2620,33 @@ public sealed class PracticeEngine : IDisposable
             Snapshot.CountInBeatIndex = 0;
             Snapshot.CountInTotalBeats = 0;
             Snapshot.CountInProgress = 0.0;
+        }
+
+        Snapshot.IsReadyCountdown = _state == PracticeState.ReadyCountdown;
+        if (_state == PracticeState.ReadyCountdown && _readyCountdownDurationTicks > 0)
+        {
+            long elapsedTicks = Math.Clamp(_lastUpdateTicks - _readyCountdownStartTicks, 0L, _readyCountdownDurationTicks);
+            long remainingTicks = Math.Max(0L, _readyCountdownDurationTicks - elapsedTicks);
+            double remainingSeconds = _clock.TicksToMilliseconds(remainingTicks) / 1000.0;
+            Snapshot.ReadyCountdownTotalSeconds = _playModeCountdownSeconds;
+            Snapshot.ReadyCountdownRemainingSeconds = remainingTicks == 0L
+                ? 0
+                : Math.Clamp((int)Math.Ceiling(remainingSeconds - 1e-9), 1, Math.Max(1, _playModeCountdownSeconds));
+            Snapshot.ReadyCountdownProgress = Math.Clamp((double)elapsedTicks / _readyCountdownDurationTicks, 0.0, 1.0);
+        }
+        else
+        {
+            Snapshot.ReadyCountdownRemainingSeconds = 0;
+            Snapshot.ReadyCountdownTotalSeconds = 0;
+            Snapshot.ReadyCountdownProgress = 0.0;
+        }
+
+        if (_state != PracticeState.WaitingForStartKey)
+        {
+            Snapshot.IsWaitingForStartKey = false;
+            Snapshot.WaitStartKeyTimeMs = 0.0;
+            Snapshot.WaitStartKeyPitch = -1;
+            Snapshot.WaitStartKeyTargetCount = 0;
         }
 
         Snapshot.IsLoopEnabled = _loop.IsEnabled;

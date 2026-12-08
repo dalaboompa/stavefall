@@ -258,7 +258,7 @@ public sealed class AppViewModelWorkflowTests : IDisposable
     [Fact]
     public void PostRunSummary_AndProgress_AndDeletedSongHistory_AndSpeedTrainer_WorkEndToEnd()
     {
-        using TestHarness h = CreateHarness("summary_prog");
+        using TestHarness h = CreateHarness("summary_prog", initialSettings: new AppSettings { PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
         string sample = Path.Combine(TestRepoPaths.GetRepoRoot(), "samples", "c_major_scale.mid");
         Assert.Equal(1, h.Vm.Library.ImportFiles([sample]));
         string songId = h.Vm.Library.SelectedSong!.Id;
@@ -418,10 +418,14 @@ public sealed class AppViewModelWorkflowTests : IDisposable
         Assert.Equal(["library-practice", "tab"], eventOrder);
     }
 
-    private TestHarness CreateHarness(string tag, bool withDevices = false)
+    private TestHarness CreateHarness(string tag, bool withDevices = false, AppSettings? initialSettings = null)
     {
         string dir = Path.Combine(_scratchRoot, tag);
         var settingsStore = new SettingsStore(Path.Combine(dir, "Settings"));
+        if (initialSettings is not null)
+        {
+            settingsStore.Save(initialSettings);
+        }
         var library = new LibraryService(Path.Combine(dir, "Library"));
         var history = new RunHistoryStore(Path.Combine(dir, "History"), library);
         var clock = new FakePracticeClock();

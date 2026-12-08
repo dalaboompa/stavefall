@@ -39,6 +39,15 @@ public enum PracticeMode
     Wait = 2
 }
 
+/// <summary>Selects how Play Along mode prepares before starting or resuming playback.</summary>
+public enum PlayModeStartReadiness
+{
+    /// <summary>Runs a configurable real-time countdown in seconds before playback begins.</summary>
+    Countdown = 0,
+    /// <summary>Waits at the start or resume position until the user presses the first expected key.</summary>
+    WaitForFirstKey = 1
+}
+
 /// <summary>Represents the current playback lifecycle state of the practice engine.</summary>
 public enum PracticeState
 {
@@ -53,7 +62,11 @@ public enum PracticeState
     /// <summary>Playhead is paused at a Wait-mode chord until all required keys are pressed.</summary>
     WaitingForChord = 4,
     /// <summary>Playback reached the end of a non-looped song.</summary>
-    Completed = 5
+    Completed = 5,
+    /// <summary>Playback is performing a Play Along start-readiness countdown before entering active playback.</summary>
+    ReadyCountdown = 6,
+    /// <summary>Playhead is paused at the Play Along start or resume position until the first expected key is pressed.</summary>
+    WaitingForStartKey = 7
 }
 
 /// <summary>Selects which practice visualization is displayed in the workspace.</summary>

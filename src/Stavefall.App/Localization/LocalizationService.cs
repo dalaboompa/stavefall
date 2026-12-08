@@ -166,8 +166,6 @@ public sealed partial class LocalizationService : ObservableObject
 
     /// <summary>Gets the localized Library page title.</summary>
     public string LibraryTitle => Lookup("Library_Title");
-    /// <summary>Gets the localized Library page subtitle.</summary>
-    public string LibrarySubtitle => Lookup("Library_Subtitle");
     /// <summary>Gets the localized Library Import button label.</summary>
     public string LibraryImportButton => Lookup("Library_ImportButton");
     /// <summary>Gets the localized Library Remove button label.</summary>
@@ -182,8 +180,6 @@ public sealed partial class LocalizationService : ObservableObject
     public string LibrarySongSetupTitle => Lookup("Library_SongSetupTitle");
     /// <summary>Gets the localized Library Song Setup hint.</summary>
     public string LibrarySongSetupHint => Lookup("Library_SongSetupHint");
-    /// <summary>Gets the localized Library selected piece header.</summary>
-    public string LibrarySelectedPiece => Lookup("Library_SelectedPiece");
     /// <summary>Gets the localized Library Start Practice button label.</summary>
     public string LibraryStartPracticeButton => Lookup("Library_StartPracticeButton");
     /// <summary>Gets the localized Library Best label.</summary>
@@ -368,6 +364,12 @@ public sealed partial class LocalizationService : ObservableObject
     public string SettingsTimingGoodMs => Lookup("Settings_TimingGoodMs");
     /// <summary>Gets the localized Settings OK timing window label.</summary>
     public string SettingsTimingOkMs => Lookup("Settings_TimingOkMs");
+    /// <summary>Gets the localized Settings Play-mode start readiness label.</summary>
+    public string SettingsPlayModeStartReadiness => Lookup("Settings_PlayModeStartReadiness");
+    /// <summary>Gets the localized Settings Play-mode start readiness description.</summary>
+    public string SettingsPlayModeStartReadinessDesc => Lookup("Settings_PlayModeStartReadinessDesc");
+    /// <summary>Gets the localized Settings Play-mode countdown seconds label.</summary>
+    public string SettingsPlayModeCountdownSeconds => Lookup("Settings_PlayModeCountdownSeconds");
     /// <summary>Gets the localized Settings Default Fall Speed description.</summary>
     public string SettingsDefaultFallSpeedDesc => Lookup("Settings_DefaultFallSpeedDesc");
     /// <summary>Gets the localized Settings Note Names description.</summary>

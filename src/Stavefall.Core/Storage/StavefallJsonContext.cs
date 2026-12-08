@@ -48,6 +48,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         bool starterSongsOffered = d.StarterSongsOffered;
         bool midiThruEnabled = d.MidiThruEnabled;
         string? languageTag = d.LanguageTag;
+        PlayModeStartReadiness playModeStartReadiness = d.PlayModeStartReadiness;
+        int playModeCountdownSeconds = d.PlayModeCountdownSeconds;
 
         while (reader.Read())
         {
@@ -75,7 +77,9 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                     TextScalePercent = textScalePercent,
                     StarterSongsOffered = starterSongsOffered,
                     MidiThruEnabled = midiThruEnabled,
-                    LanguageTag = languageTag
+                    LanguageTag = languageTag,
+                    PlayModeStartReadiness = playModeStartReadiness,
+                    PlayModeCountdownSeconds = playModeCountdownSeconds
                 };
             }
 
@@ -188,6 +192,16 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                 ReadNext(ref reader);
                 languageTag = ReadNullableString(ref reader);
             }
+            else if (reader.ValueTextEquals("playModeStartReadiness"u8))
+            {
+                ReadNext(ref reader);
+                playModeStartReadiness = ReadEnum<PlayModeStartReadiness>(ref reader);
+            }
+            else if (reader.ValueTextEquals("playModeCountdownSeconds"u8))
+            {
+                ReadNext(ref reader);
+                playModeCountdownSeconds = ReadInt32(ref reader);
+            }
             else
             {
                 ReadNext(ref reader);
@@ -222,6 +236,8 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         writer.WriteBoolean("starterSongsOffered"u8, value.StarterSongsOffered);
         writer.WriteBoolean("midiThruEnabled"u8, value.MidiThruEnabled);
         writer.WriteString("languageTag"u8, value.LanguageTag);
+        WriteEnum(writer, "playModeStartReadiness"u8, value.PlayModeStartReadiness);
+        writer.WriteNumber("playModeCountdownSeconds"u8, value.PlayModeCountdownSeconds);
         writer.WriteEndObject();
     }
 

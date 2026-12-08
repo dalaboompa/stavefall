@@ -330,7 +330,7 @@ public sealed class AreaDPracticeEngineBoundaryTests
         var engine = new PracticeEngine(
             clock: clock,
             inputQueue: queue,
-            settings: new AppSettings { LatencyOffsetMs = 30.0 });
+            settings: new AppSettings { LatencyOffsetMs = 30.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
 
         engine.LoadSong(song);
         engine.SetMode(PracticeMode.PlayAlong);
@@ -391,7 +391,7 @@ public sealed class AreaDPracticeEngineBoundaryTests
 
         // Negative LatencyOffsetMs = -30.0 ms check on exact -50.0 vs +50.01 boundaries.
         clock.SetMs(0.0);
-        engine.ApplySettings(new AppSettings { LatencyOffsetMs = -30.0 });
+        engine.ApplySettings(new AppSettings { LatencyOffsetMs = -30.0, PlayModeStartReadiness = PlayModeStartReadiness.Countdown, PlayModeCountdownSeconds = 0 });
         engine.Restart();
         engine.Update(clock.NowTicks);
 

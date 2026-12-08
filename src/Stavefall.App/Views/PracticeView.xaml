@@ -93,6 +93,25 @@
                         </StackPanel>
 
                         <Border
+                            x:Name="ReadinessStatusPill"
+                            Visibility="{Binding IsReadinessActive, Converter={StaticResource BoolToVisibility}}"
+                            Background="{ThemeResource FluentWarningFillBrush}"
+                            BorderBrush="{ThemeResource FluentWarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource FluentBadgeRadius}"
+                            Padding="8,2"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="ReadinessStatusText"
+                                Text="{Binding ReadinessBannerText}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource FluentWarningTextBrush}"
+                                AutomationProperties.AutomationId="ReadinessStatusText"
+                                AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+
+                        <Border
                             Visibility="{Binding IsSustainPressed, Converter={StaticResource BoolToVisibility}}"
                             Background="{ThemeResource FluentWarningFillBrush}"
                             BorderBrush="{ThemeResource FluentWarningBorderBrush}"

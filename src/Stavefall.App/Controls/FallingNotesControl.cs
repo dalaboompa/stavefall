@@ -23,9 +23,11 @@ public sealed class FallingNotesRenderer : IDisposable
     public const double MaxFallSpeed = 4.0;
 
     private const double BaseLookaheadMs = 2500.0;
-    private const int MaxCachedCountInBeats = 16, MaxTouchSlots = 16;
+    private const int MaxCachedCountInBeats = 16, MaxCachedCountdownSeconds = 10, MaxTouchSlots = 16;
 
     private static readonly string[,] CountInStrings = CreateCountInStrings();
+    private static readonly string[] ReadyCountdownStrings = CreateReadyCountdownStrings();
+    private static readonly string[] WaitStartKeyStrings = CreateWaitStartKeyStrings();
 
     private struct KeyGeometry
     {
@@ -52,10 +54,12 @@ public sealed class FallingNotesRenderer : IDisposable
     private readonly SkiaRenderCache.CachedTextBlob[] _compactNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactPitchClassBlobs = new SkiaRenderCache.CachedTextBlob[12];
     private readonly SkiaRenderCache.CachedTextBlob[,] _countInBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountInBeats + 1, MaxCachedCountInBeats + 1];
+    private readonly SkiaRenderCache.CachedTextBlob[] _readyCountdownBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountdownSeconds + 1];
+    private readonly SkiaRenderCache.CachedTextBlob[] _waitStartKeyBlobs = new SkiaRenderCache.CachedTextBlob[128];
 
     private int _activeTouchCount, _totalTouchedKeyCount;
     private SkiaRenderCache.CachedTextBlob[] _barLabelBlobs = [];
-    private SkiaRenderCache.CachedTextBlob _waitingBlob, _sustainActiveBlob, _sustainIdleBlob, _noSongBlob;
+    private SkiaRenderCache.CachedTextBlob _waitingBlob, _waitStartChordBlob, _waitStartGenericBlob, _sustainActiveBlob, _sustainIdleBlob, _noSongBlob;
 
     private PracticeEngine? _engine;
     private SongModel? _cachedSong;
@@ -524,7 +528,12 @@ public sealed class FallingNotesRenderer : IDisposable
         bool IsCountingIn,
         int CountInBeatIndex,
         int CountInTotalBeats,
-        int TempoPercent);
+        int TempoPercent,
+        bool IsReadyCountdown = false,
+        int ReadyCountdownRemainingSeconds = 0,
+        bool IsWaitingForStartKey = false,
+        int WaitStartKeyTargetCount = 0,
+        int WaitStartKeyPitch = -1);
 
     internal FallingNotesAccessibilitySnapshot GetAccessibilitySnapshot()
     {
@@ -545,7 +554,12 @@ public sealed class FallingNotesRenderer : IDisposable
                 IsCountingIn: snapshot?.IsCountingIn ?? false,
                 CountInBeatIndex: snapshot?.CountInBeatIndex ?? 0,
                 CountInTotalBeats: snapshot?.CountInTotalBeats ?? 0,
-                TempoPercent: snapshot?.TempoPercent ?? 100);
+                TempoPercent: snapshot?.TempoPercent ?? 100,
+                IsReadyCountdown: snapshot?.IsReadyCountdown ?? false,
+                ReadyCountdownRemainingSeconds: snapshot?.ReadyCountdownRemainingSeconds ?? 0,
+                IsWaitingForStartKey: snapshot?.IsWaitingForStartKey ?? false,
+                WaitStartKeyTargetCount: snapshot?.WaitStartKeyTargetCount ?? 0,
+                WaitStartKeyPitch: snapshot?.WaitStartKeyPitch ?? -1);
         }
     }
 
@@ -1674,6 +1688,31 @@ public sealed class FallingNotesRenderer : IDisposable
                 DrawPillWithText(canvas, new SKRect(px, py, px + pillW, py + 44f), 6f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), _theme.Color(0xFF60CDFF, 0xFF005FB8), _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
             }
         }
+        else if (snapshot.IsReadyCountdown && hitLineY >= 48f)
+        {
+            int sec = Math.Clamp(snapshot.ReadyCountdownRemainingSeconds, 0, MaxCachedCountdownSeconds);
+            ref SkiaRenderCache.CachedTextBlob blob = ref _readyCountdownBlobs[sec];
+            if (blob.Blob is null && _bannerFont is not null)
+            {
+                blob = SkiaRenderCache.CreateTextBlob(ReadyCountdownStrings[sec], _bannerFont);
+            }
+            if (blob.Blob is not null)
+            {
+                float pillW = blob.Width + 40f, px = width * 0.5f - pillW * 0.5f, py = hitLineY * 0.45f - 22f;
+                DrawPillWithText(canvas, new SKRect(px, py, px + pillW, py + 44f), 6f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), _theme.Color(0xFF60CDFF, 0xFF005FB8), _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
+            }
+        }
+        else if (snapshot.IsWaitingForStartKey && hitLineY >= 40f)
+        {
+            SkiaRenderCache.CachedTextBlob blob = SelectWaitStartKeyBlob(snapshot);
+            if (blob.Blob is not null)
+            {
+                float pillW = blob.Width + 22f;
+                float leftX = snapshot.MetronomeEnabled || snapshot.IsCountingIn ? 28f : 12f;
+                SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
+                DrawPillWithText(canvas, new SKRect(leftX, 10f, leftX + pillW, 34f), 4f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, blob);
+            }
+        }
         else if (snapshot.IsWaitingForChord && hitLineY >= 40f && _waitingBlob.Blob is not null)
         {
             float pillW = _waitingBlob.Width + 22f;
@@ -1681,6 +1720,20 @@ public sealed class FallingNotesRenderer : IDisposable
             SKColor amber = _theme.Color(0xFFFCE100, 0xFF9D5D00);
             DrawPillWithText(canvas, new SKRect(leftX, 10f, leftX + pillW, 34f), 4f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, _waitingBlob);
         }
+    }
+
+    private SkiaRenderCache.CachedTextBlob SelectWaitStartKeyBlob(PracticeRenderSnapshot snapshot)
+    {
+        if (snapshot.WaitStartKeyTargetCount == 1 && snapshot.WaitStartKeyPitch is >= 0 and < 128)
+        {
+            ref SkiaRenderCache.CachedTextBlob entry = ref _waitStartKeyBlobs[snapshot.WaitStartKeyPitch];
+            if (entry.Blob is null && _bannerFont is not null)
+            {
+                entry = SkiaRenderCache.CreateTextBlob(WaitStartKeyStrings[snapshot.WaitStartKeyPitch], _bannerFont);
+            }
+            return entry;
+        }
+        return snapshot.WaitStartKeyTargetCount > 1 ? _waitStartChordBlob : _waitStartGenericBlob;
     }
 
     private void DrawPill(SKCanvas canvas, SKRect rect, float radius, SKColor bg, SKColor border)
@@ -1743,6 +1796,8 @@ public sealed class FallingNotesRenderer : IDisposable
         _leftArrowPath = BuildArrowPath(4f);
         _rightArrowPath = BuildArrowPath(-4f);
         _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord", _bannerFont);
+        _waitStartChordBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted keys to start", _bannerFont);
+        _waitStartGenericBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted key to start", _bannerFont);
         _sustainActiveBlob = SkiaRenderCache.CreateTextBlob("SUSTAIN (CC64)", _bannerFont);
         _sustainIdleBlob = SkiaRenderCache.CreateTextBlob("Sustain Off", _barFont);
         _noSongBlob = SkiaRenderCache.CreateTextBlob("Select a song from the Library to start practicing", _bannerFont);
@@ -1786,6 +1841,8 @@ public sealed class FallingNotesRenderer : IDisposable
             SkiaRenderCache.DisposeBlobArray(_blockNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_compactNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_compactPitchClassBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_readyCountdownBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_waitStartKeyBlobs, clearInPlace: true);
             for (int t = 0; t <= MaxCachedCountInBeats; t++)
             {
                 for (int b = 0; b <= MaxCachedCountInBeats; b++)
@@ -1794,6 +1851,8 @@ public sealed class FallingNotesRenderer : IDisposable
                 }
             }
             SkiaRenderCache.DisposeBlob(ref _waitingBlob);
+            SkiaRenderCache.DisposeBlob(ref _waitStartChordBlob);
+            SkiaRenderCache.DisposeBlob(ref _waitStartGenericBlob);
             SkiaRenderCache.DisposeBlob(ref _sustainActiveBlob);
             SkiaRenderCache.DisposeBlob(ref _sustainIdleBlob);
             SkiaRenderCache.DisposeBlob(ref _noSongBlob);
@@ -1867,6 +1926,26 @@ public sealed class FallingNotesRenderer : IDisposable
             }
         }
 
+        return table;
+    }
+
+    private static string[] CreateReadyCountdownStrings()
+    {
+        var table = new string[MaxCachedCountdownSeconds + 1];
+        for (int sec = 0; sec <= MaxCachedCountdownSeconds; sec++)
+        {
+            table[sec] = $"Starting in {sec}...";
+        }
+        return table;
+    }
+
+    private static string[] CreateWaitStartKeyStrings()
+    {
+        var table = new string[128];
+        for (int p = 0; p < 128; p++)
+        {
+            table[p] = $"Press {SkiaRenderCache.NoteNames[p]} to start";
+        }
         return table;
     }
 }

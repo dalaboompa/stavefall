@@ -76,6 +76,43 @@ public sealed class PracticeRenderSnapshot
     {
         get; internal set;
     }
+    /// <summary>Gets a value indicating whether a Play Along start-readiness countdown is currently active.</summary>
+    public bool IsReadyCountdown
+    {
+        get; internal set;
+    }
+    /// <summary>Gets the remaining whole seconds in the active Play Along readiness countdown (<c>0</c> when inactive).</summary>
+    public int ReadyCountdownRemainingSeconds
+    {
+        get; internal set;
+    }
+    /// <summary>Gets the total configured seconds for the active Play Along readiness countdown (<c>0</c> when inactive).</summary>
+    public int ReadyCountdownTotalSeconds
+    {
+        get; internal set;
+    }
+    /// <summary>Gets normalized Play Along readiness countdown elapsed progress from <c>0.0</c> to <c>1.0</c>.</summary>
+    public double ReadyCountdownProgress
+    {
+        get; internal set;
+    }
+    /// <summary>Gets a value indicating whether Play Along mode is waiting for the first expected key before starting or resuming.</summary>
+    public bool IsWaitingForStartKey
+    {
+        get; internal set;
+    }
+    /// <summary>Gets the song time in milliseconds of the expected note or chord awaited in <see cref="PracticeState.WaitingForStartKey"/>.</summary>
+    public double WaitStartKeyTimeMs
+    {
+        get; internal set;
+    }
+    /// <summary>Gets the awaited MIDI pitch when waiting for a single start key (<c>-1</c> when inactive or awaiting a chord).</summary>
+    public int WaitStartKeyPitch { get; internal set; } = -1;
+    /// <summary>Gets the number of distinct expected MIDI pitches awaited in <see cref="PracticeState.WaitingForStartKey"/>.</summary>
+    public int WaitStartKeyTargetCount
+    {
+        get; internal set;
+    }
     /// <summary>Gets a value indicating whether the metronome click is enabled during playback.</summary>
     public bool MetronomeEnabled
     {
@@ -360,6 +397,10 @@ public sealed class PracticeRenderSnapshot
         Array.Clear(_waitSatisfiedKeys);
         IsWaitingForChord = false;
         WaitRemainingPitchCount = 0;
+        IsWaitingForStartKey = false;
+        WaitStartKeyTimeMs = 0.0;
+        WaitStartKeyPitch = -1;
+        WaitStartKeyTargetCount = 0;
     }
     internal void SetWaitTargetKey(int pitch, bool required)
     {
