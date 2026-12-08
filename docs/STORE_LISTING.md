@@ -1,4 +1,4 @@
-# Microsoft Store listing: Stavefall 1.0
+# Microsoft Store listing: Stavefall 1.1
 
 Text to paste into Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Character limits are Partner Center's. Everything here matches what the app does today; update this file with the app, not after it.
 
@@ -46,13 +46,11 @@ Stavefall is a native Windows 11 / Windows 10 (WinUI 3 & Fluent 2) piano practic
 
 ## What's new in this version (up to 1,500 characters)
 
-Stavefall 1.0 launches on WinUI 3 & Fluent 2:
-- Built-in low-latency Piano sound engine with CC64 sustain, MIDI-thru, and automatic audio fallback out of the box.
-- MusicXML (.musicxml, .mxl, .xml) import and grand-staff 1–5 fingering rendering.
-- Expanded starter library with 48 graded public-domain pieces (Beginner to Advanced).
-- Bluetooth LE (BLE) MIDI and multi-client port sharing via Windows MIDI Services (WinRT), plus staged USB hotplug reconnection.
-- Direct .mid / .midi / .musicxml / .mxl file associations, drag-and-drop import, and in-app Backup & Restore.
-- Enhanced Wait mode and grading accuracy, "Loop this bar" post-run shortcut, UI localization with RTL layout support, and full UI Automation accessibility across practice canvases.
+Stavefall 1.1 adds smarter practice flow, fast library search & sorting, and smoother sheet music:
+- Play-mode start readiness: choose "Wait for first key" (new default) or a configurable Ready Countdown (default 3 seconds, adjustable 0–10 s in Settings) whenever starting or resuming in Play Along mode.
+- Mid-song pause rewind: pausing mid-song in Play Along automatically rewinds to the last note or chord position at or just before the pause point so you can replay missed notes cleanly on resume.
+- Song Library search & sort: filter songs instantaneously by title or filename, sort across 8 persisted orders (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration, Recently added), and enjoy cleaner header/card alignment.
+- Smoother Sheet Music: eliminated playhead/scroll jumps across measure boundaries, centered the playhead on note onsets, improved dense measure/chord label spacing, and snapped barlines cleanly across every section.
 
 ## Product features (up to 20, each up to 200 characters)
 

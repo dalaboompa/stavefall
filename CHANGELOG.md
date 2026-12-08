@@ -5,6 +5,19 @@ All notable changes to **Stavefall** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-07
+
+Feature and polish update for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
+
+### Added
+- **Play-Mode Start Readiness:** Added configurable Play Along start readiness in **Settings** (`PlayModeStartReadiness`): **Wait for first key** (new default — playback waits at the opening note/chord until you play the expected key(s)) or **Ready countdown** (configurable `0–10 s`, defaulting to `3 s`), applied on both initial start and resume from pause with live status pills, zero-allocation Skia canvas overlays, UIA announcements, and English/Arabic localization.
+- **Mid-Song Pause Rewind:** Pausing mid-song in Play Along now automatically rewinds playback to the chord-start onset of the last active-hand note at or immediately before the pause point, resetting grader and cursor state so any missed keys there can be played cleanly on resume.
+- **Optimized Song Library Search & Sort:** Added real-time token-AND search filtering across song titles and filenames (`ReadOnlySpan<char>`, zero per-keystroke allocations), 8 deterministic persisted sort orders (**Default**, **Title A–Z / Z–A**, **Recently practiced**, **Best score**, **Duration shortest / longest**, **Recently added**), `Escape`-to-clear, minimal-diff `BatchObservableCollection.SyncTo` updates, and full `en-US` / `ar-SA` RTL and UIA support.
+
+### Fixed
+- **Sheet Music Measure Transitions & Engraving:** Eliminated the playhead and scrolling-camera jump at measure boundaries with continuous (`C0`) playhead/camera interpolation centered on every note onset, moved vertical barlines to frame-time pixel-snapped rendering, computed per-measure widths from actual glyph/label extents, staggered dense chord note-name labels with zero steady-state allocations, added flat-key note labels, and fixed left grand-staff brace clipping and sticky header metrics.
+- **Song Library Layout Polish:** Aligned the `"Song Library"` title flush with song cards (and top-aligned the first card with the song inspector) and removed the redundant subtitle and `"SELECTED PIECE"` label.
+
 ## [1.0.0] - 2026-12-06
 
 First public `1.0.0` release of **Stavefall** on **WinUI 3 & Fluent 2** for Windows 10/11 (`win-x64` and `win-arm64`), targeting both the Microsoft Store (MSIX) and standalone self-contained releases.
