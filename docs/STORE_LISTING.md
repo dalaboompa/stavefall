@@ -1,6 +1,8 @@
 # Microsoft Store listing: Stavefall 1.1
 
-Text to paste into Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Character limits are Partner Center's. Everything here matches what the app does today; update this file with the app, not after it.
+Ready-to-paste plain text for Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Partner Center does not render Markdown, so all copy below is formatted cleanly as plain text within Microsoft Store character limits.
+
+Live Store URL: https://apps.microsoft.com/detail/9n5lgzgv27b6
 
 ## Product name
 
@@ -8,88 +10,104 @@ Stavefall
 
 ## Short description (up to 1,000 characters)
 
-Learn piano with your USB or Bluetooth MIDI keyboard—or start right away with your computer keyboard and built-in piano audio. Notes fall onto an 88-key keyboard while grand-staff sheet music with fingerings scrolls beside you. Wait mode pauses until you play the right keys, so you learn at your own pace. Includes 48 graded starter pieces, MIDI and MusicXML import, and works 100% offline.
+```text
+Learn piano at your own pace with falling notes, grand-staff sheet music, and built-in piano audio—100% offline with no subscription, no account, and no ads. Plug in any USB or Bluetooth MIDI keyboard, or start right away on your computer keyboard. Includes Wait mode, 48 graded starter pieces, instant library search & sort, and MIDI + MusicXML import with 1–5 fingerings.
+```
 
-## Description (up to 10,000 characters)
+## Description (up to 10,000 characters — plain text, paste directly)
 
-Stavefall is a native Windows 11 / Windows 10 (WinUI 3 & Fluent 2) piano practice studio. Plug in a USB MIDI keyboard, pair a Bluetooth LE (BLE) MIDI piano, or turn on PC Piano and play out of the box with Stavefall's built-in low-latency piano sound engine.
+```text
+Learn piano at your own pace with falling notes, real grand-staff sheet music, and built-in piano audio—100% offline, with no subscription, no account, and no ads.
 
-**Play out of the box with Built-in Piano Audio**
-- **Built-in Piano** (`BuiltInPiano`) is enabled by default using a low-latency WASAPI audio engine with realistic velocity dynamics and sustain pedal (`CC64`) playback.
-- Play immediately with **PC Piano**, on-screen touch/mouse keys, **Listen** mode, or a silent USB MIDI controller via **MIDI-thru**—no external synth or soundfont setup needed.
-- Prefer your digital piano's own speakers? Switch playback output to **Piano speakers (MIDI Out)** anytime; if no physical output port is connected, Stavefall automatically falls back to Built-in Piano instead of playing silently.
+Plug in any USB or Bluetooth MIDI keyboard, or play right away on your computer keyboard or touchscreen. Whether you are learning your first melody or drilling demanding classical passages, Stavefall turns your Windows PC into a focused, distraction-free piano practice studio.
 
-**Learn at your own pace**
-- **Wait mode** pauses at each upcoming note or chord until you play the right keys simultaneously, accepting slightly early anticipated notes and ignoring accidental re-strikes on already-held chord keys. New users start here.
-- Practise **Right**, **Left**, or **Both** hands, with optional **Auto-Play Other Hand**.
-- Slow down or speed up tempo (`25%`–`150%`), loop any bar range on the overview timeline, jump straight to your hardest measure with **Loop this bar** in the post-run summary, and let **Speed Trainer** step up the tempo after clean passes.
+PLAY OUT OF THE BOX — BUILT-IN PIANO AUDIO
+• Built-in low-latency piano sound with expressive velocity dynamics and sustain pedal playback—no external synth or soundfont setup needed.
+• Play immediately with PC Piano (two octaves on your computer keyboard), on-screen touch/mouse keys, Listen mode, or a silent USB MIDI controller.
+• Prefer your digital piano's own speakers? Switch playback to Piano Speakers (MIDI Out) anytime, with automatic fallback to Built-in Piano if no output port is connected.
 
-**See what you play**
-- Switch live between **Falling Notes**, **Sheet Music** (grand staff rendered with the Bravura SMuFL font), or **Split View**.
-- Sheet music displays **fingerings (`1–5`)** imported from MusicXML, minor-key enharmonic spelling, and key-signature cancellation naturals.
-- Every note is graded **Perfect**, **Good**, **OK**, or **Miss**, with live combo and accuracy. Hits, misses, wrong notes, and next keys use distinct shapes as well as colour (WCAG 1.4.1).
+LEARN AT YOUR OWN PACE — SMART PRACTICE MODES
+• Wait Mode pauses at every note or chord until you play the right keys together, accepting slight anticipation and ignoring accidental re-strikes on held notes.
+• Play Along Start Readiness lets you choose "Wait for first key" (default) so the song starts the instant you press the opening note or chord, or set a configurable Ready Countdown (0–10 seconds, 3 seconds by default).
+• Smart Pause Rewind automatically steps back to the last note or chord at or just before where you paused, so you can replay missed keys cleanly when you resume.
+• Practice Right, Left, or Both hands with optional Auto-Play Other Hand, adjust tempo from 25% to 150%, loop any bar range on the timeline, jump straight to your hardest measure with "Loop this bar", and let Speed Trainer step up the tempo automatically after clean passes.
 
-**48 graded pieces + MIDI & MusicXML import**
-- Start immediately with **48 graded public-domain starter pieces** across **Beginner**, **Elementary**, **Intermediate**, and **Advanced** levels—from *Mary Had a Little Lamb* and *Ode to Joy* to *Für Elise*, Bach's *Invention No. 1*, and Chopin's *Waltz Op. 64 No. 2*.
-- Import **Standard MIDI Files** (`.mid`, `.midi`, Type 0 or Type 1) and **MusicXML** scores (`.musicxml`, compressed `.mxl`, and MusicXML `.xml`) via the **Import Song** button, by **dragging and dropping files anywhere onto the Stavefall window**, or by **opening `.mid`, `.midi`, `.musicxml`, or `.mxl` files directly from Windows File Explorer**.
+FALLING NOTES, GRAND-STAFF SHEET MUSIC, OR SPLIT VIEW
+• Switch live between Falling Notes onto an 88-key keyboard, engraved Grand-Staff Sheet Music (Bravura notation), or Split View combining both in real time.
+• Smooth barline scrolling with note-centered playhead tracking, 1–5 fingerings imported from MusicXML, minor-key enharmonic spelling, and key-signature accidentals.
+• Real-time Perfect, Good, OK, and Miss grading with combo streaks, live accuracy, and distinct shapes alongside colors so feedback remains clear for every player.
 
-**USB, Bluetooth LE & multi-client MIDI**
-- Connects automatically to class-compliant USB MIDI keyboards and **Bluetooth LE (BLE) MIDI** devices via Windows MIDI Services (`WinRT`) and WinMM, with multi-client port sharing on supported Windows 11 systems and staged automatic USB hotplug reconnection.
+48 GRADED PIECES + MIDI & MUSICXML IMPORT
+• Start immediately with 48 graded public-domain starter pieces across Beginner, Elementary, Intermediate, and Advanced levels—from Mary Had a Little Lamb and Ode to Joy to Für Elise, Bach's Invention No. 1, and Chopin's Waltz Op. 64 No. 2.
+• Import Standard MIDI (.mid, .midi) and MusicXML (.musicxml, .mxl, .xml) scores via Import Song, drag-and-drop anywhere onto the window, or opening files directly from Windows File Explorer.
+• Find any piece in seconds with instant Song Library search and 8 saved sort orders (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration, and Recently added), plus custom left/right hand assignments.
 
-**Track your progress & back up locally**
-- Every graded run is saved locally with accuracy over time, personal bests, and top mistake bars.
-- Export run history to **CSV**, or create and restore complete `.zip` backups (**Export Backup** / **Restore Backup**) directly inside **Settings**.
+USB & BLUETOOTH MIDI READY
+• Connects automatically to class-compliant USB MIDI keyboards and Bluetooth LE (BLE) MIDI digital pianos with multi-client port sharing on supported Windows 11 systems and automatic USB reconnection.
 
-**Private, accessible, and global-ready**
-- **100% offline:** no account, no subscription, no ads, no analytics, and no internet connections.
-- Built with **Fluent 2** and **Mica**, supporting Windows Light, Dark, and **Contrast themes**, Windows **Text size** scaling, **UI Automation (UIA)** screen-reader support across every canvas and control, WCAG AA contrast, multi-language localization, and **Right-to-Left (RTL)** layout support.
+TRACK PROGRESS & KEEP EVERYTHING PRIVATE
+• View accuracy trends over time, personal bests, completed run history, and mistake-hotspot bars across your entire library.
+• Export run history to CSV, or back up and restore your complete library, history, and settings as a single .zip file right inside Settings.
+• 100% offline forever: no account, no subscription, no ads, no analytics, and no internet connections.
+• Native Windows 11 and Windows 10 design with Light, Dark, and Windows Contrast themes, adjustable text sizing, full screen-reader support, and multi-language / Right-to-Left (RTL) layout support.
+```
 
 ## What's new in this version (up to 1,500 characters)
 
-Stavefall 1.1 adds smarter practice flow, fast library search & sorting, and smoother sheet music:
-- Play-mode start readiness: choose "Wait for first key" (new default) or a configurable Ready Countdown (default 3 seconds, adjustable 0–10 s in Settings) whenever starting or resuming in Play Along mode.
-- Mid-song pause rewind: pausing mid-song in Play Along automatically rewinds to the last note or chord position at or just before the pause point so you can replay missed notes cleanly on resume.
-- Song Library search & sort: filter songs instantaneously by title or filename, sort across 8 persisted orders (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration, Recently added), and enjoy cleaner header/card alignment.
-- Smoother Sheet Music: eliminated playhead/scroll jumps across measure boundaries, centered the playhead on note onsets, improved dense measure/chord label spacing, and snapped barlines cleanly across every section.
+```text
+Stavefall 1.1 adds smarter practice flow, instant library search & sorting, and smoother sheet music:
+• Play-mode start readiness: choose "Wait for first key" (new default) or a configurable Ready Countdown (default 3 seconds, adjustable 0–10 s in Settings) whenever starting or resuming in Play Along mode.
+• Smart mid-song pause rewind: pausing mid-song in Play Along automatically rewinds to the last note or chord at or just before the pause point so you can cleanly replay missed notes on resume.
+• Instant Song Library search & sort: filter songs in real time by title or filename, sort across 8 persisted orders (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration, Recently added), and enjoy cleaner header and card alignment.
+• Smoother Sheet Music: eliminated playhead and scroll jumps across measure boundaries, centered the playhead on note onsets, improved dense measure and chord label spacing, and snapped barlines cleanly across every section.
+```
 
 ## Product features (up to 20, each up to 200 characters)
 
-1. Built-in low-latency piano sound engine with sustain pedal (CC64) and MIDI-thru out of the box
-2. Falling notes onto an 88-key keyboard, Bravura grand-staff sheet music, or Split View
-3. Wait mode pauses until you play the right keys; Play Along and Listen modes included
-4. 48 graded public-domain starter pieces from Beginner to Advanced
-5. Imports Standard MIDI (.mid, .midi) and MusicXML (.musicxml, .mxl, .xml) with 1–5 fingerings
-6. Open .mid, .midi, .musicxml, and .mxl files from File Explorer or drag and drop onto the window
-7. Practise Right, Left, or Both hands with optional Auto-Play Other Hand
-8. Tempo from 25% to 150%, timeline bar loops, "Loop this bar", and Speed Trainer
-9. Perfect / Good / OK / Miss grading with combo, accuracy, and color + shape cues
-10. Works with USB MIDI and Bluetooth LE (BLE) MIDI keyboards via WinRT and WinMM
-11. PC Piano: play two octaves on your computer keyboard when no piano is connected
-12. Practice history, personal bests, accuracy chart, CSV export, and in-app .zip Backup & Restore
-13. Native WinUI 3 & Fluent 2 UI with Light, Dark, and Windows Contrast themes + text size scaling
-14. UI localization and Right-to-Left (RTL) layout support, plus screen-reader UIA on all canvases
-15. 100% offline: no account, no ads, no telemetry, and no network access
+1. Built-in low-latency piano sound with velocity dynamics and sustain pedal — play out of the box
+2. Falling notes onto an 88-key keyboard, grand-staff sheet music, or live Split View
+3. Wait mode pauses at every note or chord until you play the right keys simultaneously
+4. Play Along start readiness: wait for your first key or use a configurable countdown (0–10 s)
+5. Smart mid-song pause rewind jumps back to the last note or chord so you can replay missed keys
+6. 48 graded public-domain starter pieces from Beginner to Advanced
+7. Instant Song Library search and 8 saved sort orders (title, recent, best score, duration, and more)
+8. Import Standard MIDI (.mid, .midi) and MusicXML (.musicxml, .mxl, .xml) scores with 1–5 fingerings
+9. Drag and drop songs anywhere onto the window, or open MIDI & MusicXML directly from File Explorer
+10. Practice Right, Left, or Both hands with optional Auto-Play Other Hand and custom hand splits
+11. Slow down or speed up tempo (25%–150%), loop any bar range, and level up with Speed Trainer
+12. One-click "Loop this bar" post-run shortcut to drill your highest-mistake measure
+13. Real-time Perfect / Good / OK / Miss grading with combo streaks, accuracy, and color + shape cues
+14. Plug-and-play USB MIDI and Bluetooth LE (BLE) MIDI keyboard support with automatic reconnection
+15. PC Piano mode: play two octaves on your computer keyboard or touch keys with no piano required
+16. Practice progress dashboard with accuracy trend chart, personal bests, CSV export, and .zip backup
+17. Native Windows 11 / 10 design with Light, Dark, and Contrast themes, text scaling, and screen-reader support
+18. 100% offline and private — no account, no subscription, no ads, no tracking, and no network access
 
-## Screenshots (1920 x 1080)
+## Screenshots (1920 x 1080 — upload in this exact order)
 
-Generate them on Windows from the WinUI 3 build (`tests\Stavefall.E2E.Tests\Tools\StoreScreenshots.cs`) so they use native Fluent 2 and Windows fonts:
+Generate both the raw native captures (`artifacts\store-screenshots\`) and the framed Store showcase slides (`artifacts\store-screenshots\store-showcase\`) from the WinUI 3 build (`tests\Stavefall.E2E.Tests\Tools\StoreScreenshots.cs`):
 
 ```powershell
 $env:STAVEFALL_STORE_SCREENSHOTS_DIR = "$PWD\artifacts\store-screenshots"
+$env:STAVEFALL_DOCS_IMAGES_DIR = "$PWD\docs\images"
 dotnet test tests\Stavefall.E2E.Tests -c Release -p:Platform=x64 --filter Category=StoreScreenshots
 ```
 
-| File | Caption (up to 200 characters) |
-|---|---|
-| `01-library.png` | Start with 48 graded starter pieces, or import MIDI and MusicXML files by drag-and-drop. |
-| `02-falling-notes.png` | Notes fall onto an 88-key keyboard with Built-in Piano audio and real-time grading. |
-| `03-wait-mode.png` | Wait mode pauses until you play the right keys; color and shape cues keep feedback clear. |
-| `04-sheet-music.png` | Grand-staff sheet music with Bravura engraving, 1–5 fingerings, and hit/miss highlights. |
-| `05-progress.png` | Track accuracy over time, inspect mistake bars, and back up or restore your library. |
+Upload the 7 framed slides from `artifacts\store-screenshots\store-showcase\` (recommended for Store visual impact) — or their matching raw UI captures from `artifacts\store-screenshots\` — in the hero-first order below:
+
+| Order | Store Showcase Slide (Recommended) | Raw UI Capture | Caption (up to 200 characters) |
+|---|---|---|---|
+| 1 *(Hero)* | `store-showcase\01-split-view-wait-mode.png` | `03-wait-mode.png` | Learn at your own pace: grand-staff sheet music and falling notes stay in sync while Wait mode pauses until you play the right keys. |
+| 2 | `store-showcase\02-falling-notes-built-in-audio.png` | `02-falling-notes.png` | Play out of the box with Built-in Piano audio, live combo & accuracy grading, and 88-key feedback in Dark or Light mode. |
+| 3 | `store-showcase\03-sheet-music-live-feedback.png` | `04-sheet-music.png` | Crisp Bravura grand-staff sheet music with smooth barline scrolling and instant color + shape hit highlights. |
+| 4 | `store-showcase\04-song-library-search-sort.png` | `01-library.png` | Start with 48 graded starter pieces, search and sort your library instantly, or drag and drop MIDI and MusicXML files. |
+| 5 | `store-showcase\05-musicxml-fingerings.png` | `18-musicxml-fingering.png` | Import MusicXML (.musicxml, .mxl) scores with 1–5 fingerings rendered clearly for both hands. |
+| 6 | `store-showcase\06-smart-practice-drills.png` | `11-post-run-summary.png` | Review accuracy and mistake hotspots after every run, then jump straight in with one-click "Loop this bar". |
+| 7 | `store-showcase\07-progress-and-privacy.png` | `05-progress.png` | Track accuracy trends and personal bests locally — 100% offline with CSV export and one-click .zip Backup & Restore. |
 
 ## Search terms (up to 7)
 
-piano, learn piano, piano practice, MIDI keyboard, sheet music, MusicXML, falling notes
+piano, learn piano, piano practice, MIDI keyboard, sheet music, falling notes, MusicXML
 
 ## Additional system requirements
 

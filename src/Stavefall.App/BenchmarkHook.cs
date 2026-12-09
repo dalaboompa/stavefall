@@ -295,6 +295,17 @@ internal static class BenchmarkHook
             capturedCount++;
         }
 
+        // Ensure a clean, hardware-neutral connected badge when running screenshots without physical MIDI hardware attached.
+        bool injectedDemoBadge = false;
+        if (!vm.IsMidiInputConnected)
+        {
+            vm.IsMidiInputConnected = true;
+            vm.IsPortBusy = false;
+            vm.InputBadgeText = "Connected: Digital Piano (MIDI)";
+            vm.InputBadgeToolTip = "Connected: Digital Piano (MIDI)";
+            injectedDemoBadge = true;
+        }
+
         // 1. Light & Dark Library view with 48 starter songs & seeded history
         await SetThemeAsync(window, root, isDark: false);
         vm.NavigateToLibraryCommand.Execute(null);
@@ -328,24 +339,31 @@ internal static class BenchmarkHook
         }
         capturedCount++;
 
-        // 2. Dark & Light Falling Notes view mid-song
+        // 2. Dark & Light Falling Notes view mid-song with live graded combo, accuracy, and active keys
         await SetThemeAsync(window, root, isDark: true);
         vm.Practice.SelectedViewMode = FindViewMode(vm.Practice, PracticeViewMode.FallingNotes);
-        vm.Practice.SelectedMode = PracticeMode.PlayAlong;
         vm.Engine.SetPlayModeStartReadiness(PlayModeStartReadiness.Countdown, 0);
         vm.Practice.CountInEnabled = false;
         vm.Practice.ShowNoteNames = true;
         await vm.Library.PracticeSongAsync(practiceSong);
         await WaitRenderFramesAsync(window, 3, 150);
-        await CaptureFallingNotesMidSongAsync(window, vm);
-        await CaptureDesktopAsync("02-falling-notes.png", isDark: true);
-
-        await SetThemeAsync(window, root, isDark: false);
-        await CaptureFallingNotesMidSongAsync(window, vm);
-        await CaptureDesktopAsync("02-falling-notes-light.png", isDark: false);
-        if (vm.Practice.IsPlaying)
+        int[] heldFallbackKeys = await PrepareLiveMidSongPerformanceAsync(window, vm, chordsToPlay: 8);
+        try
         {
-            vm.Practice.Stop();
+            await CaptureDesktopAsync("02-falling-notes.png", isDark: true);
+
+            await SetThemeAsync(window, root, isDark: false);
+            window.PulseRenderLoop();
+            await WaitRenderFramesAsync(window, 3, 150);
+            await CaptureDesktopAsync("02-falling-notes-light.png", isDark: false);
+        }
+        finally
+        {
+            ReleaseHeldVirtualKeys(vm, heldFallbackKeys);
+            if (vm.Practice.IsPlaying)
+            {
+                vm.Practice.Stop();
+            }
         }
 
         // 3. Light & Dark Split View (Sheet Music + Falling Notes) in Wait Mode
@@ -376,21 +394,30 @@ internal static class BenchmarkHook
         vm.Practice.ShowAllPracticeControls = false;
         await WaitRenderFramesAsync(window, 2, 100);
 
-        // 4. Light & Dark Sheet Music view mid-song (playback stopped)
+        // 4. Light & Dark Sheet Music view mid-song with live graded hit halos and active keys
         await SetThemeAsync(window, root, isDark: false);
         vm.Practice.SelectedViewMode = FindViewMode(vm.Practice, PracticeViewMode.SheetMusic);
-        vm.Practice.SelectedMode = PracticeMode.PlayAlong;
         await WaitForQuantizedScoreAsync(vm);
-        vm.Practice.SeekToMs(3200.0);
-        window.PulseRenderLoop();
-        await WaitRenderFramesAsync(window, 3, 200);
-        await CaptureDesktopAsync("04-sheet-music.png", isDark: false);
+        int[] heldSheetKeys = await PrepareLiveMidSongPerformanceAsync(window, vm, chordsToPlay: 8);
+        try
+        {
+            window.PulseRenderLoop();
+            await WaitRenderFramesAsync(window, 3, 200);
+            await CaptureDesktopAsync("04-sheet-music.png", isDark: false);
 
-        await SetThemeAsync(window, root, isDark: true);
-        vm.Practice.SeekToMs(3200.0);
-        window.PulseRenderLoop();
-        await WaitRenderFramesAsync(window, 3, 200);
-        await CaptureDesktopAsync("04-sheet-music-dark.png", isDark: true);
+            await SetThemeAsync(window, root, isDark: true);
+            window.PulseRenderLoop();
+            await WaitRenderFramesAsync(window, 3, 200);
+            await CaptureDesktopAsync("04-sheet-music-dark.png", isDark: true);
+        }
+        finally
+        {
+            ReleaseHeldVirtualKeys(vm, heldSheetKeys);
+            if (vm.Practice.IsPlaying)
+            {
+                vm.Practice.Stop();
+            }
+        }
 
         // 10. CalibrationDialog overlay (Light)
         await SetThemeAsync(window, root, isDark: false);
@@ -500,6 +527,12 @@ internal static class BenchmarkHook
         }
         await WaitRenderFramesAsync(window, 4, 200);
 
+        if (injectedDemoBadge)
+        {
+            vm.InputBadgeText = "متصل: Digital Piano (MIDI)";
+            vm.InputBadgeToolTip = vm.InputBadgeText;
+        }
+
         // 21. Arabic RTL Library
         vm.NavigateToLibraryCommand.Execute(null);
         vm.Library.SelectedSong = libraryDisplaySong;
@@ -549,6 +582,12 @@ internal static class BenchmarkHook
             await WaitRenderFramesAsync(window, 2, 100);
         }
         await WaitRenderFramesAsync(window, 3, 150);
+
+        if (injectedDemoBadge)
+        {
+            vm.InputBadgeText = "Connected: Digital Piano (MIDI)";
+            vm.InputBadgeToolTip = vm.InputBadgeText;
+        }
 
         // C. Narrow / Responsive Window Widths (720x680 DIPs -> 1080x1020 px, Light)
         await SetThemeAsync(window, root, isDark: false);
@@ -664,24 +703,111 @@ internal static class BenchmarkHook
         await WaitRenderFramesAsync(window, 3, 150);
     }
 
-    private static async Task CaptureFallingNotesMidSongAsync(MainWindow window, MainViewModel vm)
+    private static async Task<int[]> PrepareLiveMidSongPerformanceAsync(MainWindow window, MainViewModel vm, int chordsToPlay)
     {
         if (vm.Practice.IsPlaying)
         {
             vm.Practice.Stop();
         }
-        vm.Practice.SeekToMs(2400.0);
+
+        vm.Practice.SelectedMode = PracticeMode.Wait;
+        vm.Practice.CountInEnabled = false;
+        vm.Practice.TempoPercent = 150;
+        vm.Practice.SeekToMs(0.0);
         if (!vm.Practice.IsPlaying)
         {
             vm.Practice.TogglePlayPause();
         }
-        await Task.Delay(350);
-        window.PulseRenderLoop();
+
+        int[] lastTargets = [];
+        for (int step = 0; step < chordsToPlay; step++)
+        {
+            var waitTimer = Stopwatch.StartNew();
+            while (waitTimer.ElapsedMilliseconds < 2_500 && !vm.Practice.Engine.Snapshot.IsWaitingForChord)
+            {
+                window.PulseRenderLoop();
+                await Task.Delay(16);
+            }
+
+            if (!vm.Practice.Engine.Snapshot.IsWaitingForChord)
+            {
+                break;
+            }
+
+            var targets = new List<int>(4);
+            ReadOnlySpan<bool> targetMask = vm.Practice.Engine.Snapshot.WaitTargetKeys;
+            for (int pitch = 0; pitch < targetMask.Length; pitch++)
+            {
+                if (targetMask[pitch])
+                {
+                    targets.Add(pitch);
+                }
+            }
+
+            if (targets.Count == 0)
+            {
+                break;
+            }
+
+            lastTargets = [.. targets];
+            foreach (int pitch in targets)
+            {
+                vm.Practice.HandleVirtualPianoKey(pitch, isPressed: true);
+            }
+            window.PulseRenderLoop();
+            await Task.Delay(25);
+            window.PulseRenderLoop();
+
+            foreach (int pitch in targets)
+            {
+                vm.Practice.HandleVirtualPianoKey(pitch, isPressed: false);
+            }
+            window.PulseRenderLoop();
+            await Task.Delay(16);
+        }
+
+        // Advance cleanly to the next chord onset so Bar 1–2 show graded halos while Bar 3–5 lie ahead.
+        var nextWait = Stopwatch.StartNew();
+        while (nextWait.ElapsedMilliseconds < 2_500 && !vm.Practice.Engine.Snapshot.IsWaitingForChord)
+        {
+            window.PulseRenderLoop();
+            await Task.Delay(16);
+        }
+
+        var activeKeys = new List<int>(4);
+        ReadOnlySpan<bool> activeMask = vm.Practice.Engine.Snapshot.WaitTargetKeys;
+        for (int pitch = 0; pitch < activeMask.Length; pitch++)
+        {
+            if (activeMask[pitch])
+            {
+                activeKeys.Add(pitch);
+            }
+        }
+        int[] keysToHold = activeKeys.Count > 0 ? [.. activeKeys] : lastTargets;
+
+        // Switch display to Play Along at 100% tempo while keeping the live graded state and pressed keys visible.
+        vm.Practice.TempoPercent = 100;
+        vm.Practice.SelectedMode = PracticeMode.PlayAlong;
         if (vm.Practice.IsPlaying)
         {
+            // Pause briefly after switching mode only if needed; Wait -> PlayAlong stays active or pauses cleanly.
             vm.Practice.TogglePlayPause();
         }
+        foreach (int pitch in keysToHold)
+        {
+            vm.Practice.HandleVirtualPianoKey(pitch, isPressed: true);
+        }
+        window.PulseRenderLoop();
         await WaitRenderFramesAsync(window, 3, 150);
+        return keysToHold;
+    }
+
+    private static void ReleaseHeldVirtualKeys(MainViewModel vm, int[] pitches)
+    {
+        foreach (int pitch in pitches)
+        {
+            vm.Practice.HandleVirtualPianoKey(pitch, isPressed: false);
+        }
     }
 
     private static async Task PrepareWaitModeWaitingChordAsync(MainWindow window, MainViewModel vm)

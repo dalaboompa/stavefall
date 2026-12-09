@@ -145,10 +145,172 @@ public sealed class StoreScreenshots
             Assert.True(HasNonUniformPixels(bitmap), $"Store screenshot '{pngPath}' appears blank/uniform.");
         }
 
+        ExportStoreShowcaseSlides(fullOutputDir);
+
         string? docsImagesDir = Environment.GetEnvironmentVariable(DocsImagesDirVariable);
         if (!string.IsNullOrWhiteSpace(docsImagesDir))
         {
             ExportDocsImages(fullOutputDir, Path.GetFullPath(docsImagesDir));
+        }
+    }
+
+    private static void ExportStoreShowcaseSlides(string screenshotsDir)
+    {
+        string showcaseDir = Path.Combine(screenshotsDir, "store-showcase");
+        Directory.CreateDirectory(showcaseDir);
+
+        (string OutputFile, string SourceFile, bool IsDark, string Headline, string Subhead)[] slides =
+        [
+            (
+                "01-split-view-wait-mode.png",
+                "03-wait-mode.png",
+                false,
+                "Learn piano at your own pace",
+                "Sheet music and falling notes stay in sync — Wait mode pauses until you play the right keys."
+            ),
+            (
+                "02-falling-notes-built-in-audio.png",
+                "02-falling-notes.png",
+                true,
+                "Play out of the box with Built-in Piano audio",
+                "Real-time grading and sustain dynamics with USB MIDI, Bluetooth MIDI, or your computer keyboard."
+            ),
+            (
+                "03-sheet-music-live-feedback.png",
+                "04-sheet-music.png",
+                false,
+                "Grand-staff sheet music with live feedback",
+                "Crisp Bravura engraving, smooth barline scrolling, and instant note-by-note highlights."
+            ),
+            (
+                "04-song-library-search-sort.png",
+                "01-library.png",
+                false,
+                "48 graded pieces, plus MIDI & MusicXML import",
+                "Search and sort your library instantly, drag and drop files, and customize hand parts."
+            ),
+            (
+                "05-musicxml-fingerings.png",
+                "18-musicxml-fingering.png",
+                false,
+                "MusicXML scores with 1–5 fingerings",
+                "Open .mid, .midi, .musicxml, and .mxl files straight from File Explorer — 100% offline."
+            ),
+            (
+                "06-smart-practice-drills.png",
+                "11-post-run-summary.png",
+                false,
+                "Focus on the exact bars that need work",
+                "Spot mistake hotspots after every run and drill tough passages with Loop this bar and Speed Trainer."
+            ),
+            (
+                "07-progress-and-privacy.png",
+                "05-progress.png",
+                false,
+                "Track progress locally — 100% offline & private",
+                "No account, no subscription, no ads. Export CSV history or back up your library in one click."
+            )
+        ];
+
+        const int canvasW = 1920;
+        const int canvasH = 1080;
+        const float frameW = 1522f;
+        const float frameH = 856f; // Exact 16:9 ratio
+        const float frameX = (canvasW - frameW) * 0.5f;
+        const float frameY = 186f;
+        const float cornerRadius = 16f;
+
+        using var boldTypeface = SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Bold);
+        using var regularTypeface = SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Normal);
+        using var headlineFont = new SKFont(boldTypeface, 44f) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
+        using var subheadFont = new SKFont(regularTypeface, 23f) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
+
+        var sampling = new SKSamplingOptions(SKCubicResampler.CatmullRom);
+        var frameRect = new SKRect(frameX, frameY, frameX + frameW, frameY + frameH);
+        using var frameRRect = new SKRoundRect(frameRect, cornerRadius, cornerRadius);
+
+        foreach ((string outputFile, string sourceFile, bool isDark, string headline, string subhead) in slides)
+        {
+            string sourcePath = Path.Combine(screenshotsDir, sourceFile);
+            using SKBitmap sourceBitmap = SKBitmap.Decode(sourcePath)
+                ?? throw new InvalidOperationException($"Failed to decode '{sourcePath}' for Store showcase slide.");
+
+            using var surface = SKSurface.Create(new SKImageInfo(canvasW, canvasH, SKColorType.Bgra8888, SKAlphaType.Premul));
+            SKCanvas canvas = surface.Canvas;
+
+            // Subtle Fluent 2 studio backdrop gradient
+            SKColor[] bgColors = isDark
+                ? [new SKColor(0x0B, 0x13, 0x24), new SKColor(0x11, 0x1E, 0x35), new SKColor(0x0A, 0x11, 0x1F)]
+                : [new SKColor(0xEA, 0xF2, 0xFC), new SKColor(0xF8, 0xFA, 0xFC), new SKColor(0xE8, 0xF0, 0xFB)];
+            using (SKShader bgShader = SKShader.CreateLinearGradient(
+                new SKPoint(0f, 0f),
+                new SKPoint(canvasW, canvasH),
+                bgColors,
+                [0f, 0.5f, 1f],
+                SKShaderTileMode.Clamp))
+            using (var bgPaint = new SKPaint { Shader = bgShader, IsAntialias = true })
+            {
+                canvas.DrawRect(0f, 0f, canvasW, canvasH, bgPaint);
+            }
+
+            // Soft top-center radial ambient accent glow
+            SKColor glowCenter = isDark ? new SKColor(0x25, 0x63, 0xEB, 0x34) : new SKColor(0x00, 0x67, 0xC0, 0x18);
+            SKColor glowEdge = isDark ? new SKColor(0x25, 0x63, 0xEB, 0x00) : new SKColor(0x00, 0x67, 0xC0, 0x00);
+            using (SKShader glowShader = SKShader.CreateRadialGradient(
+                new SKPoint(canvasW * 0.5f, 90f),
+                760f,
+                [glowCenter, glowEdge],
+                [0f, 1f],
+                SKShaderTileMode.Clamp))
+            using (var glowPaint = new SKPaint { Shader = glowShader, IsAntialias = true })
+            {
+                canvas.DrawRect(0f, 0f, canvasW, canvasH, glowPaint);
+            }
+
+            // Top typography band
+            using (var headlinePaint = new SKPaint { Color = isDark ? new SKColor(0xF8, 0xFA, 0xFC) : new SKColor(0x0F, 0x17, 0x2A), IsAntialias = true })
+            using (var subheadPaint = new SKPaint { Color = isDark ? new SKColor(0xCB, 0xD5, 0xE1) : new SKColor(0x47, 0x55, 0x69), IsAntialias = true })
+            {
+                canvas.DrawText(headline, canvasW * 0.5f, 82f, SKTextAlign.Center, headlineFont, headlinePaint);
+                canvas.DrawText(subhead, canvasW * 0.5f, 132f, SKTextAlign.Center, subheadFont, subheadPaint);
+            }
+
+            // Soft realistic drop shadow beneath elevated rounded app window
+            SKColor shadowColor = isDark ? new SKColor(0x00, 0x00, 0x00, 0x99) : new SKColor(0x0F, 0x17, 0x2A, 0x30);
+            using (SKImageFilter shadowFilter = SKImageFilter.CreateDropShadowOnly(0f, 18f, 26f, 26f, shadowColor))
+            using (var shadowPaint = new SKPaint { Color = shadowColor, ImageFilter = shadowFilter, IsAntialias = true })
+            {
+                canvas.DrawRoundRect(frameRRect, shadowPaint);
+            }
+
+            // Crisp rounded app screenshot
+            canvas.Save();
+            canvas.ClipRoundRect(frameRRect, SKClipOperation.Intersect, antialias: true);
+            using (SKImage sourceImg = SKImage.FromBitmap(sourceBitmap))
+            {
+                canvas.DrawImage(sourceImg, frameRect, sampling);
+            }
+            canvas.Restore();
+
+            // Hairline Fluent 2 frame stroke
+            using (var borderPaint = new SKPaint
+            {
+                Color = isDark ? new SKColor(0xFF, 0xFF, 0xFF, 0x2E) : new SKColor(0x0F, 0x17, 0x2A, 0x24),
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 1.5f,
+                IsAntialias = true
+            })
+            {
+                canvas.DrawRoundRect(frameRRect, borderPaint);
+            }
+
+            string outPath = Path.Combine(showcaseDir, outputFile);
+            using SKImage slideImg = surface.Snapshot();
+            using SKData encoded = slideImg.Encode(SKEncodedImageFormat.Png, 95);
+            using FileStream fs = File.Create(outPath);
+            encoded.SaveTo(fs);
+
+            Assert.True(File.Exists(outPath) && new FileInfo(outPath).Length > 16384, $"Showcase slide '{outPath}' failed validation.");
         }
     }
 
@@ -300,6 +462,29 @@ public sealed class StoreScreenshots
                   <note><pitch><step>D</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><staff>2</staff><notations><technical><fingering>2</fingering></technical></notations></note>
                   <note><pitch><step>F</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><staff>2</staff><notations><technical><fingering>1</fingering></technical></notations></note>
                   <note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><staff>2</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+                </measure>
+                <measure number="3">
+                  <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><staff>1</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <note><pitch><step>F</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><staff>1</staff><notations><technical><fingering>4</fingering></technical></notations></note>
+                  <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><staff>1</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+                  <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><staff>1</staff><notations><technical><fingering>2</fingering></technical></notations></note>
+                  <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><staff>1</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+                  <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><staff>1</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <backup><duration>16</duration></backup>
+                  <note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <note><chord/><pitch><step>E</step><octave>3</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+                  <note><pitch><step>G</step><octave>3</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>1</fingering></technical></notations></note>
+                </measure>
+                <measure number="4">
+                  <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><staff>1</staff><notations><technical><fingering>4</fingering></technical></notations></note>
+                  <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><staff>1</staff><notations><technical><fingering>2</fingering></technical></notations></note>
+                  <note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><type>half</type><staff>1</staff><notations><technical><fingering>1</fingering></technical></notations></note>
+                  <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>8</duration><type>half</type><staff>1</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+                  <backup><duration>16</duration></backup>
+                  <note><pitch><step>G</step><octave>2</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <note><chord/><pitch><step>F</step><octave>3</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>1</fingering></technical></notations></note>
+                  <note><pitch><step>C</step><octave>3</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>5</fingering></technical></notations></note>
+                  <note><chord/><pitch><step>G</step><octave>3</octave></pitch><duration>8</duration><type>half</type><staff>2</staff><notations><technical><fingering>1</fingering></technical></notations></note>
                 </measure>
               </part>
             </score-partwise>
