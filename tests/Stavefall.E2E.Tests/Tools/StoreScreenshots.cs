@@ -22,7 +22,32 @@ namespace Stavefall.E2E.Tests.Tools;
 public sealed class StoreScreenshots
 {
     private const string OutputDirVariable = "STAVEFALL_STORE_SCREENSHOTS_DIR";
+    private const string LocalizedShowcaseDirVariable = "STAVEFALL_LOCALIZED_SHOWCASE_DIR";
+    private const string LocalizedLanguagesVariable = "STAVEFALL_STORE_SCREENSHOTS_LANGUAGES";
     private const string DocsImagesDirVariable = "STAVEFALL_DOCS_IMAGES_DIR";
+
+    private static readonly string[] ShowcaseLanguageTags =
+    [
+        "en-US",
+        "zh-CN",
+        "ja-JP",
+        "ko-KR",
+        "es-ES",
+        "fr-FR",
+        "de-DE",
+        "ar-SA"
+    ];
+
+    private static readonly string[] ShowcaseSlideFileNames =
+    [
+        "01-split-view-wait-mode.png",
+        "02-falling-notes-built-in-audio.png",
+        "03-sheet-music-live-feedback.png",
+        "04-song-library-search-sort.png",
+        "05-musicxml-fingerings.png",
+        "06-smart-practice-drills.png",
+        "07-progress-and-privacy.png"
+    ];
 
     private static readonly (string FileName, int Width, int Height)[] ExpectedScreenshots =
     [
@@ -151,6 +176,108 @@ public sealed class StoreScreenshots
         if (!string.IsNullOrWhiteSpace(docsImagesDir))
         {
             ExportDocsImages(fullOutputDir, Path.GetFullPath(docsImagesDir));
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "LocalizedStoreShowcase")]
+    public void GenerateLocalizedStoreShowcase()
+    {
+        string? outputDir = Environment.GetEnvironmentVariable(LocalizedShowcaseDirVariable);
+        if (string.IsNullOrWhiteSpace(outputDir))
+        {
+            return;
+        }
+
+        string fullOutputDir = Path.GetFullPath(outputDir);
+        Directory.CreateDirectory(fullOutputDir);
+
+        using var sandbox = new IsolatedTempDir("winui_localized_showcase");
+        string repoRoot = E2ERepoPaths.RepoRoot;
+        string appCsproj = Path.Combine(repoRoot, "src", "Stavefall.App", "Stavefall.App.csproj");
+        string hookedDir = sandbox.GetPath("hooked-app");
+        Directory.CreateDirectory(hookedDir);
+
+        string dotnetExe = ResolveDotNetExe();
+        string noRestore = File.Exists(Path.Combine(repoRoot, "src", "Stavefall.App", "obj", "project.assets.json"))
+            ? "--no-restore "
+            : string.Empty;
+        (int buildExit, string buildOut) = RunProcess(
+            dotnetExe,
+            $"build \"{appCsproj}\" -c Release -p:Platform=x64 {noRestore}-p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedDir}\" -m:1 --disable-build-servers",
+            repoRoot,
+            environment: null,
+            timeoutMs: 120_000);
+        Assert.True(buildExit == 0, $"Hooked Stavefall.App build failed (exit {buildExit}):\n{buildOut}");
+
+        string exePath = Path.Combine(hookedDir, "Stavefall.App.exe");
+        Assert.True(File.Exists(exePath), $"Expected hooked Stavefall.App.exe at '{exePath}'.");
+
+        string dataDir = sandbox.GetPath("store_data");
+        string starterDir = Path.Combine(repoRoot, "src", "Stavefall.App", "Assets", "StarterSongs");
+        string[] starterFiles = Directory.Exists(starterDir)
+            ? Directory.GetFiles(starterDir, "*.mid").Order(StringComparer.Ordinal).ToArray()
+            : [E2ERepoPaths.GetSamplePath("simple_two_hands.mid")];
+
+        LiveProcessProbe.SeedDataDirectory(
+            dataDir,
+            new AppSettings { Theme = "Light", PracticeMode = PracticeMode.Wait, OutputMode = MidiOutputMode.BuiltInPiano },
+            starterFiles);
+        SeedPracticeHistory(dataDir);
+        SeedMusicXmlFingeringFixture(dataDir, sandbox);
+
+        string telemetryPath = sandbox.GetPath("localized_showcase_telemetry.json");
+        var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["STAVEFALL_DATA_DIR"] = dataDir,
+            ["LOCALAPPDATA"] = dataDir,
+            ["APPDATA"] = dataDir,
+            ["STAVEFALL_SOFTWARE_CANVAS"] = "1",
+            ["STAVEFALL_BENCHMARK_SCENARIO"] = "localized_store_showcase",
+            ["STAVEFALL_STORE_SCREENSHOTS_DIR"] = fullOutputDir,
+            ["STAVEFALL_BENCHMARK_TELEMETRY_PATH"] = telemetryPath
+        };
+        string? requestedLangs = Environment.GetEnvironmentVariable(LocalizedLanguagesVariable);
+        if (!string.IsNullOrWhiteSpace(requestedLangs))
+        {
+            env[LocalizedLanguagesVariable] = requestedLangs;
+        }
+        if (LiveProcessProbe.ResolveDotNet10Root() is { Length: > 0 } dotnetRoot)
+        {
+            env["DOTNET_ROOT"] = dotnetRoot;
+        }
+
+        (int appExit, string appOut) = RunProcess(exePath, string.Empty, hookedDir, env, timeoutMs: 300_000);
+        string telemetryText = File.Exists(telemetryPath) ? File.ReadAllText(telemetryPath) : string.Empty;
+        Assert.True(
+            appExit == 0 && !telemetryText.Contains("\"error\"", StringComparison.Ordinal),
+            $"Localized Store showcase generation failed (exit={appExit}).\nTelemetry:\n{telemetryText}\nOutput:\n{appOut}");
+
+        string[] expectedLanguages = string.IsNullOrWhiteSpace(requestedLangs)
+            ? ShowcaseLanguageTags
+            : ShowcaseLanguageTags
+                .Where(tag => requestedLangs
+                    .Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Contains(tag, StringComparer.OrdinalIgnoreCase))
+                .ToArray();
+
+        string showcaseRoot = Path.Combine(fullOutputDir, "store-showcase");
+        foreach (string langTag in expectedLanguages)
+        {
+            string langDir = Path.Combine(showcaseRoot, langTag);
+            foreach (string slideName in ShowcaseSlideFileNames)
+            {
+                string slidePath = Path.Combine(langDir, slideName);
+                Assert.True(File.Exists(slidePath), $"Missing localized showcase slide '{slidePath}'.");
+                Assert.True(new FileInfo(slidePath).Length > 16384, $"Localized showcase slide '{slidePath}' is unexpectedly small.");
+
+                using SKBitmap bitmap = SKBitmap.Decode(slidePath);
+                Assert.NotNull(bitmap);
+                Assert.Equal(1920, bitmap.Width);
+                Assert.Equal(1080, bitmap.Height);
+                Assert.True(HasNonUniformPixels(bitmap), $"Localized showcase slide '{slidePath}' appears blank/uniform.");
+                Assert.True(HasBannerTextContrast(bitmap), $"Localized showcase slide '{slidePath}' appears to have missing banner typography.");
+            }
         }
     }
 
@@ -510,6 +637,31 @@ public sealed class StoreScreenshots
                 {
                     distinct++;
                     if (distinct >= 12)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool HasBannerTextContrast(SKBitmap bitmap)
+    {
+        // Confirm the top banner band (y=20..168, x=180..1740) contains high-contrast foreground glyphs against the backdrop.
+        SKColor bgSample = bitmap.GetPixel(24, 24);
+        int bgLuma = ((bgSample.Red * 299) + (bgSample.Green * 587) + (bgSample.Blue * 114)) / 1000;
+        int highContrastPixels = 0;
+        for (int y = 24; y < 168; y += 2)
+        {
+            for (int x = 180; x < 1740; x += 4)
+            {
+                SKColor c = bitmap.GetPixel(x, y);
+                int luma = ((c.Red * 299) + (c.Green * 587) + (c.Blue * 114)) / 1000;
+                if (Math.Abs(luma - bgLuma) >= 75)
+                {
+                    highContrastPixels++;
+                    if (highContrastPixels >= 80)
                     {
                         return true;
                     }

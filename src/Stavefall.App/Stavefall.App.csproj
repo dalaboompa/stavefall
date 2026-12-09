@@ -38,8 +38,8 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(EnableBenchmarkHook)' != 'true'">
-    <Compile Remove="BenchmarkHook.cs" />
-    <None Include="BenchmarkHook.cs" />
+    <Compile Remove="BenchmarkHook*.cs" />
+    <None Include="BenchmarkHook*.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -10,7 +10,25 @@ Copy-paste-ready **plain text** for Partner Center (**Store listings**) covering
 6. [German — `de-DE`](#german-de-de)
 7. [Arabic — `ar-SA`](#arabic-ar-sa)
 
-All fields respect Partner Center limits (Short description ≤ 1,000, Description ≤ 10,000, What's new ≤ 1,500, up to 20 features ≤ 200 each, up to 7 search terms ≤ 40 each, captions ≤ 200 each). For screenshots, upload the same 7 `1920×1080` captures from `artifacts\store-screenshots\` (use the raw UI captures `03-wait-mode.png`, `02-falling-notes.png`, `04-sheet-music.png`, `01-library.png`, `18-musicxml-fingering.png`, `11-post-run-summary.png`, `05-progress.png` for non-English listings so there are no English marketing headlines inside localized pages, and use `21-rtl-library.png` / `22-rtl-practice-split.png` / `25-rtl-progress.png` for Arabic!).
+All fields respect Partner Center limits (Short description ≤ 1,000, Description ≤ 10,000, What's new ≤ 1,500, up to 20 features ≤ 200 each, up to 7 search terms ≤ 40 each, captions ≤ 200 each).
+
+### Localized 1920×1080 Store Showcase Screenshots
+Each language has its own dedicated set of **7 framed `1920×1080` Store Showcase slides** (with both authentic in-app UI captures and native DirectWrite headlines/subheads in that language — including full Right-to-Left layout for `ar-SA`) under `artifacts\store-screenshots\store-showcase\<lang>\`:
+
+- `en-US`: `artifacts\store-screenshots\store-showcase\en-US\` (also mirrored at `store-showcase\`)
+- `zh-CN`: `artifacts\store-screenshots\store-showcase\zh-CN\`
+- `ja-JP`: `artifacts\store-screenshots\store-showcase\ja-JP\`
+- `ko-KR`: `artifacts\store-screenshots\store-showcase\ko-KR\`
+- `es-ES`: `artifacts\store-screenshots\store-showcase\es-ES\`
+- `fr-FR`: `artifacts\store-screenshots\store-showcase\fr-FR\`
+- `de-DE`: `artifacts\store-screenshots\store-showcase\de-DE\`
+- `ar-SA`: `artifacts\store-screenshots\store-showcase\ar-SA\`
+
+Upload slides `01` through `07` in numbered order for each language in Partner Center (**Store listings → <Language> → Screenshots**). To regenerate all 56 slides from source:
+
+```powershell
+dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:Platform=x64 --no-restore --filter Category=LocalizedStoreShowcase -e STAVEFALL_LOCALIZED_SHOWCASE_DIR="$PWD\artifacts\store-screenshots"
+```
 
 ---
 
@@ -544,7 +562,7 @@ Stavefall 1.1 verbessert den Übungsfluss, ergänzt Suche & Sortierung, macht da
 
 ## Arabic (`ar-SA`)
 
-*(Tip: For Arabic screenshots in Partner Center, upload Stavefall's dedicated RTL captures `22-rtl-practice-split.png`, `02-falling-notes.png`, `04-sheet-music.png`, `21-rtl-library.png`, `18-musicxml-fingering.png`, `24-rtl-post-run-summary.png`, and `25-rtl-progress.png` from `artifacts\store-screenshots\`!)*
+*(Upload all 7 framed Arabic RTL `1920×1080` showcase slides from `artifacts\store-screenshots\store-showcase\ar-SA\` in numbered order `01`–`07`.)*
 
 ### Short description
 ```text

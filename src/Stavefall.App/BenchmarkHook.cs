@@ -19,7 +19,7 @@ using Windows.Storage.Streams;
 
 namespace Stavefall.App;
 
-internal static class BenchmarkHook
+internal static partial class BenchmarkHook
 {
     internal static readonly string? DataDir = NormalizePath(Environment.GetEnvironmentVariable("STAVEFALL_DATA_DIR"));
     internal static readonly bool IsStartupExitEnabled = string.Equals(Environment.GetEnvironmentVariable("STAVEFALL_BENCHMARK_STARTUP_EXIT"), "1", StringComparison.Ordinal);
@@ -105,6 +105,10 @@ internal static class BenchmarkHook
             else if (string.Equals(Scenario, "store_screenshots", StringComparison.OrdinalIgnoreCase))
             {
                 await RunStoreScreenshotsScenarioAsync(window);
+            }
+            else if (string.Equals(Scenario, "localized_store_showcase", StringComparison.OrdinalIgnoreCase))
+            {
+                await RunLocalizedStoreShowcaseScenarioAsync(window);
             }
         }
         catch (Exception ex)
@@ -529,7 +533,9 @@ internal static class BenchmarkHook
 
         if (injectedDemoBadge)
         {
-            vm.InputBadgeText = "متصل: Digital Piano (MIDI)";
+            vm.IsMidiInputConnected = true;
+            vm.IsPortBusy = false;
+            vm.InputBadgeText = LocalizationService.Format("ConnectedFormat", "Digital Piano (MIDI)");
             vm.InputBadgeToolTip = vm.InputBadgeText;
         }
 
@@ -585,7 +591,9 @@ internal static class BenchmarkHook
 
         if (injectedDemoBadge)
         {
-            vm.InputBadgeText = "Connected: Digital Piano (MIDI)";
+            vm.IsMidiInputConnected = true;
+            vm.IsPortBusy = false;
+            vm.InputBadgeText = LocalizationService.Format("ConnectedFormat", "Digital Piano (MIDI)");
             vm.InputBadgeToolTip = vm.InputBadgeText;
         }
 
