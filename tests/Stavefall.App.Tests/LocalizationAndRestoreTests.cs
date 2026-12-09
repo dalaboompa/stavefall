@@ -51,27 +51,82 @@ public sealed class LocalizationAndRestoreTests : IDisposable
     {
         string resDir = Path.Combine(TestRepoPaths.GetRepoRoot(), "src", "Stavefall.App", "Resources");
         string enPath = Path.Combine(resDir, "Strings.resx");
-        string arPath = Path.Combine(resDir, "Strings.ar-SA.resx");
-
         Assert.True(File.Exists(enPath));
-        Assert.True(File.Exists(arPath));
 
         Dictionary<string, string> enKeys = LoadResxEntries(enPath);
-        Dictionary<string, string> arKeys = LoadResxEntries(arPath);
-
         Assert.NotEmpty(enKeys);
-        string[] missingInAr = enKeys.Keys.Where(k => !arKeys.ContainsKey(k)).Order(StringComparer.Ordinal).ToArray();
-        string[] extraInAr = arKeys.Keys.Where(k => !enKeys.ContainsKey(k)).Order(StringComparer.Ordinal).ToArray();
-        Assert.Empty(missingInAr);
-        Assert.Empty(extraInAr);
-
         foreach ((string key, string value) in enKeys)
         {
             Assert.False(string.IsNullOrWhiteSpace(value), $"English key '{key}' is empty.");
         }
-        foreach ((string key, string value) in arKeys)
+
+        string[] satelliteTags = ["zh-CN", "ja-JP", "ko-KR", "es-ES", "fr-FR", "de-DE", "ar-SA"];
+        foreach (string tag in satelliteTags)
         {
-            Assert.False(string.IsNullOrWhiteSpace(value), $"Arabic key '{key}' is empty.");
+            string path = Path.Combine(resDir, $"Strings.{tag}.resx");
+            Assert.True(File.Exists(path), $"Missing satellite resource file '{path}'.");
+            Dictionary<string, string> localized = LoadResxEntries(path);
+
+            string[] missing = enKeys.Keys.Where(k => !localized.ContainsKey(k)).Order(StringComparer.Ordinal).ToArray();
+            string[] extra = localized.Keys.Where(k => !enKeys.ContainsKey(k)).Order(StringComparer.Ordinal).ToArray();
+            Assert.True(missing.Length == 0, $"{tag} missing keys: {string.Join(", ", missing)}");
+            Assert.True(extra.Length == 0, $"{tag} extra keys: {string.Join(", ", extra)}");
+
+            foreach ((string key, string value) in localized)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(value), $"{tag} key '{key}' is empty.");
+                for (int p = 0; p <= 5; p++)
+                {
+                    string token = $"{{{p}}}";
+                    Assert.Equal(
+                        enKeys[key].Contains(token, StringComparison.Ordinal),
+                        value.Contains(token, StringComparison.Ordinal));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void LocalizationService_SupportsAllEightLanguages_AndRegionalFallback()
+    {
+        try
+        {
+            LocalizationService loc = LocalizationService.Instance;
+            string[] expectedTags = ["en-US", "zh-CN", "ja-JP", "ko-KR", "es-ES", "fr-FR", "de-DE", "ar-SA"];
+            string?[] actualTags = [.. loc.SupportedLanguages.Where(o => o.Tag is not null).Select(o => o.Tag)];
+            Assert.Equal(expectedTags, actualTags);
+
+            (string Tag, string ExpectedNavLibrary, bool ExpectedRtl)[] cases =
+            [
+                ("zh-CN", "曲库", false),
+                ("ja-JP", "ライブラリ", false),
+                ("ko-KR", "라이브러리", false),
+                ("es-ES", "Biblioteca", false),
+                ("fr-FR", "Bibliothèque", false),
+                ("de-DE", "Bibliothek", false),
+                ("ar-SA", "المكتبة", true),
+                ("en-US", "Library", false)
+            ];
+
+            foreach ((string tag, string expectedNav, bool expectedRtl) in cases)
+            {
+                loc.ApplyLanguage(tag);
+                Assert.Equal(tag, loc.CurrentLanguageTag);
+                Assert.Equal(expectedRtl, loc.IsRightToLeft);
+                Assert.Equal(expectedRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, loc.CurrentFlowDirection);
+                Assert.Equal(expectedNav, Strings.Get("NavLibrary"));
+            }
+
+            // Regional siblings fall back to their matching satellite language instead of English.
+            Assert.Equal("Biblioteca", Strings.Get("NavLibrary", CultureInfo.GetCultureInfo("es-MX")));
+            Assert.Equal("Bibliothèque", Strings.Get("NavLibrary", CultureInfo.GetCultureInfo("fr-CA")));
+            Assert.Equal("Bibliothek", Strings.Get("NavLibrary", CultureInfo.GetCultureInfo("de-AT")));
+            Assert.Equal("曲库", Strings.Get("NavLibrary", CultureInfo.GetCultureInfo("zh-SG")));
+            Assert.Equal("المكتبة", Strings.Get("NavLibrary", CultureInfo.GetCultureInfo("ar-EG")));
+        }
+        finally
+        {
+            LocalizationService.Instance.ApplyLanguage("en-US");
         }
     }
 
@@ -315,12 +370,12 @@ public sealed class LocalizationAndRestoreTests : IDisposable
             Assert.Equal("88,0%", vm.Progress.AverageScoreText);
             Assert.Equal("80,5%", vm.Progress.RunHistoryItems[0].AccuracyText);
             Assert.Equal(completedUtc.AddHours(1).ToLocalTime().ToString("g", fr), vm.Progress.RunHistoryItems[0].DateText);
-            Assert.Equal("Play Along", vm.Progress.RunHistoryItems[0].ModeText);
-            Assert.Equal("Wait Mode", vm.Progress.RunHistoryItems[1].ModeText);
-            Assert.Equal("Full Song", vm.Progress.RunHistoryItems[1].SectionText);
-            Assert.Equal("All Songs", vm.Progress.SongFilters[0].DisplayName);
+            Assert.Equal(Strings.Get("ProgressModePlayAlong", fr), vm.Progress.RunHistoryItems[0].ModeText);
+            Assert.Equal(Strings.Get("ProgressModeWaitMode", fr), vm.Progress.RunHistoryItems[1].ModeText);
+            Assert.Equal(Strings.Get("ProgressScopeFullSong", fr), vm.Progress.RunHistoryItems[1].SectionText);
+            Assert.Equal(Strings.Get("ProgressFilterAllSongs", fr), vm.Progress.SongFilters[0].DisplayName);
             Assert.True(vm.Progress.HasBestChartLabel);
-            Assert.Equal("Best 95,5%", vm.Progress.BestChartLabel);
+            Assert.Equal(string.Format(fr, Strings.Get("ProgressChartBestFormat", fr), 95.5.ToString("F1", fr)), vm.Progress.BestChartLabel);
 
             using var chart = new AccuracyChartRenderer();
             using var surf = SKSurface.Create(new SKImageInfo(480, 180, SKColorType.Bgra8888, SKAlphaType.Premul));

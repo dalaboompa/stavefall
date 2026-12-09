@@ -38,6 +38,21 @@ public sealed partial class MsixPackagingTests
         Assert.Contains(".mxl", registeredFileTypes, StringComparer.OrdinalIgnoreCase);
 
         Assert.Contains("runFullTrust justification", text, StringComparison.OrdinalIgnoreCase);
+
+        string[] manifestLanguages =
+        [
+            .. doc.Descendants()
+                .Where(e => e.Name.LocalName == "Resource" && e.Attribute("Language") is not null)
+                .Select(e => e.Attribute("Language")!.Value.Trim().ToLowerInvariant())
+        ];
+        Assert.Equal(["en-us", "zh-cn", "ja-jp", "ko-kr", "es-es", "fr-fr", "de-de", "ar-sa"], manifestLanguages);
+
+        string resourcesDir = Path.Combine(E2ERepoPaths.RepoRoot, "src", "Stavefall.App", "Resources");
+        foreach (string lang in manifestLanguages.Skip(1))
+        {
+            string[] matches = Directory.GetFiles(resourcesDir, $"Strings.{lang}.resx");
+            Assert.True(matches.Length == 1, $"Expected matching .resx file for manifest language '{lang}'.");
+        }
     }
 
     [Fact]

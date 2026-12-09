@@ -41,6 +41,12 @@ public sealed partial class LocalizationService : ObservableObject
     [
         new LanguageOption(null, "System Default"),
         new LanguageOption("en-US", "English (en-US)"),
+        new LanguageOption("zh-CN", "简体中文 (zh-CN)"),
+        new LanguageOption("ja-JP", "日本語 (ja-JP)"),
+        new LanguageOption("ko-KR", "한국어 (ko-KR)"),
+        new LanguageOption("es-ES", "Español (es-ES)"),
+        new LanguageOption("fr-FR", "Français (fr-FR)"),
+        new LanguageOption("de-DE", "Deutsch (de-DE)"),
         new LanguageOption("ar-SA", "العربية (ar-SA)")
     ];
 

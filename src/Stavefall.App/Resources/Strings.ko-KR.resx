@@ -1,0 +1,778 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>Stavefall — 피아노 연습</value>
+  </data>
+  <data name="AppBrandName" xml:space="preserve">
+    <value>Stavefall</value>
+  </data>
+  <data name="NavLibrary" xml:space="preserve">
+    <value>라이브러리</value>
+  </data>
+  <data name="NavPractice" xml:space="preserve">
+    <value>연습</value>
+  </data>
+  <data name="NavProgress" xml:space="preserve">
+    <value>진행 상황</value>
+  </data>
+  <data name="NavShortcuts" xml:space="preserve">
+    <value>단축키 (F1)</value>
+  </data>
+  <data name="NavSettings" xml:space="preserve">
+    <value>설정</value>
+  </data>
+  <data name="InputFlyoutHeader" xml:space="preserve">
+    <value>MIDI 및 오디오 입력</value>
+  </data>
+  <data name="MidiInputKeyboardLabel" xml:space="preserve">
+    <value>MIDI 입력 키보드</value>
+  </data>
+  <data name="PlaybackAudioOutputLabel" xml:space="preserve">
+    <value>재생 오디오 출력</value>
+  </data>
+  <data name="RetryMidiConnection" xml:space="preserve">
+    <value>MIDI 연결 다시 시도</value>
+  </data>
+  <data name="MidiInputBusyTitle" xml:space="preserve">
+    <value>MIDI 입력 사용 중</value>
+  </data>
+  <data name="MidiOutputNoticeTitle" xml:space="preserve">
+    <value>MIDI 출력 알림</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>알림</value>
+  </data>
+  <data name="PcPianoOn" xml:space="preserve">
+    <value>PC 피아노: 켜짐</value>
+  </data>
+  <data name="PcPianoOff" xml:space="preserve">
+    <value>PC 피아노: 꺼짐</value>
+  </data>
+  <data name="PcPianoOctaveFormat" xml:space="preserve">
+    <value>PC 피아노 옥타브: C{0}–E{1} (PgUp/PgDn, \ = 서스테인)</value>
+  </data>
+  <data name="NoMidiInput" xml:space="preserve">
+    <value>MIDI 입력 없음</value>
+  </data>
+  <data name="NoMidiInputDetected" xml:space="preserve">
+    <value>MIDI 입력 장치가 감지되지 않았습니다</value>
+  </data>
+  <data name="NoMidiOutputDetected" xml:space="preserve">
+    <value>MIDI 출력 장치가 감지되지 않았습니다</value>
+  </data>
+  <data name="NoPianoConnected" xml:space="preserve">
+    <value>연결된 피아노 없음</value>
+  </data>
+  <data name="ChooseYourPiano" xml:space="preserve">
+    <value>피아노 선택</value>
+  </data>
+  <data name="PortBusyRetry" xml:space="preserve">
+    <value>포트 사용 중 (다시 시도)</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>연결 중...</value>
+  </data>
+  <data name="MidiError" xml:space="preserve">
+    <value>MIDI 오류</value>
+  </data>
+  <data name="ConnectedFormat" xml:space="preserve">
+    <value>연결됨: {0}</value>
+  </data>
+  <data name="AutoFallbackBuiltInPianoBanner" xml:space="preserve">
+    <value>내장 피아노 사용 중 (외부 MIDI 출력 없음)</value>
+  </data>
+  <data name="OutputMode_BuiltInPiano" xml:space="preserve">
+    <value>내장 피아노</value>
+  </data>
+  <data name="OutputMode_PianoMidiOut" xml:space="preserve">
+    <value>피아노 스피커 (MIDI 출력)</value>
+  </data>
+  <data name="OutputMode_GsWavetableSynth" xml:space="preserve">
+    <value>PC 신스 (GS Wavetable)</value>
+  </data>
+  <data name="OutputMode_None" xml:space="preserve">
+    <value>음소거 (MIDI 출력 없음)</value>
+  </data>
+  <data name="PracticeMode_PlayAlong" xml:space="preserve">
+    <value>따라 치기</value>
+  </data>
+  <data name="PracticeMode_Wait" xml:space="preserve">
+    <value>대기</value>
+  </data>
+  <data name="PracticeMode_WaitFull" xml:space="preserve">
+    <value>대기 모드</value>
+  </data>
+  <data name="PracticeMode_Listen" xml:space="preserve">
+    <value>감상</value>
+  </data>
+  <data name="Library_Title" xml:space="preserve">
+    <value>곡 라이브러리</value>
+  </data>
+  <data name="Library_ImportButton" xml:space="preserve">
+    <value>곡 가져오기</value>
+  </data>
+  <data name="Library_RemoveButton" xml:space="preserve">
+    <value>제거</value>
+  </data>
+  <data name="Library_EmptyTitle" xml:space="preserve">
+    <value>라이브러리가 비어 있습니다</value>
+  </data>
+  <data name="Library_EmptySubtitle" xml:space="preserve">
+    <value>.mid, .midi, .musicxml 또는 .mxl 파일을 이 창에 끌어다 놓거나 파일을 가져와 연습을 시작하세요.</value>
+  </data>
+  <data name="Library_EmptyImportButton" xml:space="preserve">
+    <value>곡 파일 가져오기</value>
+  </data>
+  <data name="Library_SongSetupTitle" xml:space="preserve">
+    <value>곡 설정</value>
+  </data>
+  <data name="Library_SongSetupHint" xml:space="preserve">
+    <value>왼쪽에서 곡을 선택해 트랙을 확인하고 오른손/왼손 배치를 설정한 뒤 연습을 시작하세요.</value>
+  </data>
+  <data name="Library_StartPracticeButton" xml:space="preserve">
+    <value>연습 시작</value>
+  </data>
+  <data name="Library_PracticeSongFormat" xml:space="preserve">
+    <value>{0} 연습</value>
+  </data>
+  <data name="Library_NotPracticedYet" xml:space="preserve">
+    <value>아직 연습하지 않음</value>
+  </data>
+  <data name="Library_TrackSingle" xml:space="preserve">
+    <value>1개 트랙</value>
+  </data>
+  <data name="Library_TracksFormat" xml:space="preserve">
+    <value>{0}개 트랙</value>
+  </data>
+  <data name="Library_NotesFormat" xml:space="preserve">
+    <value>{0}개 음표</value>
+  </data>
+  <data name="Practice_Play" xml:space="preserve">
+    <value>재생</value>
+  </data>
+  <data name="Practice_Pause" xml:space="preserve">
+    <value>일시 정지</value>
+  </data>
+  <data name="Practice_Restart" xml:space="preserve">
+    <value>다시 시작</value>
+  </data>
+  <data name="Practice_Stop" xml:space="preserve">
+    <value>정지</value>
+  </data>
+  <data name="Practice_Options" xml:space="preserve">
+    <value>옵션</value>
+  </data>
+  <data name="Practice_Combo" xml:space="preserve">
+    <value>콤보</value>
+  </data>
+  <data name="Practice_Accuracy" xml:space="preserve">
+    <value>정확도</value>
+  </data>
+  <data name="Practice_Sustain" xml:space="preserve">
+    <value>서스테인</value>
+  </data>
+  <data name="Practice_Loop" xml:space="preserve">
+    <value>구간 반복</value>
+  </data>
+  <data name="Practice_Clear" xml:space="preserve">
+    <value>지우기</value>
+  </data>
+  <data name="Practice_SpeedTrainer" xml:space="preserve">
+    <value>속도 트레이너</value>
+  </data>
+  <data name="Practice_CountIn" xml:space="preserve">
+    <value>카운트인</value>
+  </data>
+  <data name="Practice_Metronome" xml:space="preserve">
+    <value>메트로놈</value>
+  </data>
+  <data name="Practice_AutoPlayOtherHand" xml:space="preserve">
+    <value>반대쪽 손 자동 연주</value>
+  </data>
+  <data name="Practice_NoteNames" xml:space="preserve">
+    <value>음이름</value>
+  </data>
+  <data name="Practice_FallSpeed" xml:space="preserve">
+    <value>낙하 속도</value>
+  </data>
+  <data name="Practice_BarReadoutFormat" xml:space="preserve">
+    <value>{0} / {1}마디</value>
+  </data>
+  <data name="Practice_NoSongLoaded" xml:space="preserve">
+    <value>불러온 곡 없음</value>
+  </data>
+  <data name="Progress_Title" xml:space="preserve">
+    <value>연습 진행 상황</value>
+  </data>
+  <data name="Progress_Subtitle" xml:space="preserve">
+    <value>라이브러리 전체의 정확도 추이, 최고 기록, 완료한 연습 이력을 확인하세요.</value>
+  </data>
+  <data name="Progress_ExportCsv" xml:space="preserve">
+    <value>CSV 내보내기</value>
+  </data>
+  <data name="Progress_Refresh" xml:space="preserve">
+    <value>새로 고침</value>
+  </data>
+  <data name="Progress_TotalRuns" xml:space="preserve">
+    <value>총 연습 횟수</value>
+  </data>
+  <data name="Progress_BestAccuracy" xml:space="preserve">
+    <value>최고 정확도</value>
+  </data>
+  <data name="Progress_LatestRun" xml:space="preserve">
+    <value>최근 연습</value>
+  </data>
+  <data name="Progress_Average" xml:space="preserve">
+    <value>평균</value>
+  </data>
+  <data name="Progress_BestCombo" xml:space="preserve">
+    <value>최대 콤보</value>
+  </data>
+  <data name="Progress_AccuracyTrend" xml:space="preserve">
+    <value>정확도 추이</value>
+  </data>
+  <data name="Progress_RunHistory" xml:space="preserve">
+    <value>연습 기록</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>설정</value>
+  </data>
+  <data name="Settings_Subtitle" xml:space="preserve">
+    <value>MIDI 하드웨어, 지연 보정, 테마, 언어 및 연습 환경을 설정합니다.</value>
+  </data>
+  <data name="Settings_SectionMidiAudio" xml:space="preserve">
+    <value>MIDI 및 오디오</value>
+  </data>
+  <data name="Settings_MidiInputDevice" xml:space="preserve">
+    <value>MIDI 입력 장치</value>
+  </data>
+  <data name="Settings_PlaybackOutputMode" xml:space="preserve">
+    <value>재생 출력 모드</value>
+  </data>
+  <data name="Settings_PlaybackOutputModeDesc" xml:space="preserve">
+    <value>연습 반주와 시범 음표를 출력할 대상을 선택합니다.</value>
+  </data>
+  <data name="Settings_MidiOutputPort" xml:space="preserve">
+    <value>MIDI 출력 포트</value>
+  </data>
+  <data name="Settings_MidiThru" xml:space="preserve">
+    <value>MIDI-Thru 오디오 모니터링</value>
+  </data>
+  <data name="Settings_MidiThruDesc" xml:space="preserve">
+    <value>같은 키보드로 에코가 돌아가지 않게 하면서 입력된 MIDI 건반 음을 현재 신스로 재생합니다.</value>
+  </data>
+  <data name="Settings_DeviceDiscovery" xml:space="preserve">
+    <value>장치 검색</value>
+  </data>
+  <data name="Settings_DeviceDiscoveryDesc" xml:space="preserve">
+    <value>USB 및 블루투스 MIDI 포트를 다시 스캔하거나 사용 중인 키보드 연결을 다시 시도합니다.</value>
+  </data>
+  <data name="Settings_RefreshDevices" xml:space="preserve">
+    <value>장치 새로 고침</value>
+  </data>
+  <data name="Settings_RetryConnection" xml:space="preserve">
+    <value>연결 다시 시도</value>
+  </data>
+  <data name="Settings_SectionTimingGrading" xml:space="preserve">
+    <value>타이밍 및 판정</value>
+  </data>
+  <data name="Settings_LatencyOffset" xml:space="preserve">
+    <value>오디오 / MIDI 지연 보정 (ms)</value>
+  </data>
+  <data name="Settings_LatencyOffsetDesc" xml:space="preserve">
+    <value>박자 탭 보정을 사용해 오디오 출력 또는 USB-MIDI 지연을 보정합니다.</value>
+  </data>
+  <data name="Settings_Calibrate" xml:space="preserve">
+    <value>보정</value>
+  </data>
+  <data name="Settings_Reset" xml:space="preserve">
+    <value>초기화</value>
+  </data>
+  <data name="Settings_TimingWindows" xml:space="preserve">
+    <value>타이밍 허용 범위 (ms)</value>
+  </data>
+  <data name="Settings_TimingWindowsDesc" xml:space="preserve">
+    <value>Perfect, Good, OK 범위는 자동으로 오름차순이 유지됩니다 (Perfect ≤ Good ≤ OK).</value>
+  </data>
+  <data name="Settings_SectionAppearance" xml:space="preserve">
+    <value>모양 및 표시</value>
+  </data>
+  <data name="Settings_AppTheme" xml:space="preserve">
+    <value>앱 테마</value>
+  </data>
+  <data name="Settings_AppThemeDesc" xml:space="preserve">
+    <value>Windows 색상 모드를 따르거나 라이트/다크 테마를 직접 선택합니다.</value>
+  </data>
+  <data name="Settings_InterfaceTextSize" xml:space="preserve">
+    <value>인터페이스 글꼴 크기</value>
+  </data>
+  <data name="Settings_InterfaceTextSizeDesc" xml:space="preserve">
+    <value>컨트롤 텍스트 크기를 조절하거나 Windows 접근성 설정을 따릅니다.</value>
+  </data>
+  <data name="Settings_DisplayLanguage" xml:space="preserve">
+    <value>표시 언어</value>
+  </data>
+  <data name="Settings_DisplayLanguageDesc" xml:space="preserve">
+    <value>인터페이스 언어와 레이아웃 방향(오른쪽에서 왼쪽 포함)을 선택합니다.</value>
+  </data>
+  <data name="Settings_DefaultFallSpeed" xml:space="preserve">
+    <value>기본 낙하 속도</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeys" xml:space="preserve">
+    <value>건반 및 노트에 음이름 표시</value>
+  </data>
+  <data name="Settings_DefaultSplitPoint" xml:space="preserve">
+    <value>기본 단일 트랙 분할 지점</value>
+  </data>
+  <data name="Settings_SectionHandColors" xml:space="preserve">
+    <value>양손 색상</value>
+  </data>
+  <data name="Settings_RightHandColor" xml:space="preserve">
+    <value>오른손 색상</value>
+  </data>
+  <data name="Settings_LeftHandColor" xml:space="preserve">
+    <value>왼손 색상</value>
+  </data>
+  <data name="Settings_SectionDataAbout" xml:space="preserve">
+    <value>데이터 및 정보</value>
+  </data>
+  <data name="Settings_LibraryBackup" xml:space="preserve">
+    <value>라이브러리 백업 및 진단</value>
+  </data>
+  <data name="Settings_LibraryBackupDesc" xml:space="preserve">
+    <value>라이브러리, 설정, 연습 기록을 내보내거나 복원하고 진단 로그를 확인합니다.</value>
+  </data>
+  <data name="Settings_ExportBackup" xml:space="preserve">
+    <value>백업 내보내기</value>
+  </data>
+  <data name="Settings_RestoreBackup" xml:space="preserve">
+    <value>백업 복원</value>
+  </data>
+  <data name="Settings_OpenLogs" xml:space="preserve">
+    <value>로그 열기</value>
+  </data>
+  <data name="Settings_ResetDefaults" xml:space="preserve">
+    <value>기본값 복원</value>
+  </data>
+  <data name="Settings_AboutStavefall" xml:space="preserve">
+    <value>Stavefall 정보</value>
+  </data>
+  <data name="Settings_PrivacyPolicy" xml:space="preserve">
+    <value>개인정보 처리방침</value>
+  </data>
+  <data name="Settings_HelpSupport" xml:space="preserve">
+    <value>도움말 및 지원</value>
+  </data>
+  <data name="Settings_GitHubRepo" xml:space="preserve">
+    <value>GitHub 저장소</value>
+  </data>
+  <data name="Settings_ThirdPartyNotices" xml:space="preserve">
+    <value>타사 고지 및 오픈소스 라이선스</value>
+  </data>
+  <data name="Settings_RestoreConfirmTitle" xml:space="preserve">
+    <value>백업을 복원할까요?</value>
+  </data>
+  <data name="Settings_RestoreConfirmBody" xml:space="preserve">
+    <value>백업 아카이브를 복원하면 현재 곡 라이브러리, 연습 기록 및 설정이 덮어씌워집니다. .zip 백업 파일을 선택하시겠습니까?</value>
+  </data>
+  <data name="Settings_RestoreConfirmPrimary" xml:space="preserve">
+    <value>백업 선택</value>
+  </data>
+  <data name="Settings_RestoreConfirmCancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="Settings_RestoreSuccessFormat" xml:space="preserve">
+    <value>백업 복원 완료: 곡 {0}개, 기록 {1}개{2}.</value>
+  </data>
+  <data name="Settings_RestoreSuccessWithSettings" xml:space="preserve">
+    <value> 및 설정</value>
+  </data>
+  <data name="Summary_RunComplete" xml:space="preserve">
+    <value>연습 완료</value>
+  </data>
+  <data name="Summary_OverallAccuracy" xml:space="preserve">
+    <value>전체 정확도</value>
+  </data>
+  <data name="Summary_MaxCombo" xml:space="preserve">
+    <value>최대 콤보</value>
+  </data>
+  <data name="Summary_Perfect" xml:space="preserve">
+    <value>Perfect</value>
+  </data>
+  <data name="Summary_Good" xml:space="preserve">
+    <value>Good</value>
+  </data>
+  <data name="Summary_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Summary_Missed" xml:space="preserve">
+    <value>놓침</value>
+  </data>
+  <data name="Summary_Wrong" xml:space="preserve">
+    <value>오타</value>
+  </data>
+  <data name="Summary_BarsToPracticeNext" xml:space="preserve">
+    <value>집중 연습할 마디</value>
+  </data>
+  <data name="Summary_LoopWorstBar" xml:space="preserve">
+    <value>이 마디 반복</value>
+  </data>
+  <data name="Summary_LoopWorstBarTooltipFormat" xml:space="preserve">
+    <value>{0}마디 구간 반복 연습</value>
+  </data>
+  <data name="Summary_PracticeAgain" xml:space="preserve">
+    <value>다시 연습</value>
+  </data>
+  <data name="Summary_ViewProgress" xml:space="preserve">
+    <value>진행 상황 보기</value>
+  </data>
+  <data name="Summary_BackToLibrary" xml:space="preserve">
+    <value>라이브러리로</value>
+  </data>
+  <data name="Summary_Close" xml:space="preserve">
+    <value>닫기</value>
+  </data>
+  <data name="Summary_BarLabelFormat" xml:space="preserve">
+    <value>{0}마디</value>
+  </data>
+  <data name="Summary_MistakeSingle" xml:space="preserve">
+    <value>실수 1회</value>
+  </data>
+  <data name="Summary_MistakesFormat" xml:space="preserve">
+    <value>실수 {0}회</value>
+  </data>
+  <data name="Summary_FullSong" xml:space="preserve">
+    <value>전체 곡</value>
+  </data>
+  <data name="Summary_BarsRangeFormat" xml:space="preserve">
+    <value>{0}–{1}마디</value>
+  </data>
+  <data name="Cal_Title" xml:space="preserve">
+    <value>박자 탭 지연 보정</value>
+  </data>
+  <data name="Cal_Subtitle" xml:space="preserve">
+    <value>일정한 메트로놈 박자에 맞춰 탭하여 오디오/MIDI 왕복 지연을 측정합니다.</value>
+  </data>
+  <data name="Cal_Tempo" xml:space="preserve">
+    <value>보정 템포 (BPM)</value>
+  </data>
+  <data name="Cal_TapHere" xml:space="preserve">
+    <value>여기를 탭 (또는 스페이스바 / 임의 건반)</value>
+  </data>
+  <data name="Cal_MeasuredOffset" xml:space="preserve">
+    <value>측정된 보정값</value>
+  </data>
+  <data name="Cal_SaveApply" xml:space="preserve">
+    <value>저장 및 적용</value>
+  </data>
+  <data name="Cal_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="Help_Title" xml:space="preserve">
+    <value>키보드 단축키 및 제스처</value>
+  </data>
+  <data name="Help_Subtitle" xml:space="preserve">
+    <value>연습 재생, 템포, 구간 반복 및 내장 PC 키보드 피아노를 제어합니다.</value>
+  </data>
+  <data name="Help_Close" xml:space="preserve">
+    <value>닫기</value>
+  </data>
+  <data name="OutputStatus_BuiltInPiano" xml:space="preserve">
+    <value>활성 출력: 내장 피아노 신스</value>
+  </data>
+  <data name="OutputStatus_Muted" xml:space="preserve">
+    <value>재생 출력 음소거됨 (없음)</value>
+  </data>
+  <data name="OutputStatus_Waiting" xml:space="preserve">
+    <value>MIDI 출력 장치 대기 중</value>
+  </data>
+  <data name="OutputStatus_ActiveFormat" xml:space="preserve">
+    <value>활성 출력: {0}</value>
+  </data>
+  <data name="OutputToolTip_BuiltInPiano" xml:space="preserve">
+    <value>내장 저지연 피아노 신시사이저로 재생 중입니다.</value>
+  </data>
+  <data name="OutputToolTip_PianoMidiOut" xml:space="preserve">
+    <value>출력 모드가 피아노 MIDI 출력일 때 사용할 MIDI 출력 포트를 선택합니다.</value>
+  </data>
+  <data name="OutputToolTip_GsWavetable" xml:space="preserve">
+    <value>내장 GS Wavetable 신스를 사용하는 동안에는 MIDI 출력 포트를 선택할 수 없습니다.</value>
+  </data>
+  <data name="OutputToolTip_None" xml:space="preserve">
+    <value>재생 출력이 음소거 상태일 때는 MIDI 출력 포트를 선택할 수 없습니다.</value>
+  </data>
+  <data name="ProgressModePlayAlong" xml:space="preserve">
+    <value>따라 치기</value>
+  </data>
+  <data name="ProgressModeWaitMode" xml:space="preserve">
+    <value>대기 모드</value>
+  </data>
+  <data name="ProgressModeListen" xml:space="preserve">
+    <value>감상</value>
+  </data>
+  <data name="ProgressScopeFullSong" xml:space="preserve">
+    <value>전체 곡</value>
+  </data>
+  <data name="ProgressFilterAllSongs" xml:space="preserve">
+    <value>모든 곡</value>
+  </data>
+  <data name="ProgressChartBestFormat" xml:space="preserve">
+    <value>최고 {0}%</value>
+  </data>
+  <data name="Cal_TempoDesc" xml:space="preserve">
+    <value>편안하고 일정한 템포를 선택하세요 (기본 100 BPM).</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>켜짐</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>꺼짐</value>
+  </data>
+  <data name="Practice_LoopTo" xml:space="preserve">
+    <value>~</value>
+  </data>
+  <data name="Practice_SpeedTrainerStart" xml:space="preserve">
+    <value>시작 %</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoal" xml:space="preserve">
+    <value>목표 %</value>
+  </data>
+  <data name="Practice_SpeedTrainerDefaultStatus" xml:space="preserve">
+    <value>≥90% 달성 시 다음 +5%</value>
+  </data>
+  <data name="Practice_SpeedTrainerLastFormat" xml:space="preserve">
+    <value>달성: {0} | 직전: {1}%</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoalFormat" xml:space="preserve">
+    <value>달성: {0} | 목표 ≥{1}%</value>
+  </data>
+  <data name="PracticeHand_Both" xml:space="preserve">
+    <value>양손</value>
+  </data>
+  <data name="PracticeHand_Right" xml:space="preserve">
+    <value>오른손</value>
+  </data>
+  <data name="PracticeHand_Left" xml:space="preserve">
+    <value>왼손</value>
+  </data>
+  <data name="HandAssignment_Right" xml:space="preserve">
+    <value>오른손</value>
+  </data>
+  <data name="HandAssignment_Left" xml:space="preserve">
+    <value>왼손</value>
+  </data>
+  <data name="HandAssignment_Ignored" xml:space="preserve">
+    <value>무시</value>
+  </data>
+  <data name="ViewMode_FallingNotes" xml:space="preserve">
+    <value>폴링 노트</value>
+  </data>
+  <data name="ViewMode_SheetMusic" xml:space="preserve">
+    <value>악보</value>
+  </data>
+  <data name="ViewMode_SplitView" xml:space="preserve">
+    <value>분할 보기</value>
+  </data>
+  <data name="Theme_System" xml:space="preserve">
+    <value>시스템 설정</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>라이트</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>다크</value>
+  </data>
+  <data name="Settings_WindowsTextScaleFormat" xml:space="preserve">
+    <value>Windows 설정 ({0}%)</value>
+  </data>
+  <data name="Settings_TimingPerfectMs" xml:space="preserve">
+    <value>Perfect (± ms)</value>
+  </data>
+  <data name="Settings_TimingGoodMs" xml:space="preserve">
+    <value>Good (± ms)</value>
+  </data>
+  <data name="Settings_TimingOkMs" xml:space="preserve">
+    <value>OK (± ms)</value>
+  </data>
+  <data name="Settings_DefaultFallSpeedDesc" xml:space="preserve">
+    <value>폴링 노트의 세로 스크롤 속도입니다.</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeysDesc" xml:space="preserve">
+    <value>건반, 떨어지는 블록 및 악보에 음이름(C4, D4, E4)을 표시합니다.</value>
+  </data>
+  <data name="Settings_DefaultSplitPointDesc" xml:space="preserve">
+    <value>단일 트랙 MIDI를 가져올 때 왼손과 오른손을 나누는 기본 음높이입니다.</value>
+  </data>
+  <data name="Settings_RightHandColorDesc" xml:space="preserve">
+    <value>오른손 블록, 음이름 및 건반 강조 표시에 사용됩니다.</value>
+  </data>
+  <data name="Settings_RightHandColorError" xml:space="preserve">
+    <value>#2563EB와 같은 유효한 6자리 16진수 색상을 입력하세요.</value>
+  </data>
+  <data name="Settings_LeftHandColorDesc" xml:space="preserve">
+    <value>왼손 블록, 음이름 및 건반 강조 표시에 사용됩니다.</value>
+  </data>
+  <data name="Settings_LeftHandColorError" xml:space="preserve">
+    <value>#16A34A와 같은 유효한 6자리 16진수 색상을 입력하세요.</value>
+  </data>
+  <data name="Settings_ContrastThemeTitle" xml:space="preserve">
+    <value>Windows 고대비 테마 활성</value>
+  </data>
+  <data name="Settings_ContrastThemeMessage" xml:space="preserve">
+    <value>Stavefall이 인터페이스와 연습 캔버스 전체에 현재 Windows 대비 테마 색상을 사용 중입니다.</value>
+  </data>
+  <data name="Library_BestLabel" xml:space="preserve">
+    <value>최고:</value>
+  </data>
+  <data name="Library_PitchSplitTitle" xml:space="preserve">
+    <value>단일 트랙 음높이 분할</value>
+  </data>
+  <data name="Library_PitchSplitDesc" xml:space="preserve">
+    <value>분할 지점 이상의 음표는 오른손, 더 낮은 음표는 왼손에 배정됩니다.</value>
+  </data>
+  <data name="Library_HandAssignmentTitle" xml:space="preserve">
+    <value>양손 배정</value>
+  </data>
+  <data name="Library_HandAssignmentDesc" xml:space="preserve">
+    <value>각 MIDI 트랙을 오른손, 왼손 또는 무시로 배정합니다.</value>
+  </data>
+  <data name="Progress_EmptyDefault" xml:space="preserve">
+    <value>따라 치기 또는 대기 모드 연습을 완료하면 기록과 정확도 추이가 표시됩니다.</value>
+  </data>
+  <data name="Progress_EmptyForSong" xml:space="preserve">
+    <value>이 곡에 대한 채점 기록이 아직 없습니다.</value>
+  </data>
+  <data name="Progress_RunDetailsFormat" xml:space="preserve">
+    <value>P:{0}  G:{1}  O:{2}  M:{3}  |  오타: {4}  |  최대: {5}x</value>
+  </data>
+  <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
+    <value>연습 완료</value>
+  </data>
+  <data name="Settings_PlayModeStartReadiness" xml:space="preserve">
+    <value>따라 치기 시작 준비</value>
+  </data>
+  <data name="Settings_PlayModeStartReadinessDesc" xml:space="preserve">
+    <value>따라 치기 시작 또는 재개 시 카운트다운을 기다릴지, 첫 목표 건반 입력을 기다릴지 선택합니다.</value>
+  </data>
+  <data name="Settings_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>카운트다운 (초)</value>
+  </data>
+  <data name="PlayModeReadiness_Countdown" xml:space="preserve">
+    <value>준비 카운트다운</value>
+  </data>
+  <data name="PlayModeReadiness_WaitForFirstKey" xml:space="preserve">
+    <value>첫 건반 입력 대기</value>
+  </data>
+  <data name="Practice_ReadyCountdownFormat" xml:space="preserve">
+    <value>{0}초 후 시작...</value>
+  </data>
+  <data name="Practice_WaitingForFirstKey" xml:space="preserve">
+    <value>강조된 건반을 눌러 시작</value>
+  </data>
+  <data name="Practice_WaitingForChordStart" xml:space="preserve">
+    <value>강조된 화음 건반을 눌러 시작</value>
+  </data>
+  <data name="Practice_WaitingForKeyFormat" xml:space="preserve">
+    <value>{0} 건반을 눌러 시작</value>
+  </data>
+  <data name="Library_SearchPlaceholder" xml:space="preserve">
+    <value>곡 검색...</value>
+  </data>
+  <data name="Library_SearchAutomationName" xml:space="preserve">
+    <value>곡 라이브러리 검색</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>검색 지우기</value>
+  </data>
+  <data name="Library_SortAutomationName" xml:space="preserve">
+    <value>곡 라이브러리 정렬</value>
+  </data>
+  <data name="Library_SearchEmptyTitle" xml:space="preserve">
+    <value>일치하는 곡이 없습니다</value>
+  </data>
+  <data name="Library_SearchEmptySubtitle" xml:space="preserve">
+    <value>다른 제목이나 파일 이름을 입력하거나 검색 필터를 지워 보세요.</value>
+  </data>
+  <data name="LibrarySort_Default" xml:space="preserve">
+    <value>기본 순서</value>
+  </data>
+  <data name="LibrarySort_TitleAsc" xml:space="preserve">
+    <value>제목 (A–Z)</value>
+  </data>
+  <data name="LibrarySort_TitleDesc" xml:space="preserve">
+    <value>제목 (Z–A)</value>
+  </data>
+  <data name="LibrarySort_RecentlyPracticed" xml:space="preserve">
+    <value>최근 연습순</value>
+  </data>
+  <data name="LibrarySort_BestScoreDesc" xml:space="preserve">
+    <value>최고 점수순</value>
+  </data>
+  <data name="LibrarySort_DurationAsc" xml:space="preserve">
+    <value>짧은 길이순</value>
+  </data>
+  <data name="LibrarySort_DurationDesc" xml:space="preserve">
+    <value>긴 길이순</value>
+  </data>
+  <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
+    <value>최근 추가순</value>
+  </data>
+</root>

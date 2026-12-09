@@ -3,6 +3,7 @@ title: Stavefall
 description: Offline piano practice for Windows
 exclude:
   - STORE_LISTING.md
+  - STORE_LISTING_LOCALIZED.md
   - WINUI3_FLUENT2_MIGRATION_PLAN.md
   - ARCHITECTURE.md
   - DEVELOPER_GUIDE.md

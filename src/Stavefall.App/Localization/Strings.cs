@@ -13,6 +13,14 @@ public static class Strings
         static () => new ResourceManager("Stavefall.App.Resources.Strings", typeof(Strings).Assembly),
         LazyThreadSafetyMode.ExecutionAndPublication);
 
+    private static readonly CultureInfo ZhCnCulture = CultureInfo.GetCultureInfo("zh-CN");
+    private static readonly CultureInfo JaJpCulture = CultureInfo.GetCultureInfo("ja-JP");
+    private static readonly CultureInfo KoKrCulture = CultureInfo.GetCultureInfo("ko-KR");
+    private static readonly CultureInfo EsEsCulture = CultureInfo.GetCultureInfo("es-ES");
+    private static readonly CultureInfo FrFrCulture = CultureInfo.GetCultureInfo("fr-FR");
+    private static readonly CultureInfo DeDeCulture = CultureInfo.GetCultureInfo("de-DE");
+    private static readonly CultureInfo ArSaCulture = CultureInfo.GetCultureInfo("ar-SA");
+
     /// <summary>Gets the underlying <see cref="System.Resources.ResourceManager"/> for <c>Strings.resx</c>.</summary>
     public static ResourceManager ResourceManager => Manager.Value;
 
@@ -23,10 +31,36 @@ public static class Strings
     public static string Get(string key, CultureInfo? culture = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        CultureInfo effectiveCulture = culture ?? CultureInfo.CurrentUICulture;
+        CultureInfo effectiveCulture = ResolveResourceCulture(culture ?? CultureInfo.CurrentUICulture);
         return ResourceManager.GetString(key, effectiveCulture)
             ?? ResourceManager.GetString(key, CultureInfo.InvariantCulture)
             ?? key;
+    }
+
+    internal static CultureInfo ResolveResourceCulture(CultureInfo culture)
+    {
+        string name = culture.Name;
+        if (string.IsNullOrEmpty(name))
+        {
+            return culture;
+        }
+        if (name.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "zh", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "zh-CN", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "zh-SG", StringComparison.OrdinalIgnoreCase))
+        {
+            return ZhCnCulture;
+        }
+        return culture.TwoLetterISOLanguageName.ToLowerInvariant() switch
+        {
+            "ar" => ArSaCulture,
+            "de" => DeDeCulture,
+            "es" => EsEsCulture,
+            "fr" => FrFrCulture,
+            "ja" => JaJpCulture,
+            "ko" => KoKrCulture,
+            _ => culture
+        };
     }
 
     /// <summary>Formats a localized composite format string using <see cref="CultureInfo.CurrentCulture"/>.</summary>

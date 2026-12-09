@@ -1,0 +1,778 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>Stavefall — Klavierüben</value>
+  </data>
+  <data name="AppBrandName" xml:space="preserve">
+    <value>Stavefall</value>
+  </data>
+  <data name="NavLibrary" xml:space="preserve">
+    <value>Bibliothek</value>
+  </data>
+  <data name="NavPractice" xml:space="preserve">
+    <value>Üben</value>
+  </data>
+  <data name="NavProgress" xml:space="preserve">
+    <value>Fortschritt</value>
+  </data>
+  <data name="NavShortcuts" xml:space="preserve">
+    <value>Tastenkürzel (F1)</value>
+  </data>
+  <data name="NavSettings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="InputFlyoutHeader" xml:space="preserve">
+    <value>MIDI- &amp; Audioeingang</value>
+  </data>
+  <data name="MidiInputKeyboardLabel" xml:space="preserve">
+    <value>MIDI-Eingabeklavier</value>
+  </data>
+  <data name="PlaybackAudioOutputLabel" xml:space="preserve">
+    <value>Audiowiedergabe-Ausgang</value>
+  </data>
+  <data name="RetryMidiConnection" xml:space="preserve">
+    <value>MIDI-Verbindung wiederholen</value>
+  </data>
+  <data name="MidiInputBusyTitle" xml:space="preserve">
+    <value>MIDI-Eingang belegt</value>
+  </data>
+  <data name="MidiOutputNoticeTitle" xml:space="preserve">
+    <value>MIDI-Ausgangshinweis</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>Hinweis</value>
+  </data>
+  <data name="PcPianoOn" xml:space="preserve">
+    <value>PC-Klavier: EIN</value>
+  </data>
+  <data name="PcPianoOff" xml:space="preserve">
+    <value>PC-Klavier: AUS</value>
+  </data>
+  <data name="PcPianoOctaveFormat" xml:space="preserve">
+    <value>PC-Klavier-Oktave: C{0}–E{1} (Bild↑/Bild↓, \ = Haltepedal)</value>
+  </data>
+  <data name="NoMidiInput" xml:space="preserve">
+    <value>Kein MIDI-Eingang</value>
+  </data>
+  <data name="NoMidiInputDetected" xml:space="preserve">
+    <value>Kein MIDI-Eingang erkannt</value>
+  </data>
+  <data name="NoMidiOutputDetected" xml:space="preserve">
+    <value>Kein MIDI-Ausgang erkannt</value>
+  </data>
+  <data name="NoPianoConnected" xml:space="preserve">
+    <value>Kein Klavier verbunden</value>
+  </data>
+  <data name="ChooseYourPiano" xml:space="preserve">
+    <value>Klavier auswählen</value>
+  </data>
+  <data name="PortBusyRetry" xml:space="preserve">
+    <value>Port belegt (Wiederholen)</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>Verbinde...</value>
+  </data>
+  <data name="MidiError" xml:space="preserve">
+    <value>MIDI-Fehler</value>
+  </data>
+  <data name="ConnectedFormat" xml:space="preserve">
+    <value>Verbunden: {0}</value>
+  </data>
+  <data name="AutoFallbackBuiltInPianoBanner" xml:space="preserve">
+    <value>Integriertes Klavier aktiv (kein externer MIDI-Ausgang)</value>
+  </data>
+  <data name="OutputMode_BuiltInPiano" xml:space="preserve">
+    <value>Integriertes Klavier</value>
+  </data>
+  <data name="OutputMode_PianoMidiOut" xml:space="preserve">
+    <value>Klavierlautsprecher (MIDI-Ausgang)</value>
+  </data>
+  <data name="OutputMode_GsWavetableSynth" xml:space="preserve">
+    <value>PC-Synth (GS Wavetable)</value>
+  </data>
+  <data name="OutputMode_None" xml:space="preserve">
+    <value>Stumm (Kein MIDI-Ausgang)</value>
+  </data>
+  <data name="PracticeMode_PlayAlong" xml:space="preserve">
+    <value>Mitspielen</value>
+  </data>
+  <data name="PracticeMode_Wait" xml:space="preserve">
+    <value>Warten</value>
+  </data>
+  <data name="PracticeMode_WaitFull" xml:space="preserve">
+    <value>Wartemodus</value>
+  </data>
+  <data name="PracticeMode_Listen" xml:space="preserve">
+    <value>Anhören</value>
+  </data>
+  <data name="Library_Title" xml:space="preserve">
+    <value>Liedbibliothek</value>
+  </data>
+  <data name="Library_ImportButton" xml:space="preserve">
+    <value>Stück importieren</value>
+  </data>
+  <data name="Library_RemoveButton" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="Library_EmptyTitle" xml:space="preserve">
+    <value>Ihre Bibliothek ist leer</value>
+  </data>
+  <data name="Library_EmptySubtitle" xml:space="preserve">
+    <value>Ziehen Sie .mid-, .midi-, .musicxml- oder .mxl-Dateien in dieses Fenster oder importieren Sie eine Datei zum Üben.</value>
+  </data>
+  <data name="Library_EmptyImportButton" xml:space="preserve">
+    <value>Musikdatei importieren</value>
+  </data>
+  <data name="Library_SongSetupTitle" xml:space="preserve">
+    <value>Stück-Einstellungen</value>
+  </data>
+  <data name="Library_SongSetupHint" xml:space="preserve">
+    <value>Wählen Sie links ein Stück aus, um Spuren zu prüfen, linke und rechte Hand zuzuweisen und das Üben zu starten.</value>
+  </data>
+  <data name="Library_StartPracticeButton" xml:space="preserve">
+    <value>Üben starten</value>
+  </data>
+  <data name="Library_PracticeSongFormat" xml:space="preserve">
+    <value>{0} üben</value>
+  </data>
+  <data name="Library_NotPracticedYet" xml:space="preserve">
+    <value>Noch nicht geübt</value>
+  </data>
+  <data name="Library_TrackSingle" xml:space="preserve">
+    <value>1 Spur</value>
+  </data>
+  <data name="Library_TracksFormat" xml:space="preserve">
+    <value>{0} Spuren</value>
+  </data>
+  <data name="Library_NotesFormat" xml:space="preserve">
+    <value>{0} Noten</value>
+  </data>
+  <data name="Practice_Play" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Practice_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Practice_Restart" xml:space="preserve">
+    <value>Neu starten</value>
+  </data>
+  <data name="Practice_Stop" xml:space="preserve">
+    <value>Stopp</value>
+  </data>
+  <data name="Practice_Options" xml:space="preserve">
+    <value>Optionen</value>
+  </data>
+  <data name="Practice_Combo" xml:space="preserve">
+    <value>Kombo</value>
+  </data>
+  <data name="Practice_Accuracy" xml:space="preserve">
+    <value>Genauigkeit</value>
+  </data>
+  <data name="Practice_Sustain" xml:space="preserve">
+    <value>Haltepedal</value>
+  </data>
+  <data name="Practice_Loop" xml:space="preserve">
+    <value>Schleife</value>
+  </data>
+  <data name="Practice_Clear" xml:space="preserve">
+    <value>Leeren</value>
+  </data>
+  <data name="Practice_SpeedTrainer" xml:space="preserve">
+    <value>Tempo-Trainer</value>
+  </data>
+  <data name="Practice_CountIn" xml:space="preserve">
+    <value>Einzähler</value>
+  </data>
+  <data name="Practice_Metronome" xml:space="preserve">
+    <value>Metronom</value>
+  </data>
+  <data name="Practice_AutoPlayOtherHand" xml:space="preserve">
+    <value>Andere Hand automatisch spielen</value>
+  </data>
+  <data name="Practice_NoteNames" xml:space="preserve">
+    <value>Notennamen</value>
+  </data>
+  <data name="Practice_FallSpeed" xml:space="preserve">
+    <value>Fallgeschwindigkeit</value>
+  </data>
+  <data name="Practice_BarReadoutFormat" xml:space="preserve">
+    <value>Takt {0} / {1}</value>
+  </data>
+  <data name="Practice_NoSongLoaded" xml:space="preserve">
+    <value>Kein Stück geladen</value>
+  </data>
+  <data name="Progress_Title" xml:space="preserve">
+    <value>Übungsfortschritt</value>
+  </data>
+  <data name="Progress_Subtitle" xml:space="preserve">
+    <value>Verfolgen Sie Genauigkeitstrends, Bestleistungen und abgeschlossene Durchgänge in Ihrer Bibliothek.</value>
+  </data>
+  <data name="Progress_ExportCsv" xml:space="preserve">
+    <value>CSV exportieren</value>
+  </data>
+  <data name="Progress_Refresh" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="Progress_TotalRuns" xml:space="preserve">
+    <value>Durchgänge gesamt</value>
+  </data>
+  <data name="Progress_BestAccuracy" xml:space="preserve">
+    <value>Beste Genauigkeit</value>
+  </data>
+  <data name="Progress_LatestRun" xml:space="preserve">
+    <value>Letzter Durchgang</value>
+  </data>
+  <data name="Progress_Average" xml:space="preserve">
+    <value>Durchschnitt</value>
+  </data>
+  <data name="Progress_BestCombo" xml:space="preserve">
+    <value>Beste Kombo</value>
+  </data>
+  <data name="Progress_AccuracyTrend" xml:space="preserve">
+    <value>Genauigkeitstrend</value>
+  </data>
+  <data name="Progress_RunHistory" xml:space="preserve">
+    <value>Verlauf</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="Settings_Subtitle" xml:space="preserve">
+    <value>Konfigurieren Sie MIDI-Hardware, Latenzkalibrierung, Darstellung, Sprache und Übungsvorlieben.</value>
+  </data>
+  <data name="Settings_SectionMidiAudio" xml:space="preserve">
+    <value>MIDI &amp; Audio</value>
+  </data>
+  <data name="Settings_MidiInputDevice" xml:space="preserve">
+    <value>MIDI-Eingabegerät</value>
+  </data>
+  <data name="Settings_PlaybackOutputMode" xml:space="preserve">
+    <value>Wiedergabe-Ausgabemodus</value>
+  </data>
+  <data name="Settings_PlaybackOutputModeDesc" xml:space="preserve">
+    <value>Wählen Sie, wohin Begleit- und Demonstrationsnoten gesendet werden.</value>
+  </data>
+  <data name="Settings_MidiOutputPort" xml:space="preserve">
+    <value>MIDI-Ausgangsport</value>
+  </data>
+  <data name="Settings_MidiThru" xml:space="preserve">
+    <value>MIDI-Thru-Audiomonitoring</value>
+  </data>
+  <data name="Settings_MidiThruDesc" xml:space="preserve">
+    <value>Spielt eingehende MIDI-Tasten über den aktiven Synthesizer ab, ohne Echo an dasselbe Keyboard zurückzusenden.</value>
+  </data>
+  <data name="Settings_DeviceDiscovery" xml:space="preserve">
+    <value>Geräteerkennung</value>
+  </data>
+  <data name="Settings_DeviceDiscoveryDesc" xml:space="preserve">
+    <value>USB- und Bluetooth-MIDI-Ports erneut suchen oder eine belegte Keyboard-Verbindung wiederholen.</value>
+  </data>
+  <data name="Settings_RefreshDevices" xml:space="preserve">
+    <value>Geräte aktualisieren</value>
+  </data>
+  <data name="Settings_RetryConnection" xml:space="preserve">
+    <value>Erneut verbinden</value>
+  </data>
+  <data name="Settings_SectionTimingGrading" xml:space="preserve">
+    <value>Timing &amp; Bewertung</value>
+  </data>
+  <data name="Settings_LatencyOffset" xml:space="preserve">
+    <value>Audio- / MIDI-Latenzversatz (ms)</value>
+  </data>
+  <data name="Settings_LatencyOffsetDesc" xml:space="preserve">
+    <value>Audio- oder USB-MIDI-Verzögerung per Takt-Kalibrierung ausgleichen.</value>
+  </data>
+  <data name="Settings_Calibrate" xml:space="preserve">
+    <value>Kalibrieren</value>
+  </data>
+  <data name="Settings_Reset" xml:space="preserve">
+    <value>Zurücksetzen</value>
+  </data>
+  <data name="Settings_TimingWindows" xml:space="preserve">
+    <value>Timing-Toleranzfenster (ms)</value>
+  </data>
+  <data name="Settings_TimingWindowsDesc" xml:space="preserve">
+    <value>Perfekt-, Gut- und OK-Fenster bleiben automatisch in aufsteigender Reihenfolge (Perfekt ≤ Gut ≤ OK).</value>
+  </data>
+  <data name="Settings_SectionAppearance" xml:space="preserve">
+    <value>Darstellung &amp; Anzeige</value>
+  </data>
+  <data name="Settings_AppTheme" xml:space="preserve">
+    <value>App-Design</value>
+  </data>
+  <data name="Settings_AppThemeDesc" xml:space="preserve">
+    <value>Dem Windows-Farbmodus folgen oder Hell bzw. Dunkel fest wählen.</value>
+  </data>
+  <data name="Settings_InterfaceTextSize" xml:space="preserve">
+    <value>Textgröße der Oberfläche</value>
+  </data>
+  <data name="Settings_InterfaceTextSizeDesc" xml:space="preserve">
+    <value>Textgröße für Steuerelemente skalieren oder Windows-Barrierefreiheit übernehmen.</value>
+  </data>
+  <data name="Settings_DisplayLanguage" xml:space="preserve">
+    <value>Anzeigesprache</value>
+  </data>
+  <data name="Settings_DisplayLanguageDesc" xml:space="preserve">
+    <value>Sprache der Oberfläche und Schreibrichtung (einschließlich Rechts-nach-Links) wählen.</value>
+  </data>
+  <data name="Settings_DefaultFallSpeed" xml:space="preserve">
+    <value>Standard-Fallgeschwindigkeit</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeys" xml:space="preserve">
+    <value>Notennamen auf Tasten &amp; Blöcken</value>
+  </data>
+  <data name="Settings_DefaultSplitPoint" xml:space="preserve">
+    <value>Standard-Teilpunkt (Einzelspur)</value>
+  </data>
+  <data name="Settings_SectionHandColors" xml:space="preserve">
+    <value>Handfarben</value>
+  </data>
+  <data name="Settings_RightHandColor" xml:space="preserve">
+    <value>Farbe rechte Hand</value>
+  </data>
+  <data name="Settings_LeftHandColor" xml:space="preserve">
+    <value>Farbe linke Hand</value>
+  </data>
+  <data name="Settings_SectionDataAbout" xml:space="preserve">
+    <value>Daten &amp; Über</value>
+  </data>
+  <data name="Settings_LibraryBackup" xml:space="preserve">
+    <value>Sicherung &amp; Diagnose</value>
+  </data>
+  <data name="Settings_LibraryBackupDesc" xml:space="preserve">
+    <value>Bibliothek, Einstellungen und Übungsverlauf sichern oder wiederherstellen sowie Diagnoseprotokolle öffnen.</value>
+  </data>
+  <data name="Settings_ExportBackup" xml:space="preserve">
+    <value>Sicherung exportieren</value>
+  </data>
+  <data name="Settings_RestoreBackup" xml:space="preserve">
+    <value>Sicherung wiederherstellen</value>
+  </data>
+  <data name="Settings_OpenLogs" xml:space="preserve">
+    <value>Protokolle öffnen</value>
+  </data>
+  <data name="Settings_ResetDefaults" xml:space="preserve">
+    <value>Standard wiederherstellen</value>
+  </data>
+  <data name="Settings_AboutStavefall" xml:space="preserve">
+    <value>Über Stavefall</value>
+  </data>
+  <data name="Settings_PrivacyPolicy" xml:space="preserve">
+    <value>Datenschutzrichtlinie</value>
+  </data>
+  <data name="Settings_HelpSupport" xml:space="preserve">
+    <value>Hilfe &amp; Support</value>
+  </data>
+  <data name="Settings_GitHubRepo" xml:space="preserve">
+    <value>GitHub-Repository</value>
+  </data>
+  <data name="Settings_ThirdPartyNotices" xml:space="preserve">
+    <value>Hinweise von Drittanbietern &amp; Open-Source-Lizenzen</value>
+  </data>
+  <data name="Settings_RestoreConfirmTitle" xml:space="preserve">
+    <value>Sicherung wiederherstellen?</value>
+  </data>
+  <data name="Settings_RestoreConfirmBody" xml:space="preserve">
+    <value>Das Wiederherstellen eines Sicherungsarchivs ersetzt Ihre aktuelle Bibliothek, den Verlauf und die Einstellungen. Eine .zip-Datei auswählen?</value>
+  </data>
+  <data name="Settings_RestoreConfirmPrimary" xml:space="preserve">
+    <value>Sicherung wählen</value>
+  </data>
+  <data name="Settings_RestoreConfirmCancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Settings_RestoreSuccessFormat" xml:space="preserve">
+    <value>Sicherung wiederhergestellt: {0} Stück(e), {1} Durchgang/Durchgänge{2}.</value>
+  </data>
+  <data name="Settings_RestoreSuccessWithSettings" xml:space="preserve">
+    <value> und Einstellungen</value>
+  </data>
+  <data name="Summary_RunComplete" xml:space="preserve">
+    <value>DURCHGANG ABGESCHLOSSEN</value>
+  </data>
+  <data name="Summary_OverallAccuracy" xml:space="preserve">
+    <value>Gesamtgenauigkeit</value>
+  </data>
+  <data name="Summary_MaxCombo" xml:space="preserve">
+    <value>Max. Kombo</value>
+  </data>
+  <data name="Summary_Perfect" xml:space="preserve">
+    <value>Perfekt</value>
+  </data>
+  <data name="Summary_Good" xml:space="preserve">
+    <value>Gut</value>
+  </data>
+  <data name="Summary_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Summary_Missed" xml:space="preserve">
+    <value>Verpasst</value>
+  </data>
+  <data name="Summary_Wrong" xml:space="preserve">
+    <value>Falsch</value>
+  </data>
+  <data name="Summary_BarsToPracticeNext" xml:space="preserve">
+    <value>Empfohlene Übungstakte</value>
+  </data>
+  <data name="Summary_LoopWorstBar" xml:space="preserve">
+    <value>Diesen Takt wiederholen</value>
+  </data>
+  <data name="Summary_LoopWorstBarTooltipFormat" xml:space="preserve">
+    <value>Takt {0} in einer Schleife üben</value>
+  </data>
+  <data name="Summary_PracticeAgain" xml:space="preserve">
+    <value>Nochmal üben</value>
+  </data>
+  <data name="Summary_ViewProgress" xml:space="preserve">
+    <value>Fortschritt ansehen</value>
+  </data>
+  <data name="Summary_BackToLibrary" xml:space="preserve">
+    <value>Zur Bibliothek</value>
+  </data>
+  <data name="Summary_Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="Summary_BarLabelFormat" xml:space="preserve">
+    <value>Takt {0}</value>
+  </data>
+  <data name="Summary_MistakeSingle" xml:space="preserve">
+    <value>1 Fehler</value>
+  </data>
+  <data name="Summary_MistakesFormat" xml:space="preserve">
+    <value>{0} Fehler</value>
+  </data>
+  <data name="Summary_FullSong" xml:space="preserve">
+    <value>Ganzes Stück</value>
+  </data>
+  <data name="Summary_BarsRangeFormat" xml:space="preserve">
+    <value>Takte {0}–{1}</value>
+  </data>
+  <data name="Cal_Title" xml:space="preserve">
+    <value>Takt-Latenzkalibrierung</value>
+  </data>
+  <data name="Cal_Subtitle" xml:space="preserve">
+    <value>Messen Sie Ihre Audio-/MIDI-Gesamtverzögerung durch Mitklopfen zum gleichmäßigen Metronom.</value>
+  </data>
+  <data name="Cal_Tempo" xml:space="preserve">
+    <value>Kalibrierungstempo (BPM)</value>
+  </data>
+  <data name="Cal_TapHere" xml:space="preserve">
+    <value>Hier tippen (oder Leertaste / beliebige Klaviertaste)</value>
+  </data>
+  <data name="Cal_MeasuredOffset" xml:space="preserve">
+    <value>Gemessener Versatz</value>
+  </data>
+  <data name="Cal_SaveApply" xml:space="preserve">
+    <value>Speichern &amp; anwenden</value>
+  </data>
+  <data name="Cal_Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Help_Title" xml:space="preserve">
+    <value>Tastenkürzel &amp; Gesten</value>
+  </data>
+  <data name="Help_Subtitle" xml:space="preserve">
+    <value>Steuern Sie Wiedergabe, Tempo, Schleifen und das integrierte PC-Tastaturklavier.</value>
+  </data>
+  <data name="Help_Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="OutputStatus_BuiltInPiano" xml:space="preserve">
+    <value>Aktiver Ausgang: Integrierter Klaviersynthesizer</value>
+  </data>
+  <data name="OutputStatus_Muted" xml:space="preserve">
+    <value>Wiedergabe stummgeschaltet (Keiner)</value>
+  </data>
+  <data name="OutputStatus_Waiting" xml:space="preserve">
+    <value>Warte auf MIDI-Ausgabegerät</value>
+  </data>
+  <data name="OutputStatus_ActiveFormat" xml:space="preserve">
+    <value>Aktiver Ausgang: {0}</value>
+  </data>
+  <data name="OutputToolTip_BuiltInPiano" xml:space="preserve">
+    <value>Wiedergabe über den integrierten Klaviersynthesizer mit geringer Latenz.</value>
+  </data>
+  <data name="OutputToolTip_PianoMidiOut" xml:space="preserve">
+    <value>MIDI-Ausgangsport für den Modus Klavierlautsprecher (MIDI-Ausgang) wählen.</value>
+  </data>
+  <data name="OutputToolTip_GsWavetable" xml:space="preserve">
+    <value>Die Auswahl des MIDI-Ausgangsports ist bei aktivem GS Wavetable Synth deaktiviert.</value>
+  </data>
+  <data name="OutputToolTip_None" xml:space="preserve">
+    <value>Die Auswahl des MIDI-Ausgangsports ist bei stummer Wiedergabe deaktiviert.</value>
+  </data>
+  <data name="ProgressModePlayAlong" xml:space="preserve">
+    <value>Mitspielen</value>
+  </data>
+  <data name="ProgressModeWaitMode" xml:space="preserve">
+    <value>Wartemodus</value>
+  </data>
+  <data name="ProgressModeListen" xml:space="preserve">
+    <value>Anhören</value>
+  </data>
+  <data name="ProgressScopeFullSong" xml:space="preserve">
+    <value>Ganzes Stück</value>
+  </data>
+  <data name="ProgressFilterAllSongs" xml:space="preserve">
+    <value>Alle Stücke</value>
+  </data>
+  <data name="ProgressChartBestFormat" xml:space="preserve">
+    <value>Bestwert {0} %</value>
+  </data>
+  <data name="Cal_TempoDesc" xml:space="preserve">
+    <value>Wählen Sie ein angenehmes, gleichmäßiges Tempo (Standard 100 BPM).</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Practice_LoopTo" xml:space="preserve">
+    <value>bis</value>
+  </data>
+  <data name="Practice_SpeedTrainerStart" xml:space="preserve">
+    <value>Start %</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoal" xml:space="preserve">
+    <value>Ziel %</value>
+  </data>
+  <data name="Practice_SpeedTrainerDefaultStatus" xml:space="preserve">
+    <value>Nächstes +5 % ab ≥90 %</value>
+  </data>
+  <data name="Practice_SpeedTrainerLastFormat" xml:space="preserve">
+    <value>Sauber: {0} | Letzter: {1} %</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoalFormat" xml:space="preserve">
+    <value>Sauber: {0} | Ziel ≥{1} %</value>
+  </data>
+  <data name="PracticeHand_Both" xml:space="preserve">
+    <value>Beide</value>
+  </data>
+  <data name="PracticeHand_Right" xml:space="preserve">
+    <value>Rechts</value>
+  </data>
+  <data name="PracticeHand_Left" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="HandAssignment_Right" xml:space="preserve">
+    <value>Rechts</value>
+  </data>
+  <data name="HandAssignment_Left" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="HandAssignment_Ignored" xml:space="preserve">
+    <value>Ignoriert</value>
+  </data>
+  <data name="ViewMode_FallingNotes" xml:space="preserve">
+    <value>Fallende Noten</value>
+  </data>
+  <data name="ViewMode_SheetMusic" xml:space="preserve">
+    <value>Notenblatt</value>
+  </data>
+  <data name="ViewMode_SplitView" xml:space="preserve">
+    <value>Geteilte Ansicht</value>
+  </data>
+  <data name="Theme_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>Dunkel</value>
+  </data>
+  <data name="Settings_WindowsTextScaleFormat" xml:space="preserve">
+    <value>Windows-Einstellung ({0} %)</value>
+  </data>
+  <data name="Settings_TimingPerfectMs" xml:space="preserve">
+    <value>Perfekt (± ms)</value>
+  </data>
+  <data name="Settings_TimingGoodMs" xml:space="preserve">
+    <value>Gut (± ms)</value>
+  </data>
+  <data name="Settings_TimingOkMs" xml:space="preserve">
+    <value>OK (± ms)</value>
+  </data>
+  <data name="Settings_DefaultFallSpeedDesc" xml:space="preserve">
+    <value>Vertikale Scrollgeschwindigkeit fallender Noten.</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeysDesc" xml:space="preserve">
+    <value>Tonnamen (C4, D4, E4) auf Klaviertasten, Blöcken und Notenblatt anzeigen.</value>
+  </data>
+  <data name="Settings_DefaultSplitPointDesc" xml:space="preserve">
+    <value>Standard-Tonhöhe zur Trennung von linker und rechter Hand bei Einzelspur-MIDI.</value>
+  </data>
+  <data name="Settings_RightHandColorDesc" xml:space="preserve">
+    <value>Wird für Blöcke, Notennamen und Tastenhervorhebungen der rechten Hand verwendet.</value>
+  </data>
+  <data name="Settings_RightHandColorError" xml:space="preserve">
+    <value>Geben Sie eine gültige 6-stellige Hex-Farbe wie #2563EB ein.</value>
+  </data>
+  <data name="Settings_LeftHandColorDesc" xml:space="preserve">
+    <value>Wird für Blöcke, Notennamen und Tastenhervorhebungen der linken Hand verwendet.</value>
+  </data>
+  <data name="Settings_LeftHandColorError" xml:space="preserve">
+    <value>Geben Sie eine gültige 6-stellige Hex-Farbe wie #16A34A ein.</value>
+  </data>
+  <data name="Settings_ContrastThemeTitle" xml:space="preserve">
+    <value>Windows-Kontrastdesign aktiv</value>
+  </data>
+  <data name="Settings_ContrastThemeMessage" xml:space="preserve">
+    <value>Stavefall verwendet die Farben Ihres aktiven Windows-Kontrastdesigns in der gesamten Oberfläche.</value>
+  </data>
+  <data name="Library_BestLabel" xml:space="preserve">
+    <value>Bestwert:</value>
+  </data>
+  <data name="Library_PitchSplitTitle" xml:space="preserve">
+    <value>Einzelspur-Tonhöhenteilung</value>
+  </data>
+  <data name="Library_PitchSplitDesc" xml:space="preserve">
+    <value>Noten ab dem Teilpunkt gehen an die rechte Hand, tiefere Noten an die linke Hand.</value>
+  </data>
+  <data name="Library_HandAssignmentTitle" xml:space="preserve">
+    <value>Handzuweisung</value>
+  </data>
+  <data name="Library_HandAssignmentDesc" xml:space="preserve">
+    <value>Weisen Sie jede MIDI-Spur der rechten Hand, linken Hand oder Ignoriert zu.</value>
+  </data>
+  <data name="Progress_EmptyDefault" xml:space="preserve">
+    <value>Schließen Sie einen Durchgang im Modus Mitspielen oder Warten ab, um Verlauf und Genauigkeitstrend zu sehen.</value>
+  </data>
+  <data name="Progress_EmptyForSong" xml:space="preserve">
+    <value>Für dieses Stück gibt es noch keine bewerteten Durchgänge.</value>
+  </data>
+  <data name="Progress_RunDetailsFormat" xml:space="preserve">
+    <value>P:{0}  G:{1}  O:{2}  V:{3}  |  Falsch: {4}  |  Max: {5}x</value>
+  </data>
+  <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
+    <value>Übung abgeschlossen</value>
+  </data>
+  <data name="Settings_PlayModeStartReadiness" xml:space="preserve">
+    <value>Startbereitschaft im Mitspielmodus</value>
+  </data>
+  <data name="Settings_PlayModeStartReadinessDesc" xml:space="preserve">
+    <value>Wählen Sie, ob im Mitspielmodus beim Starten oder Fortsetzen ein Countdown läuft oder auf die erste erwartete Taste gewartet wird.</value>
+  </data>
+  <data name="Settings_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>Countdown (s)</value>
+  </data>
+  <data name="PlayModeReadiness_Countdown" xml:space="preserve">
+    <value>Start-Countdown</value>
+  </data>
+  <data name="PlayModeReadiness_WaitForFirstKey" xml:space="preserve">
+    <value>Auf erste Taste warten</value>
+  </data>
+  <data name="Practice_ReadyCountdownFormat" xml:space="preserve">
+    <value>Start in {0}...</value>
+  </data>
+  <data name="Practice_WaitingForFirstKey" xml:space="preserve">
+    <value>Markierte Taste zum Starten drücken</value>
+  </data>
+  <data name="Practice_WaitingForChordStart" xml:space="preserve">
+    <value>Markierte Akkordtasten zum Starten drücken</value>
+  </data>
+  <data name="Practice_WaitingForKeyFormat" xml:space="preserve">
+    <value>{0} zum Starten drücken</value>
+  </data>
+  <data name="Library_SearchPlaceholder" xml:space="preserve">
+    <value>Stücke suchen...</value>
+  </data>
+  <data name="Library_SearchAutomationName" xml:space="preserve">
+    <value>Liedbibliothek durchsuchen</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Suche leeren</value>
+  </data>
+  <data name="Library_SortAutomationName" xml:space="preserve">
+    <value>Liedbibliothek sortieren</value>
+  </data>
+  <data name="Library_SearchEmptyTitle" xml:space="preserve">
+    <value>Keine passenden Stücke</value>
+  </data>
+  <data name="Library_SearchEmptySubtitle" xml:space="preserve">
+    <value>Versuchen Sie einen anderen Titel oder Dateinamen oder leeren Sie den Suchfilter.</value>
+  </data>
+  <data name="LibrarySort_Default" xml:space="preserve">
+    <value>Standardreihenfolge</value>
+  </data>
+  <data name="LibrarySort_TitleAsc" xml:space="preserve">
+    <value>Titel (A–Z)</value>
+  </data>
+  <data name="LibrarySort_TitleDesc" xml:space="preserve">
+    <value>Titel (Z–A)</value>
+  </data>
+  <data name="LibrarySort_RecentlyPracticed" xml:space="preserve">
+    <value>Zuletzt geübt</value>
+  </data>
+  <data name="LibrarySort_BestScoreDesc" xml:space="preserve">
+    <value>Beste Punktzahl (Absteigend)</value>
+  </data>
+  <data name="LibrarySort_DurationAsc" xml:space="preserve">
+    <value>Dauer (Kürzeste)</value>
+  </data>
+  <data name="LibrarySort_DurationDesc" xml:space="preserve">
+    <value>Dauer (Längste)</value>
+  </data>
+  <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
+    <value>Zuletzt hinzugefügt</value>
+  </data>
+</root>

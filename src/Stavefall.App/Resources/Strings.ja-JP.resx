@@ -1,0 +1,778 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve">
+    <value>Stavefall — ピアノ練習</value>
+  </data>
+  <data name="AppBrandName" xml:space="preserve">
+    <value>Stavefall</value>
+  </data>
+  <data name="NavLibrary" xml:space="preserve">
+    <value>ライブラリ</value>
+  </data>
+  <data name="NavPractice" xml:space="preserve">
+    <value>練習</value>
+  </data>
+  <data name="NavProgress" xml:space="preserve">
+    <value>進捗</value>
+  </data>
+  <data name="NavShortcuts" xml:space="preserve">
+    <value>ショートカット (F1)</value>
+  </data>
+  <data name="NavSettings" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="InputFlyoutHeader" xml:space="preserve">
+    <value>MIDI とオーディオ入力</value>
+  </data>
+  <data name="MidiInputKeyboardLabel" xml:space="preserve">
+    <value>MIDI 入力キーボード</value>
+  </data>
+  <data name="PlaybackAudioOutputLabel" xml:space="preserve">
+    <value>再生オーディオ出力</value>
+  </data>
+  <data name="RetryMidiConnection" xml:space="preserve">
+    <value>MIDI 接続を再試行</value>
+  </data>
+  <data name="MidiInputBusyTitle" xml:space="preserve">
+    <value>MIDI 入力が使用中</value>
+  </data>
+  <data name="MidiOutputNoticeTitle" xml:space="preserve">
+    <value>MIDI 出力のお知らせ</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>お知らせ</value>
+  </data>
+  <data name="PcPianoOn" xml:space="preserve">
+    <value>PC ピアノ: オン</value>
+  </data>
+  <data name="PcPianoOff" xml:space="preserve">
+    <value>PC ピアノ: オフ</value>
+  </data>
+  <data name="PcPianoOctaveFormat" xml:space="preserve">
+    <value>PC ピアノ音域: C{0}–E{1} (PgUp/PgDn, \ = サステイン)</value>
+  </data>
+  <data name="NoMidiInput" xml:space="preserve">
+    <value>MIDI 入力なし</value>
+  </data>
+  <data name="NoMidiInputDetected" xml:space="preserve">
+    <value>MIDI 入力デバイスが検出されません</value>
+  </data>
+  <data name="NoMidiOutputDetected" xml:space="preserve">
+    <value>MIDI 出力デバイスが検出されません</value>
+  </data>
+  <data name="NoPianoConnected" xml:space="preserve">
+    <value>ピアノ未接続</value>
+  </data>
+  <data name="ChooseYourPiano" xml:space="preserve">
+    <value>ピアノを選択</value>
+  </data>
+  <data name="PortBusyRetry" xml:space="preserve">
+    <value>ポート使用中 (再試行)</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>接続中...</value>
+  </data>
+  <data name="MidiError" xml:space="preserve">
+    <value>MIDI エラー</value>
+  </data>
+  <data name="ConnectedFormat" xml:space="preserve">
+    <value>接続済み: {0}</value>
+  </data>
+  <data name="AutoFallbackBuiltInPianoBanner" xml:space="preserve">
+    <value>内蔵ピアノを使用中（外部 MIDI 出力なし）</value>
+  </data>
+  <data name="OutputMode_BuiltInPiano" xml:space="preserve">
+    <value>内蔵ピアノ</value>
+  </data>
+  <data name="OutputMode_PianoMidiOut" xml:space="preserve">
+    <value>ピアノスピーカー (MIDI 出力)</value>
+  </data>
+  <data name="OutputMode_GsWavetableSynth" xml:space="preserve">
+    <value>PC シンセ (GS Wavetable)</value>
+  </data>
+  <data name="OutputMode_None" xml:space="preserve">
+    <value>ミュート (MIDI 出力なし)</value>
+  </data>
+  <data name="PracticeMode_PlayAlong" xml:space="preserve">
+    <value>プレイアロング</value>
+  </data>
+  <data name="PracticeMode_Wait" xml:space="preserve">
+    <value>待機</value>
+  </data>
+  <data name="PracticeMode_WaitFull" xml:space="preserve">
+    <value>待機モード</value>
+  </data>
+  <data name="PracticeMode_Listen" xml:space="preserve">
+    <value>リスニング</value>
+  </data>
+  <data name="Library_Title" xml:space="preserve">
+    <value>曲ライブラリ</value>
+  </data>
+  <data name="Library_ImportButton" xml:space="preserve">
+    <value>曲をインポート</value>
+  </data>
+  <data name="Library_RemoveButton" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="Library_EmptyTitle" xml:space="preserve">
+    <value>ライブラリが空です</value>
+  </data>
+  <data name="Library_EmptySubtitle" xml:space="preserve">
+    <value>.mid、.midi、.musicxml、.mxl ファイルをこのウィンドウにドラッグ＆ドロップするか、インポートして練習を始めましょう。</value>
+  </data>
+  <data name="Library_EmptyImportButton" xml:space="preserve">
+    <value>曲ファイルをインポート</value>
+  </data>
+  <data name="Library_SongSetupTitle" xml:space="preserve">
+    <value>曲の設定</value>
+  </data>
+  <data name="Library_SongSetupHint" xml:space="preserve">
+    <value>左側から曲を選択してトラックを確認し、右手・左手の割り当てを設定して練習を開始します。</value>
+  </data>
+  <data name="Library_StartPracticeButton" xml:space="preserve">
+    <value>練習を開始</value>
+  </data>
+  <data name="Library_PracticeSongFormat" xml:space="preserve">
+    <value>{0} を練習</value>
+  </data>
+  <data name="Library_NotPracticedYet" xml:space="preserve">
+    <value>未練習</value>
+  </data>
+  <data name="Library_TrackSingle" xml:space="preserve">
+    <value>1 トラック</value>
+  </data>
+  <data name="Library_TracksFormat" xml:space="preserve">
+    <value>{0} トラック</value>
+  </data>
+  <data name="Library_NotesFormat" xml:space="preserve">
+    <value>{0} 音符</value>
+  </data>
+  <data name="Practice_Play" xml:space="preserve">
+    <value>再生</value>
+  </data>
+  <data name="Practice_Pause" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="Practice_Restart" xml:space="preserve">
+    <value>最初から</value>
+  </data>
+  <data name="Practice_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Practice_Options" xml:space="preserve">
+    <value>オプション</value>
+  </data>
+  <data name="Practice_Combo" xml:space="preserve">
+    <value>コンボ</value>
+  </data>
+  <data name="Practice_Accuracy" xml:space="preserve">
+    <value>正確さ</value>
+  </data>
+  <data name="Practice_Sustain" xml:space="preserve">
+    <value>サステイン</value>
+  </data>
+  <data name="Practice_Loop" xml:space="preserve">
+    <value>ループ</value>
+  </data>
+  <data name="Practice_Clear" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="Practice_SpeedTrainer" xml:space="preserve">
+    <value>スピードトレーナー</value>
+  </data>
+  <data name="Practice_CountIn" xml:space="preserve">
+    <value>カウントイン</value>
+  </data>
+  <data name="Practice_Metronome" xml:space="preserve">
+    <value>メトロノーム</value>
+  </data>
+  <data name="Practice_AutoPlayOtherHand" xml:space="preserve">
+    <value>もう片方の手を自動演奏</value>
+  </data>
+  <data name="Practice_NoteNames" xml:space="preserve">
+    <value>音名</value>
+  </data>
+  <data name="Practice_FallSpeed" xml:space="preserve">
+    <value>落下速度</value>
+  </data>
+  <data name="Practice_BarReadoutFormat" xml:space="preserve">
+    <value>{0} / {1} 小節</value>
+  </data>
+  <data name="Practice_NoSongLoaded" xml:space="preserve">
+    <value>曲が読み込まれていません</value>
+  </data>
+  <data name="Progress_Title" xml:space="preserve">
+    <value>練習の進捗</value>
+  </data>
+  <data name="Progress_Subtitle" xml:space="preserve">
+    <value>ライブラリ全体の正確さの推移、自己ベスト、完了した練習履歴を確認できます。</value>
+  </data>
+  <data name="Progress_ExportCsv" xml:space="preserve">
+    <value>CSV エクスポート</value>
+  </data>
+  <data name="Progress_Refresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Progress_TotalRuns" xml:space="preserve">
+    <value>総練習回数</value>
+  </data>
+  <data name="Progress_BestAccuracy" xml:space="preserve">
+    <value>最高正確さ</value>
+  </data>
+  <data name="Progress_LatestRun" xml:space="preserve">
+    <value>直近の練習</value>
+  </data>
+  <data name="Progress_Average" xml:space="preserve">
+    <value>平均</value>
+  </data>
+  <data name="Progress_BestCombo" xml:space="preserve">
+    <value>最大コンボ</value>
+  </data>
+  <data name="Progress_AccuracyTrend" xml:space="preserve">
+    <value>正確さの推移</value>
+  </data>
+  <data name="Progress_RunHistory" xml:space="preserve">
+    <value>練習履歴</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Settings_Subtitle" xml:space="preserve">
+    <value>MIDI 機器、レイテンシ補正、外観、言語、練習設定を構成します。</value>
+  </data>
+  <data name="Settings_SectionMidiAudio" xml:space="preserve">
+    <value>MIDI とオーディオ</value>
+  </data>
+  <data name="Settings_MidiInputDevice" xml:space="preserve">
+    <value>MIDI 入力デバイス</value>
+  </data>
+  <data name="Settings_PlaybackOutputMode" xml:space="preserve">
+    <value>再生出力モード</value>
+  </data>
+  <data name="Settings_PlaybackOutputModeDesc" xml:space="preserve">
+    <value>伴奏やデモ演奏の音符をどこへ出力するか選択します。</value>
+  </data>
+  <data name="Settings_MidiOutputPort" xml:space="preserve">
+    <value>MIDI 出力ポート</value>
+  </data>
+  <data name="Settings_MidiThru" xml:space="preserve">
+    <value>MIDI-Thru オーディオモニター</value>
+  </data>
+  <data name="Settings_MidiThruDesc" xml:space="preserve">
+    <value>同じキーボードへのエコーを防ぎつつ、入力された MIDI 鍵盤の音を現在のシンセサイザーで鳴らします。</value>
+  </data>
+  <data name="Settings_DeviceDiscovery" xml:space="preserve">
+    <value>デバイス検出</value>
+  </data>
+  <data name="Settings_DeviceDiscoveryDesc" xml:space="preserve">
+    <value>USB・Bluetooth MIDI ポートを再スキャンするか、使用中のキーボード接続を再試行します。</value>
+  </data>
+  <data name="Settings_RefreshDevices" xml:space="preserve">
+    <value>デバイスを更新</value>
+  </data>
+  <data name="Settings_RetryConnection" xml:space="preserve">
+    <value>接続を再試行</value>
+  </data>
+  <data name="Settings_SectionTimingGrading" xml:space="preserve">
+    <value>タイミングと判定</value>
+  </data>
+  <data name="Settings_LatencyOffset" xml:space="preserve">
+    <value>オーディオ / MIDI レイテンシ補正 (ms)</value>
+  </data>
+  <data name="Settings_LatencyOffsetDesc" xml:space="preserve">
+    <value>タップ調整を使ってオーディオ出力や USB-MIDI の遅延を補正します。</value>
+  </data>
+  <data name="Settings_Calibrate" xml:space="preserve">
+    <value>調整</value>
+  </data>
+  <data name="Settings_Reset" xml:space="preserve">
+    <value>リセット</value>
+  </data>
+  <data name="Settings_TimingWindows" xml:space="preserve">
+    <value>タイミング許容幅 (ms)</value>
+  </data>
+  <data name="Settings_TimingWindowsDesc" xml:space="preserve">
+    <value>Perfect、Good、OK の幅は自動的に昇順に保たれます（Perfect ≤ Good ≤ OK）。</value>
+  </data>
+  <data name="Settings_SectionAppearance" xml:space="preserve">
+    <value>外観と表示</value>
+  </data>
+  <data name="Settings_AppTheme" xml:space="preserve">
+    <value>アプリテーマ</value>
+  </data>
+  <data name="Settings_AppThemeDesc" xml:space="preserve">
+    <value>Windows のカラーモードに従うか、ライト／ダークを明示的に選択します。</value>
+  </data>
+  <data name="Settings_InterfaceTextSize" xml:space="preserve">
+    <value>文字サイズ</value>
+  </data>
+  <data name="Settings_InterfaceTextSizeDesc" xml:space="preserve">
+    <value>コントロールの文字サイズを調整するか、Windows のアクセシビリティ設定に従います。</value>
+  </data>
+  <data name="Settings_DisplayLanguage" xml:space="preserve">
+    <value>表示言語</value>
+  </data>
+  <data name="Settings_DisplayLanguageDesc" xml:space="preserve">
+    <value>インターフェースの言語とレイアウト方向（右から左を含む）を選択します。</value>
+  </data>
+  <data name="Settings_DefaultFallSpeed" xml:space="preserve">
+    <value>既定の落下速度</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeys" xml:space="preserve">
+    <value>鍵盤とノーツに音名を表示</value>
+  </data>
+  <data name="Settings_DefaultSplitPoint" xml:space="preserve">
+    <value>既定の単一トラック分割点</value>
+  </data>
+  <data name="Settings_SectionHandColors" xml:space="preserve">
+    <value>右手・左手の色</value>
+  </data>
+  <data name="Settings_RightHandColor" xml:space="preserve">
+    <value>右手の色</value>
+  </data>
+  <data name="Settings_LeftHandColor" xml:space="preserve">
+    <value>左手の色</value>
+  </data>
+  <data name="Settings_SectionDataAbout" xml:space="preserve">
+    <value>データとアプリ情報</value>
+  </data>
+  <data name="Settings_LibraryBackup" xml:space="preserve">
+    <value>ライブラリバックアップと診断</value>
+  </data>
+  <data name="Settings_LibraryBackupDesc" xml:space="preserve">
+    <value>ライブラリ・設定・練習履歴のエクスポートや復元、診断ログの確認を行います。</value>
+  </data>
+  <data name="Settings_ExportBackup" xml:space="preserve">
+    <value>バックアップをエクスポート</value>
+  </data>
+  <data name="Settings_RestoreBackup" xml:space="preserve">
+    <value>バックアップを復元</value>
+  </data>
+  <data name="Settings_OpenLogs" xml:space="preserve">
+    <value>ログを開く</value>
+  </data>
+  <data name="Settings_ResetDefaults" xml:space="preserve">
+    <value>既定値に戻す</value>
+  </data>
+  <data name="Settings_AboutStavefall" xml:space="preserve">
+    <value>Stavefall について</value>
+  </data>
+  <data name="Settings_PrivacyPolicy" xml:space="preserve">
+    <value>プライバシーポリシー</value>
+  </data>
+  <data name="Settings_HelpSupport" xml:space="preserve">
+    <value>ヘルプとサポート</value>
+  </data>
+  <data name="Settings_GitHubRepo" xml:space="preserve">
+    <value>GitHub リポジトリ</value>
+  </data>
+  <data name="Settings_ThirdPartyNotices" xml:space="preserve">
+    <value>サードパーティ表記とオープンソースライセンス</value>
+  </data>
+  <data name="Settings_RestoreConfirmTitle" xml:space="preserve">
+    <value>バックアップを復元しますか？</value>
+  </data>
+  <data name="Settings_RestoreConfirmBody" xml:space="preserve">
+    <value>バックアップを復元すると、現在の曲ライブラリ・練習履歴・設定が置き換わります。.zip バックアップファイルの選択に進みますか？</value>
+  </data>
+  <data name="Settings_RestoreConfirmPrimary" xml:space="preserve">
+    <value>バックアップを選択</value>
+  </data>
+  <data name="Settings_RestoreConfirmCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Settings_RestoreSuccessFormat" xml:space="preserve">
+    <value>バックアップを復元しました: {0} 曲、{1} 件の記録{2}。</value>
+  </data>
+  <data name="Settings_RestoreSuccessWithSettings" xml:space="preserve">
+    <value>、および設定</value>
+  </data>
+  <data name="Summary_RunComplete" xml:space="preserve">
+    <value>練習完了</value>
+  </data>
+  <data name="Summary_OverallAccuracy" xml:space="preserve">
+    <value>総合正確さ</value>
+  </data>
+  <data name="Summary_MaxCombo" xml:space="preserve">
+    <value>最大コンボ</value>
+  </data>
+  <data name="Summary_Perfect" xml:space="preserve">
+    <value>Perfect</value>
+  </data>
+  <data name="Summary_Good" xml:space="preserve">
+    <value>Good</value>
+  </data>
+  <data name="Summary_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Summary_Missed" xml:space="preserve">
+    <value>ミス</value>
+  </data>
+  <data name="Summary_Wrong" xml:space="preserve">
+    <value>誤打</value>
+  </data>
+  <data name="Summary_BarsToPracticeNext" xml:space="preserve">
+    <value>次に重点練習する小節</value>
+  </data>
+  <data name="Summary_LoopWorstBar" xml:space="preserve">
+    <value>この小節をループ</value>
+  </data>
+  <data name="Summary_LoopWorstBarTooltipFormat" xml:space="preserve">
+    <value>第 {0} 小節をループ練習</value>
+  </data>
+  <data name="Summary_PracticeAgain" xml:space="preserve">
+    <value>もう一度練習</value>
+  </data>
+  <data name="Summary_ViewProgress" xml:space="preserve">
+    <value>進捗を見る</value>
+  </data>
+  <data name="Summary_BackToLibrary" xml:space="preserve">
+    <value>ライブラリに戻る</value>
+  </data>
+  <data name="Summary_Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="Summary_BarLabelFormat" xml:space="preserve">
+    <value>第 {0} 小節</value>
+  </data>
+  <data name="Summary_MistakeSingle" xml:space="preserve">
+    <value>1 回のミス</value>
+  </data>
+  <data name="Summary_MistakesFormat" xml:space="preserve">
+    <value>{0} 回のミス</value>
+  </data>
+  <data name="Summary_FullSong" xml:space="preserve">
+    <value>全曲</value>
+  </data>
+  <data name="Summary_BarsRangeFormat" xml:space="preserve">
+    <value>第 {0}–{1} 小節</value>
+  </data>
+  <data name="Cal_Title" xml:space="preserve">
+    <value>タップによるレイテンシ調整</value>
+  </data>
+  <data name="Cal_Subtitle" xml:space="preserve">
+    <value>一定のメトロノームに合わせてタップし、オーディオ/MIDI の往復遅延を測定します。</value>
+  </data>
+  <data name="Cal_Tempo" xml:space="preserve">
+    <value>調整テンポ (BPM)</value>
+  </data>
+  <data name="Cal_TapHere" xml:space="preserve">
+    <value>ここをタップ（または Space キー / 任意の鍵盤）</value>
+  </data>
+  <data name="Cal_MeasuredOffset" xml:space="preserve">
+    <value>測定された補正値</value>
+  </data>
+  <data name="Cal_SaveApply" xml:space="preserve">
+    <value>保存して適用</value>
+  </data>
+  <data name="Cal_Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Help_Title" xml:space="preserve">
+    <value>キーボードショートカットとジェスチャー</value>
+  </data>
+  <data name="Help_Subtitle" xml:space="preserve">
+    <value>練習の再生、テンポ、ループ、内蔵 PC キーボードピアノを操作します。</value>
+  </data>
+  <data name="Help_Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="OutputStatus_BuiltInPiano" xml:space="preserve">
+    <value>現在の出力: 内蔵ピアノシンセ</value>
+  </data>
+  <data name="OutputStatus_Muted" xml:space="preserve">
+    <value>再生出力はミュート中（なし）</value>
+  </data>
+  <data name="OutputStatus_Waiting" xml:space="preserve">
+    <value>MIDI 出力デバイスを待機中</value>
+  </data>
+  <data name="OutputStatus_ActiveFormat" xml:space="preserve">
+    <value>現在の出力: {0}</value>
+  </data>
+  <data name="OutputToolTip_BuiltInPiano" xml:space="preserve">
+    <value>内蔵の低遅延ピアノシンセサイザーで再生しています。</value>
+  </data>
+  <data name="OutputToolTip_PianoMidiOut" xml:space="preserve">
+    <value>出力モードがピアノ MIDI 出力のときに使用する MIDI 出力ポートを選択します。</value>
+  </data>
+  <data name="OutputToolTip_GsWavetable" xml:space="preserve">
+    <value>内蔵 GS Wavetable シンセ使用中は MIDI 出力ポートを選択できません。</value>
+  </data>
+  <data name="OutputToolTip_None" xml:space="preserve">
+    <value>再生出力がミュート中は MIDI 出力ポートを選択できません。</value>
+  </data>
+  <data name="ProgressModePlayAlong" xml:space="preserve">
+    <value>プレイアロング</value>
+  </data>
+  <data name="ProgressModeWaitMode" xml:space="preserve">
+    <value>待機モード</value>
+  </data>
+  <data name="ProgressModeListen" xml:space="preserve">
+    <value>リスニング</value>
+  </data>
+  <data name="ProgressScopeFullSong" xml:space="preserve">
+    <value>全曲</value>
+  </data>
+  <data name="ProgressFilterAllSongs" xml:space="preserve">
+    <value>すべての曲</value>
+  </data>
+  <data name="ProgressChartBestFormat" xml:space="preserve">
+    <value>ベスト {0}%</value>
+  </data>
+  <data name="Cal_TempoDesc" xml:space="preserve">
+    <value>弾きやすい一定のテンポを選択します（既定 100 BPM）。</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="Practice_LoopTo" xml:space="preserve">
+    <value>〜</value>
+  </data>
+  <data name="Practice_SpeedTrainerStart" xml:space="preserve">
+    <value>開始 %</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoal" xml:space="preserve">
+    <value>目標 %</value>
+  </data>
+  <data name="Practice_SpeedTrainerDefaultStatus" xml:space="preserve">
+    <value>≥90% で次回 +5%</value>
+  </data>
+  <data name="Practice_SpeedTrainerLastFormat" xml:space="preserve">
+    <value>達成: {0} | 前回: {1}%</value>
+  </data>
+  <data name="Practice_SpeedTrainerGoalFormat" xml:space="preserve">
+    <value>達成: {0} | 目標 ≥{1}%</value>
+  </data>
+  <data name="PracticeHand_Both" xml:space="preserve">
+    <value>両手</value>
+  </data>
+  <data name="PracticeHand_Right" xml:space="preserve">
+    <value>右手</value>
+  </data>
+  <data name="PracticeHand_Left" xml:space="preserve">
+    <value>左手</value>
+  </data>
+  <data name="HandAssignment_Right" xml:space="preserve">
+    <value>右手</value>
+  </data>
+  <data name="HandAssignment_Left" xml:space="preserve">
+    <value>左手</value>
+  </data>
+  <data name="HandAssignment_Ignored" xml:space="preserve">
+    <value>無視</value>
+  </data>
+  <data name="ViewMode_FallingNotes" xml:space="preserve">
+    <value>フォーリングノーツ</value>
+  </data>
+  <data name="ViewMode_SheetMusic" xml:space="preserve">
+    <value>楽譜</value>
+  </data>
+  <data name="ViewMode_SplitView" xml:space="preserve">
+    <value>分割表示</value>
+  </data>
+  <data name="Theme_System" xml:space="preserve">
+    <value>システム設定</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>ダーク</value>
+  </data>
+  <data name="Settings_WindowsTextScaleFormat" xml:space="preserve">
+    <value>Windows 設定 ({0}%)</value>
+  </data>
+  <data name="Settings_TimingPerfectMs" xml:space="preserve">
+    <value>Perfect (± ms)</value>
+  </data>
+  <data name="Settings_TimingGoodMs" xml:space="preserve">
+    <value>Good (± ms)</value>
+  </data>
+  <data name="Settings_TimingOkMs" xml:space="preserve">
+    <value>OK (± ms)</value>
+  </data>
+  <data name="Settings_DefaultFallSpeedDesc" xml:space="preserve">
+    <value>フォーリングノーツの縦方向スクロール速度。</value>
+  </data>
+  <data name="Settings_NoteNamesOnKeysDesc" xml:space="preserve">
+    <value>鍵盤・落下ブロック・楽譜に音名（C4, D4, E4）を表示します。</value>
+  </data>
+  <data name="Settings_DefaultSplitPointDesc" xml:space="preserve">
+    <value>単一トラック MIDI の読み込み時に左手と右手を分ける既定の音高。</value>
+  </data>
+  <data name="Settings_RightHandColorDesc" xml:space="preserve">
+    <value>右手の落下ブロック・音名・鍵盤ハイライトに使用されます。</value>
+  </data>
+  <data name="Settings_RightHandColorError" xml:space="preserve">
+    <value>#2563EB のような有効な 6 桁の 16 進カラーコードを入力してください。</value>
+  </data>
+  <data name="Settings_LeftHandColorDesc" xml:space="preserve">
+    <value>左手の落下ブロック・音名・鍵盤ハイライトに使用されます。</value>
+  </data>
+  <data name="Settings_LeftHandColorError" xml:space="preserve">
+    <value>#16A34A のような有効な 6 桁の 16 進カラーコードを入力してください。</value>
+  </data>
+  <data name="Settings_ContrastThemeTitle" xml:space="preserve">
+    <value>Windows コントラストテーマ有効</value>
+  </data>
+  <data name="Settings_ContrastThemeMessage" xml:space="preserve">
+    <value>Stavefall は UI と練習キャンバス全体に現在の Windows コントラストテーマ配色を使用しています。</value>
+  </data>
+  <data name="Library_BestLabel" xml:space="preserve">
+    <value>ベスト:</value>
+  </data>
+  <data name="Library_PitchSplitTitle" xml:space="preserve">
+    <value>単一トラック音高分割</value>
+  </data>
+  <data name="Library_PitchSplitDesc" xml:space="preserve">
+    <value>分割点以上の音符は右手、それより低い音符は左手に割り当てられます。</value>
+  </data>
+  <data name="Library_HandAssignmentTitle" xml:space="preserve">
+    <value>右手・左手の割り当て</value>
+  </data>
+  <data name="Library_HandAssignmentDesc" xml:space="preserve">
+    <value>各 MIDI トラックを右手・左手・無視に割り当てます。</value>
+  </data>
+  <data name="Progress_EmptyDefault" xml:space="preserve">
+    <value>プレイアロングまたは待機モードの練習を完了すると、履歴と正確さの推移が表示されます。</value>
+  </data>
+  <data name="Progress_EmptyForSong" xml:space="preserve">
+    <value>この曲の採点済み記録はまだありません。</value>
+  </data>
+  <data name="Progress_RunDetailsFormat" xml:space="preserve">
+    <value>P:{0}  G:{1}  O:{2}  M:{3}  |  誤打: {4}  |  最大: {5}x</value>
+  </data>
+  <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
+    <value>練習完了</value>
+  </data>
+  <data name="Settings_PlayModeStartReadiness" xml:space="preserve">
+    <value>プレイアロング開始準備</value>
+  </data>
+  <data name="Settings_PlayModeStartReadinessDesc" xml:space="preserve">
+    <value>プレイアロングの開始・再開時に、カウントダウンか最初の正しい鍵盤入力のどちらを待つか選択します。</value>
+  </data>
+  <data name="Settings_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>カウントダウン (秒)</value>
+  </data>
+  <data name="PlayModeReadiness_Countdown" xml:space="preserve">
+    <value>開始カウントダウン</value>
+  </data>
+  <data name="PlayModeReadiness_WaitForFirstKey" xml:space="preserve">
+    <value>最初の鍵盤を待つ</value>
+  </data>
+  <data name="Practice_ReadyCountdownFormat" xml:space="preserve">
+    <value>開始まで {0}...</value>
+  </data>
+  <data name="Practice_WaitingForFirstKey" xml:space="preserve">
+    <value>ハイライトされた鍵盤を押して開始</value>
+  </data>
+  <data name="Practice_WaitingForChordStart" xml:space="preserve">
+    <value>ハイライトされた和音を押して開始</value>
+  </data>
+  <data name="Practice_WaitingForKeyFormat" xml:space="preserve">
+    <value>{0} を押して開始</value>
+  </data>
+  <data name="Library_SearchPlaceholder" xml:space="preserve">
+    <value>曲を検索...</value>
+  </data>
+  <data name="Library_SearchAutomationName" xml:space="preserve">
+    <value>曲ライブラリを検索</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>検索をクリア</value>
+  </data>
+  <data name="Library_SortAutomationName" xml:space="preserve">
+    <value>曲ライブラリを並べ替え</value>
+  </data>
+  <data name="Library_SearchEmptyTitle" xml:space="preserve">
+    <value>一致する曲がありません</value>
+  </data>
+  <data name="Library_SearchEmptySubtitle" xml:space="preserve">
+    <value>別のタイトルやファイル名を試すか、検索フィルターをクリアしてください。</value>
+  </data>
+  <data name="LibrarySort_Default" xml:space="preserve">
+    <value>既定の順</value>
+  </data>
+  <data name="LibrarySort_TitleAsc" xml:space="preserve">
+    <value>タイトル (A–Z)</value>
+  </data>
+  <data name="LibrarySort_TitleDesc" xml:space="preserve">
+    <value>タイトル (Z–A)</value>
+  </data>
+  <data name="LibrarySort_RecentlyPracticed" xml:space="preserve">
+    <value>最近練習した順</value>
+  </data>
+  <data name="LibrarySort_BestScoreDesc" xml:space="preserve">
+    <value>ベストスコア (高い順)</value>
+  </data>
+  <data name="LibrarySort_DurationAsc" xml:space="preserve">
+    <value>長さ (短い順)</value>
+  </data>
+  <data name="LibrarySort_DurationDesc" xml:space="preserve">
+    <value>長さ (長い順)</value>
+  </data>
+  <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
+    <value>最近追加した順</value>
+  </data>
+</root>
