@@ -1,4 +1,4 @@
-# Localized Microsoft Store Listings: Stavefall 1.1
+# Localized Microsoft Store Listings: Stavefall 1.1.1
 
 Copy-paste-ready **plain text** for Partner Center (**Store listings**) covering all 7 additional package languages declared in `packaging/msix/AppxManifest.xml`:
 
@@ -76,9 +76,10 @@ dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:P
 • 原生 Windows 11 / Windows 10 设计，支持浅色、深色与高对比度主题、文字缩放、屏幕阅读器及多语言界面。
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-Stavefall 1.1 带来更顺手的练习体验、即时曲库搜索排序、更流畅的五线谱以及多语言支持：
+Stavefall 1.1.1 带来全新设计的 Windows 11 应用图标、多语言支持、更顺手的练习体验、即时曲库搜索排序以及更流畅的五线谱：
+• 全新 Windows 11 Fluent 2 应用图标：为浅色与深色任务栏及标题栏量身打造的清晰无边框钢琴与瀑布流图标。
 • 跟弹开始准备方式：新增“等待首个按键”（默认）或可调准备倒计时（0–10 秒，默认 3 秒），开始与恢复播放均生效。
 • 智能暂停回退：跟弹中途暂停时自动回退至上一个音符或和弦起拍点，方便恢复后重弹漏掉的按键。
 • 曲库搜索与排序：实时按曲名或文件名筛选曲目，支持 8 种自动保存的排序方式，界面排版更对齐简洁。
@@ -164,9 +165,10 @@ USB & Bluetooth MIDI 対応
 • Windows 11／10 ネイティブ設計で、ライト／ダーク／コントラストテーマ、文字サイズ調整、スクリーンリーダー、多言語 UI に対応しています。
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-Stavefall 1.1 では、練習体験・ライブラリ操作・楽譜表示・多言語対応を強化しました：
+Stavefall 1.1.1 では、刷新された Windows 11 アプリアイコン、多言語対応、練習体験・ライブラリ操作・楽譜表示を強化しました：
+• 新デザインの Windows 11 Fluent 2 アプリアイコン：ライト／ダーク両方のタスクバーやタイトルバーで鮮明に映えるピアノ＆フォーリングノーツアイコン。
 • プレイアロング開始準備：開始・再開時に「最初の鍵盤を待つ」（新既定）または 0〜10 秒の開始カウントダウン（既定 3 秒）を選択可能。
 • スマート一時停止巻き戻し：曲途中で一時停止すると直前の音符／和音位置へ自動で巻き戻り、再開時に逃した鍵盤から弾き直せます。
 • 曲ライブラリの検索と並べ替え：タイトル／ファイル名での即時検索と 8 種類の保存可能な並べ替えを追加し、レイアウトをさらに整えました。
@@ -252,9 +254,10 @@ USB 및 블루투스 MIDI 지원
 • 라이트·다크·고대비 테마, 글꼴 크기 조절, 스크린 리더, 다국어 UI를 갖춘 네이티브 Windows 11/10 앱입니다.
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-Stavefall 1.1에서는 연습 흐름, 라이브러리 검색·정렬, 악보 스크롤, 다국어 지원을 한층 강화했습니다:
+Stavefall 1.1.1에서는 새롭게 디자인된 Windows 11 앱 아이콘, 다국어 지원, 연습 흐름, 라이브러리 검색·정렬, 악보 스크롤을 한층 강화했습니다:
+• 새 Windows 11 Fluent 2 앱 아이콘: 라이트·다크 작업 표시줄과 제목 표시줄 모두에서 선명한 피아노 & 폴링 노트 아이콘을 적용했습니다.
 • 따라 치기 시작 준비: 시작 및 재개 시 '첫 건반 입력 대기'(신규 기본값) 또는 0~10초 카운트다운(기본 3초) 중 선택 가능.
 • 스마트 일시 정지 되감기: 따라 치기 중 일시 정지하면 직전 음표·화음 위치로 자동 되감기되어 놓친 건반을 바로 다시 칠 수 있습니다.
 • 곡 라이브러리 검색 및 정렬: 제목·파일명 실시간 검색과 8가지 저장 정렬 모드를 추가하고 헤더·카드 정렬을 깔끔하게 다듬었습니다.
@@ -340,9 +343,10 @@ SIGUE TU PROGRESO CON PRIVACIDAD TOTAL
 • Diseño nativo para Windows 11 y Windows 10 con temas Claro, Oscuro y Contraste de Windows, ajuste de texto, compatibilidad con lectores de pantalla e interfaz multilingüe.
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-Stavefall 1.1 añade una práctica más inteligente, búsqueda y ordenación instantánea, partituras más fluidas y nuevos idiomas:
+Stavefall 1.1.1 estrena icono nativo de Windows 11 Fluent 2, nuevos idiomas, práctica más inteligente, búsqueda y ordenación instantánea y partituras más fluidas:
+• Icono rediseñado para Windows 11: nuevo icono Fluent 2 nítido y sin marco optimizado para barras de tareas y barras de título claras y oscuras.
 • Inicio en modo Tocar junto: elige «Esperar primera tecla» (predeterminado) o una cuenta atrás configurable (0–10 s, 3 s por defecto) al iniciar o reanudar.
 • Rebobinado inteligente al pausar: pausar a mitad de una pieza retrocede automáticamente a la última nota o acorde para repasar las notas falladas al reanudar.
 • Búsqueda y ordenación en la Biblioteca: filtra canciones en tiempo real por título o archivo, ordena con 8 criterios guardados y disfruta de una cabecera mejor alineada.
@@ -428,9 +432,10 @@ SUIVEZ VOS PROGRÈS EN TOUTE CONFIDENTIALITÉ
 • Interface native Windows 11/10 avec thèmes Clair, Sombre et Contraste élevé, mise à l'échelle du texte, lecteur d'écran et interface multilingue.
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-Stavefall 1.1 enrichit l'entraînement, ajoute recherche et tri instantanés, fluidifie la partition et s'ouvre à de nouvelles langues :
+Stavefall 1.1.1 inaugure une nouvelle icône Windows 11 Fluent 2, s'ouvre à de nouvelles langues, enrichit l'entraînement, ajoute recherche et tri instantanés et fluidifie la partition :
+• Nouvelle icône Windows 11 : icône Fluent 2 nette sans fond conçue pour les barres des tâches et de titre claires comme sombres.
 • Démarrage en mode Accompagnement : choisissez « Attendre la première touche » (par défaut) ou un compte à rebours réglable (0–10 s, 3 s par défaut) au démarrage et à la reprise.
 • Retour intelligent en pause : mettre en pause au milieu d'un morceau revient automatiquement à la dernière note ou accord afin de reprendre les notes manquées sans friction.
 • Recherche et tri dans la bibliothèque : filtrez par titre ou nom de fichier en temps réel, triez selon 8 modes enregistrés et profitez d'un alignement plus net.
@@ -516,9 +521,10 @@ FORTSCHRITT LOKAL VERFOLGEN — 100 % PRIVAT
 • Natives Windows-11/10-Design mit Hell-, Dunkel- und Kontrastdesign, Textskalierung, Screenreader-Unterstützung und mehrsprachiger Oberfläche.
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-Stavefall 1.1 verbessert den Übungsfluss, ergänzt Suche & Sortierung, macht das Notenblatt noch ruhiger und bringt neue Sprachen:
+Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen, einen flüssigeren Übungsfluss, sofortige Suche & Sortierung sowie ein ruhigeres Notenblatt:
+• Neues Windows-11-App-Symbol (Fluent 2): gestochen scharfes, rahmenloses Klavier- und Notensymbol optimiert für helle und dunkle Task- und Titelleisten.
 • Startbereitschaft im Mitspielmodus: wählen Sie „Auf erste Taste warten“ (neuer Standard) oder einen einstellbaren Countdown (0–10 s, Standard 3 s) beim Starten und Fortsetzen.
 • Smarter Pausen-Rücklauf: Pausieren mitten im Stück springt automatisch zur letzten Note bzw. zum letzten Akkord zurück, sodass verpasste Tasten sauber wiederholt werden.
 • Bibliothekssuche & Sortierung: Echtzeit-Filter nach Titel oder Dateiname, 8 gespeicherte Sortiermodi und sauber ausgerichtetes Layout.
@@ -606,9 +612,10 @@ Stavefall 1.1 verbessert den Übungsfluss, ergänzt Suche & Sortierung, macht da
 • تصميم أصلي لنظام Windows 11 وWindows 10 مع دعم كامل للغة العربية وتخطيط من اليمين إلى اليسار (RTL)، والمظاهر الفاتح والداكن وعالي التباين، وتكبير النص، وقارئ الشاشة.
 ```
 
-### What's new in 1.1
+### What's new in 1.1.1
 ```text
-يقدم Stavefall 1.1 تدفق تدريب أذكى وبحثاً وفرزاً فورياً للمكتبة ونوتة موسيقية أكثر سلاسة ولغات جديدة:
+يقدم Stavefall 1.1.1 أيقونة تطبيق Windows 11 معاد تصميمها وفق Fluent 2 ودعم 8 لغات أصلية وتدفق تدريب أذكى وبحثاً وفرزاً فورياً للمكتبة ونوتة موسيقية أكثر سلاسة:
+• أيقونة Windows 11 جديدة: أيقونة بيانو ونوتات متساقطة واضحة بدون خلفية مصممة لشريط المهام وشريط العنوان في الوضعين الفاتح والداكن.
 • جاهزية البدء في العزف المتزامن: اختر «انتظار المفتاح الأول» (الافتراضي الجديد) أو عداً تنازلياً قابلاً للتخصيص (0–10 ثوانٍ، 3 ثوانٍ افتراضياً) عند البدء والاستئناف.
 • الرجوع الذكي عند الإيقاف المؤقت: يرجع التشغيل تلقائياً إلى آخر نوتة أو وتر عند الإيقاف المؤقت في منتصف المقطوعة لتعويض المفاتيح الفائتة بسلاسة.
 • البحث والفرز الفوري في المكتبة: صفّ المقطوعات فوراً بالاسم أو اسم الملف، وافرزها عبر 8 أوضاع محفوظة مع محاذاة أنظف.

@@ -1,4 +1,4 @@
-# Microsoft Store listing: Stavefall 1.1
+# Microsoft Store listing: Stavefall 1.1.1
 
 Ready-to-paste plain text for Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Partner Center does not render Markdown, so all copy below is formatted cleanly as plain text within Microsoft Store character limits.
 
@@ -55,7 +55,9 @@ TRACK PROGRESS & KEEP EVERYTHING PRIVATE
 ## What's new in this version (up to 1,500 characters)
 
 ```text
-Stavefall 1.1 adds smarter practice flow, instant library search & sorting, and smoother sheet music:
+Stavefall 1.1.1 adds a redesigned Windows 11 Fluent 2 app icon, 8 native languages, smarter practice flow, instant library search & sorting, and smoother sheet music:
+• Redesigned Windows 11 app icon: crisp unplated Fluent 2 piano & falling-notes icon tailored for light and dark taskbars and title bars.
+• 8 native UI languages: English, Chinese (Simplified), Japanese, Korean, Spanish, French, German, and Arabic (full Right-to-Left layout).
 • Play-mode start readiness: choose "Wait for first key" (new default) or a configurable Ready Countdown (default 3 seconds, adjustable 0–10 s in Settings) whenever starting or resuming in Play Along mode.
 • Smart mid-song pause rewind: pausing mid-song in Play Along automatically rewinds to the last note or chord at or just before the pause point so you can cleanly replay missed notes on resume.
 • Instant Song Library search & sort: filter songs in real time by title or filename, sort across 8 persisted orders (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration, Recently added), and enjoy cleaner header and card alignment.
@@ -104,6 +106,19 @@ Upload the 7 framed slides from `artifacts\store-screenshots\store-showcase\` (r
 | 5 | `store-showcase\05-musicxml-fingerings.png` | `18-musicxml-fingering.png` | Import MusicXML (.musicxml, .mxl) scores with 1–5 fingerings rendered clearly for both hands. |
 | 6 | `store-showcase\06-smart-practice-drills.png` | `11-post-run-summary.png` | Review accuracy and mistake hotspots after every run, then jump straight in with one-click "Loop this bar". |
 | 7 | `store-showcase\07-progress-and-privacy.png` | `05-progress.png` | Track accuracy trends and personal bests locally — 100% offline with CSV export and one-click .zip Backup & Restore. |
+
+## Store logos and promotional artwork (`branding/store/`)
+
+Generated deterministically by `python branding/generate-assets.py` alongside the app icon and MSIX tiles:
+
+| Asset | Dimensions | Role |
+|---|---|---|
+| `branding/store/StoreTileIcon_300x300.png` | `300 x 300` (RGBA) | Store App Tile Icon (also synced to `packaging/msix/Images/StoreListing.AppTileIcon.300.png`) |
+| `branding/store/BoxArt_2160x2160.png` | `2160 x 2160` (RGB) | 1:1 Store Box Art (title + icon in upper 2/3, lower 1/3 clear for Store overlays) |
+| `branding/store/PosterArt_1440x2160.png` | `1440 x 2160` (RGB) | 2:3 Store Poster Art |
+| `branding/store/SuperHeroArt_3840x2160.png` | `3840 x 2160` (RGB) | 16:9 Store Super Hero Art (text-free artwork only) |
+| `branding/store/TitledHeroArt_1920x1080.png` | `1920 x 1080` (RGB) | 16:9 Promotional Titled Hero Banner |
+| `branding/store/PromoSquare_1080x1080.png` | `1080 x 1080` (RGB) | 1:1 Featured Promotional Square Art (text-free artwork only) |
 
 ## Search terms (up to 7)
 

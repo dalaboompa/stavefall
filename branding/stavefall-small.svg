@@ -1,13 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Simplified mark for 16-32 px: three heavier staff lines, larger note, no motion trail. -->
+  <!-- Small-scale (<= 32px) unplated Fluent 2 mark (dark/neutral shell):
+       Snapped cleanly to 32x32 grid (1 unit = 8px, 2px margin -> x,y in [16,240]).
+       3 bold white keys + 2 bold black keys + 2 bold falling note bars. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B2A4A"/><stop offset="1" stop-color="#0B1426"/></linearGradient>
+    <linearGradient id="smChassis" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="smIvory" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="smEmerald" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+    <linearGradient id="smCobalt" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#4B8DF8"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <clipPath id="smClip">
+      <rect x="28" y="148" width="200" height="80" rx="12"/>
+    </clipPath>
   </defs>
-  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#bg)"/>
-  <g stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="14" stroke-linecap="round">
-    <line x1="30" y1="130" x2="226" y2="130"/><line x1="30" y1="170" x2="226" y2="170"/><line x1="30" y1="210" x2="226" y2="210"/>
+
+  <!-- Bold outer keybed chassis (x:16..240, y:136..240) -->
+  <rect x="16" y="136" width="224" height="104" rx="20" fill="url(#smChassis)"/>
+  <rect x="18" y="138" width="220" height="100" rx="18" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="4"/>
+
+  <!-- 3 bold white keys + 2 bold black keys -->
+  <g clip-path="url(#smClip)">
+    <rect x="28" y="148" width="200" height="80" fill="#1E293B"/>
+    <rect x="28" y="148" width="58" height="80" rx="4" fill="url(#smIvory)"/>
+    <rect x="99" y="148" width="58" height="80" rx="4" fill="url(#smIvory)"/>
+    <rect x="170" y="148" width="58" height="80" rx="4" fill="url(#smIvory)"/>
+
+    <!-- 2 bold ebony black keys centered cleanly over the 2 white-key gaps -->
+    <rect x="76" y="144" width="33" height="50" rx="8" fill="#0F172A" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>
+    <rect x="147" y="144" width="33" height="50" rx="8" fill="#0F172A" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>
   </g>
-  <ellipse cx="118" cy="178" rx="44" ry="32" transform="rotate(-22 118 178)" fill="#4FD1C5"/>
-  <rect x="146" y="40" width="20" height="140" rx="10" fill="#4FD1C5"/>
-  <path d="M162 42 C 196 56, 220 84, 204 124 C 200 100, 184 88, 162 84 Z" fill="#4FD1C5"/>
+
+  <!-- Bold hit-line rail -->
+  <rect x="24" y="140" width="208" height="10" rx="5" fill="#0F172A"/>
+
+  <!-- 2 bold staggered falling note bars -->
+  <rect x="36" y="48" width="60" height="98" rx="24" fill="url(#smEmerald)" stroke="#0F172A" stroke-opacity="0.55" stroke-width="4"/>
+  <rect x="140" y="16" width="64" height="128" rx="26" fill="url(#smCobalt)" stroke="#0F172A" stroke-opacity="0.60" stroke-width="4"/>
+  <!-- Bold legible notehead cue -->
+  <ellipse cx="172" cy="64" rx="14" ry="10" transform="rotate(-16 172 64)" fill="#FEF08A"/>
 </svg>

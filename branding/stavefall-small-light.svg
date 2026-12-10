@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Small-scale (<= 32px) light-shell unplated mark (_altform-lightunplated):
+       Stronger slate outline, deeper ivory bevel, and richer saturated fills. -->
+  <defs>
+    <linearGradient id="smChassisL" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="smIvoryL" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="smEmeraldL" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#16A34A"/>
+      <stop offset="100%" stop-color="#14532D"/>
+    </linearGradient>
+    <linearGradient id="smCobaltL" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <clipPath id="smClipL">
+      <rect x="30" y="150" width="196" height="76" rx="10"/>
+    </clipPath>
+  </defs>
+
+  <rect x="16" y="136" width="224" height="104" rx="20" fill="url(#smChassisL)" stroke="#0F172A" stroke-width="6"/>
+
+  <g clip-path="url(#smClipL)">
+    <rect x="30" y="150" width="196" height="76" fill="#334155"/>
+    <rect x="30" y="150" width="56" height="76" rx="4" fill="url(#smIvoryL)"/>
+    <rect x="100" y="150" width="56" height="76" rx="4" fill="url(#smIvoryL)"/>
+    <rect x="170" y="150" width="56" height="76" rx="4" fill="url(#smIvoryL)"/>
+
+    <rect x="74" y="144" width="36" height="50" rx="8" fill="#020617"/>
+    <rect x="146" y="144" width="36" height="50" rx="8" fill="#020617"/>
+  </g>
+
+  <rect x="24" y="140" width="208" height="10" rx="5" fill="#0F172A"/>
+
+  <rect x="36" y="48" width="60" height="98" rx="24" fill="url(#smEmeraldL)" stroke="#0F172A" stroke-width="6"/>
+  <rect x="140" y="16" width="64" height="128" rx="26" fill="url(#smCobaltL)" stroke="#0F172A" stroke-width="6"/>
+  <ellipse cx="172" cy="64" rx="14" ry="10" transform="rotate(-16 172 64)" fill="#FEF08A"/>
+</svg>

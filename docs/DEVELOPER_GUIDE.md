@@ -199,7 +199,7 @@ MSIX packaging details & gates:
 - **SDK tool fallback:** `scripts/build-msix.ps1` discovers `makeappx.exe`, `makepri.exe`, and `signtool.exe` under `Windows Kits\10\bin`, automatically falling back to the NuGet `microsoft.windows.sdk.buildtools` package cache when the full Windows SDK is not installed globally.
 - **Size gates:** Unpacked layout `<= 280 MiB` (`293,601,280` bytes) per architecture, single `.msix` `< 200 MiB` (`209,715,200` bytes), and dual `.msixbundle` `< 350 MiB` (`367,001,600` bytes).
 - **Version & data:** The package version is `<Version>` from `Directory.Build.props` plus `.0` (`1.0.0.0`); the Store reserves the fourth field. Packaged apps write `%LOCALAPPDATA%\Stavefall` into the package's private `LocalCache`; uninstalling removes it (stated in `docs/privacy.md`).
-- **Visual assets & CI:** Icons and tiles are generated from `branding/*.svg` by `python branding/generate-assets.py` (needs `rsvg-convert` and Pillow); the outputs are committed. CI builds an unsigned bundle with the placeholder identity on every push (`msix` job) so packaging breaks are caught early.
+- **Visual assets & CI:** Icons, MSIX tiles, and Store promotional art are generated from `branding/*.svg` by `python branding/generate-assets.py` (uses Inkscape with `rsvg-convert` fallback, plus Pillow, `pycairo`, and `numpy`); the outputs are committed. CI builds an unsigned bundle with the placeholder identity on every push (`msix` job) so packaging breaks are caught early.
 
 ---
 
@@ -219,7 +219,7 @@ Stavefall\
 ├── CHANGELOG.md                       # Keep a Changelog release notes
 ├── README.md
 ├── THIRD_PARTY_NOTICES.md
-├── branding\                          # Vector logos (stavefall.svg, stavefall-small.svg) + generate-assets.py
+├── branding\                          # Vector logos (stavefall*.svg), generate-assets.py, and store\ promotional art
 ├── packaging\
 │   └── msix\                          # AppxManifest.xml, identity.json, Images\ store/tile/icon assets
 ├── docs\

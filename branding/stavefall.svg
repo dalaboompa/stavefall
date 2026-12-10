@@ -1,14 +1,145 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B2A4A"/><stop offset="1" stop-color="#0B1426"/></linearGradient>
-    <linearGradient id="trail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FD1C5" stop-opacity="0"/><stop offset="1" stop-color="#4FD1C5" stop-opacity="0.8"/></linearGradient>
+    <!-- 120-degree Fluent 2 directional gradients -->
+    <linearGradient id="chassisGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="45%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="ivoryGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#EEF2F7"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <linearGradient id="ebonyGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="35%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#090F1D"/>
+    </linearGradient>
+
+    <linearGradient id="ebonyBevel" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#64748B" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#1E293B" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Emerald Green (Left Hand) - tuned for >=3.0:1 on both #F3F3F3 and #1C1C1C -->
+    <linearGradient id="emeraldGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#1AB852"/>
+      <stop offset="50%" stop-color="#158E41"/>
+      <stop offset="100%" stop-color="#147338"/>
+    </linearGradient>
+
+    <!-- Fluent Cobalt Blue (Center Hero Melody) -->
+    <linearGradient id="cobaltGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#357BF3"/>
+      <stop offset="48%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+
+    <!-- Vibrant Sky-Cobalt (Right Hand Harmony) -->
+    <linearGradient id="skyGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#1898DB"/>
+      <stop offset="52%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+
+    <!-- Luminous gold-ivory notehead cue gradient -->
+    <linearGradient id="cueGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+
+    <!-- Clip path for inner keybed deck -->
+    <clipPath id="keybedClip">
+      <rect x="28" y="140" width="200" height="84" rx="11"/>
+    </clipPath>
   </defs>
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
-  <g stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round">
-    <line x1="36" y1="120" x2="220" y2="120"/><line x1="36" y1="142" x2="220" y2="142"/><line x1="36" y1="164" x2="220" y2="164"/><line x1="36" y1="186" x2="220" y2="186"/><line x1="36" y1="208" x2="220" y2="208"/>
+
+  <!-- Base Layer: Sculpted Piano Keybed Folio (within x:20..236, y:132..236) -->
+  <!-- Chassis & outer crisp dark-slate rim -->
+  <rect x="20" y="132" width="216" height="104" rx="17" fill="url(#chassisGrad)"/>
+  <!-- Subtle light rim highlight for dark-shell separation (#1C1C1C) -->
+  <rect x="21" y="133" width="214" height="102" rx="16" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <!-- White keys + internal shadows clipped strictly inside keybed deck -->
+  <g clip-path="url(#keybedClip)">
+    <!-- Keybed gap background -->
+    <rect x="28" y="140" width="200" height="84" fill="#1E293B"/>
+
+    <!-- 5 crisp ivory white keys (C, D, E, F, G) -->
+    <rect x="28" y="140" width="37.2" height="84" rx="4" fill="url(#ivoryGrad)"/>
+    <rect x="68.7" y="140" width="37.2" height="84" rx="4" fill="url(#ivoryGrad)"/>
+    <rect x="109.4" y="140" width="37.2" height="84" rx="4" fill="url(#ivoryGrad)"/>
+    <rect x="150.1" y="140" width="37.2" height="84" rx="4" fill="url(#ivoryGrad)"/>
+    <rect x="190.8" y="140" width="37.2" height="84" rx="4" fill="url(#ivoryGrad)"/>
+
+    <!-- Subtle bottom key lip shading -->
+    <rect x="28" y="217" width="200" height="7" fill="#64748B" fill-opacity="0.32"/>
+
+    <!-- Subtle active landing reflections under falling notes -->
+    <rect x="30" y="140" width="33" height="14" fill="#16A34A" fill-opacity="0.24"/>
+    <rect x="111" y="140" width="34" height="16" fill="#2563EB" fill-opacity="0.26"/>
+
+    <!-- Internal drop shadows from falling note bars onto keys -->
+    <rect x="33" y="138" width="36" height="16" rx="8" fill="#0F172A" fill-opacity="0.28"/>
+    <rect x="113" y="138" width="38" height="18" rx="9" fill="#0F172A" fill-opacity="0.30"/>
+
+    <!-- Internal object drop shadows from 3 ebony black keys onto white keys -->
+    <rect x="58" y="140" width="24" height="56" rx="5" fill="#0F172A" fill-opacity="0.32"/>
+    <rect x="97" y="140" width="24" height="56" rx="5" fill="#0F172A" fill-opacity="0.32"/>
+    <rect x="180" y="140" width="24" height="56" rx="5" fill="#0F172A" fill-opacity="0.32"/>
+
+    <!-- 3 sculpted ebony black keys (authentic 2 + 1 rhythmic group: C#, D#, gap, F#) -->
+    <g>
+      <rect x="54.5" y="138" width="23" height="54" rx="5" fill="url(#ebonyGrad)"/>
+      <rect x="57" y="140" width="18" height="43" rx="3.5" fill="url(#ebonyBevel)"/>
+      <rect x="55.25" y="138.75" width="21.5" height="52.5" rx="4.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="1"/>
+    </g>
+    <g>
+      <rect x="93.5" y="138" width="23" height="54" rx="5" fill="url(#ebonyGrad)"/>
+      <rect x="96" y="140" width="18" height="43" rx="3.5" fill="url(#ebonyBevel)"/>
+      <rect x="94.25" y="138.75" width="21.5" height="52.5" rx="4.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="1"/>
+    </g>
+    <g>
+      <rect x="176.5" y="138" width="23" height="54" rx="5" fill="url(#ebonyGrad)"/>
+      <rect x="179" y="140" width="18" height="43" rx="3.5" fill="url(#ebonyBevel)"/>
+      <rect x="177.25" y="138.75" width="21.5" height="52.5" rx="4.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.20" stroke-width="1"/>
+    </g>
   </g>
-  <rect x="111" y="30" width="34" height="132" rx="17" fill="url(#trail)"/>
-  <ellipse cx="128" cy="168" rx="30" ry="22" transform="rotate(-22 128 168)" fill="#4FD1C5"/>
-  <rect x="150" y="70" width="10" height="98" rx="5" fill="#4FD1C5"/>
-  <path d="M158 72 C 180 82, 196 98, 186 124 C 184 108, 172 98, 158 96 Z" fill="#4FD1C5"/>
+
+  <!-- Crisp keybed top bridge / hit-line rail -->
+  <rect x="26" y="136" width="204" height="6" rx="3" fill="#0F172A"/>
+  <line x1="29" y1="137.5" x2="227" y2="137.5" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- Upper Layer: 3 Staggered Fluent 120-deg Gradient Falling Note Capsules -->
+  <!-- Left Falling Bar (Left Hand: Emerald Green, x:29..63, y:56..143) -->
+  <g>
+    <rect x="29" y="56" width="34" height="87" rx="16" fill="url(#emeraldGrad)" stroke="#0F172A" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="31" y="58" width="30" height="83" rx="14.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
+    <!-- Subtle luminous landing tip -->
+    <rect x="37" y="128" width="18" height="5" rx="2.5" fill="#DCFCE7" fill-opacity="0.72"/>
+  </g>
+
+  <!-- Right Falling Bar (Right Hand Harmony: Sky-Cobalt, staggered high, x:173..207, y:36..118) -->
+  <g>
+    <rect x="173" y="36" width="34" height="82" rx="16" fill="url(#skyGrad)" stroke="#0F172A" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="175" y="38" width="30" height="78" rx="14.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
+    <rect x="181" y="103" width="18" height="5" rx="2.5" fill="#E0F2FE" fill-opacity="0.72"/>
+  </g>
+
+  <!-- Center-Tall Hero Falling Bar (Right Hand Melody: Fluent Cobalt Blue, x:109..147, y:20..145) -->
+  <g>
+    <rect x="109" y="20" width="38" height="125" rx="18" fill="url(#cobaltGrad)" stroke="#0F172A" stroke-opacity="0.50" stroke-width="1.5"/>
+    <rect x="111" y="22" width="34" height="121" rx="16.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.36" stroke-width="1.5"/>
+
+    <!-- Sheet-music stave crossbar & tilted luminous notehead cue -->
+    <line x1="115" y1="54" x2="141" y2="54" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="2" stroke-linecap="round"/>
+    <line x1="115" y1="66" x2="141" y2="66" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="128" cy="60" rx="8.5" ry="6" transform="rotate(-18 128 60)" fill="url(#cueGrad)"/>
+
+    <!-- Specular landing cue -->
+    <rect x="118" y="129" width="20" height="5.5" rx="2.75" fill="#EFF6FF" fill-opacity="0.82"/>
+  </g>
 </svg>

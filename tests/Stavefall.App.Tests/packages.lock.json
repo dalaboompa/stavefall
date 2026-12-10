@@ -152,8 +152,8 @@
           "Microsoft.WindowsAppSDK": "[1.7.260224002, )",
           "SkiaSharp": "[4.159.0, )",
           "SkiaSharp.Views.WinUI": "[4.159.0, )",
-          "Stavefall.Core": "[1.1.0, )",
-          "Stavefall.Midi": "[1.1.0, )"
+          "Stavefall.Core": "[1.1.1, )",
+          "Stavefall.Midi": "[1.1.1, )"
         }
       },
       "stavefall.core": {
@@ -162,7 +162,7 @@
       "stavefall.midi": {
         "type": "Project",
         "dependencies": {
-          "Stavefall.Core": "[1.1.0, )"
+          "Stavefall.Core": "[1.1.1, )"
         }
       }
     }

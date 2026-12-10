@@ -5,6 +5,15 @@ All notable changes to **Stavefall** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-09
+
+Visual branding and Store asset refresh for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
+
+### Added
+- **Redesigned Fluent 2 App Icon & MSIX Asset Set:** Replaced the legacy plated app icon with an original unplated Fluent 2 *Layered Falling-Note Keybed* icon authored across 4 SVG masters (`branding/stavefall*.svg`, including light/dark unplated themes and simplified `<= 32 px` small-scale geometry), regenerated the 9-frame PNG-compressed `stavefall.ico` and `stavefall-256.png`, and regenerated all 78 MSIX visual tile, targetsize, and splash-screen assets.
+- **High-Resolution Microsoft Store Promotional Art:** Added `branding/store/` promotional assets (`StoreTileIcon_300x300.png`, `BoxArt_2160x2160.png`, `PosterArt_1440x2160.png`, `SuperHeroArt_3840x2160.png`, `TitledHeroArt_1920x1080.png`, and `PromoSquare_1080x1080.png`) plus automated verification (`scripts/verify-branding-assets.py` and `BrandingAssetsTests`).
+- **Localized 8-Language Store Showcase Pipeline:** Added native DirectWrite localized Store showcase capture and validation across all 8 supported languages (`en-US`, `zh-CN`, `ja-JP`, `ko-KR`, `es-ES`, `fr-FR`, `de-DE`, and `ar-SA` RTL).
+
 ## [1.1.0] - 2026-12-07
 
 Feature and polish update for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
