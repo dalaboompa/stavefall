@@ -18,7 +18,7 @@
 
 <p align="center">
   <strong>Offline piano practice studio for Windows</strong><br />
-  Falling notes, Bravura grand-staff sheet music with 1–5 fingerings, Built-in Piano audio, Wait mode, and 8 native languages — 100% offline with no account or subscription.
+  Falling notes, Bravura grand-staff sheet music with 1–5 fingerings, Built-in Piano audio, Wait mode, and more.
 </p>
 
 <p align="center">
