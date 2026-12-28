@@ -870,12 +870,6 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             }
             HandAssignment[] handsCopy = _engine.Snapshot.NoteHands.ToArray();
             IReadOnlyDictionary<int, byte>? currentFingerings = _engine.EffectiveNoteFingerings;
-            SongModel effectiveSong = ReferenceEquals(currentFingerings, song.NoteFingerings)
-                ? song
-                : song with
-                {
-                    NoteFingerings = currentFingerings
-                };
             var options = new AutoFingeringOptions
             {
                 HandSize = _settings.DefaultHandSize,
@@ -883,19 +877,20 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
                 HandScope = AutoFingeringHandScope.BothHands,
                 ExistingPolicy = currentFingerings is { Count: > 0 }
                     ? ExistingFingeringPolicy.KeepAsAnchors
-                    : ExistingFingeringPolicy.ReplaceAll
+                    : ExistingFingeringPolicy.ReplaceAll,
+                ExistingFingerings = currentFingerings ?? EmptyFingerings
             };
 
             AutoFingeringResult result = UseAsyncBackgroundWork
-                ? await Task.Run(() => PianoPlayerAutoFingerer.Generate(effectiveSong, handsCopy, options, progress: null, ct), ct).ConfigureAwait(true)
-                : PianoPlayerAutoFingerer.Generate(effectiveSong, handsCopy, options, progress: null, ct);
+                ? await Task.Run(() => PianoPlayerAutoFingerer.Generate(song, handsCopy, options, progress: null, ct), ct).ConfigureAwait(true)
+                : PianoPlayerAutoFingerer.Generate(song, handsCopy, options, progress: null, ct);
 
             if (_disposed || ct.IsCancellationRequested || version != _fingeringLoadVersion || !ReferenceEquals(_engine.CurrentSong, song))
             {
                 return;
             }
 
-            if (result.AnnotatedNoteCount == 0 && result.Fingerings.Count == 0)
+            if (result.AnnotatedNoteCount == 0 && result.AnchoredNoteCount == 0)
             {
                 ShowFingeringErrorInfoBar(LocalizationService.GetString("AutoFingering_NoTargetNotesError"));
                 return;

@@ -119,6 +119,7 @@ public static class AutoFingeringOptionLists
 /// <summary>View model backing the native WinUI 3 <c>AutoFingeringDialog</c>.</summary>
 public sealed partial class AutoFingeringDialogViewModel : ObservableObject
 {
+    private static readonly IReadOnlyDictionary<int, byte> EmptyFingerings = new Dictionary<int, byte>(0);
     private readonly SongModel _song;
     private readonly HandAssignment[] _handAssignments;
     private readonly IReadOnlyDictionary<int, byte>? _currentFingerings;
@@ -282,6 +283,7 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
             Depth = SelectedDepth?.Depth ?? AutoFingeringOptions.DefaultDepth,
             HandScope = SelectedHandScope,
             ExistingPolicy = HasExistingFingerings ? SelectedExistingPolicy : ExistingFingeringPolicy.ReplaceAll,
+            ExistingFingerings = _currentFingerings ?? EmptyFingerings,
             StartBar = startBar,
             EndBar = endBar
         }.Normalize();
@@ -302,23 +304,16 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
         ProgressStatusText = LocalizationService.GetString("AutoFingering_ProgressPreparing");
         IsRunning = true;
 
-        SongModel effectiveSong = ReferenceEquals(_currentFingerings, _song.NoteFingerings)
-            ? _song
-            : _song with
-            {
-                NoteFingerings = _currentFingerings
-            };
-
         var progress = new DirectProgress(ReportProgress);
         try
         {
             AutoFingeringResult generated = await Task.Run(
-                () => PianoPlayerAutoFingerer.Generate(effectiveSong, _handAssignments, options, progress, cancellationToken),
+                () => PianoPlayerAutoFingerer.Generate(_song, _handAssignments, options, progress, cancellationToken),
                 cancellationToken).ConfigureAwait(true);
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (generated.AnnotatedNoteCount == 0 && generated.Fingerings.Count == 0)
+            if (generated.AnnotatedNoteCount == 0 && generated.AnchoredNoteCount == 0)
             {
                 HasError = true;
                 ErrorMessage = LocalizationService.GetString("AutoFingering_NoTargetNotesError");

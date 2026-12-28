@@ -421,6 +421,94 @@ public sealed class FingeringRenderingTests
     }
 
     [Fact]
+    public void FallingNotesRenderer_SyncSong_ReadsEngineEffectiveNoteFingerings_OnSetEngineSongSwitchClearAndReverseAttach()
+    {
+        SongModel midiSong = CreateFallingNotesTestSong(noteFingerings: null);
+        SongModel musicXmlSong = CreateFallingNotesTestSong(new Dictionary<int, byte>
+        {
+            [0] = 1,
+            [1] = 5
+        }) with
+        {
+            Id = "sync-xml-song",
+            Title = "Sync MusicXML Song"
+        };
+        SongModel thirdSong = CreateFallingNotesTestSong(noteFingerings: null) with
+        {
+            Id = "sync-third-song",
+            Title = "Sync Third Song"
+        };
+
+        (PracticeEngine engine, FakePracticeClock _) = CreateListeningEngine(midiSong);
+        using var _engine = engine;
+
+        // 1. Apply engine fingerings BEFORE SetEngine — renderer must read _engine.EffectiveNoteFingerings without SetEffectiveNoteFingerings.
+        engine.SetNoteFingerings(new Dictionary<int, byte>
+        {
+            [0] = 2,
+            [2] = 5
+        });
+
+        using var renderer = new FallingNotesRenderer { IsDarkTheme = true, ShowNoteNames = false, ShowFingerings = true };
+        renderer.SetEngine(engine);
+
+        using var surface = SKSurface.Create(new SKImageInfo(FallingWidth, FallingHeight, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.NotNull(surface);
+
+        renderer.DrawFrame(surface!.Canvas, FallingWidth, FallingHeight);
+        renderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        Assert.Equal(0L, MeasureSteadyDrawAlloc(renderer, surface.Canvas, FallingWidth, FallingHeight));
+        using SKBitmap attachedFromEngine = SnapshotBitmap(surface);
+
+        renderer.ShowFingerings = false;
+        renderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap noFingeringsRef = SnapshotBitmap(surface);
+        renderer.ShowFingerings = true;
+
+        SKRectI c4Col = GetKeyBlockSearchRect(renderer, 60);
+        SKRectI fs4Col = GetKeyBlockSearchRect(renderer, 66);
+        SKRectI g3Col = GetKeyBlockSearchRect(renderer, 55);
+        Assert.True(CountDifferingPixels(attachedFromEngine, noFingeringsRef, c4Col.Left, c4Col.Right, c4Col.Top, c4Col.Bottom) >= 8);
+        Assert.True(CountDifferingPixels(attachedFromEngine, noFingeringsRef, g3Col.Left, g3Col.Right, g3Col.Top, g3Col.Bottom) >= 8);
+        Assert.Equal(0, CountDifferingPixels(attachedFromEngine, noFingeringsRef, fs4Col.Left, fs4Col.Right, fs4Col.Top, fs4Col.Bottom));
+
+        // 2. Load a MusicXML song and clear fingerings in the engine BEFORE NotifySongChanged — cleared MusicXML must stay suppressed.
+        engine.LoadSong(musicXmlSong);
+        engine.SetMode(PracticeMode.Listen);
+        engine.SetCountInEnabled(false);
+        engine.Play();
+        engine.Update(0);
+        engine.ClearNoteFingerings();
+        renderer.NotifySongChanged(musicXmlSong);
+        renderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap clearedXmlFrame = SnapshotBitmap(surface);
+        Assert.Equal(0, CountDifferingPixels(clearedXmlFrame, noFingeringsRef, 0, FallingWidth, 0, FallingHeight));
+
+        // 3. Switch to thirdSong + apply engine fingerings and draw directly without NotifySongChanged or SetEffectiveNoteFingerings.
+        engine.LoadSong(thirdSong);
+        engine.SetMode(PracticeMode.Listen);
+        engine.SetCountInEnabled(false);
+        engine.Play();
+        engine.Update(0);
+        engine.SetNoteFingerings(new Dictionary<int, byte> { [1] = 4 });
+        renderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap lazyDrawSyncFrame = SnapshotBitmap(surface);
+
+        Assert.Equal(0, CountDifferingPixels(lazyDrawSyncFrame, noFingeringsRef, c4Col.Left, c4Col.Right, c4Col.Top, c4Col.Bottom));
+        Assert.True(CountDifferingPixels(lazyDrawSyncFrame, noFingeringsRef, fs4Col.Left, fs4Col.Right, fs4Col.Top, fs4Col.Bottom) >= 8);
+
+        // 4. Reverse order: NotifySongChanged(thirdSong) on a fresh renderer BEFORE SetEngine(engine) still syncs _engine.EffectiveNoteFingerings.
+        using var reverseRenderer = new FallingNotesRenderer { IsDarkTheme = true, ShowNoteNames = false, ShowFingerings = true };
+        reverseRenderer.NotifySongChanged(thirdSong);
+        reverseRenderer.SetEngine(engine);
+        reverseRenderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap reverseAttachedFrame = SnapshotBitmap(surface);
+
+        Assert.Equal(0, CountDifferingPixels(reverseAttachedFrame, noFingeringsRef, c4Col.Left, c4Col.Right, c4Col.Top, c4Col.Bottom));
+        Assert.True(CountDifferingPixels(reverseAttachedFrame, noFingeringsRef, fs4Col.Left, fs4Col.Right, fs4Col.Top, fs4Col.Bottom) >= 8);
+    }
+
+    [Fact]
     public void FallingNotesRenderer_InvalidFingeringValues_AreIgnoredCleanly()
     {
         SongModel song = CreateFallingNotesTestSong(noteFingerings: null);

@@ -287,9 +287,19 @@ public sealed class FallingNotesRenderer : IDisposable
         bool changed;
         lock (_drawSync)
         {
-            changed = !ReferenceEquals(_engine, engine);
+            bool engineChanged = !ReferenceEquals(_engine, engine);
             _engine = engine;
-            changed |= SyncSongLocked(engine?.CurrentSong);
+            bool songChanged = SyncSongLocked(engine?.CurrentSong);
+            changed = engineChanged || songChanged;
+            if (engineChanged && !songChanged && !_hasPendingEffectiveFingerings && _cachedSong is not null && ReferenceEquals(_cachedSong, engine?.CurrentSong))
+            {
+                byte[] next = BakeNoteFingerings(_cachedSong, ResolveDefaultNoteFingeringsLocked(_cachedSong));
+                if (!_effectiveNoteFingerings.AsSpan().SequenceEqual(next))
+                {
+                    _effectiveNoteFingerings = next;
+                    changed = true;
+                }
+            }
         }
         if (changed)
         {
@@ -315,7 +325,9 @@ public sealed class FallingNotesRenderer : IDisposable
     /// Sets the explicit effective per-note piano fingerings (<c>1..5</c> keyed by zero-based note index) for the
     /// current song, overriding <see cref="SongModel.NoteFingerings"/>. Passing <see langword="null"/> or an empty
     /// dictionary clears all fingerings for the current song even when <see cref="SongModel.NoteFingerings"/> is
-    /// populated; loading a different song resets the effective map to the new song's <see cref="SongModel.NoteFingerings"/>.
+    /// populated; loading a different song resets the effective map to the new song's effective fingerings
+    /// (<see cref="PracticeEngine.EffectiveNoteFingerings"/> when bound to the active engine song, otherwise
+    /// <see cref="SongModel.NoteFingerings"/>).
     /// </summary>
     public void SetEffectiveNoteFingerings(IReadOnlyDictionary<int, byte>? fingerings)
     {
@@ -1137,7 +1149,10 @@ public sealed class FallingNotesRenderer : IDisposable
         canvas.DrawText(fingerBlob.Blob, MathF.Round(centerX - fingerBlob.MidX), MathF.Round(centerY - fingerBlob.MidY), p.FillAa);
     }
 
-    private static IReadOnlyDictionary<int, byte>? ResolveDefaultNoteFingeringsLocked(SongModel song) => song.NoteFingerings;
+    private IReadOnlyDictionary<int, byte>? ResolveDefaultNoteFingeringsLocked(SongModel song)
+        => ReferenceEquals(song, _engine?.CurrentSong)
+            ? _engine.EffectiveNoteFingerings
+            : song.NoteFingerings;
 
     private static byte[] BakeNoteFingerings(SongModel song, IReadOnlyDictionary<int, byte>? source)
     {

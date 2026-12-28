@@ -272,6 +272,7 @@ internal sealed class E2ERendererHost : IDisposable
     private readonly MainViewModel _viewModel;
     private SongModel? _lastSong;
     private Stavefall.Core.Notation.QuantizedScore? _lastScore;
+    private int _lastFingeringVersion = -1;
 
     public E2ERendererHost(MainViewModel viewModel)
     {
@@ -316,8 +317,14 @@ internal sealed class E2ERendererHost : IDisposable
         if (!ReferenceEquals(_lastSong, p.Engine.CurrentSong))
         {
             _lastSong = p.Engine.CurrentSong;
+            _lastFingeringVersion = p.Engine.FingeringVersion;
             FallingNotes.NotifySongChanged(_lastSong);
             TopTimeline.NotifySongChanged(_lastSong);
+        }
+        else if (_lastFingeringVersion != p.Engine.FingeringVersion)
+        {
+            _lastFingeringVersion = p.Engine.FingeringVersion;
+            FallingNotes.SetEffectiveNoteFingerings(p.Engine.EffectiveNoteFingerings);
         }
 
         if (!ReferenceEquals(_lastScore, p.CurrentQuantizedScore))
@@ -328,6 +335,7 @@ internal sealed class E2ERendererHost : IDisposable
 
         FallingNotes.FallSpeed = p.FallSpeed;
         FallingNotes.ShowNoteNames = p.ShowNoteNames;
+        FallingNotes.ShowFingerings = p.ShowFingerings;
         FallingNotes.IsKeyboardOnly = p.SelectedViewMode.Mode == PracticeViewMode.SheetMusic;
         FallingNotes.RightHandHexColor = p.RightHandColor;
         FallingNotes.LeftHandHexColor = p.LeftHandColor;
@@ -336,6 +344,7 @@ internal sealed class E2ERendererHost : IDisposable
 
         SheetMusic.ShowsWaitingPill = p.SelectedViewMode.Mode == PracticeViewMode.SheetMusic;
         SheetMusic.ShowNoteNames = p.ShowNoteNames;
+        SheetMusic.ShowFingerings = p.ShowFingerings;
         SheetMusic.RightHandHexColor = p.RightHandColor;
         SheetMusic.LeftHandHexColor = p.LeftHandColor;
         SheetMusic.IsDarkTheme = dark;
