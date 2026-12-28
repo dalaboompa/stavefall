@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>最近添加</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>自动指法</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>使用 PianoPlayer 根据您的手掌大小自动分配 1–5 钢琴指法。</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>生成</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>手掌大小</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>演奏者手掌大小</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>参考跨度：自然 {0} cm / 最大 {1} cm</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>生成指法的手部</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>需要生成指法的手部</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>双手</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>仅右手</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>仅左手</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>现有指法</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>现有指法处理方式</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>保留现有指法作为锚点</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>替换全部指法</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>高级选项</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>搜索深度</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>更高的前瞻深度可优化复杂乐段的指法，但计算时间会更长。</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>自动指法搜索深度</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>自动（推荐）</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} 个音符</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>小节范围</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>小节范围选择</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>全曲</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>指定小节范围</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>起始小节</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>结束小节</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>正在准备自动指法...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>正在计算{0}（第 {1} 小节）— {2} / {3} 个音符</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>无法生成指法：{0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>所选的手部和小节范围内没有匹配的音符。</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — 超特小号</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — 特小号</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — 小号</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — 中号（标准）</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — 大号</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — 特大号</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — 超特大号</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>自动指法</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>使用已保存的默认设置生成钢琴指法</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>使用已保存的默认设置生成 1–5 指法（按 Ctrl+Shift+F 打开选项）</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>配置自动指法...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>显示指法 (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>指法</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>在五线谱和瀑布流音符上显示 1 至 5 钢琴指法</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>清除指法</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>恢复原始 MusicXML 指法</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>已为 {0} 个音符生成指法（手掌大小 {1}）。</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>已为 {0} 个音符生成指法（{1} 个锚点，手掌大小 {2}）。</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>已清除此曲目的指法。</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>已恢复原始 MusicXML 指法。</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>已撤销指法更改。</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>生成钢琴指法</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>根据您的手掌大小自动添加 1–5 指法数字。</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>配置...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>指法</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>生成指法...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>为所选曲目生成钢琴指法</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>清除</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>清除所选曲目已保存的自动指法</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>原始 (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>自动（手掌 {0}）</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>已为 {0} 个音符生成指法（手掌大小 {1}）。</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>已清除此曲目的自动指法。</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>已撤销指法更改。</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>自动指法</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>显示指法 (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>在五线谱谱表上方和下落音块上显示 1–5 指法数字。</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>显示 1 至 5 钢琴指法</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>默认手掌大小</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>设置自动生成指法时使用的虚拟手掌跨度。</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>自动指法的默认演奏者手掌大小</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>默认搜索深度</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>控制 PianoPlayer 在优化指法时向前评估的音符数量。</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>自动指法的默认前瞻深度</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>打开当前曲目的自动指法选项</value>
+  </data>
 </root>

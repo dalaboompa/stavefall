@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>Añadidas recientemente</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>Digitación automática</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>Asigna automáticamente digitaciones de piano 1–5 adaptadas al tamaño de tu mano con PianoPlayer.</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>Generar</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>Tamaño de mano</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>Tamaño de mano del pianista</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>Extensión aproximada: {0} cm relajada / {1} cm máx.</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>Manos a digitar</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>Manos para las que generar digitaciones</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>Ambas manos</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>Solo mano derecha</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>Solo mano izquierda</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>Digitaciones existentes</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>Política de digitaciones existentes</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>Mantener existentes como anclas</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>Reemplazar todas las digitaciones</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>Opciones avanzadas</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>Profundidad de búsqueda</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>Una mayor anticipación mejora pasajes complejos a costa de mayor tiempo de cálculo.</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>Profundidad de búsqueda de digitación automática</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>Automática (Recomendada)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} notas</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>Rango de compases</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>Ámbito del rango de compases</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>Canción completa</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>Rango de compases</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>Desde el compás</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>Hasta el compás</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>Preparando digitación automática...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>Calculando mano {0} (Compás {1}) — {2} / {3} notas</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>No se pudieron generar las digitaciones: {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>Ninguna nota coincidió con la mano y el rango de compases seleccionados.</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — Extrapequeña</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — Muy pequeña</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — Pequeña</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — Mediana (Estándar)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — Grande</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — Muy grande</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — Extragrande</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>Digitación automática</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>Generar digitaciones de piano con valores predeterminados</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>Genera digitaciones 1–5 con los valores predeterminados (Ctrl+Shift+F para opciones)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>Configurar digitación automática...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>Mostrar digitaciones (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>Digitaciones</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Mostrar digitaciones de piano del 1 al 5 en partitura y notas descendentes</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>Borrar digitaciones</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>Restaurar digitaciones MusicXML originales</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>Deshacer</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>Se generaron digitaciones para {0} notas (Tamaño de mano {1}).</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>Se generaron digitaciones para {0} notas ({1} ancladas, Tamaño de mano {2}).</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>Se borraron las digitaciones de esta canción.</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>Se restauraron las digitaciones MusicXML originales.</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>Se revirtieron los cambios de digitación.</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>Generar digitaciones de piano</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>Añade automáticamente números de dedo 1–5 según el tamaño de tu mano.</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>Configurar...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>Digitaciones</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>Generar digitaciones...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>Generar digitaciones de piano para la canción seleccionada</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>Borrar</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>Borrar las digitaciones automáticas guardadas de la canción seleccionada</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>Ninguna</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>Original (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>Auto (Mano {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>Se generaron digitaciones para {0} notas (Tamaño de mano {1}).</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>Se borraron las digitaciones automáticas de esta canción.</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>Se revirtieron los cambios de digitación.</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>Digitación automática</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>Mostrar digitaciones (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>Muestra números de dedo 1–5 sobre los pentagramas de la partitura y en los bloques de notas descendentes.</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Mostrar digitaciones de piano del 1 al 5</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>Tamaño de mano predeterminado</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>Define la extensión virtual de mano usada al generar digitaciones automáticamente.</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>Tamaño de mano predeterminado del pianista para digitación automática</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>Profundidad de búsqueda predeterminada</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>Controla cuántas notas por delante evalúa PianoPlayer al optimizar las digitaciones.</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>Profundidad de anticipación predeterminada para digitación automática</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>Abrir las opciones de digitación automática para la canción actual</value>
+  </data>
 </root>

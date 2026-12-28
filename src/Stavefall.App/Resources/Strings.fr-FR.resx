@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>Ajoutés récemment</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>Doigté automatique</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>Attribuez automatiquement des doigtés de piano 1–5 adaptés à votre taille de main grâce à PianoPlayer.</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>Générer</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>Taille de main</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>Taille de main du pianiste</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>Empan approximatif : {0} cm détendu / {1} cm max.</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>Mains à doigter</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>Mains pour lesquelles générer les doigtés</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>Deux mains</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>Main droite uniquement</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>Main gauche uniquement</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>Doigtés existants</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>Gestion des doigtés existants</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>Conserver les doigtés existants comme repères</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>Remplacer tous les doigtés</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>Options avancées</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>Profondeur de recherche</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>Une anticipation plus grande améliore les passages complexes, au prix d'un calcul plus long.</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>Profondeur de recherche du doigté automatique</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>Automatique (Recommandée)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} notes</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>Plage de mesures</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>Étendue de la plage de mesures</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>Morceau complet</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>Plage de mesures</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>De la mesure</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>À la mesure</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>Préparation du doigté automatique...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>Calcul : main {0} (Mesure {1}) — {2} / {3} notes</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>Impossible de générer les doigtés : {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>Aucune note ne correspond à la main et à la plage de mesures sélectionnées.</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — Extrêmement petite</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — Très petite</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — Petite</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — Moyenne (Standard)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — Grande</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — Très grande</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — Extrêmement grande</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>Doigté automatique</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>Générer les doigtés de piano avec les valeurs par défaut enregistrées</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>Générer les doigtés 1–5 avec les valeurs par défaut (Ctrl+Shift+F pour les options)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>Configurer le doigté automatique...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>Afficher les doigtés (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>Doigtés</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Afficher les doigtés de piano de 1 à 5 sur la partition et les notes défilantes</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>Effacer les doigtés</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>Restaurer les doigtés MusicXML d'origine</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>Doigtés générés pour {0} notes (Taille de main {1}).</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>Doigtés générés pour {0} notes ({1} repères, Taille de main {2}).</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>Doigtés effacés pour ce morceau.</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>Doigtés MusicXML d'origine restaurés.</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>Modifications de doigté annulées.</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>Générer les doigtés de piano</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>Ajoutez automatiquement les numéros de doigts 1–5 adaptés à votre taille de main.</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>Configurer...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>Doigtés</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>Générer les doigtés...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>Générer les doigtés de piano pour le morceau sélectionné</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>Effacer</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>Effacer les doigtés automatiques enregistrés pour le morceau sélectionné</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>D'origine (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>Auto (Main {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>Doigtés générés pour {0} notes (Taille de main {1}).</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>Doigtés automatiques effacés pour ce morceau.</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>Modifications de doigté annulées.</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>Doigté automatique</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>Afficher les doigtés (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>Affiche les numéros de doigts 1–5 au-dessus des portées de la partition et sur les blocs de notes défilantes.</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Afficher les doigtés de piano de 1 à 5</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>Taille de main par défaut</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>Définit l'empan virtuel de la main utilisé lors de la génération automatique des doigtés.</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>Taille de main par défaut du pianiste pour le doigté automatique</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>Profondeur de recherche par défaut</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>Détermine combien de notes à l'avance PianoPlayer évalue lors de l'optimisation des doigtés.</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>Profondeur d'anticipation par défaut du doigté automatique</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>Ouvrir les options de doigté automatique pour le morceau actuel</value>
+  </data>
 </root>

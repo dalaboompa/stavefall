@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>최근 추가순</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>자동 운지법</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>PianoPlayer를 사용하여 손 크기에 맞는 1–5 피아노 운지법을 자동으로 지정합니다.</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>생성</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>손 크기</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>연주자 손 크기</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>대략적인 스팬: 편안할 때 {0} cm / 최대 {1} cm</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>운지법 적용 손</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>운지법을 생성할 손 선택</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>양손</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>오른손만</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>왼손만</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>기존 운지법</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>기존 운지법 처리 방식</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>기존 운지법을 기준점(앵커)으로 유지</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>모든 운지법 바꾸기</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>고급 옵션</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>탐색 깊이</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>미리 보기 깊이가 높을수록 복잡한 악구의 운지법 품질이 향상되지만 계산 시간이 길어집니다.</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>자동 운지법 탐색 깊이</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>자동 (권장)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0}개 음표</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>마디 범위</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>마디 범위 설정</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>전체 곡</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>마디 범위 지정</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>시작 마디</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>끝 마디</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>자동 운지법 준비 중...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>{0} 계산 중 ({1}마디) — {2} / {3}개 음표</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>운지법을 생성할 수 없습니다: {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>선택한 손과 마디 범위에 일치하는 음표가 없습니다.</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — 초소형</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — 특소형</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — 소형</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — 중형 (표준)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — 대형</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — 특대형</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — 초대형</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>자동 운지법</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>저장된 기본 설정으로 피아노 운지법 생성</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>저장된 기본 설정으로 1–5 운지법 생성 (Ctrl+Shift+F로 옵션 열기)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>자동 운지법 설정...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>운지법 표시 (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>운지법</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>악보와 폴링 노트에 1~5 피아노 운지법 표시</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>운지법 지우기</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>원본 MusicXML 운지법 복원</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>실행 취소</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>{0}개 음표의 운지법을 생성했습니다 (손 크기 {1}).</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>{0}개 음표의 운지법을 생성했습니다 ({1}개 기준점, 손 크기 {2}).</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>이 곡의 운지법을 지웠습니다.</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>원본 MusicXML 운지법을 복원했습니다.</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>운지법 변경 사항을 되돌렸습니다.</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>피아노 운지법 생성</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>손 크기에 맞춰 1–5 손가락 번호를 자동으로 추가합니다.</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>설정...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>운지법</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>운지법 생성...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>선택한 곡의 피아노 운지법 생성</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>지우기</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>선택한 곡의 저장된 자동 운지법 지우기</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>원본 (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>자동 (손 {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>{0}개 음표의 운지법을 생성했습니다 (손 크기 {1}).</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>이 곡의 자동 운지법을 지웠습니다.</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>운지법 변경 사항을 되돌렸습니다.</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>자동 운지법</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>운지법 표시 (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>악보 오선 위와 떨어지는 노트 블록에 1–5 손가락 번호를 표시합니다.</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>1~5 피아노 운지법 표시</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>기본 손 크기</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>운지법을 자동으로 생성할 때 사용하는 가상 손 스팬을 설정합니다.</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>자동 운지법 기본 연주자 손 크기</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>기본 탐색 깊이</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>운지법을 최적화할 때 PianoPlayer가 몇 개 음표 앞까지 평가할지 제어합니다.</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>자동 운지법 기본 미리 보기 깊이</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>현재 곡의 자동 운지법 옵션 열기</value>
+  </data>
 </root>

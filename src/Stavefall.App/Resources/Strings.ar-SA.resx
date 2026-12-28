@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>المضافة حديثاً</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>تعيين ترقيم أصابع البيانو (1–5) تلقائياً بما يناسب حجم يدك باستخدام PianoPlayer.</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>إنشاء</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>حجم اليد</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>حجم يد عازف البيانو</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>الامتداد التقريبي: {0} سم (مريح) / {1} سم (أقصى)</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>اليدان المطلوب ترقيمهما</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>اليدان المراد إنشاء ترقيم الأصابع لهما</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>كلتا اليدين</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>اليد اليمنى فقط</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>اليد اليسرى فقط</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>ترقيم الأصابع الحالي</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>سياسة التعامل مع ترقيم الأصابع الحالي</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>الاحتفاظ بالترقيم الحالي كنقاط ارتكاز</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>استبدال جميع ترقيمات الأصابع</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>خيارات متقدمة</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>عمق البحث</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>يحسّن عمق الاستباق الأعلى المقاطع المعقدة مقابل وقت حساب أطول.</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>عمق البحث لترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>تلقائي (موصى به)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} نغمة</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>نطاق الموازير</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>نطاق الموازير المستهدف</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>المقطوعة كاملة</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>نطاق موازير محدد</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>من المازورة</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>إلى المازورة</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>جارٍ تحضير ترقيم الأصابع التلقائي...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>جارٍ حساب اليد {0} (مازورة {1}) — {2} / {3} نغمة</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>تعذّر إنشاء ترقيم الأصابع: {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>لم تطابق أي نغمات اليد ونطاق الموازير المحددين.</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — صغير للغاية</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — صغير جداً</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — صغير</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — متوسط (قياسي)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — كبير</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — كبير جداً</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — كبير للغاية</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>إنشاء ترقيم أصابع البيانو بالإعدادات الافتراضية المحفوظة</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>إنشاء ترقيم الأصابع (1–5) بالإعدادات الافتراضية المحفوظة (Ctrl+Shift+F للخيارات)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>تكوين ترقيم الأصابع التلقائي...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>إظهار ترقيم الأصابع (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>ترقيم الأصابع</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>إظهار ترقيم أصابع البيانو من 1 إلى 5 على النوتة الموسيقية والنغمات الهابطة</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>مسح ترقيم الأصابع</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>استعادة ترقيم أصابع MusicXML الأصلي</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>تراجع</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>تم إنشاء ترقيم الأصابع لـ {0} نغمة (حجم اليد {1}).</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>تم إنشاء ترقيم الأصابع لـ {0} نغمة ({1} نقطة ارتكاز، حجم اليد {2}).</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>تم مسح ترقيم الأصابع لهذه المقطوعة.</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>تمت استعادة ترقيم أصابع MusicXML الأصلي.</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>تم التراجع عن تغييرات ترقيم الأصابع.</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>إنشاء ترقيم أصابع البيانو</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>أضف أرقام الأصابع (1–5) تلقائياً بما يناسب حجم يدك.</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>تكوين...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>ترقيم الأصابع</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>إنشاء ترقيم الأصابع...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>إنشاء ترقيم أصابع البيانو للمقطوعة المحددة</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>مسح</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>مسح ترقيم الأصابع التلقائي المحفوظ للمقطوعة المحددة</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>لا يوجد</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>أصلي (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>تلقائي (اليد {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>تم إنشاء ترقيم الأصابع لـ {0} نغمة (حجم اليد {1}).</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>تم مسح ترقيم الأصابع التلقائي لهذه المقطوعة.</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>تم التراجع عن تغييرات ترقيم الأصابع.</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>إظهار ترقيم الأصابع (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>عرض أرقام الأصابع (1–5) فوق المدرجات الموسيقية وعلى كتل النغمات الهابطة.</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>إظهار ترقيم أصابع البيانو من 1 إلى 5</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>حجم اليد الافتراضي</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>يحدد امتداد اليد الافتراضي المستخدم عند إنشاء ترقيم الأصابع تلقائياً.</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>حجم يد العازف الافتراضي لترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>عمق البحث الافتراضي</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>يتحكم في عدد النغمات اللاحقة التي يقيّمها PianoPlayer عند تحسين ترقيم الأصابع.</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>عمق الاستباق الافتراضي لترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>فتح خيارات ترقيم الأصابع التلقائي للمقطوعة الحالية</value>
+  </data>
 </root>

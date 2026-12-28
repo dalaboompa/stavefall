@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>最近追加した順</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>自動運指</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>PianoPlayer を使って、手の大きさに合わせた 1–5 のピアノ運指を自動で割り当てます。</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>生成</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>手のサイズ</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>ピアニストの手のサイズ</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>おおよそのスパン: リラックス時 {0} cm / 最大 {1} cm</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>運指を付ける手</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>運指を生成する手の範囲</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>両手</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>右手のみ</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>左手のみ</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>既存の運指</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>既存の運指の扱い</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>既存の運指をアンカーとして保持</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>すべての運指を置き換える</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>詳細オプション</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>探索深度</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>先読みを大きくすると複雑なパッセージの運指が向上しますが、計算時間が長くなります。</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>自動運指の探索深度</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>自動 (推奨)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} 音符</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>小節範囲</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>小節範囲の指定</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>全曲</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>小節範囲を指定</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>開始小節</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>終了小節</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>自動運指を準備中...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>{0}を計算中（第 {1} 小節）— {2} / {3} 音符</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>運指を生成できませんでした: {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>選択した手と小節範囲に一致する音符がありません。</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — 極小</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — 特小</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — 小</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — 中 (標準)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — 大</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — 特大</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — 極大</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>自動運指</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>保存済みの既定設定でピアノ運指を生成</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>保存済みの既定設定で 1–5 の運指を生成 (Ctrl+Shift+F でオプションを表示)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>自動運指の設定...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>運指を表示 (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>運指</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>楽譜とフォーリングノーツに 1 から 5 のピアノ運指を表示</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>運指をクリア</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>元の MusicXML 運指を復元</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>元に戻す</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>{0} 個の音符に運指を生成しました（手のサイズ {1}）。</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>{0} 個の音符に運指を生成しました（アンカー {1} 個、手のサイズ {2}）。</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>この曲の運指をクリアしました。</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>元の MusicXML 運指を復元しました。</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>運指の変更を元に戻しました。</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>ピアノ運指を生成</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>手のサイズに合わせて 1–5 の指番号を自動で追加します。</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>設定...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>運指</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>運指を生成...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>選択した曲のピアノ運指を生成</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>選択した曲の保存済み自動運指をクリア</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>オリジナル (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>自動 (サイズ {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>{0} 個の音符に運指を生成しました（手のサイズ {1}）。</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>この曲の自動運指をクリアしました。</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>運指の変更を元に戻しました。</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>自動運指</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>運指を表示 (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>楽譜の五線の上と落下ノーツブロックに 1–5 の指番号を表示します。</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>1 から 5 のピアノ運指を表示</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>既定の手のサイズ</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>自動運指の生成時に使用する仮想の手のスパンを設定します。</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>自動運指の既定のピアニスト手のサイズ</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>既定の探索深度</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>運指の最適化時に PianoPlayer が何音符先まで評価するかを制御します。</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>自動運指の既定の先読み深度</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>現在の曲の自動運指オプションを開く</value>
+  </data>
 </root>

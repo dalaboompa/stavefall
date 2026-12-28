@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>Zuletzt hinzugefügt</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>Auto-Fingersatz</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>Weisen Sie mit PianoPlayer automatisch Klavier-Fingersätze (1–5) passend zu Ihrer Handgröße zu.</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>Erzeugen</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>Handgröße</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>Handgröße des Pianisten</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>Ungefähre Spannweite: {0} cm entspannt / {1} cm max.</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>Hände für Fingersatz</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>Hände, für die Fingersätze erzeugt werden</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>Beide Hände</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>Nur rechte Hand</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>Nur linke Hand</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>Vorhandene Fingersätze</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>Umgang mit vorhandenen Fingersätzen</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>Vorhandene als Anker beibehalten</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>Alle Fingersätze ersetzen</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>Erweiterte Optionen</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>Suchtiefe</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>Eine größere Vorausschau verbessert komplexe Passagen bei längerer Rechenzeit.</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>Suchtiefe für Auto-Fingersatz</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>Automatisch (Empfohlen)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} Noten</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>Taktbereich</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>Umfang des Taktbereichs</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>Ganzes Stück</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>Taktbereich</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>Ab Takt</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>Bis Takt</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>Auto-Fingersatz wird vorbereitet...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>Berechne Hand ({0}, Takt {1}) — {2} / {3} Noten</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>Fingersätze konnten nicht erzeugt werden: {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>Keine Noten entsprachen der gewählten Hand und dem Taktbereich.</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — Extrem klein</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — Sehr klein</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — Klein</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — Mittel (Standard)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — Groß</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — Sehr groß</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — Extrem groß</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>Auto-Fingersatz</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>Klavier-Fingersätze mit gespeicherten Standardwerten erzeugen</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>Fingersätze 1–5 mit gespeicherten Standardwerten erzeugen (Ctrl+Shift+F für Optionen)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>Auto-Fingersatz konfigurieren...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>Fingersätze anzeigen (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>Fingersätze</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Klavier-Fingersätze 1 bis 5 auf Notenblatt und fallenden Noten anzeigen</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>Fingersätze löschen</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>Ursprüngliche MusicXML-Fingersätze wiederherstellen</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>Fingersätze für {0} Noten erzeugt (Handgröße {1}).</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>Fingersätze für {0} Noten erzeugt ({1} verankert, Handgröße {2}).</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>Fingersätze für dieses Stück gelöscht.</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>Ursprüngliche MusicXML-Fingersätze wiederhergestellt.</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>Fingersatzänderungen rückgängig gemacht.</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>Klavier-Fingersätze erzeugen</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>Fügt automatisch Fingerzahlen 1–5 passend zu Ihrer Handgröße hinzu.</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>Konfigurieren...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>Fingersätze</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>Fingersätze erzeugen...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>Klavier-Fingersätze für das ausgewählte Stück erzeugen</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>Gespeicherte Auto-Fingersätze für das ausgewählte Stück löschen</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>Original (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>Auto (Hand {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>Fingersätze für {0} Noten erzeugt (Handgröße {1}).</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>Auto-Fingersätze für dieses Stück gelöscht.</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>Fingersatzänderungen rückgängig gemacht.</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>Auto-Fingersatz</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>Fingersätze anzeigen (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>Zeigt Fingerzahlen 1–5 über den Notensystemen und auf fallenden Notenblöcken an.</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Klavier-Fingersätze 1 bis 5 anzeigen</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>Standard-Handgröße</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>Legt die virtuelle Handspannweite für die automatische Fingersatzerzeugung fest.</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>Standard-Handgröße des Pianisten für Auto-Fingersatz</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>Standard-Suchtiefe</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>Legt fest, wie viele Noten im Voraus PianoPlayer bei der Optimierung der Fingersätze auswertet.</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>Standard-Vorausschautiefe für Auto-Fingersatz</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>Auto-Fingersatz-Optionen für das aktuelle Stück öffnen</value>
+  </data>
 </root>
