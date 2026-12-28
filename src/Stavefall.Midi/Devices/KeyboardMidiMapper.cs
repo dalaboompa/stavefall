@@ -128,17 +128,17 @@ public sealed class KeyboardMidiMapper(IPracticeClock? clock = null, int baseOct
             key = (MidiKeyboardKey)idx;
             return true;
         }
-        MidiKeyboardKey? named = span.Length <= 2 ? null : span.ToString().ToUpperInvariant() switch
-        {
-            "OEM1" or "SEMICOLON" or "OEMSEMICOLON" => MidiKeyboardKey.Semicolon,
-            "OEM2" or "SLASH" or "OEMQUESTION" => MidiKeyboardKey.Slash,
-            "COMMA" or "OEMCOMMA" => MidiKeyboardKey.Comma,
-            "PERIOD" or "OEMPERIOD" => MidiKeyboardKey.Period,
-            _ => null
-        };
+        MidiKeyboardKey? named = span.Length <= 2 ? null : TryParseNamedKey(span);
         key = named ?? default;
         return named.HasValue;
     }
+
+    private static MidiKeyboardKey? TryParseNamedKey(ReadOnlySpan<char> span) =>
+        span.Equals("OEM1", StringComparison.OrdinalIgnoreCase) || span.Equals("Semicolon", StringComparison.OrdinalIgnoreCase) || span.Equals("OemSemicolon", StringComparison.OrdinalIgnoreCase) ? MidiKeyboardKey.Semicolon
+        : span.Equals("OEM2", StringComparison.OrdinalIgnoreCase) || span.Equals("Slash", StringComparison.OrdinalIgnoreCase) || span.Equals("OemQuestion", StringComparison.OrdinalIgnoreCase) ? MidiKeyboardKey.Slash
+        : span.Equals("Comma", StringComparison.OrdinalIgnoreCase) || span.Equals("OemComma", StringComparison.OrdinalIgnoreCase) ? MidiKeyboardKey.Comma
+        : span.Equals("Period", StringComparison.OrdinalIgnoreCase) || span.Equals("OemPeriod", StringComparison.OrdinalIgnoreCase) ? MidiKeyboardKey.Period
+        : null;
 
     /// <summary>Computes the MIDI note number (0–127) currently mapped to <paramref name="key"/>, if within MIDI range.</summary>
     public bool TryGetMidiNote(MidiKeyboardKey key, out int midiNote)

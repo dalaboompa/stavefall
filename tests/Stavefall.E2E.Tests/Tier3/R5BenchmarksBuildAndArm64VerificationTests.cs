@@ -88,7 +88,7 @@ public sealed class R5BenchmarksBuildAndArm64VerificationTests
             : string.Empty;
         (int hookedBuildExit, string hookedBuildOut) = RunProcess(
             dotnetExe,
-            $"build \"{appCsproj}\" -c Debug -p:Platform=x64 {appNoRestore}-p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedAppDir}\" -m:1 --disable-build-servers",
+            $"publish \"{appCsproj}\" -c Debug -r win-x64 -p:Platform=x64 {appNoRestore}--self-contained false -p:PublishReadyToRun=false -p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedAppDir}\" -m:1 --disable-build-servers",
             repoRoot,
             timeoutMs: 120_000);
         Assert.True(hookedBuildExit == 0, $"Benchmark-hooked Stavefall.App build failed (exit {hookedBuildExit}):\n{hookedBuildOut}");
