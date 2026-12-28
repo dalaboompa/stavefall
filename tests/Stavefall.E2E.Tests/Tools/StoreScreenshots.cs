@@ -114,7 +114,7 @@ public sealed class StoreScreenshots
             : string.Empty;
         (int buildExit, string buildOut) = RunProcess(
             dotnetExe,
-            $"build \"{appCsproj}\" -c Release -p:Platform=x64 {noRestore}-p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedDir}\" -m:1 --disable-build-servers",
+            $"publish \"{appCsproj}\" -c Release -r win-x64 -p:Platform=x64 {noRestore}--self-contained false -p:PublishReadyToRun=false -p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedDir}\" -m:1 --disable-build-servers",
             repoRoot,
             environment: null,
             timeoutMs: 120_000);
@@ -212,7 +212,7 @@ public sealed class StoreScreenshots
             : string.Empty;
         (int buildExit, string buildOut) = RunProcess(
             dotnetExe,
-            $"build \"{appCsproj}\" -c Release -p:Platform=x64 {noRestore}-p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedDir}\" -m:1 --disable-build-servers",
+            $"publish \"{appCsproj}\" -c Release -r win-x64 -p:Platform=x64 {noRestore}--self-contained false -p:PublishReadyToRun=false -p:EnableBenchmarkHook=true -p:NuGetAudit=false -o \"{hookedDir}\" -m:1 --disable-build-servers",
             repoRoot,
             environment: null,
             timeoutMs: 120_000);
@@ -476,6 +476,11 @@ public sealed class StoreScreenshots
             Path.Combine(docsImagesDir, "practice-split-view.png"),
             overwrite: true);
 
+        File.Copy(
+            Path.Combine(screenshotsDir, "26-auto-fingering.png"),
+            Path.Combine(docsImagesDir, "practice-auto-fingering.png"),
+            overwrite: true);
+
         using SKBitmap progress = SKBitmap.Decode(Path.Combine(screenshotsDir, "05-progress.png"))
             ?? throw new InvalidOperationException("Failed to decode 05-progress.png.");
         using SKBitmap settings = SKBitmap.Decode(Path.Combine(screenshotsDir, "06-settings-dark.png"))
@@ -503,8 +508,8 @@ public sealed class StoreScreenshots
             IsAntialias = true
         };
 
-        canvas.DrawText("Progress — Accuracy Trend & Run History (Light Theme)", pad, pad + 26, SKTextAlign.Left, labelFont, labelPaint);
-        canvas.DrawText("Settings — MIDI, Built-in Piano, Latency & Theme Controls (Dark Theme)", (pad * 2) + panelW, pad + 26, SKTextAlign.Left, labelFont, labelPaint);
+        canvas.DrawText("Progress: Accuracy Trend & Run History (Light Theme)", pad, pad + 26, SKTextAlign.Left, labelFont, labelPaint);
+        canvas.DrawText("Settings: MIDI, Piano Audio, Latency & Theme Controls (Dark Theme)", (pad * 2) + panelW, pad + 26, SKTextAlign.Left, labelFont, labelPaint);
 
         var leftRect = new SKRect(pad, pad + headerH, pad + panelW, pad + headerH + panelH);
         var rightRect = new SKRect((pad * 2) + panelW, pad + headerH, (pad * 2) + (panelW * 2), pad + headerH + panelH);
