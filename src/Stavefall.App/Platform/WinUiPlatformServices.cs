@@ -10,51 +10,30 @@ namespace Stavefall.App.Platform;
 /// <summary>Resolves physical non-virtualized storage paths when running inside an MSIX package.</summary>
 internal static class PackagedStoragePaths
 {
-    private const int ErrorSuccess = 0;
-    private const int ErrorInsufficientBuffer = 122;
+    private const int ErrorSuccess = 0, ErrorInsufficientBuffer = 122;
 
     internal static bool TryGetCurrentPackageFamilyName(out string? familyName)
     {
         familyName = null;
         if (!OperatingSystem.IsWindows())
-        {
             return false;
-        }
-
         try
         {
             uint length = 0;
-            int rc = GetCurrentPackageFamilyName(ref length, null);
-            if (rc != ErrorInsufficientBuffer || length == 0)
-            {
+            if (GetCurrentPackageFamilyName(ref length, null) != ErrorInsufficientBuffer || length == 0)
                 return false;
-            }
-
             char[] buffer = new char[length];
-            rc = GetCurrentPackageFamilyName(ref length, buffer);
-            if (rc != ErrorSuccess || length == 0)
-            {
+            if (GetCurrentPackageFamilyName(ref length, buffer) != ErrorSuccess || length == 0)
                 return false;
-            }
-
             int charCount = (int)length;
             while (charCount > 0 && buffer[charCount - 1] == '\0')
-            {
                 charCount--;
-            }
             if (charCount <= 0)
-            {
                 return false;
-            }
-
             familyName = new string(buffer, 0, charCount);
             return !string.IsNullOrWhiteSpace(familyName);
         }
-        catch (EntryPointNotFoundException)
-        {
-            return false;
-        }
-        catch (DllNotFoundException)
+        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
         {
             return false;
         }
@@ -75,26 +54,13 @@ internal static class PackagedStoragePaths
             string localAppData = string.IsNullOrWhiteSpace(localAppDataOverride)
                 ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
                 : localAppDataOverride;
-
             if (!string.IsNullOrWhiteSpace(localAppData))
             {
-                string packagedLogs = Path.Combine(
-                    localAppData,
-                    "Packages",
-                    familyName.Trim(),
-                    "LocalCache",
-                    "Local",
-                    "Stavefall",
-                    "logs");
-
-                Func<string, bool> exists = directoryExistsOverride ?? Directory.Exists;
-                if (exists(packagedLogs))
-                {
+                string packagedLogs = Path.Combine(localAppData, "Packages", familyName.Trim(), "LocalCache", "Local", "Stavefall", "logs");
+                if ((directoryExistsOverride ?? Directory.Exists)(packagedLogs))
                     return packagedLogs;
-                }
             }
         }
-
         return fallbackLogDirectory;
     }
 
@@ -103,14 +69,10 @@ internal static class PackagedStoragePaths
 }
 
 /// <summary>WinUI 3 <see cref="IUiDispatcher"/> backed by <see cref="DispatcherQueue"/>.</summary>
-internal sealed class WinUiDispatcher : IUiDispatcher
+internal sealed class WinUiDispatcher(DispatcherQueue queue) : IUiDispatcher
 {
-    private readonly DispatcherQueue _queue;
-
-    internal WinUiDispatcher(DispatcherQueue queue) => _queue = queue ?? throw new ArgumentNullException(nameof(queue));
-
+    private readonly DispatcherQueue _queue = queue ?? throw new ArgumentNullException(nameof(queue));
     public bool IsActive => true;
-
     public bool HasThreadAccess => _queue.HasThreadAccess;
 
     public void Post(Action action)
@@ -126,78 +88,46 @@ internal sealed class WinUiDispatcher : IUiDispatcher
     }
 }
 
-/// <summary>
-/// WinUI 3 <see cref="IAppThemeService"/> bridging <see cref="FrameworkElement.RequestedTheme"/>,
-/// <see cref="UISettings"/> (<c>TextScaleFactorChanged</c>, <c>ColorValuesChanged</c>), and
-/// <see cref="AccessibilitySettings"/> (<c>HighContrastChanged</c>).
-/// </summary>
+/// <summary>WinUI 3 <see cref="IAppThemeService"/> bridging RequestedTheme, UISettings, and AccessibilitySettings.</summary>
 internal sealed class WinUiThemeService : IAppThemeService, IDisposable
 {
     private readonly WinUiDispatcher _dispatcher;
     private readonly UISettings _uiSettings = new();
     private readonly AccessibilitySettings _accessibilitySettings = new();
+    private readonly bool _subscribedTextScale, _subscribedColorValues, _subscribedHighContrast;
     private FrameworkElement? _rootElement;
-    private bool _subscribedTextScale;
-    private bool _subscribedColorValues;
-    private bool _subscribedHighContrast;
     private bool _disposed;
 
     internal WinUiThemeService(WinUiDispatcher dispatcher)
     {
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
-        try
-        {
-            _uiSettings.TextScaleFactorChanged += OnTextScaleFactorChanged;
-            _subscribedTextScale = true;
-        }
-        catch { }
-        try
-        {
-            _uiSettings.ColorValuesChanged += OnColorValuesChanged;
-            _subscribedColorValues = true;
-        }
-        catch { }
-        try
-        {
-            // In WinUI 3 desktop apps without a CoreWindow, HighContrastChanged can throw E_NOTFOUND (0x80070490).
-            // Fall back cleanly to UISettings.ColorValuesChanged and Win32 WM_SYSCOLORCHANGE / WM_SETTINGCHANGE.
-            _accessibilitySettings.HighContrastChanged += OnHighContrastChanged;
-            _subscribedHighContrast = true;
-        }
-        catch { }
-    }
-
-    /// <summary>Re-reads system contrast and text scale after Win32 <c>WM_SETTINGCHANGE</c> / <c>WM_SYSCOLORCHANGE</c>.</summary>
-    internal void RefreshFromSystemNotification()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-        double factor = SystemTextScaleFactor;
-        ContrastColors? contrast = ReadCurrentContrast();
-        _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                SystemTextScaleChanged?.Invoke(factor);
-                SystemContrastChanged?.Invoke(contrast);
-                SystemColorsChanged?.Invoke();
-            }
-        });
+        _subscribedTextScale = TrySubscribe(() => _uiSettings.TextScaleFactorChanged += OnTextScaleFactorChanged);
+        _subscribedColorValues = TrySubscribe(() => _uiSettings.ColorValuesChanged += OnColorValuesChanged);
+        _subscribedHighContrast = TrySubscribe(() => _accessibilitySettings.HighContrastChanged += OnHighContrastChanged);
     }
 
     internal event Action<double>? SystemTextScaleChanged;
     internal event Action<ContrastColors?>? SystemContrastChanged;
     internal event Action? SystemColorsChanged;
-
     public bool IsDesktopSessionActive => true;
-
     public double SystemTextScaleFactor => Math.Clamp(_uiSettings.TextScaleFactor, 1.0, 2.25);
-
     internal ContrastColors? ReadCurrentContrast() => ContrastColors.FromHighContrastFlag(_accessibilitySettings.HighContrast);
-
     internal void AttachRootElement(FrameworkElement rootElement) => _rootElement = rootElement;
+
+    /// <summary>Re-reads system contrast and text scale after Win32 <c>WM_SETTINGCHANGE</c> / <c>WM_SYSCOLORCHANGE</c>.</summary>
+    internal void RefreshFromSystemNotification()
+    {
+        if (_disposed)
+            return;
+        double factor = SystemTextScaleFactor;
+        ContrastColors? contrast = ReadCurrentContrast();
+        PostIfAlive(() =>
+        {
+            SystemTextScaleChanged?.Invoke(factor);
+            SystemContrastChanged?.Invoke(contrast);
+            SystemColorsChanged?.Invoke();
+        });
+    }
 
     public bool ApplyTheme(string themeSetting, ContrastColors? contrast)
     {
@@ -209,34 +139,15 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
                 "Dark" => ElementTheme.Dark,
                 _ => ElementTheme.Default
             };
-
-        if (_rootElement is { } root)
-        {
-            if (root.RequestedTheme != requested)
-            {
-                root.RequestedTheme = requested;
-            }
-            if (contrast is not null)
-            {
-                return contrast.IsDark;
-            }
-            return requested switch
-            {
-                ElementTheme.Dark => true,
-                ElementTheme.Light => false,
-                _ => root.ActualTheme == ElementTheme.Dark || IsSystemDark()
-            };
-        }
-
+        if (_rootElement is { } root && root.RequestedTheme != requested)
+            root.RequestedTheme = requested;
         if (contrast is not null)
-        {
             return contrast.IsDark;
-        }
         return requested switch
         {
             ElementTheme.Dark => true,
             ElementTheme.Light => false,
-            _ => IsSystemDark()
+            _ => (_rootElement is { ActualTheme: ElementTheme.Dark }) || IsSystemDark()
         };
     }
 
@@ -246,77 +157,67 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
         return ((0.299 * bg.R) + (0.587 * bg.G) + (0.114 * bg.B)) < 128.0;
     }
 
-    private void OnTextScaleFactorChanged(UISettings sender, object args)
+    public void Dispose()
     {
         if (_disposed)
-        {
             return;
-        }
-        double factor = SystemTextScaleFactor;
-        _dispatcher.Post(() =>
+        _disposed = true;
+        if (_subscribedTextScale)
+            _uiSettings.TextScaleFactorChanged -= OnTextScaleFactorChanged;
+        if (_subscribedColorValues)
+            _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
+        if (_subscribedHighContrast)
+            _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
+        _rootElement = null;
+    }
+
+    private static bool TrySubscribe(Action subscribe)
+    {
+        try
         {
-            if (!_disposed)
-            {
-                SystemTextScaleChanged?.Invoke(factor);
-            }
-        });
+            subscribe();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void PostIfAlive(Action callback) => _dispatcher.Post(() =>
+    {
+        if (!_disposed)
+            callback();
+    });
+
+    private void OnTextScaleFactorChanged(UISettings sender, object args)
+    {
+        if (!_disposed)
+        {
+            double factor = SystemTextScaleFactor;
+            PostIfAlive(() => SystemTextScaleChanged?.Invoke(factor));
+        }
     }
 
     private void OnHighContrastChanged(AccessibilitySettings sender, object args)
     {
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
+            ContrastColors? contrast = ReadCurrentContrast();
+            PostIfAlive(() => SystemContrastChanged?.Invoke(contrast));
         }
-        ContrastColors? contrast = ReadCurrentContrast();
-        _dispatcher.Post(() =>
-        {
-            if (!_disposed)
-            {
-                SystemContrastChanged?.Invoke(contrast);
-            }
-        });
     }
 
     private void OnColorValuesChanged(UISettings sender, object args)
     {
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
-        }
-        ContrastColors? contrast = ReadCurrentContrast();
-        _dispatcher.Post(() =>
-        {
-            if (!_disposed)
+            ContrastColors? contrast = ReadCurrentContrast();
+            PostIfAlive(() =>
             {
                 SystemContrastChanged?.Invoke(contrast);
                 SystemColorsChanged?.Invoke();
-            }
-        });
-    }
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
+            });
         }
-        _disposed = true;
-        if (_subscribedTextScale)
-        {
-            _uiSettings.TextScaleFactorChanged -= OnTextScaleFactorChanged;
-            _subscribedTextScale = false;
-        }
-        if (_subscribedColorValues)
-        {
-            _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
-            _subscribedColorValues = false;
-        }
-        if (_subscribedHighContrast)
-        {
-            _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
-            _subscribedHighContrast = false;
-        }
-        _rootElement = null;
     }
 }

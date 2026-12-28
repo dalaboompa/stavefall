@@ -22,15 +22,11 @@ internal static class AppDiagnostics
         lock (Sync)
         {
             if (s_sink is not null)
-            {
                 return;
-            }
             try
             {
                 if (s_crashReporter is { } prev)
-                {
                     AppDomain.CurrentDomain.UnhandledException -= prev.OnAppDomainUnhandledException;
-                }
                 var sink = new RollingFileLogSink(logDirectory ?? RollingFileLogSink.ResolveDefaultLogDirectory());
                 var crashReporter = new CrashReporter(sink.LogDirectory, sink);
                 var traceListener = new AppLogTraceListener(sink);
@@ -43,12 +39,12 @@ internal static class AppDiagnostics
                 s_traceListener = traceListener;
                 resolvedLogDirectory = sink.LogDirectory;
             }
-            catch (Exception ex) when (RollingFileLogSink.IsRecoverableIoFailure(ex)) { return; }
+            catch (Exception ex) when (RollingFileLogSink.IsRecoverableIoFailure(ex))
+            {
+                return;
+            }
         }
-
-        AppLog.Info(
-            LogCategory,
-            $"Stavefall {AppVersionInfo.InformationalVersion} starting (PID {Environment.ProcessId}, {RuntimeInformation.OSDescription}, OS {RuntimeInformation.OSArchitecture}, process {RuntimeInformation.ProcessArchitecture}, {RuntimeInformation.FrameworkDescription}, logs '{resolvedLogDirectory}').");
+        AppLog.Info(LogCategory, $"Stavefall {AppVersionInfo.InformationalVersion} starting (PID {Environment.ProcessId}, {RuntimeInformation.OSDescription}, OS {RuntimeInformation.OSArchitecture}, process {RuntimeInformation.ProcessArchitecture}, {RuntimeInformation.FrameworkDescription}, logs '{resolvedLogDirectory}').");
     }
 
     internal static void Flush() => Sink?.Flush();
@@ -57,17 +53,11 @@ internal static class AppDiagnostics
     {
         ArgumentNullException.ThrowIfNull(attach);
         lock (Sync)
-        {
-            if (s_crashReporter is not { } reporter || s_detachUiThreadHandler is not null)
-            {
-                return;
-            }
-            s_detachUiThreadHandler = attach(reporter.OnUiUnhandledException);
-        }
+            if (s_crashReporter is { } reporter && s_detachUiThreadHandler is null)
+                s_detachUiThreadHandler = attach(reporter.OnUiUnhandledException);
     }
 
     internal static void SetPersistenceFlushCallback(Action? callback) => CrashReporter?.SetPersistenceFlushCallback(callback);
-
     internal static void ReportFatal(string source, Exception exception) => CrashReporter?.Report(source, exception, isTerminating: true);
 
     internal static void Shutdown(int exitCode)
@@ -75,11 +65,8 @@ internal static class AppDiagnostics
         RollingFileLogSink? sink;
         lock (Sync)
         {
-            sink = s_sink;
-            if (sink is null)
-            {
+            if ((sink = s_sink) is null)
                 return;
-            }
             if (s_crashReporter is { } reporter)
             {
                 AppDomain.CurrentDomain.UnhandledException -= reporter.OnAppDomainUnhandledException;
@@ -88,18 +75,15 @@ internal static class AppDiagnostics
                 s_detachUiThreadHandler = null;
                 reporter.SetPersistenceFlushCallback(null);
             }
-
             if (s_traceListener is not null)
             {
                 Trace.Listeners.Remove(s_traceListener);
                 s_traceListener.Dispose();
                 s_traceListener = null;
             }
-
             AppLog.SetSink(null);
             Volatile.Write(ref s_sink, null);
         }
-
         sink.Write("INFO", LogCategory, $"Stavefall exiting with code {exitCode}.");
         sink.Dispose();
     }

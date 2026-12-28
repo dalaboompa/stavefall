@@ -41,38 +41,16 @@ public static class WinUiKeyMapper
         (VirtualKey)0xBF => AppKey.OemQuestion,      // VK_OEM_2 '/'
         (VirtualKey)0xDC => AppKey.OemPipe,          // VK_OEM_5 '\'
         (VirtualKey)0xE2 => AppKey.OemBackslash,     // VK_OEM_102 ISO '\'
-        VirtualKey.Number0 => AppKey.D0,
-        VirtualKey.Number1 => AppKey.D1,
-        VirtualKey.Number2 => AppKey.D2,
-        VirtualKey.Number3 => AppKey.D3,
-        VirtualKey.Number4 => AppKey.D4,
-        VirtualKey.Number5 => AppKey.D5,
-        VirtualKey.Number6 => AppKey.D6,
-        VirtualKey.Number7 => AppKey.D7,
-        VirtualKey.Number8 => AppKey.D8,
-        VirtualKey.Number9 => AppKey.D9,
+        >= VirtualKey.Number0 and <= VirtualKey.Number9 => (AppKey)((int)AppKey.D0 + ((int)key - (int)VirtualKey.Number0)),
         >= VirtualKey.A and <= VirtualKey.Z => (AppKey)((int)AppKey.A + ((int)key - (int)VirtualKey.A)),
         _ => AppKey.None
     };
 
     /// <summary>Reads the current Ctrl/Alt/Shift modifier state on the WinUI UI thread.</summary>
-    public static AppKeyModifiers ReadCurrentModifiers()
-    {
-        AppKeyModifiers mods = AppKeyModifiers.None;
-        if (IsDown(VirtualKey.Control))
-        {
-            mods |= AppKeyModifiers.Control;
-        }
-        if (IsDown(VirtualKey.Menu))
-        {
-            mods |= AppKeyModifiers.Alt;
-        }
-        if (IsDown(VirtualKey.Shift))
-        {
-            mods |= AppKeyModifiers.Shift;
-        }
-        return mods;
-    }
+    public static AppKeyModifiers ReadCurrentModifiers() =>
+        (IsDown(VirtualKey.Control) ? AppKeyModifiers.Control : AppKeyModifiers.None)
+        | (IsDown(VirtualKey.Menu) ? AppKeyModifiers.Alt : AppKeyModifiers.None)
+        | (IsDown(VirtualKey.Shift) ? AppKeyModifiers.Shift : AppKeyModifiers.None);
 
     /// <summary>Extracts the physical US-layout scan code from <paramref name="args"/>.</summary>
     public static AppPhysicalKey ToPhysicalKey(KeyRoutedEventArgs args)
@@ -82,27 +60,21 @@ public static class WinUiKeyMapper
     }
 
     /// <summary>Returns <see langword="true"/> when <paramref name="focusedElement"/> is a text box, number box, or open combo box.</summary>
-    public static bool IsTextInputFocused(object? focusedElement)
-    {
-        for (DependencyObject? cur = focusedElement as DependencyObject; cur is not null; cur = VisualTreeHelper.GetParent(cur))
-        {
-            if (cur is TextBox or NumberBox or ComboBoxItem || cur is ComboBox { IsDropDownOpen: true })
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    public static bool IsTextInputFocused(object? focusedElement) =>
+        HasAncestor(focusedElement, static cur => cur is TextBox or NumberBox or ComboBoxItem || cur is ComboBox { IsDropDownOpen: true });
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="focusedElement"/> is an interactive control whose Space/Enter
     /// activation must not be hijacked by global shortcuts (WCAG 2.1.1).
     /// </summary>
-    public static bool IsInteractiveControlFocused(object? focusedElement)
+    public static bool IsInteractiveControlFocused(object? focusedElement) =>
+        HasAncestor(focusedElement, static cur => cur is CheckBox or ToggleButton or ToggleSwitch or RadioButton or Button or Slider or ComboBox or NavigationViewItem);
+
+    private static bool HasAncestor(object? focusedElement, Func<DependencyObject, bool> predicate)
     {
         for (DependencyObject? cur = focusedElement as DependencyObject; cur is not null; cur = VisualTreeHelper.GetParent(cur))
         {
-            if (cur is CheckBox or ToggleButton or ToggleSwitch or RadioButton or Button or Slider or ComboBox or NavigationViewItem)
+            if (predicate(cur))
             {
                 return true;
             }

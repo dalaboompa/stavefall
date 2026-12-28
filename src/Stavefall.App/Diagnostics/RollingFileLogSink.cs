@@ -20,16 +20,9 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
 
     private const string LogFileExtension = ".log";
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-    private static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ImmediateFlushWaitTimeout = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(5), ImmediateFlushWaitTimeout = TimeSpan.FromMilliseconds(1500);
 
-    private readonly record struct LogWorkItem(
-        DateTimeOffset TimestampUtc,
-        string? Line,
-        bool FlushWriter,
-        bool FlushToDisk,
-        bool RunPrune,
-        TaskCompletionSource<bool>? Completion);
+    private readonly record struct LogWorkItem(DateTimeOffset TimestampUtc, string? Line, bool FlushWriter, bool FlushToDisk, bool RunPrune, TaskCompletionSource<bool>? Completion);
 
     private readonly Lock _stateSync = new();
     private readonly long _maxFileBytes;
@@ -40,12 +33,9 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
 
     private FileStream? _stream;
     private StreamWriter? _writer;
-    private string? _currentPath;
-    private string? _lastOpenedPath;
+    private string? _currentPath, _lastOpenedPath;
     private DateOnly _currentDate;
-    private long _currentLength;
-    private long _suspendedUntilTicks;
-    private long _droppedEntries;
+    private long _currentLength, _suspendedUntilTicks, _droppedEntries;
     private bool _pendingPrune;
     private int _disposed;
 
@@ -82,10 +72,8 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
 
     /// <summary>Gets the path of the log file currently open for writing, if any.</summary>
     public string? CurrentFilePath => Volatile.Read(ref _currentPath);
-
     /// <summary>Gets the number of entries dropped because of queue saturation, I/O failures, or back-off.</summary>
     public long DroppedEntries => Interlocked.Read(ref _droppedEntries);
-
     /// <summary>Resolves the default log directory (<c>%STAVEFALL_DATA_DIR%\logs</c> or <c>%LOCALAPPDATA%\Stavefall\logs</c>).</summary>
     public static string ResolveDefaultLogDirectory() => Path.Combine(StoragePathResolver.ResolveDefaultAppDataDirectory(), "logs");
 
@@ -93,66 +81,34 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     public void Write(string level, string category, string message, Exception? exception = null)
     {
         if (Volatile.Read(ref _disposed) != 0)
-        {
             return;
-        }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        string line = FormatEntry(now, level, category, message, exception);
         bool immediateFlush = ShouldFlushImmediately(level);
-
-        TaskCompletionSource<bool>? completion = immediateFlush
-            ? new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)
-            : null;
-
-        var item = new LogWorkItem(now, line, FlushWriter: immediateFlush, FlushToDisk: false, RunPrune: false, Completion: completion);
-        if (!_channel.Writer.TryWrite(item))
+        TaskCompletionSource<bool>? completion = immediateFlush ? new(TaskCreationOptions.RunContinuationsAsynchronously) : null;
+        if (!_channel.Writer.TryWrite(new LogWorkItem(now, FormatEntry(now, level, category, message, exception), immediateFlush, false, false, completion)))
         {
             Interlocked.Increment(ref _droppedEntries);
             return;
         }
-
         if (completion is not null)
-        {
-            try
-            {
-                _ = completion.Task.Wait(ImmediateFlushWaitTimeout);
-            }
-            catch (Exception ex) when (IsRecoverableIoFailure(ex) || ex is AggregateException)
-            {
-            }
-        }
+            IgnoreRecoverable(() => _ = completion.Task.Wait(ImmediateFlushWaitTimeout));
     }
 
     /// <summary>Flushes buffered log data to disk. Never throws.</summary>
     public void Flush() => _ = Flush(Timeout.InfiniteTimeSpan);
 
     /// <summary>Flushes buffered log data to disk within <paramref name="timeout"/>. Never throws.</summary>
-    /// <returns><see langword="true"/> when all queued log entries were flushed before <paramref name="timeout"/> elapsed.</returns>
     public bool Flush(TimeSpan timeout)
     {
         if (Volatile.Read(ref _disposed) != 0)
-        {
             return true;
-        }
-
-        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var flushItem = new LogWorkItem(default, Line: null, FlushWriter: true, FlushToDisk: true, RunPrune: true, Completion: completion);
-        if (!_channel.Writer.TryWrite(flushItem))
-        {
-            // Channel full or completed; wait briefly for writer thread if completing.
-            if (Volatile.Read(ref _disposed) != 0)
-            {
-                return _writerThread.Join(timeout < TimeSpan.Zero ? TimeSpan.FromMilliseconds(1500) : timeout);
-            }
-            return false;
-        }
+        if (!TryEnqueueFlush(out TaskCompletionSource<bool> completion))
+            return Volatile.Read(ref _disposed) != 0 && _writerThread.Join(timeout < TimeSpan.Zero ? ImmediateFlushWaitTimeout : timeout);
 
         try
         {
-            return timeout == Timeout.InfiniteTimeSpan
-                ? completion.Task.Wait(Timeout.InfiniteTimeSpan)
-                : completion.Task.Wait(timeout);
+            return completion.Task.Wait(timeout);
         }
         catch (Exception ex) when (IsRecoverableIoFailure(ex) || ex is AggregateException)
         {
@@ -164,53 +120,33 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     public Task FlushAsync(CancellationToken cancellationToken = default)
     {
         if (Volatile.Read(ref _disposed) != 0)
-        {
             return Task.CompletedTask;
-        }
         if (cancellationToken.IsCancellationRequested)
-        {
             return Task.FromCanceled(cancellationToken);
-        }
-
-        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var flushItem = new LogWorkItem(default, Line: null, FlushWriter: true, FlushToDisk: true, RunPrune: true, Completion: completion);
-        if (!_channel.Writer.TryWrite(flushItem))
-        {
+        if (!TryEnqueueFlush(out TaskCompletionSource<bool> completion))
             return Task.CompletedTask;
-        }
-
-        return cancellationToken.CanBeCanceled ? WaitFlushWithCancellationAsync(completion.Task, cancellationToken) : completion.Task;
+        return cancellationToken.CanBeCanceled ? completion.Task.WaitAsync(cancellationToken) : completion.Task;
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
             return;
-        }
-
         _ = _channel.Writer.TryComplete();
         if (Thread.CurrentThread != _writerThread && _writerThread.IsAlive)
-        {
-            _writerThread.Join(TimeSpan.FromSeconds(5));
-        }
+            _writerThread.Join(FailureBackoff);
     }
 
     internal static string FormatEntry(DateTimeOffset timestampUtc, string level, string category, string message, Exception? exception)
     {
         var sb = new StringBuilder(128 + (message?.Length ?? 0));
-        sb.Append(timestampUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))
-            .Append(" [").Append(NormalizeLevel(level)).Append("] [")
-            .Append(Sanitize(string.IsNullOrWhiteSpace(category) ? "General" : category))
-            .Append("] [T").Append(Environment.CurrentManagedThreadId.ToString(CultureInfo.InvariantCulture)).Append("] ")
-            .Append(Sanitize(message ?? string.Empty)).Append('\n');
+        sb.Append(CultureInfo.InvariantCulture,
+            $"{timestampUtc.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss.fff'Z'} [{NormalizeLevel(level)}] [{Sanitize(string.IsNullOrWhiteSpace(category) ? "General" : category)}] [T{Environment.CurrentManagedThreadId}] {Sanitize(message ?? string.Empty)}\n");
         if (exception is not null)
         {
             foreach (string line in exception.ToString().Split('\n'))
-            {
                 sb.Append("    ").Append(line.TrimEnd('\r')).Append('\n');
-            }
         }
         return sb.ToString();
     }
@@ -218,8 +154,23 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     internal static bool IsRecoverableIoFailure(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or NotSupportedException or ArgumentException or ObjectDisposedException;
 
-    private static async Task WaitFlushWithCancellationAsync(Task flushTask, CancellationToken cancellationToken)
-        => await flushTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+    internal static bool TryParseLogFileKey(string fileName, out DateOnly date, out int sequence)
+    {
+        date = default;
+        sequence = 0;
+        if (!fileName.StartsWith(LogFilePrefix, StringComparison.OrdinalIgnoreCase) || !fileName.EndsWith(LogFileExtension, StringComparison.OrdinalIgnoreCase))
+            return false;
+        ReadOnlySpan<char> stem = fileName.AsSpan(LogFilePrefix.Length, fileName.Length - LogFilePrefix.Length - LogFileExtension.Length);
+        if (stem.Length < 8 || !DateOnly.TryParseExact(stem[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+            return false;
+        return stem.Length == 8 || (stem[8] == '.' && stem.Length > 9 && int.TryParse(stem[9..], NumberStyles.None, CultureInfo.InvariantCulture, out sequence) && sequence >= 1);
+    }
+
+    private bool TryEnqueueFlush(out TaskCompletionSource<bool> completion)
+    {
+        completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _channel.Writer.TryWrite(new LogWorkItem(default, null, true, true, true, completion));
+    }
 
     private void RunWriterLoop()
     {
@@ -228,14 +179,9 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
             while (true)
             {
                 while (_channel.Reader.TryRead(out LogWorkItem item))
-                {
                     ProcessWorkItem(item);
-                }
-
                 if (!_channel.Reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
-                {
                     break;
-                }
             }
         }
         catch (Exception ex) when (IsRecoverableIoFailure(ex) || ex is OperationCanceledException)
@@ -245,22 +191,9 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
         {
             lock (_stateSync)
             {
-                try
-                {
-                    _writer?.Flush();
-                    _stream?.Flush(flushToDisk: true);
-                }
-                catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
+                FlushStreamsLocked(flushToDisk: true);
                 CloseWriterLocked();
-                if (_pendingPrune)
-                {
-                    _pendingPrune = false;
-                    string? activePath = _currentPath ?? _lastOpenedPath;
-                    if (activePath is not null)
-                    {
-                        PruneOldFiles(activePath);
-                    }
-                }
+                TryPrunePendingLocked();
             }
         }
     }
@@ -272,70 +205,69 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
             lock (_stateSync)
             {
                 if (item.Line is not null)
-                {
-                    if (item.TimestampUtc.UtcTicks < _suspendedUntilTicks)
-                    {
-                        Interlocked.Increment(ref _droppedEntries);
-                    }
-                    else
-                    {
-                        try
-                        {
-                            int byteCount = Encoding.UTF8.GetByteCount(item.Line);
-                            EnsureWriterLocked(item.TimestampUtc, byteCount);
-                            if (_writer is null)
-                            {
-                                Interlocked.Increment(ref _droppedEntries);
-                            }
-                            else
-                            {
-                                _writer.Write(item.Line);
-                                _currentLength += byteCount;
-                                if (item.FlushWriter)
-                                {
-                                    _writer.Flush();
-                                }
-                            }
-                        }
-                        catch (Exception ex) when (IsRecoverableIoFailure(ex))
-                        {
-                            Interlocked.Increment(ref _droppedEntries);
-                            CloseWriterLocked();
-                            _suspendedUntilTicks = item.TimestampUtc.UtcTicks + FailureBackoff.Ticks;
-                        }
-                    }
-                }
+                    WriteLineLocked(item);
                 else if (item.FlushWriter)
-                {
-                    try
-                    {
-                        _writer?.Flush();
-                        if (item.FlushToDisk)
-                        {
-                            _stream?.Flush(flushToDisk: true);
-                        }
-                    }
-                    catch (Exception ex) when (IsRecoverableIoFailure(ex))
-                    {
-                        CloseWriterLocked();
-                    }
-                }
-
-                if ((item.RunPrune || item.FlushWriter) && _pendingPrune)
-                {
-                    _pendingPrune = false;
-                    string? activePath = _currentPath ?? _lastOpenedPath;
-                    if (activePath is not null)
-                    {
-                        PruneOldFiles(activePath);
-                    }
-                }
+                    FlushStreamsLocked(item.FlushToDisk);
+                if (item.RunPrune || item.FlushWriter)
+                    TryPrunePendingLocked();
             }
         }
         finally
         {
             item.Completion?.TrySetResult(true);
         }
+    }
+
+    private void WriteLineLocked(LogWorkItem item)
+    {
+        if (item.TimestampUtc.UtcTicks < _suspendedUntilTicks)
+        {
+            Interlocked.Increment(ref _droppedEntries);
+            return;
+        }
+        try
+        {
+            int byteCount = Encoding.UTF8.GetByteCount(item.Line!);
+            EnsureWriterLocked(item.TimestampUtc, byteCount);
+            if (_writer is null)
+            {
+                Interlocked.Increment(ref _droppedEntries);
+                return;
+            }
+            _writer.Write(item.Line);
+            _currentLength += byteCount;
+            if (item.FlushWriter)
+                _writer.Flush();
+        }
+        catch (Exception ex) when (IsRecoverableIoFailure(ex))
+        {
+            Interlocked.Increment(ref _droppedEntries);
+            CloseWriterLocked();
+            _suspendedUntilTicks = item.TimestampUtc.UtcTicks + FailureBackoff.Ticks;
+        }
+    }
+
+    private void FlushStreamsLocked(bool flushToDisk)
+    {
+        try
+        {
+            _writer?.Flush();
+            if (flushToDisk)
+                _stream?.Flush(flushToDisk: true);
+        }
+        catch (Exception ex) when (IsRecoverableIoFailure(ex))
+        {
+            CloseWriterLocked();
+        }
+    }
+
+    private void TryPrunePendingLocked()
+    {
+        if (!_pendingPrune)
+            return;
+        _pendingPrune = false;
+        if ((_currentPath ?? _lastOpenedPath) is { } activePath)
+            PruneOldFiles(activePath);
     }
 
     private static bool ShouldFlushImmediately(string? level)
@@ -360,15 +292,17 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         if (_writer is not null && today == _currentDate && (_currentLength <= 0 || _currentLength + pendingBytes <= _maxFileBytes))
-        {
             return;
-        }
+
         CloseWriterLocked();
         Directory.CreateDirectory(LogDirectory);
         string path = ResolveTargetPathForDateLocked(today, pendingBytes);
         var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.None);
         _stream = stream;
-        _writer = new StreamWriter(stream, Utf8NoBom) { AutoFlush = false };
+        _writer = new StreamWriter(stream, Utf8NoBom)
+        {
+            AutoFlush = false
+        };
         Volatile.Write(ref _currentPath, path);
         _lastOpenedPath = path;
         _currentDate = today;
@@ -390,85 +324,48 @@ public sealed class RollingFileLogSink : ILogSink, IDisposable
                 latest = file;
             }
         }
-
         if (latest is null)
-        {
             return basePath + LogFileExtension;
-        }
         latest.Refresh();
-        long len = latest.Length;
-        return len == 0 || len + pendingBytes <= _maxFileBytes ? latest.FullName : $"{basePath}.{(maxSeq + 1).ToString(CultureInfo.InvariantCulture)}{LogFileExtension}";
+        return latest.Length == 0 || latest.Length + pendingBytes <= _maxFileBytes
+            ? latest.FullName
+            : string.Create(CultureInfo.InvariantCulture, $"{basePath}.{maxSeq + 1}{LogFileExtension}");
     }
 
-    private void PruneOldFiles(string activePath)
+    private void PruneOldFiles(string activePath) => IgnoreRecoverable(() =>
     {
-        try
-        {
-            var files = new DirectoryInfo(LogDirectory).GetFiles(LogFilePrefix + "*" + LogFileExtension)
-                .Select(static f => (File: f, Parsed: TryParseLogFileKey(f.Name, out DateOnly d, out int s), Date: d, Seq: s))
-                .OrderByDescending(static x => x.Parsed ? x.Date : DateOnly.MinValue)
-                .ThenByDescending(static x => x.Parsed ? x.Seq : -1)
-                .ThenByDescending(static x => x.File.LastWriteTimeUtc)
-                .ThenByDescending(static x => x.File.Name, StringComparer.OrdinalIgnoreCase);
+        var files = new DirectoryInfo(LogDirectory).GetFiles(LogFilePrefix + "*" + LogFileExtension)
+            .Select(static f => (File: f, Parsed: TryParseLogFileKey(f.Name, out DateOnly d, out int s), Date: d, Seq: s))
+            .OrderByDescending(static x => x.Parsed ? x.Date : DateOnly.MinValue)
+            .ThenByDescending(static x => x.Parsed ? x.Seq : -1)
+            .ThenByDescending(static x => x.File.LastWriteTimeUtc)
+            .ThenByDescending(static x => x.File.Name, StringComparer.OrdinalIgnoreCase);
 
-            int kept = 0;
-            foreach ((FileInfo file, _, _, _) in files)
-            {
-                if (string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-                if (kept++ < _maxRetainedFiles - 1)
-                {
-                    continue;
-                }
-                try
-                {
-                    file.Delete();
-                }
-                catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
-            }
-        }
-        catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
-    }
-
-    internal static bool TryParseLogFileKey(string fileName, out DateOnly date, out int sequence)
-    {
-        date = default;
-        sequence = 0;
-        if (!fileName.StartsWith(LogFilePrefix, StringComparison.OrdinalIgnoreCase) || !fileName.EndsWith(LogFileExtension, StringComparison.OrdinalIgnoreCase))
+        int kept = 0;
+        foreach ((FileInfo file, _, _, _) in files)
         {
-            return false;
+            if (!string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase) && kept++ >= _maxRetainedFiles - 1)
+                IgnoreRecoverable(file.Delete);
         }
-        ReadOnlySpan<char> stem = fileName.AsSpan(LogFilePrefix.Length, fileName.Length - LogFilePrefix.Length - LogFileExtension.Length);
-        if (stem.Length < 8 || !DateOnly.TryParseExact(stem[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-        {
-            return false;
-        }
-        if (stem.Length == 8)
-        {
-            return true;
-        }
-        return stem[8] == '.' && stem.Length > 9 && int.TryParse(stem[9..], NumberStyles.None, CultureInfo.InvariantCulture, out sequence) && sequence >= 1;
-    }
+    });
 
     private void CloseWriterLocked()
     {
-        StreamWriter? writer = _writer;
-        FileStream? stream = _stream;
-        _writer = null;
-        _stream = null;
+        (StreamWriter? writer, FileStream? stream, _writer, _stream) = (_writer, _stream, null, null);
         Volatile.Write(ref _currentPath, null);
         _currentLength = 0;
+        IgnoreRecoverable(() => writer?.Dispose());
+        IgnoreRecoverable(() => stream?.Dispose());
+    }
+
+    private static void IgnoreRecoverable(Action action)
+    {
         try
         {
-            writer?.Dispose();
+            action();
         }
-        catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
-        try
+        catch (Exception ex) when (IsRecoverableIoFailure(ex) || ex is AggregateException)
         {
-            stream?.Dispose();
         }
-        catch (Exception ex) when (IsRecoverableIoFailure(ex)) { }
     }
 }

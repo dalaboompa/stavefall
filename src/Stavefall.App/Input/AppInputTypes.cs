@@ -232,54 +232,29 @@ public enum AppPhysicalKey
 /// <summary>Maps Windows hardware scan codes (Set 1 / <c>KeyRoutedEventArgs.KeyStatus.ScanCode</c>) to <see cref="AppPhysicalKey"/>.</summary>
 public static class Win32ScanCodeMapper
 {
+    private static readonly AppPhysicalKey[] ScanMap = BuildMap();
+
     /// <summary>Converts a Win32 XT Set-1 hardware scan code into an <see cref="AppPhysicalKey"/>.</summary>
-    public static AppPhysicalKey FromScanCode(uint scanCode, bool isExtendedKey)
+    public static AppPhysicalKey FromScanCode(uint scanCode, bool isExtendedKey) =>
+        !isExtendedKey && scanCode < (uint)ScanMap.Length ? ScanMap[scanCode] : AppPhysicalKey.None;
+
+    private static AppPhysicalKey[] BuildMap()
     {
-        if (isExtendedKey)
-        {
-            return AppPhysicalKey.None;
-        }
-        return scanCode switch
-        {
-            0x03 => AppPhysicalKey.Digit2,
-            0x04 => AppPhysicalKey.Digit3,
-            0x06 => AppPhysicalKey.Digit5,
-            0x07 => AppPhysicalKey.Digit6,
-            0x08 => AppPhysicalKey.Digit7,
-            0x0A => AppPhysicalKey.Digit9,
-            0x0B => AppPhysicalKey.Digit0,
-            0x0D => AppPhysicalKey.Equal,
-            0x10 => AppPhysicalKey.Q,
-            0x11 => AppPhysicalKey.W,
-            0x12 => AppPhysicalKey.E,
-            0x13 => AppPhysicalKey.R,
-            0x14 => AppPhysicalKey.T,
-            0x15 => AppPhysicalKey.Y,
-            0x16 => AppPhysicalKey.U,
-            0x17 => AppPhysicalKey.I,
-            0x18 => AppPhysicalKey.O,
-            0x19 => AppPhysicalKey.P,
-            0x1F => AppPhysicalKey.S,
-            0x20 => AppPhysicalKey.D,
-            0x22 => AppPhysicalKey.G,
-            0x23 => AppPhysicalKey.H,
-            0x24 => AppPhysicalKey.J,
-            0x26 => AppPhysicalKey.L,
-            0x27 => AppPhysicalKey.Semicolon,
-            0x2B => AppPhysicalKey.Backslash,
-            0x2C => AppPhysicalKey.Z,
-            0x2D => AppPhysicalKey.X,
-            0x2E => AppPhysicalKey.C,
-            0x2F => AppPhysicalKey.V,
-            0x30 => AppPhysicalKey.B,
-            0x31 => AppPhysicalKey.N,
-            0x32 => AppPhysicalKey.M,
-            0x33 => AppPhysicalKey.Comma,
-            0x34 => AppPhysicalKey.Period,
-            0x35 => AppPhysicalKey.Slash,
-            0x39 => AppPhysicalKey.Space,
-            0x56 => AppPhysicalKey.IntlBackslash,
-            _ => AppPhysicalKey.None
-        };
+        var map = new AppPhysicalKey[0x57];
+        ReadOnlySpan<(byte Code, AppPhysicalKey Key)> entries =
+        [
+            (0x03, AppPhysicalKey.Digit2), (0x04, AppPhysicalKey.Digit3), (0x06, AppPhysicalKey.Digit5), (0x07, AppPhysicalKey.Digit6),
+            (0x08, AppPhysicalKey.Digit7), (0x0A, AppPhysicalKey.Digit9), (0x0B, AppPhysicalKey.Digit0), (0x0D, AppPhysicalKey.Equal),
+            (0x10, AppPhysicalKey.Q), (0x11, AppPhysicalKey.W), (0x12, AppPhysicalKey.E), (0x13, AppPhysicalKey.R), (0x14, AppPhysicalKey.T),
+            (0x15, AppPhysicalKey.Y), (0x16, AppPhysicalKey.U), (0x17, AppPhysicalKey.I), (0x18, AppPhysicalKey.O), (0x19, AppPhysicalKey.P),
+            (0x1F, AppPhysicalKey.S), (0x20, AppPhysicalKey.D), (0x22, AppPhysicalKey.G), (0x23, AppPhysicalKey.H), (0x24, AppPhysicalKey.J),
+            (0x26, AppPhysicalKey.L), (0x27, AppPhysicalKey.Semicolon), (0x2B, AppPhysicalKey.Backslash), (0x2C, AppPhysicalKey.Z),
+            (0x2D, AppPhysicalKey.X), (0x2E, AppPhysicalKey.C), (0x2F, AppPhysicalKey.V), (0x30, AppPhysicalKey.B), (0x31, AppPhysicalKey.N),
+            (0x32, AppPhysicalKey.M), (0x33, AppPhysicalKey.Comma), (0x34, AppPhysicalKey.Period), (0x35, AppPhysicalKey.Slash),
+            (0x39, AppPhysicalKey.Space), (0x56, AppPhysicalKey.IntlBackslash)
+        ];
+        foreach ((byte code, AppPhysicalKey key) in entries)
+            map[code] = key;
+        return map;
     }
 }

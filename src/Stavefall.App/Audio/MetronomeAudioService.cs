@@ -16,50 +16,29 @@ public sealed class NullMetronomeClickPlayer : IMetronomeClickPlayer
 {
     /// <summary>Gets a shared singleton instance of <see cref="NullMetronomeClickPlayer"/>.</summary>
     public static NullMetronomeClickPlayer Instance { get; } = new();
-
     /// <inheritdoc />
     public void PlayClick(bool isDownbeat)
     {
     }
-
     /// <inheritdoc />
     public void Dispose()
     {
     }
 }
 
-/// <summary>
-/// <see cref="IMetronomeClickPlayer"/> that mixes metronome clicks into the shared
-/// <see cref="AudioMixer"/> stream so clicks and piano audio share one audio device.
-/// </summary>
-public sealed class MixerMetronomeClickPlayer : IMetronomeClickPlayer
+/// <summary><see cref="IMetronomeClickPlayer"/> that mixes metronome clicks into the shared <see cref="AudioMixer"/> stream.</summary>
+public sealed class MixerMetronomeClickPlayer(AudioMixer mixer, WasapiAudioOutput? audioOutput = null) : IMetronomeClickPlayer
 {
-    private readonly AudioMixer _mixer;
-    private readonly WasapiAudioOutput? _audioOutput;
+    private readonly AudioMixer _mixer = mixer ?? throw new ArgumentNullException(nameof(mixer));
     private volatile bool _disposed;
-
-    /// <summary>Initializes a new <see cref="MixerMetronomeClickPlayer"/> targeting <paramref name="mixer"/>.</summary>
-    /// <param name="mixer">Shared audio mixer used to play metronome clicks.</param>
-    /// <param name="audioOutput">Optional audio output started automatically on click playback.</param>
-    public MixerMetronomeClickPlayer(AudioMixer mixer, WasapiAudioOutput? audioOutput = null)
-    {
-        _mixer = mixer ?? throw new ArgumentNullException(nameof(mixer));
-        _audioOutput = audioOutput;
-    }
 
     /// <inheritdoc />
     public void PlayClick(bool isDownbeat)
     {
         if (_disposed)
-        {
             return;
-        }
-
-        if (_audioOutput is { IsRunning: false })
-        {
-            _audioOutput.Start();
-        }
-
+        if (audioOutput is { IsRunning: false })
+            audioOutput.Start();
         _mixer.TriggerMetronomeClick(isDownbeat);
     }
 
@@ -70,18 +49,13 @@ public sealed class MixerMetronomeClickPlayer : IMetronomeClickPlayer
 /// <summary>Windows <c>winmm.dll</c> <c>PlaySoundW</c> click synthesizer using pre-allocated pinned PCM WAV buffers.</summary>
 public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
 {
-    private const uint SndSync = 0x0000;
-    private const uint SndAsync = 0x0001;
-    private const uint SndNodefault = 0x0002;
-    private const uint SndMemory = 0x0004;
+    private const uint SndSync = 0x0000, SndAsync = 0x0001, SndNodefault = 0x0002, SndMemory = 0x0004;
     private const string LogCategory = "MetronomeAudio";
     private const int MaxLoggedAudioFailures = 3;
 
-    private readonly object _sync = new();
-    private GCHandle _downbeatHandle;
-    private GCHandle _regularHandle;
-    private IntPtr _downbeatPtr;
-    private IntPtr _regularPtr;
+    private readonly Lock _sync = new();
+    private GCHandle _downbeatHandle, _regularHandle;
+    private IntPtr _downbeatPtr, _regularPtr;
     private int _loggedFailures;
     private bool _disposed;
 
@@ -90,8 +64,7 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
     {
         _downbeatHandle = GCHandle.Alloc(CreateClickWavBuffer(1200.0, 36, 0.55), GCHandleType.Pinned);
         _regularHandle = GCHandle.Alloc(CreateClickWavBuffer(880.0, 30, 0.42), GCHandleType.Pinned);
-        _downbeatPtr = _downbeatHandle.AddrOfPinnedObject();
-        _regularPtr = _regularHandle.AddrOfPinnedObject();
+        (_downbeatPtr, _regularPtr) = (_downbeatHandle.AddrOfPinnedObject(), _regularHandle.AddrOfPinnedObject());
     }
 
     /// <summary>Finalizes the <see cref="WinMmWaveClickPlayer"/> and releases pinned WAV buffer handles.</summary>
@@ -102,15 +75,9 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
     {
         lock (_sync)
         {
-            if (_disposed || !OperatingSystem.IsWindows())
-            {
-                return;
-            }
             IntPtr ptr = isDownbeat ? _downbeatPtr : _regularPtr;
-            if (ptr == IntPtr.Zero)
-            {
+            if (_disposed || !OperatingSystem.IsWindows() || ptr == IntPtr.Zero)
                 return;
-            }
             try
             {
                 _ = PlaySoundW(ptr, IntPtr.Zero, SndMemory | SndAsync | SndNodefault);
@@ -120,7 +87,9 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
                 _loggedFailures++;
                 AppLog.Warn(LogCategory, "WinMM PlaySoundW failed while playing metronome click.", ex);
             }
-            catch (Exception) { }
+            catch (Exception)
+            {
+            }
         }
     }
 
@@ -136,12 +105,9 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
         lock (_sync)
         {
             if (_disposed)
-            {
                 return;
-            }
             _disposed = true;
-            _downbeatPtr = IntPtr.Zero;
-            _regularPtr = IntPtr.Zero;
+            _downbeatPtr = _regularPtr = IntPtr.Zero;
             if (OperatingSystem.IsWindows())
             {
                 try
@@ -153,27 +119,23 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
                     _loggedFailures++;
                     AppLog.Warn(LogCategory, "WinMM PlaySoundW stop failed during metronome disposal.", ex);
                 }
-                catch (Exception) { }
+                catch (Exception)
+                {
+                }
             }
-
             if (_downbeatHandle.IsAllocated)
-            {
                 _downbeatHandle.Free();
-            }
             if (_regularHandle.IsAllocated)
-            {
                 _regularHandle.Free();
-            }
         }
     }
 
     /// <summary>Builds an in-memory 44.1 kHz 16-bit mono PCM WAV buffer containing a decayed click.</summary>
     public static byte[] CreateClickWavBuffer(double frequencyHz, int durationMs, double amplitude)
     {
-        const int sampleRate = 44100;
-        const int headerBytes = 44;
-        int sampleCount = Math.Max(1, sampleRate * Math.Max(1, durationMs) / 1000);
-        int dataBytes = sampleCount * 2;
+        const int sampleRate = 44100, headerBytes = 44;
+        float[] samples = AudioMixer.BuildClickSamples(sampleRate, frequencyHz, durationMs, amplitude);
+        int dataBytes = samples.Length * 2;
         byte[] buffer = new byte[headerBytes + dataBytes];
         Span<byte> span = buffer;
         "RIFF"u8.CopyTo(span);
@@ -188,13 +150,8 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
         BinaryPrimitives.WriteInt16LittleEndian(span.Slice(34, 2), 16);
         "data"u8.CopyTo(span.Slice(36, 4));
         BinaryPrimitives.WriteInt32LittleEndian(span.Slice(40, 4), dataBytes);
-        for (int i = 0; i < sampleCount; i++)
-        {
-            double t = (double)i / sampleRate;
-            double wave = Math.Sin(2.0 * Math.PI * frequencyHz * t) * 0.75 + Math.Sin(3.0 * Math.PI * frequencyHz * t) * 0.25;
-            short sample = (short)Math.Clamp(wave * Math.Exp(-7.5 * i / sampleCount) * amplitude * short.MaxValue, short.MinValue, short.MaxValue);
-            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(headerBytes + i * 2, 2), sample);
-        }
+        for (int i = 0; i < samples.Length; i++)
+            BinaryPrimitives.WriteInt16LittleEndian(span.Slice(headerBytes + (i * 2), 2), (short)Math.Clamp(samples[i] * short.MaxValue, short.MinValue, short.MaxValue));
         return buffer;
     }
 

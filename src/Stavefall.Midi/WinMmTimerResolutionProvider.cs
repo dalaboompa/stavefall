@@ -22,31 +22,24 @@ public sealed class WinMmTimerResolutionProvider : ITimerResolutionProvider
     {
         ArgumentOutOfRangeException.ThrowIfZero(periodMs);
         if (!OperatingSystem.IsWindows())
-        {
             return NullTimerResolutionProvider.Instance.AcquireHighResolution(periodMs);
-        }
-
         try
         {
             uint result = WinMmInterop.timeBeginPeriod(periodMs);
             if (result == WinMmInterop.TIMERR_NOERROR)
-            {
                 return new TimerResolutionScope(periodMs);
-            }
             AppLog.Warn(LogCategory, $"timeBeginPeriod({periodMs}) failed with MMRESULT {result}.");
         }
         catch (Exception ex)
         {
             AppLog.Warn(LogCategory, $"timeBeginPeriod({periodMs}) threw an exception.", ex);
         }
-
         return NullTimerResolutionProvider.Instance.AcquireHighResolution(periodMs);
     }
 
     private sealed class TimerResolutionScope(uint periodMs) : IDisposable
     {
         private int _disposed;
-
         ~TimerResolutionScope() => ReleaseCore(fromFinalizer: true);
 
         public void Dispose()
@@ -58,17 +51,12 @@ public sealed class WinMmTimerResolutionProvider : ITimerResolutionProvider
         private void ReleaseCore(bool fromFinalizer)
         {
             if (Interlocked.Exchange(ref _disposed, 1) != 0 || !OperatingSystem.IsWindows() || (fromFinalizer && Environment.HasShutdownStarted))
-            {
                 return;
-            }
-
             try
             {
                 uint result = WinMmInterop.timeEndPeriod(periodMs);
                 if (result != WinMmInterop.TIMERR_NOERROR)
-                {
                     AppLog.Warn(LogCategory, $"timeEndPeriod({periodMs}) failed with MMRESULT {result}.");
-                }
             }
             catch (Exception ex)
             {

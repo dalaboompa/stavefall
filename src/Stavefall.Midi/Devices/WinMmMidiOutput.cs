@@ -5,68 +5,21 @@ using Stavefall.Midi.Interop;
 namespace Stavefall.Midi.Devices;
 
 /// <summary>Windows Multimedia (<c>winmm.dll</c>) implementation of <see cref="IMidiOutput"/>.</summary>
-public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IMidiDeviceIndexUpdatable
+public sealed class WinMmMidiOutput : WinMmMidiEndpointBase, IMidiOutput, IMidiOutputStatusNotifier
 {
     private const string LogCategory = "WinMmMidiOutput";
 
-    private readonly ReentrantSpinGate _lifecycleLock = new();
-    private readonly object _sendLock = new();
-    private readonly object _stateLock = new();
-
+    private readonly Lock _sendLock = new();
     private IntPtr _handle;
     private ushort _dirtyChannelsMask;
     private long _openEpoch;
-    private int _disposed;
-    private MidiConnectionState _state = MidiConnectionState.Disconnected;
-    private MidiDeviceInfo? _currentDevice;
-    private IReadOnlyList<MidiDeviceInfo>? _cachedDevices;
-
-    private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     /// <summary>Finalizes the <see cref="WinMmMidiOutput"/> and releases any unclosed WinMM handle.</summary>
     ~WinMmMidiOutput() => CloseInternal();
 
     /// <inheritdoc />
-    public event Action<MidiConnectionState, string?>? StateChanged;
-    /// <inheritdoc />
-    public MidiConnectionState State
-    {
-        get
-        {
-            lock (_stateLock)
-            {
-                return _state;
-            }
-        }
-    }
-    /// <inheritdoc />
-    public MidiDeviceInfo? CurrentDevice
-    {
-        get
-        {
-            lock (_stateLock)
-            {
-                return _currentDevice;
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public void UpdateCurrentDeviceInfo(MidiDeviceInfo updatedDevice)
-    {
-        ArgumentNullException.ThrowIfNull(updatedDevice);
-        lock (_stateLock)
-        {
-            if (!IsDisposed && _state == MidiConnectionState.Connected && _currentDevice is not null)
-            {
-                _currentDevice = updatedDevice;
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyList<MidiDeviceInfo> GetDevices()
-        => WinMmDeviceListHelper.EnumerateWinMmDevices(WinMmInterop.midiOutGetNumDevs(), isInput: false, ref _cachedDevices);
+    public IReadOnlyList<MidiDeviceInfo> GetDevices() =>
+        WinMmDeviceListHelper.EnumerateWinMmDevices(WinMmInterop.midiOutGetNumDevs(), isInput: false, ref CachedDevices);
 
     /// <inheritdoc />
     public bool Open(int deviceIndex, out string? errorMessage)
@@ -78,7 +31,7 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
         }
 
         IReadOnlyList<MidiDeviceInfo> devices = deviceIndex >= 0 ? GetDevices() : [];
-        using ReentrantSpinGate.Scope lifecycleScope = _lifecycleLock.EnterScope();
+        using ReentrantSpinGate.Scope scope = LifecycleLock.EnterScope();
         CloseHandleLocked();
 
         bool Fail(MidiConnectionState st, MidiDeviceInfo? dev, string msg, out string? err, bool evenIfDisposed = false)
@@ -89,28 +42,12 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
         }
 
         if (IsDisposed)
-        {
             return Fail(MidiConnectionState.Disconnected, null, "MIDI output has been disposed.", out errorMessage, evenIfDisposed: true);
-        }
         if (deviceIndex < 0)
-        {
             return Fail(MidiConnectionState.Error, null, $"Invalid MIDI output device index ({deviceIndex}).", out errorMessage);
-        }
-
-        MidiDeviceInfo? targetDevice = null;
-        for (int i = 0; i < devices.Count; i++)
-        {
-            if (devices[i].DeviceIndex == deviceIndex)
-            {
-                targetDevice = devices[i];
-                break;
-            }
-        }
-        if (targetDevice is null)
-        {
+        if (WinMmDeviceListHelper.FindByIndex(devices, deviceIndex) is not { } target)
             return Fail(MidiConnectionState.Error, null, $"MIDI output device at index {deviceIndex} is no longer available.", out errorMessage);
-        }
-        if (!SetStateIfNotDisposed(MidiConnectionState.Connecting, targetDevice))
+        if (!SetStateIfNotDisposed(MidiConnectionState.Connecting, target))
         {
             errorMessage = "MIDI output has been disposed.";
             return false;
@@ -118,15 +55,9 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
 
         uint openResult = WinMmInterop.midiOutOpen(out IntPtr handle, (uint)deviceIndex, IntPtr.Zero, IntPtr.Zero, WinMmInterop.CALLBACK_NULL);
         if (openResult == WinMmInterop.MMSYSERR_ALLOCATED)
-        {
-            return Fail(MidiConnectionState.PortBusy, targetDevice, $"MIDI output device '{targetDevice.Name}' is already in use by another application. Close the other application and try again.", out errorMessage);
-        }
-
+            return Fail(MidiConnectionState.PortBusy, target, $"MIDI output device '{target.Name}' is already in use by another application. Close the other application and try again.", out errorMessage);
         if (openResult != WinMmInterop.MMSYSERR_NOERROR || handle == IntPtr.Zero)
-        {
-            return Fail(MidiConnectionState.Error, null, $"Could not open MIDI output '{targetDevice.Name}': {WinMmInterop.GetMidiOutErrorText(openResult)}", out errorMessage);
-        }
-
+            return Fail(MidiConnectionState.Error, null, $"Could not open MIDI output '{target.Name}': {WinMmInterop.GetMidiOutErrorText(openResult)}", out errorMessage);
         if (IsDisposed)
         {
             CloseOutputHandleBestEffort(handle, "concurrent dispose during open");
@@ -136,12 +67,10 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
 
         lock (_sendLock)
         {
-            _handle = handle;
-            _dirtyChannelsMask = 0;
+            (_handle, _dirtyChannelsMask) = (handle, 0);
             Interlocked.Increment(ref _openEpoch);
         }
-
-        if (!SetStateIfNotDisposed(MidiConnectionState.Connected, targetDevice))
+        if (!SetStateIfNotDisposed(MidiConnectionState.Connected, target))
         {
             SetStateIfNotDisposed(MidiConnectionState.Disconnected, null, evenIfDisposed: true);
             CloseHandleLocked();
@@ -154,14 +83,14 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
     }
 
     /// <inheritdoc />
-    public void SendNoteOn(int channel, int note, int velocity)
-        => SendShortMessage((byte)(0x90 | Math.Clamp(channel, 0, 15)), (byte)Math.Clamp(note, 0, 127), (byte)Math.Clamp(velocity, 0, 127));
+    public void SendNoteOn(int channel, int note, int velocity) =>
+        SendShortMessage((byte)(0x90 | Math.Clamp(channel, 0, 15)), (byte)Math.Clamp(note, 0, 127), (byte)Math.Clamp(velocity, 0, 127));
     /// <inheritdoc />
-    public void SendNoteOff(int channel, int note)
-        => SendShortMessage((byte)(0x80 | Math.Clamp(channel, 0, 15)), (byte)Math.Clamp(note, 0, 127), 0);
+    public void SendNoteOff(int channel, int note) =>
+        SendShortMessage((byte)(0x80 | Math.Clamp(channel, 0, 15)), (byte)Math.Clamp(note, 0, 127), 0);
     /// <inheritdoc />
-    public void SendControlChange(int channel, int controller, int value)
-        => SendShortMessage((byte)(0xB0 | Math.Clamp(channel, 0, 15)), (byte)Math.Clamp(controller, 0, 127), (byte)Math.Clamp(value, 0, 127));
+    public void SendControlChange(int channel, int controller, int value) =>
+        SendShortMessage((byte)(0xB0 | Math.Clamp(channel, 0, 15)), (byte)Math.Clamp(controller, 0, 127), (byte)Math.Clamp(value, 0, 127));
 
     /// <inheritdoc />
     public void SendAllNotesOff()
@@ -173,34 +102,23 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
         lock (_sendLock)
         {
             if (IsDisposed || _handle == IntPtr.Zero || _dirtyChannelsMask == 0)
-            {
                 return;
-            }
             ushort mask = _dirtyChannelsMask;
             _dirtyChannelsMask = 0;
-
             for (int ch = 0; ch < 16; ch++)
             {
                 if ((mask & (1 << ch)) == 0)
-                {
                     continue;
-                }
                 uint mmr = SendCleanupCcs(_handle, (byte)(0xB0 | ch));
                 if (mmr != WinMmInterop.MMSYSERR_NOERROR)
                 {
-                    failedHandle = _handle;
-                    failedEpoch = Volatile.Read(ref _openEpoch);
-                    _handle = IntPtr.Zero;
-                    failedMmr = mmr;
+                    (failedHandle, failedEpoch, _handle, failedMmr) = (_handle, Volatile.Read(ref _openEpoch), IntPtr.Zero, mmr);
                     break;
                 }
             }
         }
-
         if (failedHandle != IntPtr.Zero)
-        {
             HandleSendFailure(failedHandle, failedEpoch, failedMmr);
-        }
     }
 
     /// <inheritdoc />
@@ -209,7 +127,7 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
     /// <inheritdoc />
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        if (Interlocked.Exchange(ref DisposedFlag, 1) == 0)
         {
             CloseInternal();
             GC.SuppressFinalize(this);
@@ -220,18 +138,14 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
 
     internal void SetSimulatedOpenHandleForTest(IntPtr fakeHandle, MidiDeviceInfo device)
     {
-        using ReentrantSpinGate.Scope lifecycleScope = _lifecycleLock.EnterScope();
+        using ReentrantSpinGate.Scope scope = LifecycleLock.EnterScope();
         lock (_sendLock)
         {
-            _handle = fakeHandle;
-            _dirtyChannelsMask = 0;
+            (_handle, _dirtyChannelsMask) = (fakeHandle, 0);
             Interlocked.Increment(ref _openEpoch);
         }
-        lock (_stateLock)
-        {
-            _state = MidiConnectionState.Connected;
-            _currentDevice = device;
-        }
+        lock (StateLock)
+            (EndpointState, EndpointDevice) = (MidiConnectionState.Connected, device);
     }
 
     internal ushort DirtyChannelsMaskForTest
@@ -239,9 +153,7 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
         get
         {
             lock (_sendLock)
-            {
                 return _dirtyChannelsMask;
-            }
         }
     }
 
@@ -254,90 +166,50 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
         lock (_sendLock)
         {
             if (IsDisposed || _handle == IntPtr.Zero)
-            {
                 return;
-            }
             if ((status & 0xF0) is 0x90 or 0xB0)
-            {
                 _dirtyChannelsMask |= (ushort)(1 << (status & 0x0F));
-            }
             mmr = WinMmInterop.midiOutShortMsg(_handle, PackShortMessage(status, data1, data2));
             if (mmr != WinMmInterop.MMSYSERR_NOERROR)
-            {
-                failedHandle = _handle;
-                failedEpoch = Volatile.Read(ref _openEpoch);
-                _handle = IntPtr.Zero;
-                _dirtyChannelsMask = 0;
-            }
+                (failedHandle, failedEpoch, _handle, _dirtyChannelsMask) = (_handle, Volatile.Read(ref _openEpoch), IntPtr.Zero, 0);
         }
-
         if (failedHandle != IntPtr.Zero)
-        {
             HandleSendFailure(failedHandle, failedEpoch, mmr);
-        }
     }
 
     private void HandleSendFailure(IntPtr failedHandle, long failedEpoch, uint mmr)
     {
         string deviceName = "MIDI output";
         bool shouldNotify = false;
-        lock (_stateLock)
+        lock (StateLock)
         {
             if (!IsDisposed && Volatile.Read(ref _openEpoch) == failedEpoch)
             {
-                deviceName = _currentDevice?.Name ?? "MIDI output";
-                _state = MidiConnectionState.Error;
-                _currentDevice = null;
-                shouldNotify = true;
+                deviceName = EndpointDevice?.Name ?? "MIDI output";
+                (EndpointState, EndpointDevice, shouldNotify) = (MidiConnectionState.Error, null, true);
             }
         }
-
         CloseOutputHandleBestEffort(failedHandle, "send failure cleanup");
         if (shouldNotify)
-        {
-            StateChanged?.Invoke(MidiConnectionState.Error, $"MIDI output '{deviceName}' failed ({WinMmInterop.GetMidiOutErrorText(mmr)}); using PCM metronome fallback.");
-        }
+            RaiseStateChanged(MidiConnectionState.Error, $"MIDI output '{deviceName}' failed ({WinMmInterop.GetMidiOutErrorText(mmr)}); using PCM metronome fallback.");
     }
 
-    private static uint SendCleanupCcs(IntPtr handle, byte ccStatus)
+    private static uint SendCleanupCcs(IntPtr handle, byte ccStatus, bool bestEffortLog = false)
     {
-        uint mmr = WinMmInterop.midiOutShortMsg(handle, PackShortMessage(ccStatus, 64, 0));
-        if (mmr == WinMmInterop.MMSYSERR_NOERROR)
+        ReadOnlySpan<byte> ccs = [64, 123, 120];
+        for (int i = 0; i < ccs.Length; i++)
         {
-            mmr = WinMmInterop.midiOutShortMsg(handle, PackShortMessage(ccStatus, 123, 0));
-        }
-        if (mmr == WinMmInterop.MMSYSERR_NOERROR)
-        {
-            mmr = WinMmInterop.midiOutShortMsg(handle, PackShortMessage(ccStatus, 120, 0));
-        }
-        return mmr;
-    }
-
-    private static void SendAllNotesOffDirtyChannelsBestEffort(IntPtr handle, ushort dirtyMask)
-    {
-        for (int ch = 0; ch < 16; ch++)
-        {
-            if ((dirtyMask & (1 << ch)) == 0)
+            uint mmr = WinMmInterop.midiOutShortMsg(handle, PackShortMessage(ccStatus, ccs[i], 0));
+            if (mmr != WinMmInterop.MMSYSERR_NOERROR)
             {
-                continue;
-            }
-            byte ccStatus = (byte)(0xB0 | ch);
-            if (!TrySendCleanupCc(handle, ccStatus, 64, ch) || !TrySendCleanupCc(handle, ccStatus, 123, ch) || !TrySendCleanupCc(handle, ccStatus, 120, ch))
-            {
-                break;
+                if (!bestEffortLog)
+                    return mmr;
+                AppLog.Warn(LogCategory, $"Best-effort cleanup CC {ccs[i]} on channel {ccStatus & 0x0F} failed with MMRESULT {mmr} ({WinMmInterop.GetMidiOutErrorText(mmr)}).");
+                if (mmr == WinMmInterop.MMSYSERR_INVALHANDLE)
+                    return mmr;
             }
         }
-    }
-
-    private static bool TrySendCleanupCc(IntPtr handle, byte ccStatus, byte cc, int channel)
-    {
-        uint mmr = WinMmInterop.midiOutShortMsg(handle, PackShortMessage(ccStatus, cc, 0));
-        if (mmr == WinMmInterop.MMSYSERR_NOERROR)
-        {
-            return true;
-        }
-        AppLog.Warn(LogCategory, $"Best-effort cleanup CC {cc} on channel {channel} failed with MMRESULT {mmr} ({WinMmInterop.GetMidiOutErrorText(mmr)}).");
-        return mmr != WinMmInterop.MMSYSERR_INVALHANDLE;
+        return WinMmInterop.MMSYSERR_NOERROR;
     }
 
     private static void CloseOutputHandleBestEffort(IntPtr handle, string context)
@@ -349,23 +221,21 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
             {
                 uint resetResult = WinMmInterop.midiOutReset(handle);
                 if (resetResult != WinMmInterop.MMSYSERR_NOERROR)
-                {
                     AppLog.Warn(LogCategory, $"Retry midiOutReset during {context} failed with MMRESULT {resetResult} ({WinMmInterop.GetMidiOutErrorText(resetResult)}).");
-                }
                 closeResult = WinMmInterop.midiOutClose(handle);
             }
-
             if (closeResult != WinMmInterop.MMSYSERR_NOERROR)
-            {
                 AppLog.Warn(LogCategory, $"midiOutClose during {context} failed with MMRESULT {closeResult} ({WinMmInterop.GetMidiOutErrorText(closeResult)}).");
-            }
         }
-        catch (Exception ex) { AppLog.Warn(LogCategory, $"Exception during midiOutClose ({context}).", ex); }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, $"Exception during midiOutClose ({context}).", ex);
+        }
     }
 
     private void CloseInternal()
     {
-        using ReentrantSpinGate.Scope lifecycleScope = _lifecycleLock.EnterScope();
+        using ReentrantSpinGate.Scope scope = LifecycleLock.EnterScope();
         CloseHandleLocked();
         SetStateIfNotDisposed(MidiConnectionState.Disconnected, null, evenIfDisposed: true);
     }
@@ -376,43 +246,36 @@ public sealed class WinMmMidiOutput : IMidiOutput, IMidiOutputStatusNotifier, IM
         ushort dirtyMask;
         lock (_sendLock)
         {
-            handle = _handle;
-            _handle = IntPtr.Zero;
-            dirtyMask = _dirtyChannelsMask;
-            _dirtyChannelsMask = 0;
+            (handle, _handle, dirtyMask, _dirtyChannelsMask) = (_handle, IntPtr.Zero, _dirtyChannelsMask, 0);
             Interlocked.Increment(ref _openEpoch);
         }
         if (handle == IntPtr.Zero)
-        {
             return;
-        }
-
         try
         {
-            if (dirtyMask != 0)
+            for (int ch = 0; ch < 16 && dirtyMask != 0; ch++)
             {
-                SendAllNotesOffDirtyChannelsBestEffort(handle, dirtyMask);
+                if ((dirtyMask & (1 << ch)) != 0 && SendCleanupCcs(handle, (byte)(0xB0 | ch), bestEffortLog: true) == WinMmInterop.MMSYSERR_INVALHANDLE)
+                    break;
             }
             uint resetResult = WinMmInterop.midiOutReset(handle);
             if (resetResult != WinMmInterop.MMSYSERR_NOERROR)
-            {
                 AppLog.Warn(LogCategory, $"midiOutReset during close failed with MMRESULT {resetResult} ({WinMmInterop.GetMidiOutErrorText(resetResult)}).");
-            }
             CloseOutputHandleBestEffort(handle, "close");
         }
-        catch (Exception ex) { AppLog.Warn(LogCategory, "Exception during best-effort WinMM MIDI output handle cleanup.", ex); }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, "Exception during best-effort WinMM MIDI output handle cleanup.", ex);
+        }
     }
 
     private bool SetStateIfNotDisposed(MidiConnectionState state, MidiDeviceInfo? device, bool evenIfDisposed = false)
     {
-        lock (_stateLock)
+        lock (StateLock)
         {
             if (!evenIfDisposed && IsDisposed)
-            {
                 return false;
-            }
-            _state = state;
-            _currentDevice = device;
+            (EndpointState, EndpointDevice) = (state, device);
             return true;
         }
     }
