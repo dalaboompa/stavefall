@@ -65,6 +65,7 @@ public sealed class FallingNotesRenderer : IDisposable
     private PracticeEngine? _engine;
     private SongModel? _cachedSong;
     private byte[] _effectiveNoteFingerings = [];
+    private bool _hasPendingEffectiveFingerings;
     private IReadOnlyDictionary<int, byte>? _pendingEffectiveFingerings;
     private ulong _songPitchMaskLo, _songPitchMaskHi;
     private bool _songBlobsWarmed, _showNoteNames = true, _showFingerings = true, _isDarkTheme, _isKeyboardOnly, _resourcesReady;
@@ -326,14 +327,16 @@ public sealed class FallingNotesRenderer : IDisposable
 
             if (_cachedSong is null)
             {
-                if (fingerings is null)
+                if (fingerings is null || fingerings.Count == 0)
                 {
-                    changed = songSynced || _pendingEffectiveFingerings is not null || _effectiveNoteFingerings.Length > 0;
+                    changed = songSynced || !_hasPendingEffectiveFingerings || _pendingEffectiveFingerings is not null || _effectiveNoteFingerings.Length > 0;
+                    _hasPendingEffectiveFingerings = true;
                     _pendingEffectiveFingerings = null;
                     _effectiveNoteFingerings = [];
                 }
                 else
                 {
+                    _hasPendingEffectiveFingerings = true;
                     _pendingEffectiveFingerings = CopyValidFingerings(fingerings);
                     _effectiveNoteFingerings = [];
                     changed = true;
@@ -341,6 +344,7 @@ public sealed class FallingNotesRenderer : IDisposable
             }
             else
             {
+                _hasPendingEffectiveFingerings = false;
                 _pendingEffectiveFingerings = null;
                 byte[] next = BakeNoteFingerings(_cachedSong, fingerings);
                 changed = songSynced || !_effectiveNoteFingerings.AsSpan().SequenceEqual(next);
@@ -752,13 +756,15 @@ public sealed class FallingNotesRenderer : IDisposable
         {
             _maxNoteDurationMs = 500.0;
             _effectiveNoteFingerings = [];
+            _hasPendingEffectiveFingerings = false;
             _pendingEffectiveFingerings = null;
             return true;
         }
 
-        IReadOnlyDictionary<int, byte>? fingeringSource = !hadSong && _pendingEffectiveFingerings is not null
+        IReadOnlyDictionary<int, byte>? fingeringSource = !hadSong && _hasPendingEffectiveFingerings
             ? _pendingEffectiveFingerings
-            : song.NoteFingerings;
+            : ResolveDefaultNoteFingeringsLocked(song);
+        _hasPendingEffectiveFingerings = false;
         _pendingEffectiveFingerings = null;
         _effectiveNoteFingerings = BakeNoteFingerings(song, fingeringSource);
 
@@ -1130,6 +1136,8 @@ public sealed class FallingNotesRenderer : IDisposable
 
         canvas.DrawText(fingerBlob.Blob, MathF.Round(centerX - fingerBlob.MidX), MathF.Round(centerY - fingerBlob.MidY), p.FillAa);
     }
+
+    private static IReadOnlyDictionary<int, byte>? ResolveDefaultNoteFingeringsLocked(SongModel song) => song.NoteFingerings;
 
     private static byte[] BakeNoteFingerings(SongModel song, IReadOnlyDictionary<int, byte>? source)
     {

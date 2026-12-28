@@ -365,6 +365,61 @@ public sealed class FingeringRenderingTests
         Assert.Equal(0, CountDifferingPixels(clearedFrame, refNoFingerings, 0, FallingWidth, 0, FallingHeight));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FallingNotesRenderer_SetEffectiveNoteFingerings_PreLoadNullOrEmpty_ClearsInitialSongFingeringsSymmetrically_AndResetsOnNextSong(
+        bool passNull)
+    {
+        SongModel song1 = CreateFallingNotesTestSong(new Dictionary<int, byte>
+        {
+            [0] = 1,
+            [1] = 5
+        });
+        SongModel song2 = CreateFallingNotesTestSong(new Dictionary<int, byte>
+        {
+            [0] = 4
+        }) with
+        {
+            Id = "preload-song-2",
+            Title = "Preload Song 2"
+        };
+
+        (PracticeEngine engine, FakePracticeClock _) = CreateListeningEngine(song1);
+        using var _engine = engine;
+
+        using var renderer = new FallingNotesRenderer { IsDarkTheme = true, ShowNoteNames = false, ShowFingerings = true };
+
+        // Call SetEffectiveNoteFingerings(null or empty) BEFORE SetEngine/NotifySongChanged.
+        renderer.SetEffectiveNoteFingerings(passNull ? null : new Dictionary<int, byte>());
+        renderer.SetEngine(engine);
+
+        using var surface = SKSurface.Create(new SKImageInfo(FallingWidth, FallingHeight, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.NotNull(surface);
+        renderer.DrawFrame(surface!.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap preLoadCleared = SnapshotBitmap(surface);
+
+        renderer.ShowFingerings = false;
+        renderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap refNoFingerings = SnapshotBitmap(surface);
+
+        // Both pre-load null and pre-load empty dict must suppress song1's built-in MusicXML fingerings identically.
+        Assert.Equal(0, CountDifferingPixels(preLoadCleared, refNoFingerings, 0, FallingWidth, 0, FallingHeight));
+
+        // Switching to a different song (song2) resets the consumed override and renders song2.NoteFingerings.
+        renderer.ShowFingerings = true;
+        engine.LoadSong(song2);
+        engine.SetMode(PracticeMode.Listen);
+        engine.Play();
+        engine.Update(0);
+        renderer.NotifySongChanged(song2);
+        renderer.DrawFrame(surface.Canvas, FallingWidth, FallingHeight);
+        using SKBitmap song2Frame = SnapshotBitmap(surface);
+
+        SKRectI c4Col = GetKeyBlockSearchRect(renderer, 60);
+        Assert.True(CountDifferingPixels(song2Frame, refNoFingerings, c4Col.Left, c4Col.Right, c4Col.Top, c4Col.Bottom) >= 8);
+    }
+
     [Fact]
     public void FallingNotesRenderer_InvalidFingeringValues_AreIgnoredCleanly()
     {
