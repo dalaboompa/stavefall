@@ -47,16 +47,8 @@ public partial class App : Application
         {
             return false;
         }
-        string trimmed = path.Trim().Trim('"');
-        string ext = Path.GetExtension(trimmed);
-        for (int i = 0; i < SupportedSongExtensions.Length; i++)
-        {
-            if (string.Equals(ext, SupportedSongExtensions[i], StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-        return false;
+        string ext = Path.GetExtension(path.Trim().Trim('"'));
+        return Array.Exists(SupportedSongExtensions, e => string.Equals(ext, e, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Extracts the first supported MIDI or MusicXML song path from command-line or activation candidate strings.</summary>
@@ -73,11 +65,7 @@ public partial class App : Application
                 continue;
             }
             string candidate = raw.Trim().Trim('"');
-            if (candidate.StartsWith('-') || candidate.StartsWith('/'))
-            {
-                continue;
-            }
-            if (IsSupportedSongPath(candidate))
+            if (!candidate.StartsWith('-') && !candidate.StartsWith('/') && IsSupportedSongPath(candidate))
             {
                 return candidate;
             }
@@ -93,10 +81,9 @@ public partial class App : Application
         UiPlatformServices.Dispatcher = dispatcher;
         UiPlatformServices.ThemeService = themeService;
 
-        string? initialFile = ResolveActivationFilePath(_startupFilePath, args);
         MainViewModel vm = MainViewModel.CreateForDesktopStartup();
         AppDiagnostics.SetPersistenceFlushCallback(vm.FlushPersistence);
-        _mainWindow = new MainWindow(vm, themeService, initialFile);
+        _mainWindow = new MainWindow(vm, themeService, ResolveActivationFilePath(_startupFilePath, args));
         _mainWindow.Activate();
     }
 
@@ -106,15 +93,14 @@ public partial class App : Application
         {
             return cliFilePath.Trim().Trim('"');
         }
-
         try
         {
             AppActivationArguments activated = AppInstance.GetCurrent().GetActivatedEventArgs();
-            if (activated.Kind == ExtendedActivationKind.File && activated.Data is IFileActivatedEventArgs fileArgs && fileArgs.Files is not null)
+            if (activated is { Kind: ExtendedActivationKind.File, Data: IFileActivatedEventArgs { Files: { } files } })
             {
-                for (int i = 0; i < fileArgs.Files.Count; i++)
+                for (int i = 0; i < files.Count; i++)
                 {
-                    if (fileArgs.Files[i] is IStorageItem item && IsSupportedSongPath(item.Path))
+                    if (files[i] is IStorageItem item && IsSupportedSongPath(item.Path))
                     {
                         return item.Path;
                     }

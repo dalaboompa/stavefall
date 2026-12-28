@@ -11,16 +11,13 @@ public interface IUiDispatcher
     {
         get;
     }
-
     /// <summary>Gets a value indicating whether the calling thread is the UI thread.</summary>
     bool HasThreadAccess
     {
         get;
     }
-
     /// <summary>Posts <paramref name="action"/> to execute asynchronously on the UI thread.</summary>
     void Post(Action action);
-
     /// <summary>Posts <paramref name="action"/> with <paramref name="state"/> to execute asynchronously on the UI thread.</summary>
     void Post<T>(Action<T> action, T state);
 }
@@ -30,20 +27,15 @@ public sealed class ImmediateUiDispatcher : IUiDispatcher
 {
     /// <summary>Gets the shared singleton instance.</summary>
     public static ImmediateUiDispatcher Instance { get; } = new();
-
     private ImmediateUiDispatcher()
     {
     }
-
     /// <inheritdoc />
     public bool IsActive => false;
-
     /// <inheritdoc />
     public bool HasThreadAccess => true;
-
     /// <inheritdoc />
     public void Post(Action action) => action();
-
     /// <inheritdoc />
     public void Post<T>(Action<T> action, T state) => action(state);
 }
@@ -56,13 +48,11 @@ public interface IAppThemeService
     {
         get;
     }
-
     /// <summary>Gets the OS accessibility text scale factor (1.0 = 100%).</summary>
     double SystemTextScaleFactor
     {
         get;
     }
-
     /// <summary>Applies the requested theme setting and optional Windows contrast palette, returning whether the resolved theme is dark.</summary>
     bool ApplyTheme(string themeSetting, ContrastColors? contrast);
 }
@@ -72,17 +62,13 @@ public sealed class NullAppThemeService : IAppThemeService
 {
     /// <summary>Gets the shared singleton instance.</summary>
     public static NullAppThemeService Instance { get; } = new();
-
     private NullAppThemeService()
     {
     }
-
     /// <inheritdoc />
     public bool IsDesktopSessionActive => false;
-
     /// <inheritdoc />
     public double SystemTextScaleFactor => 1.0;
-
     /// <inheritdoc />
     public bool ApplyTheme(string themeSetting, ContrastColors? contrast) =>
         contrast is not null ? contrast.IsDark : string.Equals(themeSetting, "Dark", StringComparison.Ordinal);
@@ -110,9 +96,7 @@ public static class UiPlatformServices
 
     /// <summary>Resolves the effective interface scale multiplier from a user text-size setting (<c>0</c> = follow Windows).</summary>
     public static double ResolveUiScale(int textScalePercent) =>
-        textScalePercent > 0
-            ? Math.Clamp(textScalePercent / 100.0, 1.0, 2.25)
-            : Math.Clamp(ThemeService.SystemTextScaleFactor, 1.0, 2.25);
+        Math.Clamp(textScalePercent > 0 ? textScalePercent / 100.0 : ThemeService.SystemTextScaleFactor, 1.0, 2.25);
 }
 
 /// <summary>Framework-independent <c>#RRGGBB</c> / <c>#AARRGGBB</c> hex color parser.</summary>
@@ -128,12 +112,8 @@ public static class HexColorParser
             return false;
         }
         string trimmed = candidate.Trim();
-        if (trimmed[0] != '#' || (trimmed.Length != 7 && trimmed.Length != 9))
-        {
-            return false;
-        }
-        ReadOnlySpan<char> digits = trimmed.AsSpan(1);
-        if (!uint.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint raw))
+        if (trimmed[0] != '#' || (trimmed.Length != 7 && trimmed.Length != 9)
+            || !uint.TryParse(trimmed.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint raw))
         {
             return false;
         }

@@ -25,7 +25,8 @@ public sealed partial class AutoFingeringDialog : ContentDialog
     /// <summary>Gets a value indicating whether the user canceled an in-progress generation.</summary>
     public bool WasCanceled
     {
-        get; private set;
+        get;
+        private set;
     }
 
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -39,7 +40,6 @@ public sealed partial class AutoFingeringDialog : ContentDialog
             AutoFingeringResult? result = await ViewModel.ExecuteAsync(cts.Token);
             if (result is null && !WasCanceled)
             {
-                // Keep dialog open so the inline error InfoBar remains visible.
                 args.Cancel = true;
             }
         }
@@ -54,8 +54,7 @@ public sealed partial class AutoFingeringDialog : ContentDialog
         }
     }
 
-    private void OnCloseButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
-        => CancelRunningGeneration();
+    private void OnCloseButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args) => CancelRunningGeneration();
 
     private void OnDialogClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
     {
@@ -67,8 +66,7 @@ public sealed partial class AutoFingeringDialog : ContentDialog
 
     private void CancelRunningGeneration()
     {
-        CancellationTokenSource? cts = Volatile.Read(ref _activeCts);
-        if (cts is null)
+        if (Volatile.Read(ref _activeCts) is not { } cts)
         {
             return;
         }

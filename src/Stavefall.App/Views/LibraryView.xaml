@@ -11,47 +11,19 @@
     Drop="OnDrop">
 
     <Grid Padding="28,22,28,20" RowSpacing="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
-        <!-- Fluent 2 Page Header -->
         <Grid Grid.Row="0" ColumnSpacing="16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <TextBlock
-                Grid.Column="0"
-                Text="{x:Bind loc:LocalizationService.Instance.LibraryTitle, Mode=OneWay}"
-                Style="{StaticResource TitleTextBlockStyle}"
-                OpticalMarginAlignment="TrimSideBearings"
-                VerticalAlignment="Center" />
-
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="{x:Bind loc:LocalizationService.Instance.LibraryTitle, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" OpticalMarginAlignment="TrimSideBearings" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button
-                    x:Name="ImportMidiButton"
-                    Style="{StaticResource FluentAccentTouchButtonStyle}"
-                    AutomationProperties.AutomationId="ImportMidiButton"
-                    AutomationProperties.Name="Import MIDI or MusicXML files"
-                    Click="OnImportMidiClick">
+                <Button x:Name="ImportMidiButton" Style="{StaticResource FluentAccentTouchButtonStyle}" AutomationProperties.AutomationId="ImportMidiButton" AutomationProperties.Name="Import MIDI or MusicXML files" Click="OnImportMidiClick">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8E5;" FontSize="14" />
                         <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryImportButton, Mode=OneWay}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-
-                <Button
-                    x:Name="RemoveSongButton"
-                    Style="{StaticResource FluentSubtleButtonStyle}"
-                    AutomationProperties.AutomationId="RemoveSongButton"
-                    AutomationProperties.Name="Remove selected song"
-                    IsEnabled="{Binding HasSelectedSong}"
-                    Command="{Binding RemoveSelectedSongCommand}"
-                    ToolTipService.ToolTip="Remove the selected song from your library">
+                <Button x:Name="RemoveSongButton" Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="RemoveSongButton" AutomationProperties.Name="Remove selected song" IsEnabled="{Binding HasSelectedSong}" Command="{Binding RemoveSelectedSongCommand}" ToolTipService.ToolTip="Remove the selected song from your library">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE74D;" FontSize="14" />
                         <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryRemoveButton, Mode=OneWay}" VerticalAlignment="Center" />
@@ -60,28 +32,12 @@
             </StackPanel>
         </Grid>
 
-        <!-- Native Fluent 2 InfoBar Banner (collapsed when closed for zero wasted vertical space) -->
-        <InfoBar
-            x:Name="LibraryInfoBar"
-            Grid.Row="1"
-            Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}"
-            IsOpen="{Binding HasBanner, Mode=OneWay}"
-            Message="{Binding BannerMessage}"
-            AutomationProperties.LiveSetting="Polite"
-            IsClosable="True"
-            CloseButtonClick="OnInfoBarCloseClick">
+        <InfoBar x:Name="LibraryInfoBar" Grid.Row="1" Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasBanner, Mode=OneWay}" Message="{Binding BannerMessage}" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnInfoBarCloseClick">
             <InfoBar.ActionButton>
-                <Button
-                    x:Name="LibraryUndoFingeringButton"
-                    Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}"
-                    Visibility="{Binding CanUndoBannerAction, Converter={StaticResource BoolToVisibility}}"
-                    Command="{Binding UndoLastFingeringChangeCommand}"
-                    AutomationProperties.AutomationId="LibraryUndoFingeringButton"
-                    AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
+                <Button x:Name="LibraryUndoFingeringButton" Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" Visibility="{Binding CanUndoBannerAction, Converter={StaticResource BoolToVisibility}}" Command="{Binding UndoLastFingeringChangeCommand}" AutomationProperties.AutomationId="LibraryUndoFingeringButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
             </InfoBar.ActionButton>
         </InfoBar>
 
-        <!-- Clean Master-Detail Workspace (no double-boxed frames) -->
         <Grid x:Name="MasterDetailGrid" Grid.Row="2" ColumnSpacing="20" RowSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="MasterColDef" Width="1.5*" MinWidth="280" />
@@ -92,117 +48,34 @@
                 <RowDefinition x:Name="DetailRowDef" Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Borderless Fluent 2 Song List -->
             <Grid x:Name="SongListCard" Grid.Row="0" Grid.Column="0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
-                <!-- Search & Sort Bar -->
-                <Grid
-                    x:Name="LibraryFilterBar"
-                    Grid.Row="0"
-                    Visibility="{Binding HasSongs, Converter={StaticResource BoolToVisibility}}"
-                    Margin="0,0,4,10"
-                    ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MinWidth="110" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBox
-                        x:Name="LibrarySearchTextBox"
-                        Grid.Column="0"
-                        Style="{StaticResource FluentTextBoxStyle}"
-                        Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        PlaceholderText="{x:Bind loc:LocalizationService.Instance.LibrarySearchPlaceholder, Mode=OneWay}"
-                        AutomationProperties.AutomationId="LibrarySearchTextBox"
-                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibrarySearchAutomationName, Mode=OneWay}"
-                        KeyDown="OnSearchTextBoxKeyDown" />
-
-                    <Button
-                        x:Name="LibraryClearSearchButton"
-                        Grid.Column="1"
-                        Style="{StaticResource FluentIconButtonStyle}"
-                        Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}}"
-                        Command="{Binding ClearSearchCommand}"
-                        AutomationProperties.AutomationId="LibraryClearSearchButton"
-                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}">
+                <Grid x:Name="LibraryFilterBar" Grid.Row="0" Visibility="{Binding HasSongs, Converter={StaticResource BoolToVisibility}}" Margin="0,0,4,10" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="110" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBox x:Name="LibrarySearchTextBox" Grid.Column="0" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{x:Bind loc:LocalizationService.Instance.LibrarySearchPlaceholder, Mode=OneWay}" AutomationProperties.AutomationId="LibrarySearchTextBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibrarySearchAutomationName, Mode=OneWay}" KeyDown="OnSearchTextBoxKeyDown" />
+                    <Button x:Name="LibraryClearSearchButton" Grid.Column="1" Style="{StaticResource FluentIconButtonStyle}" Visibility="{Binding HasSearchQuery, Converter={StaticResource BoolToVisibility}}" Command="{Binding ClearSearchCommand}" AutomationProperties.AutomationId="LibraryClearSearchButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}">
                         <FontIcon Glyph="&#xE711;" FontSize="12" />
                     </Button>
-
-                    <ComboBox
-                        x:Name="LibrarySortComboBox"
-                        Grid.Column="2"
-                        Style="{StaticResource FluentComboBoxStyle}"
-                        MinWidth="164"
-                        MaxWidth="220"
-                        ItemsSource="{Binding SortOptions}"
-                        SelectedItem="{Binding SelectedSortOrder, Mode=TwoWay}"
-                        AutomationProperties.AutomationId="LibrarySortComboBox"
-                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibrarySortAutomationName, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.LibrarySortAutomationName, Mode=OneWay}">
+                    <ComboBox x:Name="LibrarySortComboBox" Grid.Column="2" Style="{StaticResource FluentComboBoxStyle}" MinWidth="164" MaxWidth="220" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOrder, Mode=TwoWay}" AutomationProperties.AutomationId="LibrarySortComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibrarySortAutomationName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.LibrarySortAutomationName, Mode=OneWay}">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource LibrarySortOrderDisplay}}" />
-                            </DataTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Converter={StaticResource LibrarySortOrderDisplay}}" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </Grid>
 
-                <!-- Empty State -->
-                <Border
-                    Grid.Row="1"
-                    Visibility="{Binding HasSongs, Converter={StaticResource InverseBoolToVisibility}}"
-                    Style="{StaticResource FluentCardBorderStyle}"
-                    Padding="32">
-                    <StackPanel
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        Spacing="12"
-                        MaxWidth="360">
-                        <Border
-                            Width="56"
-                            Height="56"
-                            CornerRadius="8"
-                            Background="{ThemeResource FluentAccentSubtleFillBrush}"
-                            HorizontalAlignment="Center">
+                <Border Grid.Row="1" Visibility="{Binding HasSongs, Converter={StaticResource InverseBoolToVisibility}}" Style="{StaticResource FluentCardBorderStyle}" Padding="32">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" MaxWidth="360">
+                        <Border Width="56" Height="56" CornerRadius="8" Background="{ThemeResource FluentAccentSubtleFillBrush}" HorizontalAlignment="Center">
                             <FontIcon Glyph="&#xE8D6;" FontSize="26" Foreground="{ThemeResource FluentAccentBrush}" />
                         </Border>
-                        <TextBlock
-                            Text="{x:Bind loc:LocalizationService.Instance.LibraryEmptyTitle, Mode=OneWay}"
-                            Style="{StaticResource SubtitleTextBlockStyle}"
-                            HorizontalAlignment="Center" />
-                        <TextBlock
-                            Text="{x:Bind loc:LocalizationService.Instance.LibraryEmptySubtitle, Mode=OneWay}"
-                            Style="{StaticResource BodyTextBlockStyle}"
-                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
-                            TextWrapping="Wrap"
-                            TextAlignment="Center" />
-                        <Button
-                            Style="{StaticResource FluentAccentTouchButtonStyle}"
-                            HorizontalAlignment="Center"
-                            AutomationProperties.Name="Import MIDI or MusicXML files"
-                            Click="OnImportMidiClick"
-                            Content="{x:Bind loc:LocalizationService.Instance.LibraryEmptyImportButton, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryEmptyTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryEmptySubtitle, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                        <Button Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Center" AutomationProperties.Name="Import MIDI or MusicXML files" Click="OnImportMidiClick" Content="{x:Bind loc:LocalizationService.Instance.LibraryEmptyImportButton, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
 
-                <!-- Populated Song List (Windows 11 Media Player / Settings list style) -->
-                <ListView
-                    x:Name="SongListView"
-                    Grid.Row="1"
-                    Visibility="{Binding HasMatchingSongs, Converter={StaticResource BoolToVisibility}}"
-                    ItemsSource="{Binding Songs}"
-                    SelectedItem="{Binding SelectedSong, Mode=TwoWay}"
-                    SelectionMode="Single"
-                    Padding="0,0,4,0"
-                    AutomationProperties.AutomationId="SongListBox"
-                    AutomationProperties.Name="Song library list"
-                    DoubleTapped="OnSongListDoubleTapped">
+                <ListView x:Name="SongListView" Grid.Row="1" Visibility="{Binding HasMatchingSongs, Converter={StaticResource BoolToVisibility}}" ItemsSource="{Binding Songs}" SelectedItem="{Binding SelectedSong, Mode=TwoWay}" SelectionMode="Single" Padding="0,0,4,0" AutomationProperties.AutomationId="SongListBox" AutomationProperties.Name="Song library list" DoubleTapped="OnSongListDoubleTapped">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -213,42 +86,14 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:LibrarySongItemViewModel">
-                            <Border
-                                Background="{ThemeResource FluentCardBackgroundBrush}"
-                                BorderBrush="{ThemeResource FluentCardStrokeBrush}"
-                                BorderThickness="1"
-                                CornerRadius="{StaticResource FluentSubCardRadius}"
-                                Padding="12,10">
+                            <Border Background="{ThemeResource FluentCardBackgroundBrush}" BorderBrush="{ThemeResource FluentCardStrokeBrush}" BorderThickness="1" CornerRadius="{StaticResource FluentSubCardRadius}" Padding="12,10">
                                 <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Leading Music Icon Tile -->
-                                    <Border
-                                        Grid.Column="0"
-                                        Width="36"
-                                        Height="36"
-                                        CornerRadius="{StaticResource FluentSubCardRadius}"
-                                        Background="{ThemeResource FluentAccentSubtleFillBrush}"
-                                        VerticalAlignment="Center">
-                                        <FontIcon
-                                            Glyph="&#xE8D6;"
-                                            FontSize="15"
-                                            Foreground="{ThemeResource FluentAccentBrush}"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center" />
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="{StaticResource FluentSubCardRadius}" Background="{ThemeResource FluentAccentSubtleFillBrush}" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE8D6;" FontSize="15" Foreground="{ThemeResource FluentAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
-
-                                    <!-- Title & Metadata -->
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock
-                                            Text="{Binding Title}"
-                                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                                         <controls:WrapPanel HorizontalSpacing="6" VerticalSpacing="2">
                                             <TextBlock Text="{Binding DurationText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
                                             <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
@@ -259,28 +104,10 @@
                                             <TextBlock Text="{Binding LastPracticedText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                                         </controls:WrapPanel>
                                     </StackPanel>
-
-                                    <!-- Crisp Rectangular Fluent 2 Score Tag (no ellipse) -->
-                                    <Border
-                                        Grid.Column="2"
-                                        Style="{StaticResource FluentTagBorderStyle}"
-                                        MinWidth="54"
-                                        VerticalAlignment="Center">
-                                        <TextBlock
-                                            Text="{Binding BestScoreText}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            FontWeight="SemiBold"
-                                            Foreground="{ThemeResource FluentAccentBrush}"
-                                            HorizontalAlignment="Center" />
+                                    <Border Grid.Column="2" Style="{StaticResource FluentTagBorderStyle}" MinWidth="54" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding BestScoreText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentAccentBrush}" HorizontalAlignment="Center" />
                                     </Border>
-
-                                    <!-- Quick Play Icon Button (uniform 36x36) -->
-                                    <Button
-                                        Grid.Column="3"
-                                        Style="{StaticResource FluentIconButtonStyle}"
-                                        AutomationProperties.Name="{x:Bind PracticeSongTitleLabel, Mode=OneWay}"
-                                        ToolTipService.ToolTip="Practice this song"
-                                        Click="OnInlinePracticeClick">
+                                    <Button Grid.Column="3" Style="{StaticResource FluentIconButtonStyle}" AutomationProperties.Name="{x:Bind PracticeSongTitleLabel, Mode=OneWay}" ToolTipService.ToolTip="Practice this song" Click="OnInlinePracticeClick">
                                         <FontIcon Glyph="&#xE768;" FontSize="13" />
                                     </Button>
                                 </Grid>
@@ -289,79 +116,29 @@
                     </ListView.ItemTemplate>
                 </ListView>
 
-                <!-- Empty Search Results State -->
-                <Border
-                    x:Name="EmptySearchStateCard"
-                    Grid.Row="1"
-                    Visibility="{Binding IsSearchEmpty, Converter={StaticResource BoolToVisibility}}"
-                    Style="{StaticResource FluentCardBorderStyle}"
-                    Padding="32">
-                    <StackPanel
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        Spacing="12"
-                        MaxWidth="360">
-                        <Border
-                            Width="56"
-                            Height="56"
-                            CornerRadius="8"
-                            Background="{ThemeResource FluentAccentSubtleFillBrush}"
-                            HorizontalAlignment="Center">
+                <Border x:Name="EmptySearchStateCard" Grid.Row="1" Visibility="{Binding IsSearchEmpty, Converter={StaticResource BoolToVisibility}}" Style="{StaticResource FluentCardBorderStyle}" Padding="32">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" MaxWidth="360">
+                        <Border Width="56" Height="56" CornerRadius="8" Background="{ThemeResource FluentAccentSubtleFillBrush}" HorizontalAlignment="Center">
                             <FontIcon Glyph="&#xE721;" FontSize="24" Foreground="{ThemeResource FluentAccentBrush}" />
                         </Border>
-                        <TextBlock
-                            Text="{x:Bind loc:LocalizationService.Instance.LibrarySearchEmptyTitle, Mode=OneWay}"
-                            Style="{StaticResource SubtitleTextBlockStyle}"
-                            HorizontalAlignment="Center" />
-                        <TextBlock
-                            Text="{x:Bind loc:LocalizationService.Instance.LibrarySearchEmptySubtitle, Mode=OneWay}"
-                            Style="{StaticResource BodyTextBlockStyle}"
-                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
-                            TextWrapping="Wrap"
-                            TextAlignment="Center" />
-                        <Button
-                            x:Name="LibraryEmptyClearSearchButton"
-                            Style="{StaticResource FluentAccentTouchButtonStyle}"
-                            HorizontalAlignment="Center"
-                            Command="{Binding ClearSearchCommand}"
-                            Content="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}"
-                            AutomationProperties.AutomationId="LibraryEmptyClearSearchButton"
-                            AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibrarySearchEmptyTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibrarySearchEmptySubtitle, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                        <Button x:Name="LibraryEmptyClearSearchButton" Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Center" Command="{Binding ClearSearchCommand}" Content="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}" AutomationProperties.AutomationId="LibraryEmptyClearSearchButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryClearSearch, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- Song Setup & Hand Split Side Panel -->
-            <Border
-                x:Name="InspectorCard"
-                Grid.Row="0"
-                Grid.Column="1"
-                Style="{StaticResource FluentCardBorderStyle}"
-                Padding="20">
+            <Border x:Name="InspectorCard" Grid.Row="0" Grid.Column="1" Style="{StaticResource FluentCardBorderStyle}" Padding="20">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="16">
-                        <!-- No Selection State -->
-                        <StackPanel
-                            Visibility="{Binding HasSelectedSong, Converter={StaticResource InverseBoolToVisibility}}"
-                            Spacing="8">
+                        <StackPanel Visibility="{Binding HasSelectedSong, Converter={StaticResource InverseBoolToVisibility}}" Spacing="8">
                             <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibrarySongSetupTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
-                            <TextBlock
-                                Text="{x:Bind loc:LocalizationService.Instance.LibrarySongSetupHint, Mode=OneWay}"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
-                                TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibrarySongSetupHint, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
 
-                        <!-- Selected Song Inspector -->
-                        <StackPanel
-                            Visibility="{Binding HasSelectedSong, Converter={StaticResource BoolToVisibility}}"
-                            Spacing="16">
+                        <StackPanel Visibility="{Binding HasSelectedSong, Converter={StaticResource BoolToVisibility}}" Spacing="16">
                             <StackPanel Spacing="6">
-                                <TextBlock
-                                    Text="{Binding SelectedSong.Title}"
-                                    Style="{StaticResource SubtitleTextBlockStyle}"
-                                    TextWrapping="Wrap" />
-
+                                <TextBlock Text="{Binding SelectedSong.Title}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                                 <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="4">
                                     <TextBlock Text="{Binding SelectedSong.DurationText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
                                     <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
@@ -374,15 +151,7 @@
                                 </controls:WrapPanel>
                             </StackPanel>
 
-                            <!-- Primary Start Practice CTA -->
-                            <Button
-                                x:Name="PracticeSelectedSongButton"
-                                Style="{StaticResource FluentAccentTouchButtonStyle}"
-                                HorizontalAlignment="Stretch"
-                                AutomationProperties.AutomationId="PracticeSelectedSongButton"
-                                AutomationProperties.Name="Practice selected song"
-                                IsEnabled="{Binding HasSelectedSong}"
-                                Command="{Binding PracticeSelectedSongCommand}">
+                            <Button x:Name="PracticeSelectedSongButton" Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="PracticeSelectedSongButton" AutomationProperties.Name="Practice selected song" IsEnabled="{Binding HasSelectedSong}" Command="{Binding PracticeSelectedSongCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE768;" FontSize="13" />
                                     <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryStartPracticeButton, Mode=OneWay}" VerticalAlignment="Center" />
@@ -391,89 +160,36 @@
 
                             <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
 
-                            <!-- Single-Track Pitch Split Configuration -->
-                            <StackPanel
-                                Visibility="{Binding UsesPitchSplit, Converter={StaticResource BoolToVisibility}}"
-                                Spacing="8">
+                            <StackPanel Visibility="{Binding UsesPitchSplit, Converter={StaticResource BoolToVisibility}}" Spacing="8">
                                 <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryPitchSplitTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock
-                                    Text="{x:Bind loc:LocalizationService.Instance.LibraryPitchSplitDesc, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Foreground="{ThemeResource FluentTextSecondaryBrush}"
-                                    TextWrapping="Wrap" />
-
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryPitchSplitDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                                 <Grid ColumnSpacing="10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Slider
-                                        x:Name="SplitPointSlider"
-                                        Grid.Column="0"
-                                        Minimum="21"
-                                        Maximum="108"
-                                        StepFrequency="1"
-                                        VerticalAlignment="Center"
-                                        Value="{Binding SplitPoint, Mode=TwoWay, Converter={StaticResource IntToDouble}}"
-                                        AutomationProperties.AutomationId="SplitPointSlider"
-                                        AutomationProperties.Name="Song pitch split point" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Text="{Binding SplitPointLabel}"
-                                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                                        VerticalAlignment="Center"
-                                        MinWidth="84"
-                                        TextAlignment="Right" />
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <Slider x:Name="SplitPointSlider" Grid.Column="0" Minimum="21" Maximum="108" StepFrequency="1" VerticalAlignment="Center" Value="{Binding SplitPoint, Mode=TwoWay, Converter={StaticResource IntToDouble}}" AutomationProperties.AutomationId="SplitPointSlider" AutomationProperties.Name="Song pitch split point" />
+                                    <TextBlock Grid.Column="1" Text="{Binding SplitPointLabel}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" MinWidth="84" TextAlignment="Right" />
                                 </Grid>
                             </StackPanel>
 
-                            <!-- Multi-Track Hand Assignment Configuration -->
-                            <StackPanel
-                                Visibility="{Binding IsMultiTrackConfig, Converter={StaticResource BoolToVisibility}}"
-                                Spacing="10">
+                            <StackPanel Visibility="{Binding IsMultiTrackConfig, Converter={StaticResource BoolToVisibility}}" Spacing="10">
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryHandAssignmentTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock
-                                        Text="{x:Bind loc:LocalizationService.Instance.LibraryHandAssignmentDesc, Mode=OneWay}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                        Foreground="{ThemeResource FluentTextSecondaryBrush}"
-                                        TextWrapping="Wrap" />
+                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryHandAssignmentDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
-
                                 <ItemsControl ItemsSource="{Binding TrackConfigs}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border
-                                                Style="{StaticResource FluentCardSecondaryBorderStyle}"
-                                                Padding="12,10"
-                                                Margin="0,0,0,8">
+                                            <Border Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,10" Margin="0,0,0,8">
                                                 <Grid ColumnSpacing="10">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                                        <TextBlock
-                                                            Text="{Binding TrackName}"
-                                                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding TrackName}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}">
-                                                            <Run Text="{Binding NoteCountText}" />
-                                                            <Run Text=" · " />
-                                                            <Run Text="{Binding PitchRangeText}" />
+                                                            <Run Text="{Binding NoteCountText}" /><Run Text=" · " /><Run Text="{Binding PitchRangeText}" />
                                                         </TextBlock>
                                                     </StackPanel>
-                                                    <ComboBox
-                                                        Grid.Column="1"
-                                                        Style="{StaticResource FluentComboBoxStyle}"
-                                                        MinWidth="106"
-                                                        ItemsSource="{Binding AvailableHands}"
-                                                        SelectedItem="{Binding SelectedHand, Mode=TwoWay}"
-                                                        AutomationProperties.Name="Track hand assignment">
+                                                    <ComboBox Grid.Column="1" Style="{StaticResource FluentComboBoxStyle}" MinWidth="106" ItemsSource="{Binding AvailableHands}" SelectedItem="{Binding SelectedHand, Mode=TwoWay}" AutomationProperties.Name="Track hand assignment">
                                                         <ComboBox.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <TextBlock Text="{Binding Converter={StaticResource HandAssignmentDisplay}}" />
-                                                            </DataTemplate>
+                                                            <DataTemplate><TextBlock Text="{Binding Converter={StaticResource HandAssignmentDisplay}}" /></DataTemplate>
                                                         </ComboBox.ItemTemplate>
                                                     </ComboBox>
                                                 </Grid>
@@ -485,59 +201,22 @@
 
                             <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
 
-                            <!-- Per-Song Auto Fingering Status & Actions -->
                             <StackPanel Spacing="10">
                                 <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock
-                                        Grid.Column="0"
-                                        Text="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsTitle, Mode=OneWay}"
-                                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                                        AutomationProperties.HeadingLevel="Level2"
-                                        VerticalAlignment="Center" />
-                                    <Border
-                                        Grid.Column="1"
-                                        Style="{StaticResource FluentTagBorderStyle}"
-                                        VerticalAlignment="Center">
-                                        <TextBlock
-                                            x:Name="LibraryFingeringStatusText"
-                                            Text="{Binding SelectedSongFingeringStatusText}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            FontWeight="SemiBold"
-                                            Foreground="{ThemeResource FluentAccentBrush}"
-                                            AutomationProperties.AutomationId="LibraryFingeringStatusText" />
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" VerticalAlignment="Center" />
+                                    <Border Grid.Column="1" Style="{StaticResource FluentTagBorderStyle}" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LibraryFingeringStatusText" Text="{Binding SelectedSongFingeringStatusText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.AutomationId="LibraryFingeringStatusText" />
                                     </Border>
                                 </Grid>
-
                                 <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                                    <Button
-                                        x:Name="LibraryGenerateFingeringsButton"
-                                        Style="{StaticResource FluentTouchButtonStyle}"
-                                        MinHeight="36"
-                                        Height="Auto"
-                                        IsEnabled="{Binding HasSelectedSong}"
-                                        Click="OnGenerateFingeringsClick"
-                                        AutomationProperties.AutomationId="LibraryGenerateFingeringsButton"
-                                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsGenerateAutomationName, Mode=OneWay}">
+                                    <Button x:Name="LibraryGenerateFingeringsButton" Style="{StaticResource FluentTouchButtonStyle}" MinHeight="36" Height="Auto" IsEnabled="{Binding HasSelectedSong}" Click="OnGenerateFingeringsClick" AutomationProperties.AutomationId="LibraryGenerateFingeringsButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsGenerateAutomationName, Mode=OneWay}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon Glyph="&#xE815;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
                                             <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsGenerateButton, Mode=OneWay}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-
-                                    <Button
-                                        x:Name="LibraryClearFingeringsButton"
-                                        Style="{StaticResource FluentSubtleButtonStyle}"
-                                        MinHeight="36"
-                                        Height="Auto"
-                                        IsEnabled="{Binding SelectedSongHasAutoFingerings}"
-                                        Command="{Binding ClearSelectedSongFingeringsCommand}"
-                                        Content="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsClearButton, Mode=OneWay}"
-                                        AutomationProperties.AutomationId="LibraryClearFingeringsButton"
-                                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsClearAutomationName, Mode=OneWay}" />
+                                    <Button x:Name="LibraryClearFingeringsButton" Style="{StaticResource FluentSubtleButtonStyle}" MinHeight="36" Height="Auto" IsEnabled="{Binding SelectedSongHasAutoFingerings}" Command="{Binding ClearSelectedSongFingeringsCommand}" Content="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsClearButton, Mode=OneWay}" AutomationProperties.AutomationId="LibraryClearFingeringsButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsClearAutomationName, Mode=OneWay}" />
                                 </controls:WrapPanel>
                             </StackPanel>
                         </StackPanel>

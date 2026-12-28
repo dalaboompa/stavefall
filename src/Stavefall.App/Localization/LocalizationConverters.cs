@@ -4,8 +4,22 @@ using Stavefall.Core.Models;
 
 namespace Stavefall.App.Localization;
 
+/// <summary>Shared one-way display converter base for localized enum and key formatting.</summary>
+public abstract class DisplayConverterBase<T> : IValueConverter
+{
+    /// <summary>Formats a strongly-typed <typeparamref name="T"/> value into localized user-facing text.</summary>
+    protected abstract string FormatValue(T value);
+
+    /// <inheritdoc />
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is T typed ? FormatValue(typed) : value?.ToString() ?? string.Empty;
+
+    /// <inheritdoc />
+    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+}
+
 /// <summary>Converts <see cref="PracticeHand"/> into localized hand labels.</summary>
-public sealed class PracticeHandDisplayConverter : IValueConverter
+public sealed class PracticeHandDisplayConverter : DisplayConverterBase<PracticeHand>
 {
     /// <summary>Formats a <see cref="PracticeHand"/> into localized user-facing text.</summary>
     public static string Format(PracticeHand hand) => hand switch
@@ -17,15 +31,11 @@ public sealed class PracticeHandDisplayConverter : IValueConverter
     };
 
     /// <inheritdoc />
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is PracticeHand hand ? Format(hand) : value?.ToString() ?? string.Empty;
-
-    /// <inheritdoc />
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+    protected override string FormatValue(PracticeHand value) => Format(value);
 }
 
 /// <summary>Converts <see cref="HandAssignment"/> into localized track assignment labels.</summary>
-public sealed class HandAssignmentDisplayConverter : IValueConverter
+public sealed class HandAssignmentDisplayConverter : DisplayConverterBase<HandAssignment>
 {
     /// <summary>Formats a <see cref="HandAssignment"/> into localized user-facing text.</summary>
     public static string Format(HandAssignment hand) => hand switch
@@ -37,15 +47,11 @@ public sealed class HandAssignmentDisplayConverter : IValueConverter
     };
 
     /// <inheritdoc />
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is HandAssignment hand ? Format(hand) : value?.ToString() ?? string.Empty;
-
-    /// <inheritdoc />
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+    protected override string FormatValue(HandAssignment value) => Format(value);
 }
 
 /// <summary>Converts theme option keys (<c>System</c>, <c>Light</c>, <c>Dark</c>) into localized display labels.</summary>
-public sealed class ThemeDisplayConverter : IValueConverter
+public sealed class ThemeDisplayConverter : DisplayConverterBase<string>
 {
     /// <summary>Formats a theme key into localized user-facing text.</summary>
     public static string Format(string? themeKey) => themeKey switch
@@ -57,15 +63,11 @@ public sealed class ThemeDisplayConverter : IValueConverter
     };
 
     /// <inheritdoc />
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is string themeKey ? Format(themeKey) : value?.ToString() ?? string.Empty;
-
-    /// <inheritdoc />
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+    protected override string FormatValue(string value) => Format(value);
 }
 
 /// <summary>Converts <see cref="PlayModeStartReadiness"/> into localized readiness mode labels.</summary>
-public sealed class PlayModeStartReadinessDisplayConverter : IValueConverter
+public sealed class PlayModeStartReadinessDisplayConverter : DisplayConverterBase<PlayModeStartReadiness>
 {
     /// <summary>Formats a <see cref="PlayModeStartReadiness"/> into localized user-facing text.</summary>
     public static string Format(PlayModeStartReadiness readiness) => readiness switch
@@ -76,15 +78,11 @@ public sealed class PlayModeStartReadinessDisplayConverter : IValueConverter
     };
 
     /// <inheritdoc />
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is PlayModeStartReadiness readiness ? Format(readiness) : value?.ToString() ?? string.Empty;
-
-    /// <inheritdoc />
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+    protected override string FormatValue(PlayModeStartReadiness value) => Format(value);
 }
 
 /// <summary>Converts <see cref="LibrarySortOrder"/> into localized sort option labels.</summary>
-public sealed class LibrarySortOrderDisplayConverter : IValueConverter
+public sealed class LibrarySortOrderDisplayConverter : DisplayConverterBase<LibrarySortOrder>
 {
     /// <summary>Formats a <see cref="LibrarySortOrder"/> into localized user-facing text.</summary>
     public static string Format(LibrarySortOrder sortOrder) => sortOrder switch
@@ -101,9 +99,5 @@ public sealed class LibrarySortOrderDisplayConverter : IValueConverter
     };
 
     /// <inheritdoc />
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is LibrarySortOrder sortOrder ? Format(sortOrder) : value?.ToString() ?? string.Empty;
-
-    /// <inheritdoc />
-    public object ConvertBack(object value, Type targetType, object parameter, string language) => DependencyProperty.UnsetValue;
+    protected override string FormatValue(LibrarySortOrder value) => Format(value);
 }

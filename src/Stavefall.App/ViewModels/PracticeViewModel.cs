@@ -39,50 +39,59 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
 
     private AppSettings _settings;
     private bool _suppressEngineSync;
-    private CtsSlot _quantizeCts, _fingeringCts;
-    private int _quantizeVersion, _fingeringLoadVersion;
+    private bool _lastIsPlaying;
+    private bool _lastIsSustain;
+    private bool _lastMetronomeBeatActive;
+    private bool _lastIsLoopEnabled;
+    private bool _lastSpeedTrainerEnabled;
+    private bool _lastIsReadyCountdown;
+    private bool _lastIsWaitingForStartKey;
+    private bool _hasFingeringOverride;
+    private bool _isSidecarSaved;
+    private CtsSlot _quantizeCts;
+    private CtsSlot _fingeringCts;
+    private int _quantizeVersion;
+    private int _fingeringLoadVersion;
     private volatile bool _disposed;
-
-    private int _lastDisplayedSecond = -1, _lastDurationSecond = -1, _lastBarNumber = -1, _lastTotalBars = -1;
-    private int _lastTempoPercent = -1, _lastCombo = -1, _lastRoundedAccuracyTenths = -1;
-    private int _lastLoopStartBar = -1, _lastLoopEndBar = -1, _lastSpeedTrainerCleanPassCount = -1;
-    private int _lastSpeedTrainerAccTenths = -2, _lastSpeedTrainerThresholdTenths = -1, _lastHandAssignmentVersion = -1, _scoredHandVersion = -1;
-    private int _lastFingeringVersion = -1, _scoredFingeringVersion = -1;
-    private int _lastReadyCountdownRemainingSeconds = -1, _lastWaitStartKeyPitch = -1, _lastWaitStartKeyTargetCount = -1;
-    private bool _lastIsPlaying, _lastIsSustain, _lastMetronomeBeatActive, _lastIsLoopEnabled, _lastSpeedTrainerEnabled, _lastIsReadyCountdown, _lastIsWaitingForStartKey;
-    private bool _hasFingeringOverride, _isSidecarSaved;
+    private int _lastDisplayedSecond = -1;
+    private int _lastDurationSecond = -1;
+    private int _lastBarNumber = -1;
+    private int _lastTotalBars = -1;
+    private int _lastTempoPercent = -1;
+    private int _lastCombo = -1;
+    private int _lastRoundedAccuracyTenths = -1;
+    private int _lastLoopStartBar = -1;
+    private int _lastLoopEndBar = -1;
+    private int _lastSpeedTrainerCleanPassCount = -1;
+    private int _lastSpeedTrainerAccTenths = -2;
+    private int _lastSpeedTrainerThresholdTenths = -1;
+    private int _lastHandAssignmentVersion = -1;
+    private int _scoredHandVersion = -1;
+    private int _lastFingeringVersion = -1;
+    private int _scoredFingeringVersion = -1;
+    private int _lastReadyCountdownRemainingSeconds = -1;
+    private int _lastWaitStartKeyPitch = -1;
+    private int _lastWaitStartKeyTargetCount = -1;
     private HandSize? _savedSidecarHandSize;
     private int? _savedSidecarDepth;
     private PracticeFingeringUndoState? _fingeringUndoState;
-    private static readonly string[] PitchNoteNames = CreatePitchNoteNames();
     private PracticeMode _lastMode = (PracticeMode)(-1);
     private PracticeHand _lastHand = (PracticeHand)(-1);
     private SongModel? _scoredSong;
     private QuantizationGrid _scoredGrid;
 
-    private sealed record PracticeFingeringUndoState(
-        string SongId,
-        bool HasOverride,
-        IReadOnlyDictionary<int, byte>? OverrideFingerings,
-        bool WasSidecarSaved,
-        HandSize? SavedHandSize,
-        int? SavedDepth);
+    private sealed record PracticeFingeringUndoState(string SongId, bool HasOverride, IReadOnlyDictionary<int, byte>? OverrideFingerings, bool WasSidecarSaved, HandSize? SavedHandSize, int? SavedDepth);
 
     private bool RequiresQuantizedScore => SelectedViewMode.Mode != PracticeViewMode.FallingNotes;
 
     /// <summary>Initializes a new instance of <see cref="PracticeViewModel"/>.</summary>
-    public PracticeViewModel(
-        PracticeEngine engine, SettingsStore settingsStore, AppSettings initialSettings,
-        Action requestWake, Func<Func<AppSettings, AppSettings>, AppSettings>? updateSettings = null)
-        : this(engine, settingsStore, initialSettings, requestWake, updateSettings, libraryService: null, onSongFingeringsChanged: null)
+    public PracticeViewModel(PracticeEngine engine, SettingsStore settingsStore, AppSettings initialSettings, Action requestWake, Func<Func<AppSettings, AppSettings>, AppSettings>? updateSettings = null)
+        : this(engine, settingsStore, initialSettings, requestWake, updateSettings, null, null)
     {
     }
 
     /// <summary>Initializes a new instance of <see cref="PracticeViewModel"/> with optional library sidecar persistence callbacks.</summary>
-    public PracticeViewModel(
-        PracticeEngine engine, SettingsStore settingsStore, AppSettings initialSettings,
-        Action requestWake, Func<Func<AppSettings, AppSettings>, AppSettings>? updateSettings,
-        LibraryService? libraryService, Action<string>? onSongFingeringsChanged = null)
+    public PracticeViewModel(PracticeEngine engine, SettingsStore settingsStore, AppSettings initialSettings, Action requestWake, Func<Func<AppSettings, AppSettings>, AppSettings>? updateSettings, LibraryService? libraryService, Action<string>? onSongFingeringsChanged = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
@@ -107,7 +116,8 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
 
     internal bool UseAsyncBackgroundWork
     {
-        get; set;
+        get;
+        set;
     }
     /// <summary>Gets the underlying <see cref="PracticeEngine"/> instance.</summary>
     public PracticeEngine Engine => _engine;
@@ -118,30 +128,16 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Gets the available practice visualization view modes.</summary>
     public IReadOnlyList<ViewModeOption> AvailableViewModes
     {
-        get; private set;
-    }
-
-    private static ViewModeOption[] BuildViewModeOptions() =>
-    [
-        new(PracticeViewMode.FallingNotes, LocalizationService.GetString("ViewMode_FallingNotes")),
-        new(PracticeViewMode.SheetMusic, LocalizationService.GetString("ViewMode_SheetMusic")),
-        new(PracticeViewMode.SplitView, LocalizationService.GetString("ViewMode_SplitView"))
-    ];
-    /// <summary>Gets the available sheet-music rhythmic quantization grids.</summary>
-    public IReadOnlyList<QuantizationOption> AvailableQuantizations
-    {
         get;
-    } =
-    [
-        new(QuantizationGrid.Quarter, "1/4"),
-        new(QuantizationGrid.Eighth, "1/8"),
-        new(QuantizationGrid.Sixteenth, "1/16"),
-        new(QuantizationGrid.ThirtySecond, "1/32")
-    ];
+        private set;
+    }
+    /// <summary>Gets the available sheet-music rhythmic quantization grids.</summary>
+    public IReadOnlyList<QuantizationOption> AvailableQuantizations { get; } = [new(QuantizationGrid.Quarter, "1/4"), new(QuantizationGrid.Eighth, "1/8"), new(QuantizationGrid.Sixteenth, "1/16"), new(QuantizationGrid.ThirtySecond, "1/32")];
     /// <summary>Gets the currently quantized grand-staff score, or <see langword="null"/> if no song is loaded.</summary>
     public QuantizedScore? CurrentQuantizedScore
     {
-        get; private set;
+        get;
+        private set;
     }
 
     /// <summary>Raised whenever visual preferences change.</summary>
@@ -262,15 +258,33 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Gets the localized status text displayed for active Play Along start readiness.</summary>
     [ObservableProperty] private string _readinessBannerText = string.Empty;
 
+    private void WithSuppressedSync(Action action)
+    {
+        _suppressEngineSync = true;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _suppressEngineSync = false;
+        }
+    }
+
+    private static ViewModeOption[] BuildViewModeOptions() =>
+    [
+        new(PracticeViewMode.FallingNotes, LocalizationService.GetString("ViewMode_FallingNotes")),
+        new(PracticeViewMode.SheetMusic, LocalizationService.GetString("ViewMode_SheetMusic")),
+        new(PracticeViewMode.SplitView, LocalizationService.GetString("ViewMode_SplitView"))
+    ];
+
     /// <summary>Refreshes culture-sensitive and localized readouts after a runtime language change.</summary>
     public void RefreshLocalizedStrings()
     {
-        PracticeMode currentMode = SelectedMode;
-        PracticeHand currentHand = SelectedHand;
-        PracticeViewMode currentViewMode = SelectedViewMode.Mode;
-
-        _suppressEngineSync = true;
-        try
+        PracticeMode mode = SelectedMode;
+        PracticeHand hand = SelectedHand;
+        PracticeViewMode viewMode = SelectedViewMode.Mode;
+        WithSuppressedSync(() =>
         {
             AvailableModes = [PracticeMode.Listen, PracticeMode.PlayAlong, PracticeMode.Wait];
             AvailableHands = [PracticeHand.Both, PracticeHand.Right, PracticeHand.Left];
@@ -278,14 +292,13 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(AvailableModes));
             OnPropertyChanged(nameof(AvailableHands));
             OnPropertyChanged(nameof(AvailableViewModes));
-            SelectedMode = currentMode;
-            SelectedHand = currentHand;
-            SelectedViewMode = FindViewModeOption(currentViewMode);
+            SelectedMode = mode;
+            SelectedHand = hand;
+            SelectedViewMode = FindViewModeOption(viewMode);
             OnPropertyChanged(nameof(SelectedMode));
             OnPropertyChanged(nameof(SelectedHand));
             OnPropertyChanged(nameof(SelectedViewMode));
-        }
-        finally { _suppressEngineSync = false; }
+        });
 
         if (!HasLoadedSong)
         {
@@ -302,8 +315,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _fingeringCts.Cancel();
         int loadVersion = ++_fingeringLoadVersion;
         _fingeringUndoState = null;
-        _hasFingeringOverride = false;
-        _isSidecarSaved = false;
+        _hasFingeringOverride = _isSidecarSaved = false;
         _savedSidecarHandSize = null;
         _savedSidecarDepth = null;
         IsAutoFingeringTipOpen = false;
@@ -313,14 +325,12 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         HasLoadedSong = true;
         SongTitle = song.Title;
         int barCount = Math.Max(1, song.Bars.Count);
-        _suppressEngineSync = true;
-        try
+        WithSuppressedSync(() =>
         {
             MaxBarNumber = barCount;
             LoopStartBar = 1m;
             LoopEndBar = barCount;
-        }
-        finally { _suppressEngineSync = false; }
+        });
 
         bool asyncSidecarPending = false;
         if (_libraryService is not null && !string.IsNullOrWhiteSpace(song.Id))
@@ -332,7 +342,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             }
             else
             {
-                LoadSavedFingeringsSync(song);
+                ApplyLoadedSidecar(_libraryService.LoadSongFingerings(song.Id), _libraryService.GetById(song.Id), resetWhenMissing: false);
             }
         }
 
@@ -370,8 +380,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         bool gridChanged = SelectedQuantization.Grid != _settings.QuantizationGrid;
         bool viewModeChanged = SelectedViewMode.Mode != _settings.ViewMode;
 
-        _suppressEngineSync = true;
-        try
+        WithSuppressedSync(() =>
         {
             FallSpeed = _settings.FallSpeed;
             ShowNoteNames = _settings.ShowNoteNames;
@@ -380,8 +389,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             LeftHandColor = _settings.LeftHandColor;
             SelectedViewMode = FindViewModeOption(_settings.ViewMode);
             SelectedQuantization = FindQuantizationOption(_settings.QuantizationGrid);
-        }
-        finally { _suppressEngineSync = false; }
+        });
 
         if (RequiresQuantizedScore)
         {
@@ -394,7 +402,6 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             ClearCurrentScore();
         }
-
         if (viewModeChanged)
         {
             ViewModeChanged?.Invoke(SelectedViewMode.Mode);
@@ -406,15 +413,15 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     public void SyncFromSnapshot(bool force = false)
     {
         PracticeRenderSnapshot snap = _engine.Snapshot;
-        bool playing = snap.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey;
+        bool playing = ViewModelHelpers.IsActivePlaybackState(snap.State);
         if (force || playing != _lastIsPlaying)
         {
-            _lastIsPlaying = playing;
-            IsPlaying = playing;
-            PlayPauseLabel = playing ? LocalizationService.GetString("Practice_Pause") : LocalizationService.GetString("Practice_Play");
+            _lastIsPlaying = IsPlaying = playing;
+            PlayPauseLabel = LocalizationService.GetString(playing ? "Practice_Pause" : "Practice_Play");
         }
 
-        int curSec = Math.Max(0, (int)(snap.CurrentSongMs / 1000.0)), totSec = Math.Max(0, (int)(snap.SongDurationMs / 1000.0));
+        int curSec = Math.Max(0, (int)(snap.CurrentSongMs / 1000.0));
+        int totSec = Math.Max(0, (int)(snap.SongDurationMs / 1000.0));
         if (force || curSec != _lastDisplayedSecond || totSec != _lastDurationSecond)
         {
             _lastDisplayedSecond = curSec;
@@ -448,9 +455,8 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             SelectedMode = snap.Mode;
             _suppressEngineSync = false;
             IsListenMode = snap.Mode == PracticeMode.Listen;
-            IsGradedMode = snap.Mode != PracticeMode.Listen;
+            IsGradedMode = !IsListenMode;
         }
-
         if (force || snap.Hand != _lastHand)
         {
             _lastHand = snap.Hand;
@@ -458,56 +464,43 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             SelectedHand = snap.Hand;
             _suppressEngineSync = false;
         }
-
         if (force || snap.Combo != _lastCombo)
         {
             _lastCombo = snap.Combo;
             ComboText = $"{snap.Combo.ToString(CultureInfo.CurrentCulture)}x";
         }
-
         int accTenths = (int)Math.Round(snap.AccuracyPercent * 10.0);
         if (force || modeChanged || (!IsListenMode && accTenths != _lastRoundedAccuracyTenths))
         {
             _lastRoundedAccuracyTenths = accTenths;
             AccuracyText = IsListenMode ? LocalizationService.GetString("PracticeMode_Listen") : $"{snap.AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%";
         }
-
         if (force || snap.IsSustainPressed != _lastIsSustain)
         {
-            _lastIsSustain = snap.IsSustainPressed;
-            IsSustainPressed = snap.IsSustainPressed;
+            _lastIsSustain = IsSustainPressed = snap.IsSustainPressed;
         }
 
-        if (force
-            || snap.IsReadyCountdown != _lastIsReadyCountdown
-            || snap.ReadyCountdownRemainingSeconds != _lastReadyCountdownRemainingSeconds
-            || snap.IsWaitingForStartKey != _lastIsWaitingForStartKey
-            || snap.WaitStartKeyPitch != _lastWaitStartKeyPitch
-            || snap.WaitStartKeyTargetCount != _lastWaitStartKeyTargetCount)
+        if (force || snap.IsReadyCountdown != _lastIsReadyCountdown || snap.ReadyCountdownRemainingSeconds != _lastReadyCountdownRemainingSeconds
+            || snap.IsWaitingForStartKey != _lastIsWaitingForStartKey || snap.WaitStartKeyPitch != _lastWaitStartKeyPitch || snap.WaitStartKeyTargetCount != _lastWaitStartKeyTargetCount)
         {
-            _lastIsReadyCountdown = snap.IsReadyCountdown;
+            _lastIsReadyCountdown = IsReadyCountdown = snap.IsReadyCountdown;
             _lastReadyCountdownRemainingSeconds = snap.ReadyCountdownRemainingSeconds;
-            _lastIsWaitingForStartKey = snap.IsWaitingForStartKey;
+            _lastIsWaitingForStartKey = IsWaitingForStartKey = snap.IsWaitingForStartKey;
             _lastWaitStartKeyPitch = snap.WaitStartKeyPitch;
             _lastWaitStartKeyTargetCount = snap.WaitStartKeyTargetCount;
-            IsReadyCountdown = snap.IsReadyCountdown;
-            IsWaitingForStartKey = snap.IsWaitingForStartKey;
             ReadinessBannerText = snap.IsReadyCountdown
                 ? LocalizationService.Format("Practice_ReadyCountdownFormat", snap.ReadyCountdownRemainingSeconds)
                 : snap.IsWaitingForStartKey
                     ? (snap.WaitStartKeyTargetCount == 1 && snap.WaitStartKeyPitch is >= 0 and < 128
-                        ? LocalizationService.Format("Practice_WaitingForKeyFormat", PitchNoteNames[snap.WaitStartKeyPitch])
-                        : snap.WaitStartKeyTargetCount > 1
-                            ? LocalizationService.GetString("Practice_WaitingForChordStart")
-                            : LocalizationService.GetString("Practice_WaitingForFirstKey"))
+                        ? LocalizationService.Format("Practice_WaitingForKeyFormat", ViewModelHelpers.FormatNoteName(snap.WaitStartKeyPitch))
+                        : LocalizationService.GetString(snap.WaitStartKeyTargetCount > 1 ? "Practice_WaitingForChordStart" : "Practice_WaitingForFirstKey"))
                     : string.Empty;
         }
 
         bool metroActive = (snap.MetronomeEnabled || snap.IsCountingIn) && snap.MetronomeFlashIntensity > 0.25f;
         if (force || metroActive != _lastMetronomeBeatActive)
         {
-            _lastMetronomeBeatActive = metroActive;
-            IsMetronomeBeatActive = metroActive;
+            _lastMetronomeBeatActive = IsMetronomeBeatActive = metroActive;
         }
 
         if (force || snap.IsLoopEnabled != _lastIsLoopEnabled || snap.LoopStartBar != _lastLoopStartBar || snap.LoopEndBar != _lastLoopEndBar)
@@ -525,7 +518,10 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
                     LoopEndBar = snap.LoopEndBar;
                 }
             }
-            finally { _suppressEngineSync = false; }
+            finally
+            {
+                _suppressEngineSync = false;
+            }
         }
 
         int thresholdTenths = (int)Math.Round(snap.SpeedTrainerThresholdPercent * 10.0);
@@ -534,22 +530,15 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             || lastPassTenths != _lastSpeedTrainerAccTenths || thresholdTenths != _lastSpeedTrainerThresholdTenths)
         {
             _lastSpeedTrainerEnabled = snap.IsSpeedTrainerEnabled;
-            _lastSpeedTrainerCleanPassCount = snap.SpeedTrainerCleanPassCount;
+            _lastSpeedTrainerCleanPassCount = SpeedTrainerCleanPassCount = snap.SpeedTrainerCleanPassCount;
             _lastSpeedTrainerAccTenths = lastPassTenths;
             _lastSpeedTrainerThresholdTenths = thresholdTenths;
             _suppressEngineSync = true;
             IsSpeedTrainerEnabled = snap.IsSpeedTrainerEnabled;
             _suppressEngineSync = false;
-            SpeedTrainerCleanPassCount = snap.SpeedTrainerCleanPassCount;
             SpeedTrainerStatusText = snap.LastPassAccuracyPercent.HasValue
-                ? LocalizationService.Format(
-                    "Practice_SpeedTrainerLastFormat",
-                    snap.SpeedTrainerCleanPassCount,
-                    snap.LastPassAccuracyPercent.Value.ToString("F1", CultureInfo.CurrentCulture))
-                : LocalizationService.Format(
-                    "Practice_SpeedTrainerGoalFormat",
-                    snap.SpeedTrainerCleanPassCount,
-                    snap.SpeedTrainerThresholdPercent.ToString("F0", CultureInfo.CurrentCulture));
+                ? LocalizationService.Format("Practice_SpeedTrainerLastFormat", snap.SpeedTrainerCleanPassCount, snap.LastPassAccuracyPercent.Value.ToString("F1", CultureInfo.CurrentCulture))
+                : LocalizationService.Format("Practice_SpeedTrainerGoalFormat", snap.SpeedTrainerCleanPassCount, snap.SpeedTrainerThresholdPercent.ToString("F0", CultureInfo.CurrentCulture));
         }
 
         if (snap.HandAssignmentVersion != _lastHandAssignmentVersion || snap.FingeringVersion != _lastFingeringVersion)
@@ -564,12 +553,14 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _engine.SeekToMs(songMs);
         CommitEngineState();
     }
+
     /// <summary>Applies a bar-range loop selected via timeline drag.</summary>
     public void SetLoopFromTimeline(int startBar, int endBar)
     {
         _engine.SetLoopBars(startBar, endBar);
         CommitEngineState();
     }
+
     /// <summary>Toggles between Play and Pause.</summary>
     [RelayCommand]
     public void TogglePlayPause()
@@ -578,7 +569,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        if (_engine.Snapshot.State is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
+        if (ViewModelHelpers.IsActivePlaybackState(_engine.Snapshot.State))
         {
             _engine.Pause();
         }
@@ -588,6 +579,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         }
         CommitEngineState();
     }
+
     /// <summary>Restarts playback from the start or loop start bar.</summary>
     [RelayCommand]
     public void Restart()
@@ -598,6 +590,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             CommitEngineState();
         }
     }
+
     /// <summary>Stops playback and sends All Notes Off.</summary>
     [RelayCommand]
     public void Stop()
@@ -605,16 +598,19 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _engine.Stop();
         CommitEngineState();
     }
+
     /// <summary>Increases tempo by 5% (up to 150%).</summary>
     [RelayCommand] public void TempoUp() => SetTempo(_engine.TempoPercent + PracticeEngine.TempoStepPercent);
     /// <summary>Decreases tempo by 5% (down to 25%).</summary>
     [RelayCommand] public void TempoDown() => SetTempo(_engine.TempoPercent - PracticeEngine.TempoStepPercent);
+
     /// <summary>Sets the engine tempo percentage (clamped 25–150 in 5% steps).</summary>
     public void SetTempo(int percent)
     {
         _engine.SetTempoPercent(percent);
         CommitEngineState();
     }
+
     /// <summary>Toggles between <see cref="PracticeMode.Wait"/> and <see cref="PracticeMode.PlayAlong"/>.</summary>
     [RelayCommand]
     public void ToggleWaitMode()
@@ -624,6 +620,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         CommitEngineState();
         SaveSetting(s => s with { PracticeMode = next });
     }
+
     /// <summary>Cycles the active practice hand: Both -&gt; Right -&gt; Left -&gt; Both.</summary>
     [RelayCommand]
     public void CycleHand()
@@ -660,21 +657,13 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
 
     /// <summary>Sets the loop start bar to the current playhead bar and enables looping (<c>[</c> shortcut).</summary>
     [RelayCommand]
-    public void SetLoopStartToCurrentBar()
-    {
-        if (!HasLoadedSong)
-        {
-            return;
-        }
-        int maxBar = Math.Max(1, _engine.CurrentSong?.Bars.Count ?? 1);
-        int cur = Math.Clamp(_engine.Snapshot.CurrentBarNumber, 1, maxBar);
-        _engine.SetLoopBars(cur, _engine.Loop.IsEnabled ? Math.Max(cur, _engine.Loop.EndBar) : maxBar);
-        CommitEngineState();
-    }
+    public void SetLoopStartToCurrentBar() => SetLoopEdgeToCurrentBar(isStart: true);
 
     /// <summary>Sets the loop end bar to the current playhead bar and enables looping (<c>]</c> shortcut).</summary>
     [RelayCommand]
-    public void SetLoopEndToCurrentBar()
+    public void SetLoopEndToCurrentBar() => SetLoopEdgeToCurrentBar(isStart: false);
+
+    private void SetLoopEdgeToCurrentBar(bool isStart)
     {
         if (!HasLoadedSong)
         {
@@ -682,7 +671,15 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         }
         int maxBar = Math.Max(1, _engine.CurrentSong?.Bars.Count ?? 1);
         int cur = Math.Clamp(_engine.Snapshot.CurrentBarNumber, 1, maxBar);
-        _engine.SetLoopBars(_engine.Loop.IsEnabled ? Math.Min(cur, _engine.Loop.StartBar) : 1, cur);
+        int start = isStart ? cur : (_engine.Loop.IsEnabled ? Math.Min(cur, _engine.Loop.StartBar) : 1);
+        int end = isStart ? (_engine.Loop.IsEnabled ? Math.Max(cur, _engine.Loop.EndBar) : maxBar) : cur;
+        _engine.SetLoopBars(start, end);
+        CommitEngineState();
+    }
+
+    private void CommitEngineAction(Action action)
+    {
+        action();
         CommitEngineState();
     }
 
@@ -692,88 +689,72 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _requestWake();
     }
 
-    partial void OnSelectedModeChanged(PracticeMode value)
+    private void IfNotSuppressed(Action action)
     {
         if (!_suppressEngineSync)
         {
-            _engine.SetMode(value);
-            CommitEngineState();
-            SaveSetting(s => s with { PracticeMode = value });
-        }
-    }
-    partial void OnShowAllPracticeControlsChanged(bool value) => SaveSetting(s => s with { ShowAllPracticeControls = value });
-    partial void OnSelectedHandChanged(PracticeHand value)
-    {
-        if (!_suppressEngineSync)
-        {
-            _engine.SetHand(value);
-            CommitEngineState();
-        }
-    }
-    partial void OnTempoPercentChanged(int value)
-    {
-        if (!_suppressEngineSync)
-        {
-            _engine.SetTempoPercent(value);
-            CommitEngineState();
-        }
-    }
-    partial void OnIsLoopEnabledChanged(bool value)
-    {
-        if (!_suppressEngineSync)
-        {
-            if (value)
-            {
-                ApplyLoop();
-            }
-            else
-            {
-                ClearLoop();
-            }
-        }
-    }
-    partial void OnLoopStartBarChanged(decimal? value)
-    {
-        if (!_suppressEngineSync && IsLoopEnabled && value.HasValue)
-        {
-            ApplyLoop();
-        }
-    }
-    partial void OnLoopEndBarChanged(decimal? value)
-    {
-        if (!_suppressEngineSync && IsLoopEnabled && value.HasValue)
-        {
-            ApplyLoop();
-        }
-    }
-    partial void OnAutoPlayInactiveHandChanged(bool value)
-    {
-        if (!_suppressEngineSync)
-        {
-            _engine.SetAutoPlayInactiveHand(value);
-            _requestWake();
-        }
-    }
-    partial void OnCountInEnabledChanged(bool value)
-    {
-        if (!_suppressEngineSync)
-        {
-            _engine.SetCountInEnabled(value);
-            _requestWake();
-        }
-    }
-    partial void OnMetronomeEnabledChanged(bool value)
-    {
-        if (!_suppressEngineSync)
-        {
-            _engine.SetMetronomeEnabled(value);
-            _requestWake();
+            action();
         }
     }
 
-    partial void OnSelectedViewModeChanged(ViewModeOption value)
+    partial void OnSelectedModeChanged(PracticeMode value) => IfNotSuppressed(() =>
     {
-        if (value is null || _suppressEngineSync)
+        CommitEngineAction(() => _engine.SetMode(value));
+        SaveSetting(s => s with { PracticeMode = value });
+    });
+
+    partial void OnShowAllPracticeControlsChanged(bool value) => SaveSetting(s => s with { ShowAllPracticeControls = value });
+    partial void OnSelectedHandChanged(PracticeHand value) => IfNotSuppressed(() => CommitEngineAction(() => _engine.SetHand(value)));
+    partial void OnTempoPercentChanged(int value) => IfNotSuppressed(() => CommitEngineAction(() => _engine.SetTempoPercent(value)));
+    partial void OnIsLoopEnabledChanged(bool value) => IfNotSuppressed(() =>
+    {
+        if (value)
+        {
+            ApplyLoop();
+        }
+        else
+        {
+            ClearLoop();
+        }
+    });
+
+    partial void OnLoopStartBarChanged(decimal? value) => IfNotSuppressed(() =>
+    {
+        if (IsLoopEnabled && value.HasValue)
+        {
+            ApplyLoop();
+        }
+    });
+
+    partial void OnLoopEndBarChanged(decimal? value) => IfNotSuppressed(() =>
+    {
+        if (IsLoopEnabled && value.HasValue)
+        {
+            ApplyLoop();
+        }
+    });
+
+    partial void OnAutoPlayInactiveHandChanged(bool value) => IfNotSuppressed(() =>
+    {
+        _engine.SetAutoPlayInactiveHand(value);
+        _requestWake();
+    });
+
+    partial void OnCountInEnabledChanged(bool value) => IfNotSuppressed(() =>
+    {
+        _engine.SetCountInEnabled(value);
+        _requestWake();
+    });
+
+    partial void OnMetronomeEnabledChanged(bool value) => IfNotSuppressed(() =>
+    {
+        _engine.SetMetronomeEnabled(value);
+        _requestWake();
+    });
+
+    partial void OnSelectedViewModeChanged(ViewModeOption value) => IfNotSuppressed(() =>
+    {
+        if (value is null)
         {
             return;
         }
@@ -782,18 +763,18 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         ViewModeChanged?.Invoke(value.Mode);
         MaybeShowAutoFingeringTip();
         _requestWake();
-    }
+    });
 
-    partial void OnSelectedQuantizationChanged(QuantizationOption value)
+    partial void OnSelectedQuantizationChanged(QuantizationOption value) => IfNotSuppressed(() =>
     {
-        if (value is null || _suppressEngineSync)
+        if (value is null)
         {
             return;
         }
         SaveSetting(s => s with { QuantizationGrid = value.Grid });
         RecomputeCurrentScore();
         _requestWake();
-    }
+    });
 
     partial void OnFallSpeedChanged(double value)
     {
@@ -804,51 +785,34 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             return;
         }
         FallSpeedText = $"{clamped.ToString("F2", CultureInfo.CurrentCulture)}x";
-        if (!_suppressEngineSync)
+        IfNotSuppressed(() =>
         {
             SaveSetting(s => s with { FallSpeed = clamped });
             VisualSettingsChanged?.Invoke();
-        }
+        });
     }
 
-    partial void OnShowNoteNamesChanged(bool value)
+    partial void OnShowNoteNamesChanged(bool value) => IfNotSuppressed(() =>
     {
-        if (!_suppressEngineSync)
-        {
-            SaveSetting(s => s with { ShowNoteNames = value });
-            VisualSettingsChanged?.Invoke();
-        }
-    }
+        SaveSetting(s => s with { ShowNoteNames = value });
+        VisualSettingsChanged?.Invoke();
+    });
 
-    partial void OnShowFingeringsChanged(bool value)
+    partial void OnShowFingeringsChanged(bool value) => IfNotSuppressed(() =>
     {
-        if (!_suppressEngineSync)
-        {
-            SaveSetting(s => s with { ShowFingerings = value });
-            VisualSettingsChanged?.Invoke();
-            _requestWake();
-        }
-    }
+        SaveSetting(s => s with { ShowFingerings = value });
+        VisualSettingsChanged?.Invoke();
+        _requestWake();
+    });
 
     /// <summary>Creates an <see cref="AutoFingeringDialogViewModel"/> pre-populated for the currently loaded song.</summary>
-    public AutoFingeringDialogViewModel? CreateAutoFingeringDialogViewModel()
-    {
-        if (_engine.CurrentSong is not { } song)
-        {
-            return null;
-        }
-        HandAssignment[] handsCopy = _engine.Snapshot.NoteHands.ToArray();
-        int? loopStart = _engine.Loop.IsEnabled ? _engine.Loop.StartBar : null;
-        int? loopEnd = _engine.Loop.IsEnabled ? _engine.Loop.EndBar : null;
-        return new AutoFingeringDialogViewModel(
-            song,
-            handsCopy,
-            _engine.EffectiveNoteFingerings,
-            _settings.DefaultHandSize,
-            _settings.DefaultAutoFingeringDepth,
-            loopStart,
-            loopEnd);
-    }
+    public AutoFingeringDialogViewModel? CreateAutoFingeringDialogViewModel() =>
+        _engine.CurrentSong is not { } song
+            ? null
+            : new AutoFingeringDialogViewModel(
+                song, _engine.Snapshot.NoteHands.ToArray(), _engine.EffectiveNoteFingerings,
+                _settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth,
+                _engine.Loop.IsEnabled ? _engine.Loop.StartBar : null, _engine.Loop.IsEnabled ? _engine.Loop.EndBar : null);
 
     /// <summary>Runs Auto Fingering immediately using the saved default hand size and search depth.</summary>
     [RelayCommand]
@@ -869,42 +833,40 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
                 return;
             }
             HandAssignment[] handsCopy = _engine.Snapshot.NoteHands.ToArray();
-            IReadOnlyDictionary<int, byte>? currentFingerings = _engine.EffectiveNoteFingerings;
+            IReadOnlyDictionary<int, byte>? cur = _engine.EffectiveNoteFingerings;
             var options = new AutoFingeringOptions
             {
                 HandSize = _settings.DefaultHandSize,
                 Depth = _settings.DefaultAutoFingeringDepth,
                 HandScope = AutoFingeringHandScope.BothHands,
-                ExistingPolicy = currentFingerings is { Count: > 0 }
-                    ? ExistingFingeringPolicy.KeepAsAnchors
-                    : ExistingFingeringPolicy.ReplaceAll,
-                ExistingFingerings = currentFingerings ?? EmptyFingerings
+                ExistingPolicy = cur is { Count: > 0 } ? ExistingFingeringPolicy.KeepAsAnchors : ExistingFingeringPolicy.ReplaceAll,
+                ExistingFingerings = cur ?? EmptyFingerings
             };
 
             AutoFingeringResult result = UseAsyncBackgroundWork
-                ? await Task.Run(() => PianoPlayerAutoFingerer.Generate(song, handsCopy, options, progress: null, ct), ct).ConfigureAwait(true)
-                : PianoPlayerAutoFingerer.Generate(song, handsCopy, options, progress: null, ct);
+                ? await Task.Run(() => PianoPlayerAutoFingerer.Generate(song, handsCopy, options, null, ct), ct).ConfigureAwait(true)
+                : PianoPlayerAutoFingerer.Generate(song, handsCopy, options, null, ct);
 
             if (_disposed || ct.IsCancellationRequested || version != _fingeringLoadVersion || !ReferenceEquals(_engine.CurrentSong, song))
             {
                 return;
             }
-
             if (result.AnnotatedNoteCount == 0 && result.AnchoredNoteCount == 0)
             {
-                ShowFingeringErrorInfoBar(LocalizationService.GetString("AutoFingering_NoTargetNotesError"));
+                ShowFingeringInfoBar(LocalizationService.GetString("AutoFingering_NoTargetNotesError"), isError: true, canUndo: false);
                 return;
             }
-
             await ApplyAutoFingeringResultAsync(result, ct).ConfigureAwait(true);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception ex)
         {
             AppLog.Warn("PracticeViewModel", "Quick auto fingering generation failed.", ex);
             if (!_disposed && version == _fingeringLoadVersion)
             {
-                ShowFingeringErrorInfoBar(LocalizationService.Format("AutoFingering_ErrorFormat", ex.Message));
+                ShowFingeringInfoBar(LocalizationService.Format("AutoFingering_ErrorFormat", ex.Message), isError: true, canUndo: false);
             }
         }
         finally
@@ -918,179 +880,118 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     public async Task ApplyAutoFingeringResultAsync(AutoFingeringResult result, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(result);
-        if (_disposed || _engine.CurrentSong is not { } song)
-        {
-            return;
-        }
-
-        _fingeringUndoState = CaptureCurrentUndoState(song.Id);
-        _engine.SetNoteFingerings(result.Fingerings);
-        _hasFingeringOverride = true;
-
-        if (_libraryService is not null && !string.IsNullOrWhiteSpace(song.Id))
-        {
-            bool saved = UseAsyncBackgroundWork
-                ? await _libraryService.SaveSongFingeringsAsync(song.Id, result.Fingerings, result.HandSize, result.Depth, cancellationToken).ConfigureAwait(true)
-                : _libraryService.SaveSongFingerings(song.Id, result.Fingerings, result.HandSize, result.Depth);
-            if (_disposed)
-            {
-                return;
-            }
-            _isSidecarSaved = saved;
-            _savedSidecarHandSize = saved ? result.HandSize : null;
-            _savedSidecarDepth = saved ? result.Depth : null;
-            _onSongFingeringsChanged?.Invoke(song.Id);
-        }
-
-        if (IsAutoFingeringTipOpen)
+        string msg = result.AnchoredNoteCount > 0
+            ? LocalizationService.Format("Practice_FingeringGeneratedAnchoredFormat", result.AnnotatedNoteCount.ToString(CultureInfo.CurrentCulture), result.AnchoredNoteCount.ToString(CultureInfo.CurrentCulture), result.HandSize)
+            : LocalizationService.Format("Practice_FingeringGeneratedFormat", result.AnnotatedNoteCount.ToString(CultureInfo.CurrentCulture), result.HandSize);
+        if (await CommitFingeringMutationAsync(true, () => _engine.SetNoteFingerings(result.Fingerings), true, result.Fingerings, result.HandSize, result.Depth, msg, true, cancellationToken).ConfigureAwait(true)
+            && IsAutoFingeringTipOpen)
         {
             DismissAutoFingeringTip();
         }
-
-        NotifyFingeringsUpdated();
-        string message = result.AnchoredNoteCount > 0
-            ? LocalizationService.Format(
-                "Practice_FingeringGeneratedAnchoredFormat",
-                result.AnnotatedNoteCount.ToString(CultureInfo.CurrentCulture),
-                result.AnchoredNoteCount.ToString(CultureInfo.CurrentCulture),
-                result.HandSize)
-            : LocalizationService.Format(
-                "Practice_FingeringGeneratedFormat",
-                result.AnnotatedNoteCount.ToString(CultureInfo.CurrentCulture),
-                result.HandSize);
-        ShowFingeringSuccessInfoBar(message, canUndo: true);
     }
 
     /// <summary>Clears all active fingerings for the loaded song (including MusicXML fingerings) and enables Undo.</summary>
     [RelayCommand]
-    public async Task ClearFingeringsAsync()
-    {
-        if (_disposed || _engine.CurrentSong is not { } song || !HasActiveFingerings)
-        {
-            return;
-        }
-
-        _fingeringUndoState = CaptureCurrentUndoState(song.Id);
-        _engine.ClearNoteFingerings();
-        _hasFingeringOverride = true;
-
-        if (_libraryService is not null && !string.IsNullOrWhiteSpace(song.Id))
-        {
-            _ = UseAsyncBackgroundWork
-                ? await _libraryService.ClearSongFingeringsAsync(song.Id).ConfigureAwait(true)
-                : _libraryService.ClearSongFingerings(song.Id);
-            if (_disposed)
-            {
-                return;
-            }
-            _isSidecarSaved = false;
-            _savedSidecarHandSize = null;
-            _savedSidecarDepth = null;
-            _onSongFingeringsChanged?.Invoke(song.Id);
-        }
-
-        NotifyFingeringsUpdated();
-        ShowFingeringSuccessInfoBar(LocalizationService.GetString("Practice_FingeringCleared"), canUndo: true);
-    }
+    public Task ClearFingeringsAsync() =>
+        HasActiveFingerings
+            ? CommitFingeringMutationAsync(true, _engine.ClearNoteFingerings, true, null, null, null, LocalizationService.GetString("Practice_FingeringCleared"), true, CancellationToken.None)
+            : Task.CompletedTask;
 
     /// <summary>Restores the original MusicXML fingerings embedded in the loaded song and enables Undo.</summary>
     [RelayCommand]
-    public async Task RestoreOriginalMusicXmlFingeringsAsync()
+    public Task RestoreOriginalMusicXmlFingeringsAsync() =>
+        CanRestoreOriginalFingerings
+            ? CommitFingeringMutationAsync(true, () => _engine.SetNoteFingerings(null), false, null, null, null, LocalizationService.GetString("Practice_FingeringRestored"), true, CancellationToken.None)
+            : Task.CompletedTask;
+
+    /// <summary>Reverts the most recent Auto Fingering generation, clear, or restore action for the loaded song.</summary>
+    [RelayCommand]
+    public Task UndoFingeringChangeAsync()
     {
-        if (_disposed || _engine.CurrentSong is not { } song || !CanRestoreOriginalFingerings)
+        if (_disposed || _fingeringUndoState is not { } undo || _engine.CurrentSong is not { } song || !string.Equals(undo.SongId, song.Id, StringComparison.Ordinal))
         {
-            return;
+            return Task.CompletedTask;
         }
+        _fingeringUndoState = null;
+        bool saveSidecar = undo.WasSidecarSaved && undo.OverrideFingerings is not null;
+        return CommitFingeringMutationAsync(
+            captureUndo: false,
+            () => _engine.SetNoteFingerings(undo.HasOverride ? undo.OverrideFingerings ?? EmptyFingerings : null),
+            undo.HasOverride,
+            saveSidecar ? undo.OverrideFingerings : null,
+            saveSidecar ? undo.SavedHandSize ?? _settings.DefaultHandSize : null,
+            saveSidecar ? undo.SavedDepth ?? _settings.DefaultAutoFingeringDepth : null,
+            LocalizationService.GetString("Practice_FingeringUndone"),
+            canUndo: false,
+            CancellationToken.None);
+    }
 
-        _fingeringUndoState = CaptureCurrentUndoState(song.Id);
-        _engine.SetNoteFingerings(null);
-        _hasFingeringOverride = false;
-
-        if (_libraryService is not null && !string.IsNullOrWhiteSpace(song.Id))
+    private async Task<bool> CommitFingeringMutationAsync(
+        bool captureUndo, Action applyToEngine, bool nextHasOverride,
+        IReadOnlyDictionary<int, byte>? toSave, HandSize? size, int? depth,
+        string infoMessage, bool canUndo, CancellationToken ct)
+    {
+        if (_disposed || _engine.CurrentSong is not { } song)
         {
-            _ = UseAsyncBackgroundWork
-                ? await _libraryService.ClearSongFingeringsAsync(song.Id).ConfigureAwait(true)
-                : _libraryService.ClearSongFingerings(song.Id);
+            return false;
+        }
+        if (captureUndo)
+        {
+            _fingeringUndoState = CaptureCurrentUndoState(song.Id);
+        }
+        applyToEngine();
+        _hasFingeringOverride = nextHasOverride;
+        if (!await PersistSidecarChangeAsync(song.Id, toSave, size, depth, ct).ConfigureAwait(true))
+        {
+            return false;
+        }
+        NotifyFingeringsUpdated();
+        ShowFingeringInfoBar(infoMessage, isError: false, canUndo: canUndo);
+        return true;
+    }
+
+    private async Task<bool> PersistSidecarChangeAsync(string songId, IReadOnlyDictionary<int, byte>? toSave, HandSize? size, int? depth, CancellationToken ct)
+    {
+        if (_libraryService is null || string.IsNullOrWhiteSpace(songId))
+        {
+            return true;
+        }
+        if (toSave is not null && size.HasValue && depth.HasValue)
+        {
+            bool saved = UseAsyncBackgroundWork
+                ? await _libraryService.SaveSongFingeringsAsync(songId, toSave, size.Value, depth.Value, ct).ConfigureAwait(true)
+                : _libraryService.SaveSongFingerings(songId, toSave, size.Value, depth.Value);
             if (_disposed)
             {
-                return;
+                return false;
+            }
+            _isSidecarSaved = saved;
+            _savedSidecarHandSize = saved ? size.Value : null;
+            _savedSidecarDepth = saved ? depth.Value : null;
+        }
+        else
+        {
+            _ = UseAsyncBackgroundWork
+                ? await _libraryService.ClearSongFingeringsAsync(songId, ct).ConfigureAwait(true)
+                : _libraryService.ClearSongFingerings(songId);
+            if (_disposed)
+            {
+                return false;
             }
             _isSidecarSaved = false;
             _savedSidecarHandSize = null;
             _savedSidecarDepth = null;
-            _onSongFingeringsChanged?.Invoke(song.Id);
         }
-
-        NotifyFingeringsUpdated();
-        ShowFingeringSuccessInfoBar(LocalizationService.GetString("Practice_FingeringRestored"), canUndo: true);
-    }
-
-    /// <summary>Reverts the most recent Auto Fingering generation, clear, or restore action for the loaded song.</summary>
-    [RelayCommand]
-    public async Task UndoFingeringChangeAsync()
-    {
-        if (_disposed || _fingeringUndoState is not { } undo || _engine.CurrentSong is not { } song
-            || !string.Equals(undo.SongId, song.Id, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _fingeringUndoState = null;
-        if (undo.HasOverride)
-        {
-            _engine.SetNoteFingerings(undo.OverrideFingerings ?? EmptyFingerings);
-        }
-        else
-        {
-            _engine.SetNoteFingerings(null);
-        }
-        _hasFingeringOverride = undo.HasOverride;
-
-        if (_libraryService is not null && !string.IsNullOrWhiteSpace(song.Id))
-        {
-            if (undo.WasSidecarSaved && undo.OverrideFingerings is not null)
-            {
-                HandSize size = undo.SavedHandSize ?? _settings.DefaultHandSize;
-                int depth = undo.SavedDepth ?? _settings.DefaultAutoFingeringDepth;
-                bool saved = UseAsyncBackgroundWork
-                    ? await _libraryService.SaveSongFingeringsAsync(song.Id, undo.OverrideFingerings, size, depth).ConfigureAwait(true)
-                    : _libraryService.SaveSongFingerings(song.Id, undo.OverrideFingerings, size, depth);
-                if (_disposed)
-                {
-                    return;
-                }
-                _isSidecarSaved = saved;
-                _savedSidecarHandSize = saved ? size : null;
-                _savedSidecarDepth = saved ? depth : null;
-            }
-            else
-            {
-                _ = UseAsyncBackgroundWork
-                    ? await _libraryService.ClearSongFingeringsAsync(song.Id).ConfigureAwait(true)
-                    : _libraryService.ClearSongFingerings(song.Id);
-                if (_disposed)
-                {
-                    return;
-                }
-                _isSidecarSaved = false;
-                _savedSidecarHandSize = null;
-                _savedSidecarDepth = null;
-            }
-            _onSongFingeringsChanged?.Invoke(song.Id);
-        }
-
-        NotifyFingeringsUpdated();
-        ShowFingeringSuccessInfoBar(LocalizationService.GetString("Practice_FingeringUndone"), canUndo: false);
+        _onSongFingeringsChanged?.Invoke(songId);
+        return true;
     }
 
     /// <summary>Dismisses the Practice Auto Fingering status InfoBar.</summary>
     [RelayCommand]
     public void DismissFingeringInfoBar()
     {
-        HasFingeringInfoBar = false;
+        HasFingeringInfoBar = IsFingeringInfoBarError = CanUndoFingering = false;
         FingeringInfoBarMessage = string.Empty;
-        IsFingeringInfoBarError = false;
-        CanUndoFingering = false;
     }
 
     /// <summary>Dismisses the one-time Auto Fingering discovery TeachingTip and persists that it has been seen.</summary>
@@ -1107,20 +1008,18 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     /// <summary>Reloads saved fingerings when <paramref name="songId"/> was modified in the Library view.</summary>
     public void RefreshFingeringsFromLibrary(string songId)
     {
-        if (_disposed || _libraryService is null || _engine.CurrentSong is not { } song
-            || !string.Equals(song.Id, songId, StringComparison.Ordinal))
+        if (_disposed || _libraryService is null || _engine.CurrentSong is not { } song || !string.Equals(song.Id, songId, StringComparison.Ordinal))
         {
             return;
         }
         _fingeringUndoState = null;
         if (UseAsyncBackgroundWork)
         {
-            int version = ++_fingeringLoadVersion;
-            _ = LoadSavedFingeringsForSongAsync(song, version, resetWhenMissing: true);
+            _ = LoadSavedFingeringsForSongAsync(song, ++_fingeringLoadVersion, resetWhenMissing: true);
         }
         else
         {
-            LoadSavedFingeringsSync(song, resetWhenMissing: true);
+            ApplyLoadedSidecar(_libraryService.LoadSongFingerings(song.Id), _libraryService.GetById(song.Id), resetWhenMissing: true);
             NotifyFingeringsUpdated();
         }
     }
@@ -1136,30 +1035,25 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         return new PracticeFingeringUndoState(songId, _hasFingeringOverride, snapshot, _isSidecarSaved, _savedSidecarHandSize, _savedSidecarDepth);
     }
 
-    private void LoadSavedFingeringsSync(SongModel song, bool resetWhenMissing = false)
+    private bool ApplyLoadedSidecar(IReadOnlyDictionary<int, byte>? saved, LibraryEntry? entry, bool resetWhenMissing)
     {
-        if (_libraryService is null || string.IsNullOrWhiteSpace(song.Id))
-        {
-            return;
-        }
-        IReadOnlyDictionary<int, byte>? saved = _libraryService.LoadSongFingerings(song.Id);
-        LibraryEntry? entry = _libraryService.GetById(song.Id);
         if (saved is not null)
         {
             _engine.SetNoteFingerings(saved);
-            _hasFingeringOverride = true;
-            _isSidecarSaved = true;
+            _hasFingeringOverride = _isSidecarSaved = true;
             _savedSidecarHandSize = entry?.AutoFingeringHandSize ?? _settings.DefaultHandSize;
             _savedSidecarDepth = entry?.AutoFingeringDepth ?? _settings.DefaultAutoFingeringDepth;
+            return true;
         }
-        else if (resetWhenMissing)
+        if (resetWhenMissing)
         {
             _engine.SetNoteFingerings(null);
-            _hasFingeringOverride = false;
-            _isSidecarSaved = false;
+            _hasFingeringOverride = _isSidecarSaved = false;
             _savedSidecarHandSize = null;
             _savedSidecarDepth = null;
+            return true;
         }
+        return false;
     }
 
     private async Task LoadSavedFingeringsForSongAsync(SongModel song, int version, bool resetWhenMissing = false)
@@ -1177,33 +1071,19 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             {
                 return;
             }
-
-            if (saved is not null)
+            if (ApplyLoadedSidecar(saved, entry, resetWhenMissing))
             {
-                _engine.SetNoteFingerings(saved);
-                _hasFingeringOverride = true;
-                _isSidecarSaved = true;
-                _savedSidecarHandSize = entry?.AutoFingeringHandSize ?? _settings.DefaultHandSize;
-                _savedSidecarDepth = entry?.AutoFingeringDepth ?? _settings.DefaultAutoFingeringDepth;
-                NotifyFingeringsUpdated();
-            }
-            else if (resetWhenMissing)
-            {
-                _engine.SetNoteFingerings(null);
-                _hasFingeringOverride = false;
-                _isSidecarSaved = false;
-                _savedSidecarHandSize = null;
-                _savedSidecarDepth = null;
                 NotifyFingeringsUpdated();
             }
             else
             {
                 UpdateFingeringCapabilityFlags();
             }
-
             MaybeShowAutoFingeringTip();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception ex)
         {
             AppLog.Warn("PracticeViewModel", $"Loading saved fingerings for song '{song.Id}' failed.", ex);
@@ -1225,46 +1105,28 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
     private void UpdateFingeringCapabilityFlags()
     {
         SongModel? song = _engine.CurrentSong;
-        IReadOnlyDictionary<int, byte>? effective = _engine.EffectiveNoteFingerings;
-        HasActiveFingerings = song is not null && effective is { Count: > 0 };
-        bool hasOriginalMusicXml = song?.NoteFingerings is { Count: > 0 };
-        CanRestoreOriginalFingerings = hasOriginalMusicXml && _hasFingeringOverride;
+        HasActiveFingerings = song is not null && _engine.EffectiveNoteFingerings is { Count: > 0 };
+        CanRestoreOriginalFingerings = song?.NoteFingerings is { Count: > 0 } && _hasFingeringOverride;
     }
 
     private void MaybeShowAutoFingeringTip()
     {
-        if (!_settings.HasSeenAutoFingeringTip
-            && HasLoadedSong
-            && SelectedViewMode.Mode is PracticeViewMode.SheetMusic or PracticeViewMode.SplitView
-            && !HasActiveFingerings
-            && !IsGeneratingFingerings)
+        if (!_settings.HasSeenAutoFingeringTip && HasLoadedSong && SelectedViewMode.Mode is PracticeViewMode.SheetMusic or PracticeViewMode.SplitView && !HasActiveFingerings && !IsGeneratingFingerings)
         {
             IsAutoFingeringTipOpen = true;
         }
     }
 
-    private void ShowFingeringSuccessInfoBar(string message, bool canUndo)
+    private void ShowFingeringInfoBar(string message, bool isError, bool canUndo)
     {
-        IsFingeringInfoBarError = false;
+        IsFingeringInfoBarError = isError;
         FingeringInfoBarMessage = message;
         CanUndoFingering = canUndo;
         HasFingeringInfoBar = true;
     }
 
-    private void ShowFingeringErrorInfoBar(string message)
+    partial void OnIsSpeedTrainerEnabledChanged(bool value) => IfNotSuppressed(() =>
     {
-        IsFingeringInfoBarError = true;
-        FingeringInfoBarMessage = message;
-        CanUndoFingering = false;
-        HasFingeringInfoBar = true;
-    }
-
-    partial void OnIsSpeedTrainerEnabledChanged(bool value)
-    {
-        if (_suppressEngineSync)
-        {
-            return;
-        }
         if (value && !IsLoopEnabled && HasLoadedSong)
         {
             int start = (int)Math.Round(LoopStartBar ?? 1m);
@@ -1272,71 +1134,56 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         }
         int startTempo = SnapTempoTo5((int)Math.Round((double)(SpeedTrainerStartTempo ?? 75m)), 25, 100);
         double threshold = Math.Clamp((double)(SpeedTrainerThreshold ?? 90m), 1.0, 100.0);
-        _suppressEngineSync = true;
-        SpeedTrainerStartTempo = startTempo;
-        SpeedTrainerThreshold = (decimal)threshold;
-        _suppressEngineSync = false;
-        _engine.SetSpeedTrainer(value, threshold, value ? startTempo : null);
-        CommitEngineState();
-    }
+        WithSuppressedSync(() =>
+        {
+            SpeedTrainerStartTempo = startTempo;
+            SpeedTrainerThreshold = (decimal)threshold;
+        });
+        CommitEngineAction(() => _engine.SetSpeedTrainer(value, threshold, value ? startTempo : null));
+    });
 
-    partial void OnSpeedTrainerStartTempoChanged(decimal? value)
+    partial void OnSpeedTrainerStartTempoChanged(decimal? value) => IfNotSuppressed(() =>
     {
-        if (_suppressEngineSync || !value.HasValue)
+        if (!value.HasValue)
         {
             return;
         }
         int startTempo = SnapTempoTo5((int)Math.Round((double)value.Value), 25, 100);
         if (startTempo != value.Value)
         {
-            _suppressEngineSync = true;
-            try
-            {
-                SpeedTrainerStartTempo = startTempo;
-            }
-            finally { _suppressEngineSync = false; }
+            WithSuppressedSync(() => SpeedTrainerStartTempo = startTempo);
             ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SpeedTrainerStartTempo)));
         }
         if (IsSpeedTrainerEnabled)
         {
-            _engine.SetSpeedTrainer(true, Math.Clamp((double)(SpeedTrainerThreshold ?? 90m), 1.0, 100.0), startTempo);
-            CommitEngineState();
+            CommitEngineAction(() => _engine.SetSpeedTrainer(true, Math.Clamp((double)(SpeedTrainerThreshold ?? 90m), 1.0, 100.0), startTempo));
         }
-    }
+    });
 
-    partial void OnSpeedTrainerThresholdChanged(decimal? value)
+    partial void OnSpeedTrainerThresholdChanged(decimal? value) => IfNotSuppressed(() =>
     {
-        if (_suppressEngineSync || !value.HasValue)
+        if (!value.HasValue)
         {
             return;
         }
         double threshold = Math.Clamp((double)value.Value, 1.0, 100.0);
-        decimal clamped = (decimal)threshold;
-        if (clamped != value.Value)
+        if ((decimal)threshold != value.Value)
         {
-            _suppressEngineSync = true;
-            try
-            {
-                SpeedTrainerThreshold = clamped;
-            }
-            finally { _suppressEngineSync = false; }
+            WithSuppressedSync(() => SpeedTrainerThreshold = (decimal)threshold);
             ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SpeedTrainerThreshold)));
         }
         if (IsSpeedTrainerEnabled)
         {
-            _engine.SetSpeedTrainer(true, threshold, startTempoPercent: null);
-            CommitEngineState();
+            CommitEngineAction(() => _engine.SetSpeedTrainer(true, threshold, null));
         }
-    }
+    });
 
     private void SaveSetting(Func<AppSettings, AppSettings> mutator) =>
         _settings = _updateSettings is not null ? _updateSettings(mutator) : _settingsStore.Update(mutator);
 
     private bool IsCurrentScoreUpToDate() =>
-        _engine.CurrentSong is { } song && CurrentQuantizedScore is not null
-        && ReferenceEquals(_scoredSong, song) && _scoredGrid == SelectedQuantization.Grid
-        && _scoredHandVersion == _engine.Snapshot.HandAssignmentVersion
-        && _scoredFingeringVersion == _engine.Snapshot.FingeringVersion;
+        _engine.CurrentSong is { } song && CurrentQuantizedScore is not null && ReferenceEquals(_scoredSong, song)
+        && _scoredGrid == SelectedQuantization.Grid && _scoredHandVersion == _engine.Snapshot.HandAssignmentVersion && _scoredFingeringVersion == _engine.Snapshot.FingeringVersion;
 
     private void ClearCurrentScore()
     {
@@ -1345,8 +1192,7 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         _lastHandAssignmentVersion = _engine.Snapshot.HandAssignmentVersion;
         _lastFingeringVersion = _engine.Snapshot.FingeringVersion;
         _scoredSong = null;
-        _scoredHandVersion = -1;
-        _scoredFingeringVersion = -1;
+        _scoredHandVersion = _scoredFingeringVersion = -1;
         if (CurrentQuantizedScore is not null)
         {
             CurrentQuantizedScore = null;
@@ -1361,9 +1207,8 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         if (!RequiresQuantizedScore || _engine.CurrentSong is null)
         {
             ClearCurrentScore();
-            return;
         }
-        if (!IsCurrentScoreUpToDate())
+        else if (!IsCurrentScoreUpToDate())
         {
             RecomputeCurrentScore();
         }
@@ -1378,16 +1223,11 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
         }
         _quantizeCts.Cancel();
         _quantizeVersion++;
-        _lastHandAssignmentVersion = _engine.Snapshot.HandAssignmentVersion;
-        _lastFingeringVersion = _engine.Snapshot.FingeringVersion;
-        SongModel? song = _engine.CurrentSong;
-        _scoredSong = song;
+        _scoredHandVersion = _lastHandAssignmentVersion = _engine.Snapshot.HandAssignmentVersion;
+        _scoredFingeringVersion = _lastFingeringVersion = _engine.Snapshot.FingeringVersion;
+        _scoredSong = _engine.CurrentSong;
         _scoredGrid = SelectedQuantization.Grid;
-        _scoredHandVersion = _lastHandAssignmentVersion;
-        _scoredFingeringVersion = _lastFingeringVersion;
-        CurrentQuantizedScore = song is null
-            ? null
-            : SheetMusicQuantizer.QuantizeFromSpan(song, _engine.Snapshot.NoteHands, _scoredGrid, _engine.EffectiveNoteFingerings);
+        CurrentQuantizedScore = _scoredSong is null ? null : SheetMusicQuantizer.QuantizeFromSpan(_scoredSong, _engine.Snapshot.NoteHands, _scoredGrid, _engine.EffectiveNoteFingerings);
         ScoreChanged?.Invoke(CurrentQuantizedScore);
     }
 
@@ -1409,10 +1249,8 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             }
             SongModel? song = _engine.CurrentSong;
             QuantizationGrid grid = SelectedQuantization.Grid;
-            int handVersion = _engine.Snapshot.HandAssignmentVersion;
-            int fingeringVersion = _engine.Snapshot.FingeringVersion;
-            _lastHandAssignmentVersion = handVersion;
-            _lastFingeringVersion = fingeringVersion;
+            int handVersion = _lastHandAssignmentVersion = _engine.Snapshot.HandAssignmentVersion;
+            int fingeringVersion = _lastFingeringVersion = _engine.Snapshot.FingeringVersion;
             if (song is null || !RequiresQuantizedScore)
             {
                 ClearCurrentScore();
@@ -1421,7 +1259,11 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             IsQuantizing = true;
             HandAssignment[] handsCopy = _engine.Snapshot.NoteHands.ToArray();
             IReadOnlyDictionary<int, byte>? fingeringsSnapshot = _engine.EffectiveNoteFingerings;
-            QuantizedScore score = await Task.Run(() => { ct.ThrowIfCancellationRequested(); return SheetMusicQuantizer.QuantizeFromSpan(song, handsCopy, grid, fingeringsSnapshot); }, ct).ConfigureAwait(true);
+            QuantizedScore score = await Task.Run(() =>
+            {
+                ct.ThrowIfCancellationRequested();
+                return SheetMusicQuantizer.QuantizeFromSpan(song, handsCopy, grid, fingeringsSnapshot);
+            }, ct).ConfigureAwait(true);
             if (_disposed || ct.IsCancellationRequested || version != _quantizeVersion || !ReferenceEquals(_engine.CurrentSong, song)
                 || SelectedQuantization.Grid != grid || _engine.Snapshot.HandAssignmentVersion != handVersion
                 || _engine.Snapshot.FingeringVersion != fingeringVersion || !RequiresQuantizedScore)
@@ -1436,15 +1278,16 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
             ScoreChanged?.Invoke(score);
             _requestWake();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception ex)
         {
             AppLog.Error("PracticeViewModel", "Asynchronous sheet-music quantization failed.", ex);
             if (!_disposed && version == _quantizeVersion)
             {
                 _scoredSong = null;
-                _scoredHandVersion = -1;
-                _scoredFingeringVersion = -1;
+                _scoredHandVersion = _scoredFingeringVersion = -1;
                 if (CurrentQuantizedScore is not null)
                 {
                     CurrentQuantizedScore = null;
@@ -1473,18 +1316,5 @@ public sealed partial class PracticeViewModel : ObservableObject, IDisposable
 
     private ViewModeOption FindViewModeOption(PracticeViewMode mode) => AvailableViewModes.FirstOrDefault(m => m.Mode == mode) ?? AvailableViewModes[0];
     private QuantizationOption FindQuantizationOption(QuantizationGrid grid) => AvailableQuantizations.FirstOrDefault(q => q.Grid == grid) ?? AvailableQuantizations[2];
-
-    private static int SnapTempoTo5(int percent, int min, int max) =>
-        Math.Clamp((int)(Math.Round(Math.Clamp(percent, min, max) / 5.0, MidpointRounding.AwayFromZero) * 5), min, max);
-
-    private static string[] CreatePitchNoteNames()
-    {
-        string[] classes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-        var names = new string[128];
-        for (int p = 0; p < 128; p++)
-        {
-            names[p] = $"{classes[p % 12]}{(p / 12) - 1}";
-        }
-        return names;
-    }
+    private static int SnapTempoTo5(int percent, int min, int max) => Math.Clamp((int)(Math.Round(Math.Clamp(percent, min, max) / 5.0, MidpointRounding.AwayFromZero) * 5), min, max);
 }

@@ -34,19 +34,10 @@ public sealed class ProgressRunItemViewModel
             _ => run.Mode.ToString()
         };
         HandText = PracticeHandDisplayConverter.Format(run.Hand);
-        SectionText = run.IsLoop
-            ? LocalizationService.Format("Summary_BarsRangeFormat", run.LoopStartBar ?? 1, run.LoopEndBar ?? 1)
-            : LocalizationService.GetString("ProgressScopeFullSong");
+        SectionText = run.IsLoop ? LocalizationService.Format("Summary_BarsRangeFormat", run.LoopStartBar ?? 1, run.LoopEndBar ?? 1) : LocalizationService.GetString("ProgressScopeFullSong");
         TempoText = string.Create(CultureInfo.CurrentCulture, $"{run.TempoPercent}%");
         AccuracyText = $"{run.AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%";
-        DetailsText = LocalizationService.Format(
-            "Progress_RunDetailsFormat",
-            run.PerfectCount,
-            run.GoodCount,
-            run.OkCount,
-            run.MissCount,
-            run.WrongNoteCount,
-            run.MaxCombo);
+        DetailsText = LocalizationService.Format("Progress_RunDetailsFormat", run.PerfectCount, run.GoodCount, run.OkCount, run.MissCount, run.WrongNoteCount, run.MaxCombo);
     }
 
     /// <summary>Gets the underlying run result.</summary>
@@ -119,22 +110,11 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     {
         get; set;
     }
-
     /// <summary>Gets a value indicating whether initial history data has been loaded.</summary>
     public bool HasLoaded
     {
         get; private set;
     }
-
-    /// <summary>Ensures progress data has been loaded at least once without forcing redundant reloads.</summary>
-    public void EnsureLoaded()
-    {
-        if (!HasLoaded)
-        {
-            Refresh();
-        }
-    }
-
     /// <summary>Raised when filtered chart runs or best score change.</summary>
     public event Action? ChartDataChanged;
 
@@ -171,6 +151,15 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     /// <summary>Gets the empty-state guidance message when no runs match.</summary>
     [ObservableProperty] private string _emptyStateText = LocalizationService.GetString("Progress_EmptyDefault");
 
+    /// <summary>Ensures progress data has been loaded at least once without forcing redundant reloads.</summary>
+    public void EnsureLoaded()
+    {
+        if (!HasLoaded)
+        {
+            Refresh();
+        }
+    }
+
     /// <summary>Refreshes localized labels and culture-formatted KPIs, run history rows, and chart series after a runtime language change.</summary>
     public void RefreshLocalizedStrings()
     {
@@ -180,15 +169,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         }
         if (HasLoaded)
         {
-            string? selectedSongId = SelectedSongFilter?.SongId;
-            if (UseAsyncBackgroundWork)
-            {
-                _ = RefreshAsync(selectedSongId);
-            }
-            else
-            {
-                RefreshCore(selectedSongId);
-            }
+            SelectSong(SelectedSongFilter?.SongId);
         }
         else
         {
@@ -198,32 +179,10 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Reloads songs and persisted run history from disk.</summary>
-    [RelayCommand]
-    public void Refresh(string? preferredSongId = null)
-    {
-        if (UseAsyncBackgroundWork)
-        {
-            _ = RefreshAsync(preferredSongId);
-            return;
-        }
-        RefreshCore(preferredSongId ?? SelectedSongFilter?.SongId);
-    }
+    [RelayCommand] public void Refresh(string? preferredSongId = null) => SelectSong(preferredSongId ?? SelectedSongFilter?.SongId);
 
     /// <summary>Asynchronously reloads songs and persisted run history off the UI thread.</summary>
-    public Task RefreshAsync(string? preferredSongId = null, CancellationToken cancellationToken = default)
-        => SelectSongAsync(preferredSongId ?? SelectedSongFilter?.SongId, cancellationToken);
-
-    private void RefreshCore(string? targetSongId)
-    {
-        _loadCts.Cancel();
-        _loadVersion++;
-        HasLoaded = true;
-        IReadOnlyList<LibraryEntry> libraryEntries = _libraryService.GetAll();
-        IReadOnlyList<PracticeRunResult> allRuns = _runHistoryStore.GetAll();
-        ApplySongFilters(BuildSongFilterItems(libraryEntries, allRuns), targetSongId);
-        string? songId = SelectedSongFilter?.SongId;
-        PublishRunSummary(ComputeRunSummary(FilterRunsBySong(allRuns, songId), songId));
-    }
+    public Task RefreshAsync(string? preferredSongId = null, CancellationToken cancellationToken = default) => SelectSongAsync(preferredSongId ?? SelectedSongFilter?.SongId, cancellationToken);
 
     /// <summary>Filters the Progress view to <paramref name="songId"/>.</summary>
     public void SelectSong(string? songId)
@@ -233,7 +192,14 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
             _ = SelectSongAsync(songId);
             return;
         }
-        RefreshCore(songId);
+        _loadCts.Cancel();
+        _loadVersion++;
+        HasLoaded = true;
+        IReadOnlyList<LibraryEntry> libraryEntries = _libraryService.GetAll();
+        IReadOnlyList<PracticeRunResult> allRuns = _runHistoryStore.GetAll();
+        ApplySongFilters(BuildSongFilterItems(libraryEntries, allRuns), songId);
+        string? activeId = SelectedSongFilter?.SongId;
+        PublishRunSummary(ComputeRunSummary(FilterRunsBySong(allRuns, activeId), activeId));
     }
 
     /// <summary>Asynchronously reloads and filters the Progress view to <paramref name="songId"/> off the UI thread.</summary>
@@ -256,21 +222,16 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
             Task<IReadOnlyList<LibraryEntry>> libTask = _libraryService.GetAllAsync(ct);
             Task<IReadOnlyList<PracticeRunResult>> runsTask = _runHistoryStore.GetAllAsync(ct);
             await Task.WhenAll(libTask, runsTask).ConfigureAwait(true);
-
-            IReadOnlyList<LibraryEntry> lib = libTask.Result;
-            IReadOnlyList<PracticeRunResult> runs = runsTask.Result;
             (List<ProgressSongFilterItem> filters, ComputedRunSummary summary) = await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                return (BuildSongFilterItems(lib, runs), ComputeRunSummary(FilterRunsBySong(runs, songId), songId));
+                return (BuildSongFilterItems(libTask.Result, runsTask.Result), ComputeRunSummary(FilterRunsBySong(runsTask.Result, songId), songId));
             }, ct).ConfigureAwait(true);
-
-            if (_disposed || ct.IsCancellationRequested || version != _loadVersion)
+            if (!_disposed && !ct.IsCancellationRequested && version == _loadVersion)
             {
-                return;
+                ApplySongFilters(filters, songId);
+                PublishRunSummary(summary);
             }
-            ApplySongFilters(filters, songId);
-            PublishRunSummary(summary);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { ReportLoadFailure("Loading practice history", ex, version); }
@@ -280,22 +241,20 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     private void ReportLoadFailure(string operation, Exception exception, int version)
     {
         AppLog.Warn("Progress", $"{operation} failed; keeping the last displayed history.", exception);
-        if (_disposed || version != _loadVersion || HasRuns)
+        if (!_disposed && version == _loadVersion && !HasRuns)
         {
-            return;
+            EmptyStateText = $"Practice history could not be loaded ({exception.Message}). Use Refresh to try again.";
         }
-        EmptyStateText = $"Practice history could not be loaded ({exception.Message}). Use Refresh to try again.";
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
+            _disposed = true;
+            _loadCts.Cancel();
         }
-        _disposed = true;
-        _loadCts.Cancel();
     }
 
     partial void OnSelectedSongFilterChanged(ProgressSongFilterItem? value)
@@ -333,11 +292,10 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
                 ? await _runHistoryStore.GetAllAsync(ct).ConfigureAwait(true)
                 : await _runHistoryStore.GetBySongAsync(songId, ct).ConfigureAwait(true);
             ComputedRunSummary summary = await Task.Run(() => { ct.ThrowIfCancellationRequested(); return ComputeRunSummary(runs, songId); }, ct).ConfigureAwait(true);
-            if (_disposed || ct.IsCancellationRequested || version != _loadVersion)
+            if (!_disposed && !ct.IsCancellationRequested && version == _loadVersion)
             {
-                return;
+                PublishRunSummary(summary);
             }
-            PublishRunSummary(summary);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { ReportLoadFailure("Filtering practice history", ex, version); }
@@ -352,19 +310,13 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
             bool unchanged = _songFilters.Count == items.Count;
             for (int i = 0; unchanged && i < items.Count; i++)
             {
-                if (!string.Equals(_songFilters[i].SongId, items[i].SongId, StringComparison.Ordinal)
-                    || !string.Equals(_songFilters[i].DisplayName, items[i].DisplayName, StringComparison.Ordinal))
-                {
-                    unchanged = false;
-                }
+                unchanged = string.Equals(_songFilters[i].SongId, items[i].SongId, StringComparison.Ordinal) && string.Equals(_songFilters[i].DisplayName, items[i].DisplayName, StringComparison.Ordinal);
             }
             if (!unchanged)
             {
                 _songFilters.ReplaceAll(items);
             }
-            ProgressSongFilterItem? selected = targetSongId is null
-                ? null
-                : _songFilters.FirstOrDefault(f => string.Equals(f.SongId, targetSongId, StringComparison.Ordinal));
+            ProgressSongFilterItem? selected = targetSongId is null ? null : _songFilters.FirstOrDefault(f => string.Equals(f.SongId, targetSongId, StringComparison.Ordinal));
             SelectedSongFilter = selected ?? (_songFilters.Count > 0 ? _songFilters[0] : null);
         }
         finally { _suppressFilterApply = false; }
@@ -383,13 +335,12 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
         BestComboText = summary.BestComboText;
         if (summary.BestScoreValue.HasValue)
         {
-            double clampedBest = Math.Clamp(summary.BestScoreValue.Value, 0.0, 100.0);
             string fmt = LocalizationService.GetString("ProgressChartBestFormat");
             if (string.IsNullOrWhiteSpace(fmt) || string.Equals(fmt, "ProgressChartBestFormat", StringComparison.Ordinal))
             {
                 fmt = "Best {0}%";
             }
-            BestChartLabel = string.Format(CultureInfo.CurrentCulture, fmt, clampedBest.ToString("F1", CultureInfo.CurrentCulture));
+            BestChartLabel = string.Format(CultureInfo.CurrentCulture, fmt, Math.Clamp(summary.BestScoreValue.Value, 0.0, 100.0).ToString("F1", CultureInfo.CurrentCulture));
             HasBestChartLabel = true;
         }
         else
@@ -407,10 +358,7 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     private static List<ProgressSongFilterItem> BuildSongFilterItems(IReadOnlyList<LibraryEntry> libraryEntries, IReadOnlyList<PracticeRunResult> allRuns)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var items = new List<ProgressSongFilterItem>(libraryEntries.Count + 1)
-        {
-            new(null, LocalizationService.GetString("ProgressFilterAllSongs"))
-        };
+        var items = new List<ProgressSongFilterItem>(libraryEntries.Count + 1) { new(null, LocalizationService.GetString("ProgressFilterAllSongs")) };
         for (int i = 0; i < libraryEntries.Count; i++)
         {
             if (seen.Add(libraryEntries[i].Id))
@@ -449,47 +397,23 @@ public sealed partial class ProgressViewModel : ObservableObject, IDisposable
     {
         if (runs.Count == 0)
         {
-            return new(
-                runs,
-                [],
-                null,
-                "0",
-                "—",
-                "—",
-                "—",
-                "—",
-                string.IsNullOrWhiteSpace(songId)
-                    ? LocalizationService.GetString("Progress_EmptyDefault")
-                    : LocalizationService.GetString("Progress_EmptyForSong"));
+            return new(runs, [], null, "0", "—", "—", "—", "—", LocalizationService.GetString(string.IsNullOrWhiteSpace(songId) ? "Progress_EmptyDefault" : "Progress_EmptyForSong"));
         }
-
         double maxAcc = double.MinValue, sumAcc = 0.0;
         int bestCombo = 0;
         var runItems = new ProgressRunItemViewModel[runs.Count];
         for (int i = 0; i < runs.Count; i++)
         {
             PracticeRunResult run = runs[i];
-            if (run.AccuracyPercent > maxAcc)
-            {
-                maxAcc = run.AccuracyPercent;
-            }
-            if (run.MaxCombo > bestCombo)
-            {
-                bestCombo = run.MaxCombo;
-            }
+            maxAcc = Math.Max(maxAcc, run.AccuracyPercent);
+            bestCombo = Math.Max(bestCombo, run.MaxCombo);
             sumAcc += run.AccuracyPercent;
             runItems[runs.Count - 1 - i] = new ProgressRunItemViewModel(run);
         }
-
-        return new(
-            runs, runItems, maxAcc, runs.Count.ToString(CultureInfo.CurrentCulture),
-            $"{maxAcc.ToString("F1", CultureInfo.CurrentCulture)}%",
-            $"{runs[^1].AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%",
-            $"{(sumAcc / runs.Count).ToString("F1", CultureInfo.CurrentCulture)}%",
-            string.Create(CultureInfo.CurrentCulture, $"{bestCombo}x"), string.Empty);
+        return new(runs, runItems, maxAcc, runs.Count.ToString(CultureInfo.CurrentCulture),
+            $"{maxAcc.ToString("F1", CultureInfo.CurrentCulture)}%", $"{runs[^1].AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%",
+            $"{(sumAcc / runs.Count).ToString("F1", CultureInfo.CurrentCulture)}%", string.Create(CultureInfo.CurrentCulture, $"{bestCombo}x"), string.Empty);
     }
 
-    private readonly record struct ComputedRunSummary(
-        IReadOnlyList<PracticeRunResult> Runs, ProgressRunItemViewModel[] RunItems, double? BestScoreValue,
-        string TotalRunsText, string BestScoreText, string LatestScoreText, string AverageScoreText, string BestComboText, string EmptyStateText);
+    private readonly record struct ComputedRunSummary(IReadOnlyList<PracticeRunResult> Runs, ProgressRunItemViewModel[] RunItems, double? BestScoreValue, string TotalRunsText, string BestScoreText, string LatestScoreText, string AverageScoreText, string BestComboText, string EmptyStateText);
 }

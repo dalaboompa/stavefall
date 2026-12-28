@@ -5,8 +5,6 @@ using Microsoft.UI.Xaml.Controls;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
 using Windows.Storage;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
 
 namespace Stavefall.App.Views;
 
@@ -80,15 +78,9 @@ public sealed partial class ProgressView : UserControl
         }
         try
         {
-            var picker = new FileSavePicker
-            {
-                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-                SuggestedFileName = $"stavefall-history-{DateTime.Now:yyyyMMdd}"
-            };
-            picker.FileTypeChoices.Add("CSV file", [".csv"]);
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(window));
-
-            StorageFile? file = await picker.PickSaveFileAsync();
+            StorageFile? file = await ViewLayoutHelpers
+                .CreateSavePicker(window, $"stavefall-history-{DateTime.Now:yyyyMMdd}", "CSV file", ".csv")
+                .PickSaveFileAsync();
             if (file is null)
             {
                 return;
@@ -99,25 +91,18 @@ public sealed partial class ProgressView : UserControl
                 using var writer = new StreamWriter(file.Path, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
                 return window.ViewModel.WriteHistoryCsv(writer);
             });
-
-            ExportInfoBar.Severity = InfoBarSeverity.Success;
-            ExportInfoBar.Message = exported == 1
-                ? $"Exported 1 practice run to {file.Name}."
-                : $"Exported {exported} practice runs to {file.Name}.";
-            ExportInfoBar.Visibility = Visibility.Visible;
-            ExportInfoBar.IsOpen = true;
+            ViewLayoutHelpers.ShowInfoBar(
+                ExportInfoBar,
+                InfoBarSeverity.Success,
+                exported == 1 ? $"Exported 1 practice run to {file.Name}." : $"Exported {exported} practice runs to {file.Name}.");
         }
         catch (Exception ex)
         {
-            ExportInfoBar.Severity = InfoBarSeverity.Error;
-            ExportInfoBar.Message = $"Could not export practice history CSV: {ex.Message}";
-            ExportInfoBar.Visibility = Visibility.Visible;
-            ExportInfoBar.IsOpen = true;
+            ViewLayoutHelpers.ShowInfoBar(ExportInfoBar, InfoBarSeverity.Error, $"Could not export practice history CSV: {ex.Message}");
         }
     }
 
-    private void OnExportInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
-        => ExportInfoBar.Visibility = Visibility.Collapsed;
+    private void OnExportInfoBarClosed(InfoBar sender, InfoBarClosedEventArgs args) => ExportInfoBar.Visibility = Visibility.Collapsed;
 
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -128,31 +113,16 @@ public sealed partial class ProgressView : UserControl
         }
         _isCompactLayout = compact;
 
-        if (compact)
-        {
-            ProgressHeaderRightCol.Width = new GridLength(0);
-            Grid.SetRow(ProgressHeaderActions, 1);
-            Grid.SetColumn(ProgressHeaderActions, 0);
+        ProgressHeaderRightCol.Width = compact ? new GridLength(0) : GridLength.Auto;
+        Grid.SetRow(ProgressHeaderActions, compact ? 1 : 0);
+        Grid.SetColumn(ProgressHeaderActions, compact ? 0 : 1);
 
-            KpiCol3.Width = new GridLength(0);
-            KpiCol4.Width = new GridLength(0);
-            Grid.SetRow(KpiAverageCard, 1);
-            Grid.SetColumn(KpiAverageCard, 0);
-            Grid.SetRow(KpiBestComboCard, 1);
-            Grid.SetColumn(KpiBestComboCard, 1);
-        }
-        else
-        {
-            ProgressHeaderRightCol.Width = GridLength.Auto;
-            Grid.SetRow(ProgressHeaderActions, 0);
-            Grid.SetColumn(ProgressHeaderActions, 1);
-
-            KpiCol3.Width = new GridLength(1, GridUnitType.Star);
-            KpiCol4.Width = new GridLength(1, GridUnitType.Star);
-            Grid.SetRow(KpiAverageCard, 0);
-            Grid.SetColumn(KpiAverageCard, 3);
-            Grid.SetRow(KpiBestComboCard, 0);
-            Grid.SetColumn(KpiBestComboCard, 4);
-        }
+        GridLength kpiTail = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        KpiCol3.Width = kpiTail;
+        KpiCol4.Width = kpiTail;
+        Grid.SetRow(KpiAverageCard, compact ? 1 : 0);
+        Grid.SetColumn(KpiAverageCard, compact ? 0 : 3);
+        Grid.SetRow(KpiBestComboCard, compact ? 1 : 0);
+        Grid.SetColumn(KpiBestComboCard, compact ? 1 : 4);
     }
 }

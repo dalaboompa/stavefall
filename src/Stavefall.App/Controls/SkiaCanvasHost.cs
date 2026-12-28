@@ -18,7 +18,10 @@ public abstract class SkiaCanvasHost : UserControl
         string.Equals(Environment.GetEnvironmentVariable("STAVEFALL_GPU_CANVAS"), "1", StringComparison.Ordinal)
         && !string.Equals(Environment.GetEnvironmentVariable("STAVEFALL_SOFTWARE_CANVAS"), "1", StringComparison.Ordinal);
 
-    private readonly Grid _hostGrid = new() { Background = new SolidColorBrush(Colors.Transparent) };
+    private readonly Grid _hostGrid = new()
+    {
+        Background = new SolidColorBrush(Colors.Transparent)
+    };
     private SKSwapChainPanel? _gpuPanel;
     private SKXamlCanvas? _cpuCanvas;
     private bool _pendingPostResizeInvalidate;
@@ -100,20 +103,18 @@ public abstract class SkiaCanvasHost : UserControl
 
     private void OnGpuPaintSurface(object? sender, SKPaintGLSurfaceEventArgs e)
     {
-        if (_disposed || e.Surface is null)
+        if (!_disposed && e.Surface is not null)
         {
-            return;
+            RenderScaled(e.Surface.Canvas, e.BackendRenderTarget.Width, e.BackendRenderTarget.Height, e.Surface.Context as GRContext);
         }
-        RenderScaled(e.Surface.Canvas, e.BackendRenderTarget.Width, e.BackendRenderTarget.Height, e.Surface.Context as GRContext);
     }
 
     private void OnCpuPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
     {
-        if (_disposed || e.Surface is null)
+        if (!_disposed && e.Surface is not null)
         {
-            return;
+            RenderScaled(e.Surface.Canvas, e.Info.Width, e.Info.Height, grContext: null);
         }
-        RenderScaled(e.Surface.Canvas, e.Info.Width, e.Info.Height, grContext: null);
     }
 
     private void RenderScaled(SKCanvas canvas, int pixelWidth, int pixelHeight, GRContext? grContext)
@@ -122,25 +123,14 @@ public abstract class SkiaCanvasHost : UserControl
         {
             return;
         }
-        double rawScale = _gpuPanel is not null && _gpuPanel.ContentsScale > 0.1
+        double rawScale = _gpuPanel is { ContentsScale: > 0.1 }
             ? _gpuPanel.ContentsScale
-            : _cpuCanvas is not null && _cpuCanvas.Dpi > 0.1
-                ? _cpuCanvas.Dpi
-                : (XamlRoot?.RasterizationScale ?? 1.0);
-        float scale = (float)rawScale;
-        if (!float.IsFinite(scale) || scale <= 0.1f)
-        {
-            scale = 1f;
-        }
-
-        // Always derive logical coordinates uniformly from the backing surface size and DPI scale so
-        // transient layout/swapchain resizes never distort or stretch the frame anamorphically.
-        float logicalW = pixelWidth / scale;
-        float logicalH = pixelHeight / scale;
+            : _cpuCanvas is { Dpi: > 0.1 } ? _cpuCanvas.Dpi : (XamlRoot?.RasterizationScale ?? 1.0);
+        float scale = double.IsFinite(rawScale) && rawScale > 0.1 ? (float)rawScale : 1f;
 
         canvas.Save();
         canvas.Scale(scale, scale);
-        OnDrawSkiaFrame(canvas, logicalW, logicalH, grContext);
+        OnDrawSkiaFrame(canvas, pixelWidth / scale, pixelHeight / scale, grContext);
         canvas.Restore();
 
         if (_gpuPanel is not null && ActualWidth > 1.0 && ActualHeight > 1.0)
@@ -163,23 +153,14 @@ public abstract class SkiaCanvasHost : UserControl
 
     private void OnHostLoaded(object sender, RoutedEventArgs e) => InvalidateVisual();
 
-    private void OnHostSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        // For SKSwapChainPanel, let the panel's own SizeChanged handler resize its ANGLE EGL surface first
-        // instead of painting prematurely into the previous swapchain buffer.
-        if (_cpuCanvas is not null)
-        {
-            _cpuCanvas.Invalidate();
-        }
-    }
+    private void OnHostSizeChanged(object sender, SizeChangedEventArgs e) => _cpuCanvas?.Invalidate();
 
     private void OnGpuPanelSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_disposed || _gpuPanel is null || e.NewSize.Width <= 1.0 || e.NewSize.Height <= 1.0)
+        if (!_disposed && _gpuPanel is not null && e.NewSize.Width > 1.0 && e.NewSize.Height > 1.0)
         {
-            return;
+            _gpuPanel.Invalidate();
         }
-        _gpuPanel.Invalidate();
     }
 
     private void OnHostUnloaded(object sender, RoutedEventArgs e) => OnHostCleanup();

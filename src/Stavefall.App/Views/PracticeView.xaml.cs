@@ -15,13 +15,10 @@ namespace Stavefall.App.Views;
 /// <summary>Practice workspace hosting timeline, transport toolbar, SMuFL sheet music, and falling-notes piano canvases.</summary>
 public sealed partial class PracticeView : UserControl
 {
-    private const double MinSplitFraction = 0.25;
-    private const double MaxSplitFraction = 0.72;
-    private const double WrappedToolbarBreakpointPx = 1040.0;
+    private const double MinSplitFraction = 0.25, MaxSplitFraction = 0.72, WrappedToolbarBreakpointPx = 1040.0;
     private PracticeViewModel? _boundVm;
     private double _splitFraction = 0.48;
-    private bool _isDraggingSplit;
-    private bool _languageSubscribed;
+    private bool _isDraggingSplit, _languageSubscribed;
 
     /// <summary>Initializes a new instance of <see cref="PracticeView"/>.</summary>
     public PracticeView()
@@ -31,7 +28,6 @@ public sealed partial class PracticeView : UserControl
         Loaded += OnViewLoaded;
         SizeChanged += OnViewSizeChanged;
         Unloaded += OnViewUnloaded;
-
         TimelineControl.SeekRequested += OnTimelineSeekRequested;
         TimelineControl.LoopRangeSelected += OnTimelineLoopRangeSelected;
         NotesControl.PianoKeyTouched += OnPianoKeyTouched;
@@ -42,12 +38,8 @@ public sealed partial class PracticeView : UserControl
     /// <summary>Applies the active theme polarity and Windows contrast palette to all three Skia canvases.</summary>
     public void ApplyTheme(bool isDark, ContrastColors? contrast)
     {
-        TimelineControl.IsDarkTheme = isDark;
-        TimelineControl.Contrast = contrast;
-        NotesControl.IsDarkTheme = isDark;
-        NotesControl.Contrast = contrast;
-        SheetControl.IsDarkTheme = isDark;
-        SheetControl.Contrast = contrast;
+        TimelineControl.IsDarkTheme = NotesControl.IsDarkTheme = SheetControl.IsDarkTheme = isDark;
+        TimelineControl.Contrast = NotesControl.Contrast = SheetControl.Contrast = contrast;
     }
 
     /// <summary>Invalidates all visible practice canvases for the current animation frame.</summary>
@@ -123,18 +115,8 @@ public sealed partial class PracticeView : UserControl
 
     private void OnLocalizationLanguageChanged()
     {
-        RefreshComboBoxItemTemplate(ModeComboBox);
-        RefreshComboBoxItemTemplate(HandComboBox);
-    }
-
-    private static void RefreshComboBoxItemTemplate(ComboBox combo)
-    {
-        DataTemplate? template = combo.ItemTemplate;
-        if (template is not null)
-        {
-            combo.ItemTemplate = null;
-            combo.ItemTemplate = template;
-        }
+        ViewLayoutHelpers.RefreshComboBoxItemTemplate(ModeComboBox);
+        ViewLayoutHelpers.RefreshComboBoxItemTemplate(HandComboBox);
     }
 
     private void DetachViewModel()
@@ -163,15 +145,10 @@ public sealed partial class PracticeView : UserControl
     private void SyncVisualSettings(PracticeViewModel vm)
     {
         NotesControl.FallSpeed = vm.FallSpeed;
-        NotesControl.ShowNoteNames = vm.ShowNoteNames;
-        NotesControl.ShowFingerings = vm.ShowFingerings;
-        NotesControl.RightHandHexColor = vm.RightHandColor;
-        NotesControl.LeftHandHexColor = vm.LeftHandColor;
-
-        SheetControl.ShowNoteNames = vm.ShowNoteNames;
-        SheetControl.ShowFingerings = vm.ShowFingerings;
-        SheetControl.RightHandHexColor = vm.RightHandColor;
-        SheetControl.LeftHandHexColor = vm.LeftHandColor;
+        NotesControl.ShowNoteNames = SheetControl.ShowNoteNames = vm.ShowNoteNames;
+        NotesControl.ShowFingerings = SheetControl.ShowFingerings = vm.ShowFingerings;
+        NotesControl.RightHandHexColor = SheetControl.RightHandHexColor = vm.RightHandColor;
+        NotesControl.LeftHandHexColor = SheetControl.LeftHandHexColor = vm.LeftHandColor;
     }
 
     private void OnSongLoaded(SongModel? song)
@@ -193,42 +170,31 @@ public sealed partial class PracticeView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_boundVm is not null
-            && e.PropertyName is nameof(PracticeViewModel.IsFingeringInfoBarError) or nameof(PracticeViewModel.HasFingeringInfoBar))
+        if (_boundVm is not null && e.PropertyName is nameof(PracticeViewModel.IsFingeringInfoBarError) or nameof(PracticeViewModel.HasFingeringInfoBar))
         {
             SyncFingeringInfoBarSeverity(_boundVm);
         }
     }
 
-    private void SyncFingeringInfoBarSeverity(PracticeViewModel vm)
-        => FingeringInfoBar.Severity = vm.IsFingeringInfoBarError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
+    private void SyncFingeringInfoBarSeverity(PracticeViewModel vm) =>
+        FingeringInfoBar.Severity = vm.IsFingeringInfoBarError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
 
-    /// <summary>Opens the native WinUI 3 <see cref="AutoFingeringDialog"/> for the currently loaded song.</summary>
     internal async Task OpenAutoFingeringDialogAsync()
     {
-        if (ViewModel is not { HasLoadedSong: true } vm)
+        if (ViewModel is not { HasLoadedSong: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
         {
             return;
         }
-        if (((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
-        {
-            return;
-        }
-
         if (vm.IsAutoFingeringTipOpen)
         {
             vm.DismissAutoFingeringTip();
         }
-
-        AutoFingeringDialogViewModel? dialogVm = vm.CreateAutoFingeringDialogViewModel();
-        if (dialogVm is null)
+        if (vm.CreateAutoFingeringDialogViewModel() is not { } dialogVm)
         {
             return;
         }
-
         var dialog = new AutoFingeringDialog(dialogVm);
-        ContentDialogResult? result = await UiDialogGate.Shared.ShowAsync(dialog, this);
-        if (result == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        if (await UiDialogGate.Shared.ShowAsync(dialog, this) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
         {
             await vm.ApplyAutoFingeringResultAsync(generated);
         }
@@ -241,16 +207,12 @@ public sealed partial class PracticeView : UserControl
             _ = vm.QuickAutoFingeringAsync();
         }
     }
-
-    private void OnConfigureAutoFingeringClick(object sender, RoutedEventArgs e)
-        => _ = OpenAutoFingeringDialogAsync();
-
+    private void OnConfigureAutoFingeringClick(object sender, RoutedEventArgs e) => _ = OpenAutoFingeringDialogAsync();
     private void OnAutoFingeringAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
         _ = OpenAutoFingeringDialogAsync();
     }
-
     private void OnFingeringInfoBarCloseClick(InfoBar sender, object args)
     {
         if (ViewModel is { } vm && vm.DismissFingeringInfoBarCommand.CanExecute(null))
@@ -258,28 +220,23 @@ public sealed partial class PracticeView : UserControl
             vm.DismissFingeringInfoBarCommand.Execute(null);
         }
     }
-
     private void OnAutoFingeringTipActionClick(TeachingTip sender, object args)
     {
         ViewModel?.DismissAutoFingeringTip();
         _ = OpenAutoFingeringDialogAsync();
     }
-
-    private void OnAutoFingeringTipClosed(TeachingTip sender, TeachingTipClosedEventArgs args)
-        => ViewModel?.DismissAutoFingeringTip();
-
+    private void OnAutoFingeringTipClosed(TeachingTip sender, TeachingTipClosedEventArgs args) => ViewModel?.DismissAutoFingeringTip();
     private void OnScoreChanged(QuantizedScore? score) => SheetControl.NotifyScoreChanged(score);
-
     private void OnViewModeChanged(PracticeViewMode mode) => SyncViewModeLayout(mode);
 
     private void SyncViewModeLayout(PracticeViewMode mode)
     {
+        NotesControl.Visibility = Visibility.Visible;
         switch (mode)
         {
             case PracticeViewMode.SheetMusic:
                 SheetControl.Visibility = Visibility.Visible;
                 SplitViewDivider.Visibility = Visibility.Collapsed;
-                NotesControl.Visibility = Visibility.Visible;
                 SheetRowDef.Height = new GridLength(1, GridUnitType.Star);
                 SplitterRowDef.Height = new GridLength(0);
                 NotesRowDef.Height = new GridLength(112);
@@ -291,7 +248,6 @@ public sealed partial class PracticeView : UserControl
             case PracticeViewMode.SplitView:
                 SheetControl.Visibility = Visibility.Visible;
                 SplitViewDivider.Visibility = Visibility.Visible;
-                NotesControl.Visibility = Visibility.Visible;
                 ApplySplitHeights();
                 PracticeCanvasStage.UpdateLayout();
                 SheetControl.ShowsWaitingPill = false;
@@ -302,7 +258,6 @@ public sealed partial class PracticeView : UserControl
                 SheetControl.Visibility = Visibility.Collapsed;
                 SheetControl.ReleaseCachedPictures();
                 SplitViewDivider.Visibility = Visibility.Collapsed;
-                NotesControl.Visibility = Visibility.Visible;
                 SheetRowDef.Height = new GridLength(0);
                 SplitterRowDef.Height = new GridLength(0);
                 NotesRowDef.Height = new GridLength(1, GridUnitType.Star);
@@ -310,12 +265,8 @@ public sealed partial class PracticeView : UserControl
                 NotesControl.IsKeyboardOnly = false;
                 break;
         }
-
         InvalidateCanvases();
-        if (DispatcherQueue is { } queue)
-        {
-            _ = queue.TryEnqueue(InvalidateCanvases);
-        }
+        _ = DispatcherQueue?.TryEnqueue(InvalidateCanvases);
     }
 
     private void ApplySplitHeights()
@@ -327,9 +278,7 @@ public sealed partial class PracticeView : UserControl
     }
 
     private void OnTimelineSeekRequested(double songMs) => ViewModel?.SeekToMs(songMs);
-
     private void OnTimelineLoopRangeSelected(int startBar, int endBar) => ViewModel?.SetLoopFromTimeline(startBar, endBar);
-
     private void OnPianoKeyTouched(int pitch, bool isPressed) => ViewModel?.HandleVirtualPianoKey(pitch, isPressed);
 
     private void OnSplitDividerPointerPressed(object sender, PointerRoutedEventArgs e)
@@ -345,8 +294,7 @@ public sealed partial class PracticeView : UserControl
         {
             return;
         }
-        double y = e.GetCurrentPoint(PracticeCanvasStage).Position.Y;
-        _splitFraction = Math.Clamp(y / PracticeCanvasStage.ActualHeight, MinSplitFraction, MaxSplitFraction);
+        _splitFraction = Math.Clamp(e.GetCurrentPoint(PracticeCanvasStage).Position.Y / PracticeCanvasStage.ActualHeight, MinSplitFraction, MaxSplitFraction);
         ApplySplitHeights();
         e.Handled = true;
     }
@@ -366,13 +314,7 @@ public sealed partial class PracticeView : UserControl
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
     {
         bool wrapped = e.NewSize.Width > 1.0 && e.NewSize.Width < WrappedToolbarBreakpointPx;
-        Visibility dividerVis = wrapped ? Visibility.Collapsed : Visibility.Visible;
-        TransportDivider1.Visibility = dividerVis;
-        TransportDivider2.Visibility = dividerVis;
-
-        // Keep the Practice stage generous on compact/narrow screens even when the Options drawer is open.
-        OptionsDrawerScrollViewer.MaxHeight = wrapped || (e.NewSize.Height > 1.0 && e.NewSize.Height < 700.0)
-            ? 88.0
-            : double.PositiveInfinity;
+        TransportDivider1.Visibility = TransportDivider2.Visibility = wrapped ? Visibility.Collapsed : Visibility.Visible;
+        OptionsDrawerScrollViewer.MaxHeight = wrapped || (e.NewSize.Height > 1.0 && e.NewSize.Height < 700.0) ? 88.0 : double.PositiveInfinity;
     }
 }

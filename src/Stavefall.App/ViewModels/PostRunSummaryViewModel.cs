@@ -13,9 +13,7 @@ public sealed record BarMistakeItemViewModel(int BarNumber, int MistakeCount)
     /// <summary>Gets the formatted bar label.</summary>
     public string BarLabel => LocalizationService.Format("Summary_BarLabelFormat", BarNumber);
     /// <summary>Gets the formatted mistake count label.</summary>
-    public string MistakeCountText => MistakeCount == 1
-        ? LocalizationService.GetString("Summary_MistakeSingle")
-        : LocalizationService.Format("Summary_MistakesFormat", MistakeCount);
+    public string MistakeCountText => MistakeCount == 1 ? LocalizationService.GetString("Summary_MistakeSingle") : LocalizationService.Format("Summary_MistakesFormat", MistakeCount);
 }
 
 /// <summary>View model for the post-run summary modal overlay shown when a graded practice run completes.</summary>
@@ -26,12 +24,7 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
     private readonly Action<int, long>? _onLoopWorstBar;
 
     /// <summary>Initializes a new instance of <see cref="PostRunSummaryViewModel"/>.</summary>
-    public PostRunSummaryViewModel(
-        Action onPracticeAgain,
-        Action<string> onViewProgress,
-        Action onBackToLibrary,
-        Action onDismiss,
-        Action<int, long>? onLoopWorstBar = null)
+    public PostRunSummaryViewModel(Action onPracticeAgain, Action<string> onViewProgress, Action onBackToLibrary, Action onDismiss, Action<int, long>? onLoopWorstBar = null)
     {
         _onPracticeAgain = onPracticeAgain ?? throw new ArgumentNullException(nameof(onPracticeAgain));
         _onViewProgress = onViewProgress ?? throw new ArgumentNullException(nameof(onViewProgress));
@@ -89,16 +82,14 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
     [ObservableProperty] private string _loopWorstBarTooltip = "Loop this bar";
 
     /// <summary>Populates all summary metrics and top mistake bars from <paramref name="result"/>.</summary>
-    public void LoadResult(PracticeRunResult result) => LoadResult(result, song: null, noteGrades: default);
+    public void LoadResult(PracticeRunResult result) => LoadResult(result, null, default);
 
     /// <summary>Populates all summary metrics, top mistake bars, and worst-bar loop bounds from <paramref name="result"/> and <paramref name="song"/>.</summary>
     public void LoadResult(PracticeRunResult result, SongModel? song, ReadOnlySpan<NoteGrade> noteGrades = default)
     {
         ArgumentNullException.ThrowIfNull(result);
         SongId = result.SongId;
-        SongTitle = string.IsNullOrWhiteSpace(result.SongTitle)
-            ? LocalizationService.GetString("Summary_PracticeCompleteFallback")
-            : result.SongTitle;
+        SongTitle = string.IsNullOrWhiteSpace(result.SongTitle) ? LocalizationService.GetString("Summary_PracticeCompleteFallback") : result.SongTitle;
         string modeLabel = result.Mode switch
         {
             PracticeMode.PlayAlong => LocalizationService.GetString("PracticeMode_PlayAlong"),
@@ -106,11 +97,10 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
             PracticeMode.Listen => LocalizationService.GetString("PracticeMode_Listen"),
             _ => result.Mode.ToString()
         };
-        string handLabel = PracticeHandDisplayConverter.Format(result.Hand);
         string section = result.IsLoop && result.LoopStartBar.HasValue && result.LoopEndBar.HasValue
             ? LocalizationService.Format("Summary_BarsRangeFormat", result.LoopStartBar.Value, result.LoopEndBar.Value)
             : LocalizationService.GetString("Summary_FullSong");
-        SubtitleText = string.Create(CultureInfo.CurrentCulture, $"{modeLabel} · {handLabel} · {section} · {result.TempoPercent}%");
+        SubtitleText = string.Create(CultureInfo.CurrentCulture, $"{modeLabel} · {PracticeHandDisplayConverter.Format(result.Hand)} · {section} · {result.TempoPercent}%");
 
         AccuracyPercent = Math.Clamp(result.AccuracyPercent, 0.0, 100.0);
         AccuracyText = $"{AccuracyPercent.ToString("F1", CultureInfo.CurrentCulture)}%";
@@ -134,64 +124,38 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
             TopMistakeBars.Add(new BarMistakeItemViewModel(mistakes[i].BarNumber, mistakes[i].MistakeCount));
         }
         HasMistakeBars = TopMistakeBars.Count > 0;
-
         ComputeWorstBar(result, song, noteGrades);
     }
 
     private void ComputeWorstBar(PracticeRunResult result, SongModel? song, ReadOnlySpan<NoteGrade> noteGrades)
     {
-        bool hasAnyMistake = result.MissCount > 0
-            || result.WrongNoteCount > 0
-            || (result.BarMistakeCounts is not null && result.BarMistakeCounts.Values.Any(static c => c > 0));
-        bool isPerfectRun = result.TotalExpectedNotes <= 0
-            || (result.AccuracyPercent >= 100.0 - 1e-9 && !hasAnyMistake);
+        bool hasAnyMistake = result.MissCount > 0 || result.WrongNoteCount > 0 || (result.BarMistakeCounts is not null && result.BarMistakeCounts.Values.Any(static c => c > 0));
+        int? worstBar = result.TotalExpectedNotes <= 0 || (result.AccuracyPercent >= 100.0 - 1e-9 && !hasAnyMistake)
+            ? null
+            : FindLowestAccuracyBar(result, song, noteGrades) ?? (result.GetTopMistakeBars(1) is [{ } top] ? top.BarNumber : null);
 
-        if (isPerfectRun)
+        if (!worstBar.HasValue)
         {
             WorstBarNumber = null;
-            WorstBarStartTick = 0;
-            WorstBarEndTick = 0;
+            WorstBarStartTick = WorstBarEndTick = 0;
             CanLoopWorstBar = false;
             LoopWorstBarTooltip = LocalizationService.GetString("Summary_LoopWorstBar");
             return;
         }
 
-        int? worstBar = FindLowestAccuracyBar(result, song, noteGrades);
-        if (!worstBar.HasValue)
-        {
-            IReadOnlyList<BarMistake> allMistakes = result.GetTopMistakeBars(1);
-            if (allMistakes.Count > 0)
-            {
-                worstBar = allMistakes[0].BarNumber;
-            }
-        }
-
-        if (!worstBar.HasValue)
-        {
-            WorstBarNumber = null;
-            WorstBarStartTick = 0;
-            WorstBarEndTick = 0;
-            CanLoopWorstBar = false;
-            LoopWorstBarTooltip = LocalizationService.GetString("Summary_LoopWorstBar");
-            return;
-        }
-
-        long startTick = 0;
-        long endTick = 0;
+        long startTick = 0, endTick = 0;
         if (song is not null)
         {
             for (int i = 0; i < song.Bars.Count; i++)
             {
-                BarMarker bar = song.Bars[i];
-                if (bar.BarNumber == worstBar.Value)
+                if (song.Bars[i].BarNumber == worstBar.Value)
                 {
-                    startTick = bar.StartTick;
-                    endTick = bar.StartTick + bar.LengthTicks;
+                    startTick = song.Bars[i].StartTick;
+                    endTick = startTick + song.Bars[i].LengthTicks;
                     break;
                 }
             }
         }
-
         WorstBarNumber = worstBar;
         WorstBarStartTick = startTick;
         WorstBarEndTick = endTick;
@@ -205,7 +169,6 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
         {
             return null;
         }
-
         int barCount = song.Bars.Count;
         Span<int> expected = barCount <= 256 ? stackalloc int[barCount] : new int[barCount];
         Span<double> weighted = barCount <= 256 ? stackalloc double[barCount] : new double[barCount];
@@ -229,20 +192,21 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
                 continue;
             }
             expected[barIdx]++;
-            switch (g)
+            if (g == NoteGrade.Perfect)
             {
-                case NoteGrade.Perfect:
-                    weighted[barIdx] += 1.0;
-                    break;
-                case NoteGrade.Good:
-                    weighted[barIdx] += 0.75;
-                    break;
-                case NoteGrade.OK:
-                    weighted[barIdx] += 0.5;
-                    break;
-                case NoteGrade.Miss:
-                    misses[barIdx]++;
-                    break;
+                weighted[barIdx] += 1.0;
+            }
+            else if (g == NoteGrade.Good)
+            {
+                weighted[barIdx] += 0.75;
+            }
+            else if (g == NoteGrade.OK)
+            {
+                weighted[barIdx] += 0.5;
+            }
+            else if (g == NoteGrade.Miss)
+            {
+                misses[barIdx]++;
             }
         }
 
@@ -252,14 +216,12 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
         {
             int barNum = song.Bars[b].BarNumber;
             int mistakeCount = result.BarMistakeCounts is not null && result.BarMistakeCounts.TryGetValue(barNum, out int m) ? m : 0;
-            int extraWrong = Math.Max(0, mistakeCount - misses[b]);
             int barExpected = expected[b];
             if (barExpected == 0 && mistakeCount == 0)
             {
                 continue;
             }
-
-            double denom = barExpected + extraWrong;
+            double denom = barExpected + Math.Max(0, mistakeCount - misses[b]);
             double acc = denom > 0.0 ? Math.Clamp(weighted[b] * 100.0 / denom, 0.0, 100.0) : 0.0;
             if (acc < 100.0 - 1e-9 && acc < lowestAcc - 1e-9)
             {
@@ -267,7 +229,6 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
                 bestWorstBar = barNum;
             }
         }
-
         return bestWorstBar;
     }
 
@@ -280,7 +241,6 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
             _onLoopWorstBar?.Invoke(bar, WorstBarStartTick);
         }
     }
-
     /// <summary>Closes the summary and restarts the current song.</summary>
     [RelayCommand] public void PracticeAgain() => _onPracticeAgain();
     /// <summary>Closes the summary and navigates to the Progress view filtered to this song.</summary>

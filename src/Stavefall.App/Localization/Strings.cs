@@ -14,12 +14,15 @@ public static class Strings
         LazyThreadSafetyMode.ExecutionAndPublication);
 
     private static readonly CultureInfo ZhCnCulture = CultureInfo.GetCultureInfo("zh-CN");
-    private static readonly CultureInfo JaJpCulture = CultureInfo.GetCultureInfo("ja-JP");
-    private static readonly CultureInfo KoKrCulture = CultureInfo.GetCultureInfo("ko-KR");
-    private static readonly CultureInfo EsEsCulture = CultureInfo.GetCultureInfo("es-ES");
-    private static readonly CultureInfo FrFrCulture = CultureInfo.GetCultureInfo("fr-FR");
-    private static readonly CultureInfo DeDeCulture = CultureInfo.GetCultureInfo("de-DE");
-    private static readonly CultureInfo ArSaCulture = CultureInfo.GetCultureInfo("ar-SA");
+    private static readonly Dictionary<string, CultureInfo> IsoFallbackCultures = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ar"] = CultureInfo.GetCultureInfo("ar-SA"),
+        ["de"] = CultureInfo.GetCultureInfo("de-DE"),
+        ["es"] = CultureInfo.GetCultureInfo("es-ES"),
+        ["fr"] = CultureInfo.GetCultureInfo("fr-FR"),
+        ["ja"] = CultureInfo.GetCultureInfo("ja-JP"),
+        ["ko"] = CultureInfo.GetCultureInfo("ko-KR")
+    };
 
     /// <summary>Gets the underlying <see cref="System.Resources.ResourceManager"/> for <c>Strings.resx</c>.</summary>
     public static ResourceManager ResourceManager => Manager.Value;
@@ -51,16 +54,7 @@ public static class Strings
         {
             return ZhCnCulture;
         }
-        return culture.TwoLetterISOLanguageName.ToLowerInvariant() switch
-        {
-            "ar" => ArSaCulture,
-            "de" => DeDeCulture,
-            "es" => EsEsCulture,
-            "fr" => FrFrCulture,
-            "ja" => JaJpCulture,
-            "ko" => KoKrCulture,
-            _ => culture
-        };
+        return IsoFallbackCultures.TryGetValue(culture.TwoLetterISOLanguageName, out CultureInfo? mapped) ? mapped : culture;
     }
 
     /// <summary>Formats a localized composite format string using <see cref="CultureInfo.CurrentCulture"/>.</summary>
@@ -70,7 +64,6 @@ public static class Strings
     public static string Format(string key, params object?[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
-        string template = Get(key);
-        return string.Format(CultureInfo.CurrentCulture, template, args);
+        return string.Format(CultureInfo.CurrentCulture, Get(key), args);
     }
 }

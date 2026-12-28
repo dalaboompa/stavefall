@@ -1,5 +1,5 @@
+using System.Globalization;
 using SkiaSharp;
-using Stavefall.App.Theming;
 
 namespace Stavefall.App.Controls;
 
@@ -15,6 +15,10 @@ internal static class SkiaRenderCache
     public static readonly string[] FlatNoteNames = CreateNoteNames(wrongPrefix: false, flat: true);
     public static readonly string[] WrongNoteLabels = CreateNoteNames(wrongPrefix: true, flat: false);
     public static readonly string[] WrongFlatNoteLabels = CreateNoteNames(wrongPrefix: true, flat: true);
+    public static readonly string[] ReadyCountdownStrings = CreateReadyCountdownStrings();
+    public static readonly string[] WaitStartKeyStrings = CreateWaitStartKeyStrings();
+
+    internal const int MaxCachedCountdownSeconds = 10;
 
     internal delegate void SurfaceRecorder(SKCanvas canvas, float width, float height, int pxW, int pxH, float scaleX, float scaleY);
 
@@ -108,8 +112,23 @@ internal static class SkiaRenderCache
         }
     }
 
-    public static SKColor ThemeColor(bool dark, uint darkArgb, uint lightArgb) => new(dark ? darkArgb : lightArgb);
     public static SKColor WithAlpha(SKColor c, byte alpha) => new(c.Red, c.Green, c.Blue, alpha);
+
+    public static bool TryAddRef(ref int refCount)
+    {
+        while (true)
+        {
+            int cur = Volatile.Read(ref refCount);
+            if (cur <= 0)
+            {
+                return false;
+            }
+            if (Interlocked.CompareExchange(ref refCount, cur + 1, cur) == cur)
+            {
+                return true;
+            }
+        }
+    }
 
     public static string GetHexColorLocked(Lock sync, ref SKColor field)
     {
@@ -121,11 +140,11 @@ internal static class SkiaRenderCache
         return $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}";
     }
 
-    public static void SetHexColorLocked(Lock sync, ref SKColor field, string value, Action? invalidate)
+    public static bool SetHexColorLocked(Lock sync, ref SKColor field, string value, Action? invalidate, Action? onChangedLocked = null)
     {
         if (!SKColor.TryParse(value, out SKColor parsed))
         {
-            return;
+            return false;
         }
         bool changed;
         lock (sync)
@@ -134,12 +153,14 @@ internal static class SkiaRenderCache
             if (changed)
             {
                 field = parsed;
+                onChangedLocked?.Invoke();
             }
         }
         if (changed)
         {
             invalidate?.Invoke();
         }
+        return changed;
     }
 
     public static CachedTextBlob CreateTextBlob(string text, SKFont font, int stackallocLimit = 128)
@@ -162,6 +183,86 @@ internal static class SkiaRenderCache
         float width = tight.Width > 0f ? tight.Width : advance;
         SKRect bounds = tight.Width > 0f ? tight : blob.Bounds;
         return new CachedTextBlob { Blob = blob, Bounds = bounds, MidX = tight.MidX, MidY = tight.MidY, Width = width, AdvanceX = advance > 0f ? advance : width };
+    }
+
+    public static CachedTextBlob[] CreateDigitBlobs(SKFont font)
+    {
+        var digits = new CachedTextBlob[10];
+        for (int d = 0; d < 10; d++)
+        {
+            digits[d] = CreateTextBlob(d.ToString(CultureInfo.InvariantCulture), font, 8);
+        }
+        return digits;
+    }
+
+    public static float MeasureIntDigitsWidth(int value, ReadOnlySpan<CachedTextBlob> digits)
+    {
+        if (digits.Length < 10)
+        {
+            return 0f;
+        }
+        uint n = value < 0 ? 0u : (uint)value;
+        float w = 0f;
+        do
+        {
+            w += digits[(int)(n % 10u)].AdvanceX;
+            n /= 10u;
+        } while (n > 0u);
+        return w;
+    }
+
+    public static void DrawIntDigits(SKCanvas canvas, int value, float x, float y, ReadOnlySpan<CachedTextBlob> digits, SKPaint paint)
+    {
+        if (digits.Length < 10)
+        {
+            return;
+        }
+        uint n = value < 0 ? 0u : (uint)value;
+        Span<int> buf = stackalloc int[10];
+        int len = 0;
+        do
+        {
+            buf[len++] = (int)(n % 10u);
+            n /= 10u;
+        } while (n > 0u);
+        float cx = x;
+        for (int i = len - 1; i >= 0; i--)
+        {
+            ref readonly CachedTextBlob b = ref digits[buf[i]];
+            if (b.Blob is not null)
+            {
+                canvas.DrawText(b.Blob, cx, y, paint);
+            }
+            cx += b.AdvanceX;
+        }
+    }
+
+    public static void DrawPill(SKCanvas canvas, SkiaPaintBundle paints, SKRect rect, float radius, SKColor bg, SKColor border, float strokeWidth = 1.25f)
+    {
+        paints.FillAa.Color = bg;
+        canvas.DrawRoundRect(rect, radius, radius, paints.FillAa);
+        paints.StrokeAa.Color = border;
+        paints.StrokeAa.StrokeCap = SKStrokeCap.Butt;
+        paints.StrokeAa.StrokeWidth = strokeWidth;
+        canvas.DrawRoundRect(rect, radius, radius, paints.StrokeAa);
+    }
+
+    public static void DrawPillWithText(SKCanvas canvas, SkiaPaintBundle paints, SKRect rect, float radius, SKColor bg, SKColor border, SKColor fg, in CachedTextBlob blob, float strokeWidth = 1.25f)
+    {
+        DrawPill(canvas, paints, rect, radius, bg, border, strokeWidth);
+        paints.FillAa.Color = fg;
+        canvas.DrawText(blob.Blob, rect.MidX - blob.MidX, rect.MidY - blob.MidY, paints.FillAa);
+    }
+
+    public static void DrawCrossMark(SKCanvas canvas, SkiaPaintBundle paints, float cx, float cy, float half, SKColor color, float strokeWidth)
+    {
+        SKPaint stroke = paints.StrokeAa;
+        stroke.Color = color;
+        stroke.StrokeWidth = strokeWidth;
+        stroke.StrokeCap = SKStrokeCap.Round;
+        canvas.DrawLine(cx - half, cy - half, cx + half, cy + half, stroke);
+        canvas.DrawLine(cx - half, cy + half, cx + half, cy - half, stroke);
+        stroke.StrokeCap = SKStrokeCap.Butt;
     }
 
     public static void DisposeBlob(ref CachedTextBlob entry)
@@ -215,7 +316,7 @@ internal static class SkiaRenderCache
     {
         SKMatrix m = canvas.TotalMatrix;
         float rawX = m.SkewY == 0f ? MathF.Abs(m.ScaleX) : MathF.Sqrt(m.ScaleX * m.ScaleX + m.SkewY * m.SkewY);
-        float rawY = m.SkewX == 0f ? MathF.Abs(m.ScaleY) : MathF.Sqrt(m.SkewX * m.SkewX + m.ScaleY * m.ScaleY);
+        float rawY = m.SkewX == 0f ? MathF.Abs(m.ScaleY) : MathF.Sqrt(m.ScaleY * m.ScaleY + m.SkewX * m.SkewX);
         scaleX = Math.Clamp(MathF.Round(rawX * 100f) / 100f, 1f, 4f);
         scaleY = Math.Clamp(MathF.Round(rawY * 100f) / 100f, 1f, 4f);
     }
@@ -234,7 +335,6 @@ internal static class SkiaRenderCache
             canvas.Restore();
             return;
         }
-
         canvas.DrawImage(image, new SKRect(0f, 0f, logicalW * scaleX, logicalH * scaleY), new SKRect(destX, destY, destX + logicalW, destY + logicalH), SKSamplingOptions.Default);
     }
 
@@ -251,10 +351,8 @@ internal static class SkiaRenderCache
                 canvas.DrawRect(MathF.Round(m.TransX + logicalX * m.ScaleX) - (strokePx >> 1), devTop, strokePx, devBot - devTop, fillPaint);
                 canvas.Restore();
             }
-
             return;
         }
-
         canvas.DrawRect(logicalX, logicalTop, strokePx / Math.Max(1f, MathF.Abs(m.ScaleX)), logicalBottom - logicalTop, fillPaint);
     }
 
@@ -271,10 +369,8 @@ internal static class SkiaRenderCache
                 canvas.DrawRect(devLeft, MathF.Round(m.TransY + logicalY * m.ScaleY) - (strokePx >> 1), devRight - devLeft, strokePx, fillPaint);
                 canvas.Restore();
             }
-
             return;
         }
-
         canvas.DrawRect(logicalLeft, logicalY, logicalRight - logicalLeft, strokePx / Math.Max(1f, MathF.Abs(m.ScaleY)), fillPaint);
     }
 
@@ -299,9 +395,6 @@ internal static class SkiaRenderCache
         return lum > 0.17912878f ? new SKColor(0x00, 0x00, 0x00, inkAlpha) : new SKColor(0xFF, 0xFF, 0xFF, inkAlpha);
     }
 
-    public static SKColor EnsureMinimumContrast(SKColor foreground, SKColor background, double minRatio = 4.5) =>
-        ContrastColors.EnsureMinimumContrast(foreground, background, minRatio);
-
     private static bool[] CreateBlackKeyTable()
     {
         var table = new bool[128];
@@ -321,8 +414,27 @@ internal static class SkiaRenderCache
             string name = $"{pitchClasses[p % 12]}{(p / 12) - 1}";
             names[p] = wrongPrefix ? $"Wrong: {name}" : name;
         }
-
         return names;
+    }
+
+    private static string[] CreateReadyCountdownStrings()
+    {
+        var table = new string[MaxCachedCountdownSeconds + 1];
+        for (int sec = 0; sec <= MaxCachedCountdownSeconds; sec++)
+        {
+            table[sec] = $"Starting in {sec}...";
+        }
+        return table;
+    }
+
+    private static string[] CreateWaitStartKeyStrings()
+    {
+        var table = new string[128];
+        for (int p = 0; p < 128; p++)
+        {
+            table[p] = $"Press {NoteNames[p]} to start";
+        }
+        return table;
     }
 
     private static float[] CreateSrgbToLinearLut()

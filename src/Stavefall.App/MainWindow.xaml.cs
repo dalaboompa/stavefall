@@ -13,8 +13,8 @@ using Stavefall.App.Localization;
 using Stavefall.App.Platform;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
+using Stavefall.App.Views;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage;
 using Windows.UI;
 
 namespace Stavefall.App;
@@ -107,12 +107,25 @@ public sealed partial class MainWindow : Window
     /// <summary>Steps one frame and ensures the VSync render loop is attached if work remains.</summary>
     internal void PulseRenderLoop()
     {
-        if (_closed)
+        if (!_closed)
         {
-            return;
+            StepAndRenderFrame();
+            UpdateRenderLoopState();
         }
-        StepAndRenderFrame();
-        UpdateRenderLoopState();
+    }
+
+    private void EnqueueIfOpen(Action action, DispatcherQueuePriority priority = DispatcherQueuePriority.Normal)
+    {
+        if (!_closed)
+        {
+            _ = _dispatcherQueue.TryEnqueue(priority, () =>
+            {
+                if (!_closed)
+                {
+                    action();
+                }
+            });
+        }
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs e)
@@ -137,35 +150,19 @@ public sealed partial class MainWindow : Window
         if (!_deferredStartupDone)
         {
             _deferredStartupDone = true;
-            _ = _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            EnqueueIfOpen(() =>
             {
-                if (!_closed)
+                _viewModel.CompleteDeferredStartupOnUiThread();
+                if (!string.IsNullOrWhiteSpace(_initialOpenFilePath))
                 {
-                    _viewModel.CompleteDeferredStartupOnUiThread();
-                    if (!string.IsNullOrWhiteSpace(_initialOpenFilePath))
-                    {
-                        _ = _viewModel.OpenExternalSongFileAsync(_initialOpenFilePath);
-                    }
-                    UpdateRenderLoopState();
+                    _ = _viewModel.OpenExternalSongFileAsync(_initialOpenFilePath);
                 }
-            });
+                UpdateRenderLoopState();
+            }, DispatcherQueuePriority.Low);
         }
     }
 
-    private void OnWin32MidiDeviceChanged()
-    {
-        if (_closed)
-        {
-            return;
-        }
-        _ = _dispatcherQueue.TryEnqueue(() =>
-        {
-            if (!_closed)
-            {
-                _viewModel.NotifyMidiDeviceChanged();
-            }
-        });
-    }
+    private void OnWin32MidiDeviceChanged() => EnqueueIfOpen(_viewModel.NotifyMidiDeviceChanged);
 
     private void OnWakeRequested()
     {
@@ -175,25 +172,17 @@ public sealed partial class MainWindow : Window
         }
         if (_dispatcherQueue.HasThreadAccess)
         {
-            StepAndRenderFrame();
-            UpdateRenderLoopState();
+            PulseRenderLoop();
             return;
         }
-        _ = _dispatcherQueue.TryEnqueue(() =>
-        {
-            if (!_closed)
-            {
-                StepAndRenderFrame();
-                UpdateRenderLoopState();
-            }
-        });
+        EnqueueIfOpen(PulseRenderLoop);
     }
 
     private void OnCompositionRendering(object? sender, object e)
     {
         if (_closed || _isMinimized)
         {
-            DetachRenderLoop();
+            SetRenderLoopAttached(false);
             return;
         }
 #if STAVEFALL_BENCHMARK_HOOK
@@ -205,7 +194,7 @@ public sealed partial class MainWindow : Window
         StepAndRenderFrame();
         if (!_viewModel.ShouldContinueRendering())
         {
-            DetachRenderLoop();
+            SetRenderLoopAttached(false);
         }
     }
 
@@ -220,17 +209,10 @@ public sealed partial class MainWindow : Window
 
     private void UpdateRenderLoopState()
     {
-        if (_closed)
+        bool shouldRun = !_closed && _viewModel.ShouldContinueRendering();
+        if (_closed || _isMinimized)
         {
-            DetachRenderLoop();
-            _minimizedPlaybackTimer.Stop();
-            return;
-        }
-
-        bool shouldRun = _viewModel.ShouldContinueRendering();
-        if (_isMinimized)
-        {
-            DetachRenderLoop();
+            SetRenderLoopAttached(false);
             if (shouldRun && !_minimizedPlaybackTimer.IsRunning)
             {
                 _minimizedPlaybackTimer.Start();
@@ -246,30 +228,22 @@ public sealed partial class MainWindow : Window
         {
             _minimizedPlaybackTimer.Stop();
         }
-        if (shouldRun)
+        SetRenderLoopAttached(shouldRun);
+    }
+
+    private void SetRenderLoopAttached(bool attached)
+    {
+        if (_renderLoopAttached == attached)
         {
-            AttachRenderLoop();
+            return;
+        }
+        _renderLoopAttached = attached;
+        if (attached)
+        {
+            CompositionTarget.Rendering += OnCompositionRendering;
         }
         else
         {
-            DetachRenderLoop();
-        }
-    }
-
-    private void AttachRenderLoop()
-    {
-        if (!_renderLoopAttached)
-        {
-            _renderLoopAttached = true;
-            CompositionTarget.Rendering += OnCompositionRendering;
-        }
-    }
-
-    private void DetachRenderLoop()
-    {
-        if (_renderLoopAttached)
-        {
-            _renderLoopAttached = false;
             CompositionTarget.Rendering -= OnCompositionRendering;
         }
     }
@@ -290,22 +264,18 @@ public sealed partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        switch (e.PropertyName)
+        if (e.PropertyName == nameof(MainViewModel.Title))
         {
-            case nameof(MainViewModel.Title):
-                Title = _viewModel.Title;
-                break;
-
-            case nameof(MainViewModel.IsCalibrationOpen):
-            case nameof(MainViewModel.IsPostRunSummaryOpen):
-            case nameof(MainViewModel.IsHelpOverlayOpen):
-                if (_viewModel.IsAnyModalOpen)
-                {
-                    PracticeViewControl.ReleaseTouchKeys();
-                    FocusActiveModalOverlay();
-                }
-                UpdateRenderLoopState();
-                break;
+            Title = _viewModel.Title;
+        }
+        else if (e.PropertyName is nameof(MainViewModel.IsCalibrationOpen) or nameof(MainViewModel.IsPostRunSummaryOpen) or nameof(MainViewModel.IsHelpOverlayOpen))
+        {
+            if (_viewModel.IsAnyModalOpen)
+            {
+                PracticeViewControl.ReleaseTouchKeys();
+                FocusActiveModalOverlay();
+            }
+            UpdateRenderLoopState();
         }
     }
 
@@ -316,7 +286,16 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        SyncNavigationSelection();
+        NavigationViewItem target = _viewModel.IsPracticeActive
+            ? NavPracticeItem
+            : _viewModel.IsProgressActive
+                ? NavProgressItem
+                : _viewModel.IsSettingsActive ? NavSettingsItem : NavLibraryItem;
+        if (!ReferenceEquals(RootNavView.SelectedItem, target))
+        {
+            RootNavView.SelectedItem = target;
+        }
+
         if (!_viewModel.IsPracticeActive)
         {
             PracticeViewControl.ReleaseTouchKeys();
@@ -327,14 +306,8 @@ public sealed partial class MainWindow : Window
         }
         UpdateRenderLoopState();
 
-        // Defer offscreen cache disposal past the navigation frame so WinUI's selection indicator
-        // slides smoothly without a synchronous cache-teardown stall.
-        _ = _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        EnqueueIfOpen(() =>
         {
-            if (_closed)
-            {
-                return;
-            }
             if (!_viewModel.IsPracticeActive)
             {
                 PracticeViewControl.ReleaseOffscreenCaches();
@@ -343,7 +316,7 @@ public sealed partial class MainWindow : Window
             {
                 ProgressViewControl.ReleaseOffscreenCaches();
             }
-        });
+        }, DispatcherQueuePriority.Low);
     }
 
     private void OnLibrarySongPracticeStarted()
@@ -370,53 +343,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void SyncNavigationSelection()
-    {
-        NavigationViewItem target = _viewModel.IsPracticeActive
-            ? NavPracticeItem
-            : _viewModel.IsProgressActive
-                ? NavProgressItem
-                : _viewModel.IsSettingsActive
-                    ? NavSettingsItem
-                    : NavLibraryItem;
-
-        if (!ReferenceEquals(RootNavView.SelectedItem, target))
-        {
-            RootNavView.SelectedItem = target;
-        }
-    }
-
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItemContainer?.Tag is not string tag)
+        switch (args.SelectedItemContainer?.Tag as string)
         {
-            return;
-        }
-        switch (tag)
-        {
-            case "Library":
-                if (!_viewModel.IsLibraryActive)
-                {
-                    _viewModel.NavigateToLibraryCommand.Execute(null);
-                }
+            case "Library" when !_viewModel.IsLibraryActive:
+                _viewModel.NavigateToLibraryCommand.Execute(null);
                 break;
-            case "Practice":
-                if (!_viewModel.IsPracticeActive)
-                {
-                    _viewModel.NavigateToPracticeCommand.Execute(null);
-                }
+            case "Practice" when !_viewModel.IsPracticeActive:
+                _viewModel.NavigateToPracticeCommand.Execute(null);
                 break;
-            case "Progress":
-                if (!_viewModel.IsProgressActive)
-                {
-                    _viewModel.NavigateToProgressCommand.Execute(null);
-                }
+            case "Progress" when !_viewModel.IsProgressActive:
+                _viewModel.NavigateToProgressCommand.Execute(null);
                 break;
-            case "Settings":
-                if (!_viewModel.IsSettingsActive)
-                {
-                    _viewModel.NavigateToSettingsCommand.Execute(null);
-                }
+            case "Settings" when !_viewModel.IsSettingsActive:
+                _viewModel.NavigateToSettingsCommand.Execute(null);
                 break;
         }
     }
@@ -430,18 +371,15 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnViewModelThemeChanged() => ApplyThemeAndContrast();
-
     private void OnRootActualThemeChanged(FrameworkElement sender, object args) => ApplyThemeAndContrast();
-
     private void OnSystemTextScaleChanged(double scaleFactor) => _viewModel.OnSystemTextScaleChanged(scaleFactor);
+    private void OnSystemColorsChanged() => ApplyThemeAndContrast();
 
     private void OnSystemContrastChanged(ContrastColors? contrast)
     {
         _activeContrast = contrast;
         ApplyThemeAndContrast();
     }
-
-    private void OnSystemColorsChanged() => ApplyThemeAndContrast();
 
     private void ApplyThemeAndContrast()
     {
@@ -459,38 +397,23 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        AppWindowTitleBar titleBar = AppWindow.TitleBar;
-        titleBar.ButtonBackgroundColor = Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        AppWindowTitleBar tb = AppWindow.TitleBar;
+        tb.ButtonBackgroundColor = Colors.Transparent;
+        tb.ButtonInactiveBackgroundColor = Colors.Transparent;
         if (contrast is not null)
         {
-            titleBar.ButtonForegroundColor = null;
-            titleBar.ButtonHoverForegroundColor = null;
-            titleBar.ButtonHoverBackgroundColor = null;
-            titleBar.ButtonPressedForegroundColor = null;
-            titleBar.ButtonPressedBackgroundColor = null;
-            titleBar.ButtonInactiveForegroundColor = null;
+            tb.ButtonForegroundColor = tb.ButtonHoverForegroundColor = tb.ButtonHoverBackgroundColor =
+                tb.ButtonPressedForegroundColor = tb.ButtonPressedBackgroundColor = tb.ButtonInactiveForegroundColor = null;
             return;
         }
 
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonHoverForegroundColor = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Color.FromArgb(0xE4, 0x00, 0x00, 0x00);
-            titleBar.ButtonHoverForegroundColor = Color.FromArgb(0xE4, 0x00, 0x00, 0x00);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x0E, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(0x9E, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x08, 0x00, 0x00, 0x00);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x70, 0x00, 0x00, 0x00);
-        }
+        byte c = isDark ? (byte)0xFF : (byte)0x00;
+        tb.ButtonForegroundColor = Color.FromArgb(isDark ? (byte)0xFF : (byte)0xE4, c, c, c);
+        tb.ButtonHoverForegroundColor = tb.ButtonForegroundColor;
+        tb.ButtonHoverBackgroundColor = Color.FromArgb(isDark ? (byte)0x16 : (byte)0x0E, c, c, c);
+        tb.ButtonPressedForegroundColor = Color.FromArgb(isDark ? (byte)0xC8 : (byte)0x9E, c, c, c);
+        tb.ButtonPressedBackgroundColor = Color.FromArgb(isDark ? (byte)0x10 : (byte)0x08, c, c, c);
+        tb.ButtonInactiveForegroundColor = Color.FromArgb(isDark ? (byte)0x88 : (byte)0x70, c, c, c);
     }
 
     private void UpdateTitleBarInsets()
@@ -505,39 +428,23 @@ public sealed partial class MainWindow : Window
             scale = 1.0;
         }
 
-        double captionHeightDips = AppWindow.TitleBar.Height > 0
-            ? Math.Round(AppWindow.TitleBar.Height / scale)
-            : 48.0;
-        if (captionHeightDips >= 32.0)
+        double captionH = AppWindow.TitleBar.Height > 0 ? Math.Round(AppWindow.TitleBar.Height / scale) : 48.0;
+        if (captionH >= 32.0)
         {
-            TitleBarRow.Height = new GridLength(captionHeightDips);
-            double badgeHeight = captionHeightDips < 40.0 ? 28.0 : 32.0;
-            InputBadgeBorder.Height = badgeHeight;
-            InputBadgeBorder.MinHeight = badgeHeight;
+            TitleBarRow.Height = new GridLength(captionH);
+            InputBadgeBorder.Height = InputBadgeBorder.MinHeight = captionH < 40.0 ? 28.0 : 32.0;
         }
 
-        double rightInsetDips = AppWindow.TitleBar.RightInset > 0
-            ? (AppWindow.TitleBar.RightInset / scale) + 8.0
-            : 146.0;
-        double leftInsetDips = AppWindow.TitleBar.LeftInset > 0
-            ? (AppWindow.TitleBar.LeftInset / scale) + 6.0
-            : 0.0;
-
-        if (LocalizationService.Instance.IsRightToLeft)
-        {
-            // Under FlowDirection.RightToLeft, Grid.Column="0" (AppTitleBar) moves to physical top-right under
-            // the OS caption buttons (RightInset), while TitleBarActionsPanel moves to physical top-left.
-            AppTitleBar.Padding = new Thickness(Math.Round(rightInsetDips) + 8.0, 0, 12, 0);
-            TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(leftInsetDips > 0.0 ? leftInsetDips : 14.0), 0);
-        }
-        else
-        {
-            AppTitleBar.Padding = new Thickness(14.0 + Math.Round(leftInsetDips), 0, 12, 0);
-            TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(rightInsetDips), 0);
-        }
+        double rightInset = AppWindow.TitleBar.RightInset > 0 ? (AppWindow.TitleBar.RightInset / scale) + 8.0 : 146.0;
+        double leftInset = AppWindow.TitleBar.LeftInset > 0 ? (AppWindow.TitleBar.LeftInset / scale) + 6.0 : 0.0;
+        bool rtl = LocalizationService.Instance.IsRightToLeft;
+        AppTitleBar.Padding = new Thickness(rtl ? Math.Round(rightInset) + 8.0 : 14.0 + Math.Round(leftInset), 0, 12, 0);
+        TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(rtl ? (leftInset > 0.0 ? leftInset : 14.0) : rightInset), 0);
     }
 
     private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateTitleBarInsets();
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBarInsets();
+    private void OnStatusNoticeCloseClick(InfoBar sender, object args) => _viewModel.DismissStatusNoticeCommand.Execute(null);
 
     private void UpdateContentBorderForFlowDirection()
     {
@@ -545,19 +452,15 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        bool isRtl = LocalizationService.Instance.IsRightToLeft;
-        NavContentBorder.CornerRadius = isRtl ? new CornerRadius(0, 8, 0, 0) : new CornerRadius(8, 0, 0, 0);
-        NavContentBorder.BorderThickness = isRtl ? new Thickness(0, 1, 1, 0) : new Thickness(1, 1, 0, 0);
+        bool rtl = LocalizationService.Instance.IsRightToLeft;
+        NavContentBorder.CornerRadius = rtl ? new CornerRadius(0, 8, 0, 0) : new CornerRadius(8, 0, 0, 0);
+        NavContentBorder.BorderThickness = rtl ? new Thickness(0, 1, 1, 0) : new Thickness(1, 1, 0, 0);
     }
 
     private void DisableSplitViewPaneTransitions()
     {
-        // WinUI 3 SplitView's default CompactInline VisualTransitions snap the pane column width immediately while
-        // translating ContentRoot by +/-168 DIP over 200ms, causing a visible gap/clipping glitch during collapse and
-        // expand. Clearing DisplayModeStates transitions makes inline pane toggling resize content atomically.
         ClearVisualStateTransitions(RootNavView, "PaneOverlayGroup");
-        SplitView? splitView = FindVisualDescendant<SplitView>(RootNavView);
-        if (splitView is not null)
+        if (FindVisualDescendant<SplitView>(RootNavView) is { } splitView)
         {
             _ = splitView.ApplyTemplate();
             ClearVisualStateTransitions(splitView, "DisplayModeStates");
@@ -566,15 +469,11 @@ public sealed partial class MainWindow : Window
 
     private static void ClearVisualStateTransitions(FrameworkElement control, string groupName)
     {
-        if (VisualTreeHelper.GetChildrenCount(control) <= 0)
+        if (VisualTreeHelper.GetChildrenCount(control) <= 0 || VisualTreeHelper.GetChild(control, 0) is not FrameworkElement root)
         {
             return;
         }
-        if (VisualTreeHelper.GetChild(control, 0) is not FrameworkElement templateRoot)
-        {
-            return;
-        }
-        foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(templateRoot))
+        foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(root))
         {
             if (string.Equals(group.Name, groupName, StringComparison.Ordinal))
             {
@@ -589,14 +488,9 @@ public sealed partial class MainWindow : Window
         for (int i = 0; i < count; i++)
         {
             DependencyObject child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match)
+            if (child is T match || (child is not null && FindVisualDescendant<T>(child) is { } nested && (match = nested) is not null))
             {
                 return match;
-            }
-            T? nested = FindVisualDescendant<T>(child);
-            if (nested is not null)
-            {
-                return nested;
             }
         }
         return null;
@@ -611,18 +505,8 @@ public sealed partial class MainWindow : Window
         Title = _viewModel.Title;
         UpdateTitleBarInsets();
         UpdateContentBorderForFlowDirection();
-        DataTemplate? outputTemplate = HeaderOutputModeComboBox.ItemTemplate;
-        if (outputTemplate is not null)
-        {
-            HeaderOutputModeComboBox.ItemTemplate = null;
-            HeaderOutputModeComboBox.ItemTemplate = outputTemplate;
-        }
+        ViewLayoutHelpers.RefreshComboBoxItemTemplate(HeaderOutputModeComboBox);
     }
-
-    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBarInsets();
-
-    private void OnStatusNoticeCloseClick(InfoBar sender, object args)
-        => _viewModel.DismissStatusNoticeCommand.Execute(null);
 
     private void FocusActiveModalOverlay()
     {
@@ -637,15 +521,14 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        _ = _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        EnqueueIfOpen(() =>
         {
-            if (!_closed && activeModal.Overlay.Visibility == Visibility.Visible)
+            if (activeModal.Overlay.Visibility == Visibility.Visible)
             {
-                Control? focusTarget = activeModal.Overlay.FindName(activeModal.PrimaryButtonName) as Control
-                    ?? activeModal.Overlay as Control;
+                Control? focusTarget = activeModal.Overlay.FindName(activeModal.PrimaryButtonName) as Control ?? activeModal.Overlay as Control;
                 _ = focusTarget?.Focus(FocusState.Pointer);
             }
-        });
+        }, DispatcherQueuePriority.Low);
     }
 
     private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
@@ -658,8 +541,6 @@ public sealed partial class MainWindow : Window
         AppKeyModifiers mods = WinUiKeyMapper.ReadCurrentModifiers();
         AppPhysicalKey physical = WinUiKeyMapper.ToPhysicalKey(e);
         object? focused = RootLayoutGrid.XamlRoot is { } xamlRoot ? FocusManager.GetFocusedElement(xamlRoot) : null;
-        bool isTextInput = WinUiKeyMapper.IsTextInputFocused(focused);
-        bool isInteractive = WinUiKeyMapper.IsInteractiveControlFocused(focused);
 
         if (_viewModel.IsAnyModalOpen && !IsModalScrollExcludedControlFocused(focused) && TryScrollActiveModalOverlay(key, mods))
         {
@@ -667,8 +548,13 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        bool isCalibrationCancelOrSaveFocused = IsCalibrationCancelOrSaveFocused(focused);
-        if (_viewModel.HandleKeyDown(key, mods, isTextInput, physical, isInteractive, isCalibrationCancelOrSaveFocused))
+        if (_viewModel.HandleKeyDown(
+            key,
+            mods,
+            WinUiKeyMapper.IsTextInputFocused(focused),
+            physical,
+            WinUiKeyMapper.IsInteractiveControlFocused(focused),
+            IsCalibrationCancelOrSaveFocused(focused)))
         {
             e.Handled = true;
             UpdateRenderLoopState();
@@ -677,33 +563,26 @@ public sealed partial class MainWindow : Window
 
     private bool TryScrollActiveModalOverlay(AppKey key, AppKeyModifiers mods)
     {
-        ScrollViewer? scrollViewer = _viewModel.IsHelpOverlayOpen
+        ScrollViewer? sv = _viewModel.IsHelpOverlayOpen
             ? HelpOverlay.FindName("HelpOverlayScrollViewer") as ScrollViewer
             : _viewModel.IsCalibrationOpen
                 ? CalibrationOverlay.FindName("CalibrationScrollViewer") as ScrollViewer
-                : _viewModel.IsPostRunSummaryOpen
-                    ? PostRunSummaryOverlay.FindName("SummaryScrollViewer") as ScrollViewer
-                    : null;
+                : _viewModel.IsPostRunSummaryOpen ? PostRunSummaryOverlay.FindName("SummaryScrollViewer") as ScrollViewer : null;
 
-        if (scrollViewer is null)
+        if (sv is null
+            || !KeyboardInputRouter.TryComputeModalScrollOffset(key, mods, sv.VerticalOffset, sv.ViewportHeight, sv.ScrollableHeight, out double targetOffset))
         {
             return false;
         }
-        if (!KeyboardInputRouter.TryComputeModalScrollOffset(
-            key, mods, scrollViewer.VerticalOffset, scrollViewer.ViewportHeight, scrollViewer.ScrollableHeight, out double targetOffset))
-        {
-            return false;
-        }
-
-        _ = scrollViewer.ChangeView(horizontalOffset: null, verticalOffset: targetOffset, zoomFactor: null);
+        _ = sv.ChangeView(horizontalOffset: null, verticalOffset: targetOffset, zoomFactor: null);
         return true;
     }
 
-    private static bool IsModalScrollExcludedControlFocused(object? focused)
+    private static bool HasVisualAncestor(object? focused, Func<DependencyObject, bool> predicate)
     {
         for (DependencyObject? cur = focused as DependencyObject; cur is not null; cur = VisualTreeHelper.GetParent(cur))
         {
-            if (cur is TextBox or NumberBox or Slider or ComboBox or ComboBoxItem)
+            if (predicate(cur))
             {
                 return true;
             }
@@ -711,22 +590,18 @@ public sealed partial class MainWindow : Window
         return false;
     }
 
+    private static bool IsModalScrollExcludedControlFocused(object? focused)
+        => HasVisualAncestor(focused, static d => d is TextBox or NumberBox or Slider or ComboBox or ComboBoxItem);
+
     private bool IsCalibrationCancelOrSaveFocused(object? focused)
     {
-        if (!_viewModel.IsCalibrationOpen || focused is not DependencyObject focusedObj)
+        if (!_viewModel.IsCalibrationOpen)
         {
             return false;
         }
         DependencyObject? cancelBtn = CalibrationOverlay.FindName("CancelCalibrationButton") as DependencyObject;
         DependencyObject? saveBtn = CalibrationOverlay.FindName("SaveCalibrationButton") as DependencyObject;
-        for (DependencyObject? cur = focusedObj; cur is not null; cur = VisualTreeHelper.GetParent(cur))
-        {
-            if (ReferenceEquals(cur, cancelBtn) || ReferenceEquals(cur, saveBtn))
-            {
-                return true;
-            }
-        }
-        return false;
+        return HasVisualAncestor(focused, d => ReferenceEquals(d, cancelBtn) || ReferenceEquals(d, saveBtn));
     }
 
     private void OnRootKeyUp(object sender, KeyRoutedEventArgs e)
@@ -736,11 +611,8 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        AppPhysicalKey physical = WinUiKeyMapper.ToPhysicalKey(e);
         object? focused = RootLayoutGrid.XamlRoot is { } xamlRoot ? FocusManager.GetFocusedElement(xamlRoot) : null;
-        bool isTextInput = WinUiKeyMapper.IsTextInputFocused(focused);
-
-        if (_viewModel.HandleKeyUp(key, isTextInput, physical))
+        if (_viewModel.HandleKeyUp(key, WinUiKeyMapper.IsTextInputFocused(focused), WinUiKeyMapper.ToPhysicalKey(e)))
         {
             e.Handled = true;
             UpdateRenderLoopState();
@@ -787,15 +659,7 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnRootDragOver(object sender, DragEventArgs e)
-    {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems))
-        {
-            e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Import MIDI or MusicXML to Stavefall Library";
-            e.DragUIOverride.IsCaptionVisible = true;
-            e.Handled = true;
-        }
-    }
+        => ViewLayoutHelpers.HandleSongDragOver(e, "Import MIDI or MusicXML to Stavefall Library");
 
     private async void OnRootDrop(object sender, DragEventArgs e)
     {
@@ -806,11 +670,7 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
         try
         {
-            IReadOnlyList<IStorageItem> items = await e.DataView.GetStorageItemsAsync();
-            string[] paths = items.OfType<StorageFile>()
-                .Select(static f => f.Path)
-                .Where(static p => !string.IsNullOrWhiteSpace(p))
-                .ToArray();
+            string[] paths = await ViewLayoutHelpers.ExtractDroppedPathsAsync(e);
             if (paths.Length > 0)
             {
                 _viewModel.NavigateToLibraryCommand.Execute(null);
@@ -830,7 +690,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         _closed = true;
-        DetachRenderLoop();
+        SetRenderLoopAttached(false);
         _minimizedPlaybackTimer.Stop();
         _minimizedPlaybackTimer.Tick -= OnMinimizedPlaybackTimerTick;
 

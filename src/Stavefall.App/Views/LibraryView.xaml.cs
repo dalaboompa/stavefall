@@ -9,7 +9,6 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.System;
-using WinRT.Interop;
 
 namespace Stavefall.App.Views;
 
@@ -18,8 +17,7 @@ public sealed partial class LibraryView : UserControl
 {
     private const double StackBreakpointPx = 860.0;
     private LibraryViewModel? _boundVm;
-    private bool _isStackedLayout;
-    private bool _languageSubscribed;
+    private bool _isStackedLayout, _languageSubscribed;
 
     /// <summary>Initializes a new instance of <see cref="LibraryView"/>.</summary>
     public LibraryView()
@@ -70,20 +68,7 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
-    private void OnLocalizationLanguageChanged()
-    {
-        RefreshComboBoxItemTemplate(LibrarySortComboBox);
-    }
-
-    private static void RefreshComboBoxItemTemplate(ComboBox combo)
-    {
-        DataTemplate? template = combo.ItemTemplate;
-        if (template is not null)
-        {
-            combo.ItemTemplate = null;
-            combo.ItemTemplate = template;
-        }
-    }
+    private void OnLocalizationLanguageChanged() => ViewLayoutHelpers.RefreshComboBoxItemTemplate(LibrarySortComboBox);
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -93,14 +78,8 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
-    private void SyncInfoBarSeverity(LibraryViewModel vm)
-    {
-        LibraryInfoBar.Severity = vm.IsBannerError
-            ? InfoBarSeverity.Error
-            : vm.IsBannerWarning
-                ? InfoBarSeverity.Warning
-                : InfoBarSeverity.Success;
-    }
+    private void SyncInfoBarSeverity(LibraryViewModel vm) =>
+        LibraryInfoBar.Severity = vm.IsBannerError ? InfoBarSeverity.Error : vm.IsBannerWarning ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
 
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -110,32 +89,16 @@ public sealed partial class LibraryView : UserControl
             return;
         }
         _isStackedLayout = shouldStack;
-        if (shouldStack)
-        {
-            MasterColDef.Width = new GridLength(1, GridUnitType.Star);
-            MasterColDef.MinWidth = 0;
-            DetailColDef.Width = new GridLength(0);
-            DetailColDef.MinWidth = 0;
-            DetailColDef.MaxWidth = double.PositiveInfinity;
-            MasterRowDef.Height = new GridLength(1, GridUnitType.Star);
-            DetailRowDef.Height = new GridLength(1, GridUnitType.Auto);
-            InspectorCard.MaxHeight = 228.0;
-            Grid.SetRow(InspectorCard, 1);
-            Grid.SetColumn(InspectorCard, 0);
-        }
-        else
-        {
-            MasterColDef.Width = new GridLength(1.5, GridUnitType.Star);
-            MasterColDef.MinWidth = 280;
-            DetailColDef.Width = new GridLength(1, GridUnitType.Star);
-            DetailColDef.MinWidth = 290;
-            DetailColDef.MaxWidth = 390;
-            MasterRowDef.Height = new GridLength(1, GridUnitType.Star);
-            DetailRowDef.Height = GridLength.Auto;
-            InspectorCard.MaxHeight = double.PositiveInfinity;
-            Grid.SetRow(InspectorCard, 0);
-            Grid.SetColumn(InspectorCard, 1);
-        }
+        MasterColDef.Width = new GridLength(shouldStack ? 1 : 1.5, GridUnitType.Star);
+        MasterColDef.MinWidth = shouldStack ? 0 : 280;
+        DetailColDef.Width = shouldStack ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        DetailColDef.MinWidth = shouldStack ? 0 : 290;
+        DetailColDef.MaxWidth = shouldStack ? double.PositiveInfinity : 390;
+        MasterRowDef.Height = new GridLength(1, GridUnitType.Star);
+        DetailRowDef.Height = GridLength.Auto;
+        InspectorCard.MaxHeight = shouldStack ? 228.0 : double.PositiveInfinity;
+        Grid.SetRow(InspectorCard, shouldStack ? 1 : 0);
+        Grid.SetColumn(InspectorCard, shouldStack ? 0 : 1);
     }
 
     private async void OnImportMidiClick(object sender, RoutedEventArgs e)
@@ -146,38 +109,18 @@ public sealed partial class LibraryView : UserControl
         }
         try
         {
-            var picker = new FileOpenPicker
-            {
-                ViewMode = PickerViewMode.List,
-                SuggestedStartLocation = PickerLocationId.MusicLibrary,
-                CommitButtonText = "Import"
-            };
-            picker.FileTypeFilter.Add(".mid");
-            picker.FileTypeFilter.Add(".midi");
-            picker.FileTypeFilter.Add(".musicxml");
-            picker.FileTypeFilter.Add(".mxl");
-            picker.FileTypeFilter.Add(".xml");
-
-            if (((App)Application.Current).MainWindow is { } window)
-            {
-                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(window));
-            }
-
+            FileOpenPicker picker = ViewLayoutHelpers.CreateOpenPicker(((App)Application.Current).MainWindow, PickerLocationId.MusicLibrary, "Import", ".mid", ".midi", ".musicxml", ".mxl", ".xml");
             IReadOnlyList<StorageFile>? files = await picker.PickMultipleFilesAsync();
-            if (files is null || files.Count == 0)
+            if (files is { Count: > 0 })
             {
-                return;
-            }
-            string[] paths = files.Select(static f => f.Path).Where(static p => !string.IsNullOrWhiteSpace(p)).ToArray();
-            if (paths.Length > 0)
-            {
-                await vm.ImportFilesAsync(paths);
+                string[] paths = files.Select(static f => f.Path).Where(static p => !string.IsNullOrWhiteSpace(p)).ToArray();
+                if (paths.Length > 0)
+                {
+                    await vm.ImportFilesAsync(paths);
+                }
             }
         }
-        catch (Exception ex)
-        {
-            vm.ReportImportError($"Could not open song file picker: {ex.Message}");
-        }
+        catch (Exception ex) { vm.ReportImportError($"Could not open song file picker: {ex.Message}"); }
     }
 
     private void OnInfoBarCloseClick(InfoBar sender, object args)
@@ -204,31 +147,20 @@ public sealed partial class LibraryView : UserControl
             _ = vm.PracticeSongAsync(item);
         }
     }
+    private void OnGenerateFingeringsClick(object sender, RoutedEventArgs e) => _ = OpenAutoFingeringDialogAsync();
 
-    private void OnGenerateFingeringsClick(object sender, RoutedEventArgs e)
-        => _ = OpenAutoFingeringDialogAsync();
-
-    /// <summary>Opens the native WinUI 3 <see cref="AutoFingeringDialog"/> for the currently selected song.</summary>
     internal async Task OpenAutoFingeringDialogAsync()
     {
-        if (ViewModel is not { HasSelectedSong: true } vm)
+        if (ViewModel is not { HasSelectedSong: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
         {
             return;
         }
-        if (((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
+        if (await vm.CreateAutoFingeringDialogViewModelAsync() is not { } dialogVm)
         {
             return;
         }
-
-        AutoFingeringDialogViewModel? dialogVm = await vm.CreateAutoFingeringDialogViewModelAsync();
-        if (dialogVm is null)
-        {
-            return;
-        }
-
         var dialog = new AutoFingeringDialog(dialogVm);
-        ContentDialogResult? result = await UiDialogGate.Shared.ShowAsync(dialog, this);
-        if (result == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        if (await UiDialogGate.Shared.ShowAsync(dialog, this) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
         {
             await vm.ApplyAutoFingeringResultAsync(dialogVm.SongId, generated);
         }
@@ -241,17 +173,7 @@ public sealed partial class LibraryView : UserControl
             _ = vm.PracticeSongAsync(item);
         }
     }
-
-    private void OnDragOver(object sender, DragEventArgs e)
-    {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems))
-        {
-            e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Import MIDI or MusicXML to Library";
-            e.DragUIOverride.IsCaptionVisible = true;
-            e.Handled = true;
-        }
-    }
+    private void OnDragOver(object sender, DragEventArgs e) => ViewLayoutHelpers.HandleSongDragOver(e, "Import MIDI or MusicXML to Library");
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
@@ -262,19 +184,12 @@ public sealed partial class LibraryView : UserControl
         e.Handled = true;
         try
         {
-            IReadOnlyList<IStorageItem> items = await e.DataView.GetStorageItemsAsync();
-            string[] paths = items.OfType<StorageFile>()
-                .Select(static f => f.Path)
-                .Where(static p => !string.IsNullOrWhiteSpace(p))
-                .ToArray();
+            string[] paths = await ViewLayoutHelpers.ExtractDroppedPathsAsync(e);
             if (paths.Length > 0)
             {
                 await vm.ImportFilesAsync(paths);
             }
         }
-        catch (Exception ex)
-        {
-            vm.ReportImportError($"Could not import dropped file(s): {ex.Message}");
-        }
+        catch (Exception ex) { vm.ReportImportError($"Could not import dropped file(s): {ex.Message}"); }
     }
 }

@@ -1,3 +1,5 @@
+using Stavefall.Core.Models;
+
 namespace Stavefall.App.ViewModels;
 
 internal struct CtsSlot
@@ -8,9 +10,7 @@ internal struct CtsSlot
 
     public CancellationTokenSource Begin(CancellationToken externalToken, out CancellationToken token)
     {
-        CancellationTokenSource next = externalToken.CanBeCanceled
-            ? CancellationTokenSource.CreateLinkedTokenSource(externalToken)
-            : new CancellationTokenSource();
+        CancellationTokenSource next = externalToken.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(externalToken) : new();
         token = next.Token;
         lock (EnsureLock())
         {
@@ -19,9 +19,9 @@ internal struct CtsSlot
                 SafeCancel(next);
                 return next;
             }
-            CancellationTokenSource? previous = _current;
+            CancellationTokenSource? prev = _current;
             _current = next;
-            SafeCancel(previous);
+            SafeCancel(prev);
         }
         return next;
     }
@@ -30,9 +30,9 @@ internal struct CtsSlot
     {
         lock (EnsureLock())
         {
-            CancellationTokenSource? previous = _current;
+            CancellationTokenSource? prev = _current;
             _current = null;
-            SafeCancel(previous);
+            SafeCancel(prev);
         }
     }
 
@@ -53,10 +53,10 @@ internal struct CtsSlot
         lock (EnsureLock())
         {
             _disposed = true;
-            CancellationTokenSource? previous = _current;
+            CancellationTokenSource? prev = _current;
             _current = null;
-            SafeCancel(previous);
-            SafeDispose(previous);
+            SafeCancel(prev);
+            SafeDispose(prev);
         }
     }
 
@@ -64,13 +64,9 @@ internal struct CtsSlot
 
     private static void SafeCancel(CancellationTokenSource? cts)
     {
-        if (cts is null)
-        {
-            return;
-        }
         try
         {
-            cts.Cancel();
+            cts?.Cancel();
         }
         catch (ObjectDisposedException)
         {
@@ -79,13 +75,9 @@ internal struct CtsSlot
 
     private static void SafeDispose(CancellationTokenSource? cts)
     {
-        if (cts is null)
-        {
-            return;
-        }
         try
         {
-            cts.Dispose();
+            cts?.Dispose();
         }
         catch (ObjectDisposedException)
         {
@@ -97,6 +89,9 @@ internal static class ViewModelHelpers
 {
     internal static readonly string[] PitchClassNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
+    internal static bool IsActivePlaybackState(PracticeState state) =>
+        state is PracticeState.Playing or PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey;
+
     internal static void PostResync(Action raiseChanged)
     {
         IUiDispatcher dispatcher = UiPlatformServices.Dispatcher;
@@ -106,8 +101,33 @@ internal static class ViewModelHelpers
         }
     }
 
-    internal static string FormatNoteName(int pitch) =>
-        pitch is < 0 or > 127 ? "—" : $"{PitchClassNames[pitch % 12]}{(pitch / 12) - 1}";
+    internal static void DispatchToUi(Action action)
+    {
+        IUiDispatcher dispatcher = UiPlatformServices.Dispatcher;
+        if (dispatcher.IsActive && !dispatcher.HasThreadAccess)
+        {
+            dispatcher.Post(action);
+        }
+        else
+        {
+            action();
+        }
+    }
+
+    internal static void DispatchToUi<T>(Action<T> action, T state)
+    {
+        IUiDispatcher dispatcher = UiPlatformServices.Dispatcher;
+        if (dispatcher.IsActive && !dispatcher.HasThreadAccess)
+        {
+            dispatcher.Post(action, state);
+        }
+        else
+        {
+            action(state);
+        }
+    }
+
+    internal static string FormatNoteName(int pitch) => pitch is < 0 or > 127 ? "—" : $"{PitchClassNames[pitch % 12]}{(pitch / 12) - 1}";
 
     internal static string FormatSplitPointLabel(int pitch)
     {

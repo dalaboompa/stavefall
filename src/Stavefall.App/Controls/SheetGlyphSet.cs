@@ -13,6 +13,7 @@ internal sealed class SheetGlyphSet : IDisposable
     public readonly SKRect BraceBounds;
     public SkiaRenderCache.CachedTextBlob Brace, GClef, FClef, WholeHead, HalfHead, BlackHead, Dot, Flat, Natural, Sharp;
     public readonly SkiaRenderCache.CachedTextBlob[] TimeSigDigits = new SkiaRenderCache.CachedTextBlob[10];
+    public readonly SkiaRenderCache.CachedTextBlob[] BarNumDigits;
     public readonly SkiaRenderCache.CachedTextBlob[] Flags = new SkiaRenderCache.CachedTextBlob[6];
     public readonly SkiaRenderCache.CachedTextBlob[] Rests = new SkiaRenderCache.CachedTextBlob[6];
 
@@ -32,6 +33,7 @@ internal sealed class SheetGlyphSet : IDisposable
         Flat = SkiaRenderCache.CreateTextBlob("\uE260", SmuflFont, 16);
         Natural = SkiaRenderCache.CreateTextBlob("\uE261", SmuflFont, 16);
         Sharp = SkiaRenderCache.CreateTextBlob("\uE262", SmuflFont, 16);
+        BarNumDigits = SkiaRenderCache.CreateDigitBlobs(BarNumFont);
         for (int d = 0; d < 10; d++)
         {
             TimeSigDigits[d] = SkiaRenderCache.CreateTextBlob(char.ConvertFromUtf32(0xE080 + d), SmuflFont, 16);
@@ -46,21 +48,7 @@ internal sealed class SheetGlyphSet : IDisposable
     public SkiaRenderCache.CachedTextBlob GetNoteheadBlob(NoteDurationKind kind)
         => kind == NoteDurationKind.Whole ? WholeHead : kind == NoteDurationKind.Half ? HalfHead : BlackHead;
 
-    public bool TryAddRef()
-    {
-        while (true)
-        {
-            int cur = Volatile.Read(ref _refCount);
-            if (cur <= 0)
-            {
-                return false;
-            }
-            if (Interlocked.CompareExchange(ref _refCount, cur + 1, cur) == cur)
-            {
-                return true;
-            }
-        }
-    }
+    public bool TryAddRef() => SkiaRenderCache.TryAddRef(ref _refCount);
 
     public void Release()
     {
@@ -79,6 +67,7 @@ internal sealed class SheetGlyphSet : IDisposable
         SkiaRenderCache.DisposeBlob(ref Natural);
         SkiaRenderCache.DisposeBlob(ref Sharp);
         SkiaRenderCache.DisposeBlobArray(TimeSigDigits, clearInPlace: true);
+        SkiaRenderCache.DisposeBlobArray(BarNumDigits, clearInPlace: true);
         SkiaRenderCache.DisposeBlobArray(Flags, clearInPlace: true);
         SkiaRenderCache.DisposeBlobArray(Rests, clearInPlace: true);
         SmuflFont.Dispose();

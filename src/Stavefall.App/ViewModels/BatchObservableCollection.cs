@@ -23,156 +23,103 @@ internal sealed class BatchObservableCollection<T> : ObservableCollection<T>
     internal void SyncTo(IReadOnlyList<T> target)
     {
         ArgumentNullException.ThrowIfNull(target);
-
-        int currentCount = Count;
-        int targetCount = target.Count;
-
-        // 1. Sequence equality early-exit (0 events, 0 allocations).
-        if (currentCount == targetCount)
+        int cur = Count, dst = target.Count;
+        if (cur == dst)
         {
-            bool identical = true;
-            for (int i = 0; i < currentCount; i++)
+            int first = 0;
+            while (first < cur && ItemsEqual(Items[first], target[first]))
             {
-                if (!ItemsEqual(Items[i], target[i]))
-                {
-                    identical = false;
-                    break;
-                }
+                first++;
             }
-            if (identical)
+            if (first == cur)
             {
                 return;
             }
+            int last = cur - 1;
+            while (last > first && ItemsEqual(Items[last], target[last]))
+            {
+                last--;
+            }
+            if (first < last)
+            {
+                if (ItemsEqual(Items[first], target[last]) && RangeMatches(first + 1, first, last - first, target))
+                {
+                    Move(first, last);
+                    return;
+                }
+                if (ItemsEqual(Items[last], target[first]) && RangeMatches(first, first + 1, last - first, target))
+                {
+                    Move(last, first);
+                    return;
+                }
+            }
         }
-
-        // 2. Empty target -> Clear().
-        if (targetCount == 0)
+        else if (dst == 0)
         {
             Clear();
             return;
         }
-
-        // 3. Empty current -> ReplaceAll(target).
-        if (currentCount == 0)
+        else if (cur == 0)
         {
             ReplaceAll(target);
             return;
         }
-
-        // 4. Single-item Move via zero-alloc first/last mismatch scan.
-        if (currentCount == targetCount)
+        else if (dst < cur && cur - dst <= 8 && IsSubsequence(target, this))
         {
-            int firstMismatch = 0;
-            while (firstMismatch < currentCount && ItemsEqual(Items[firstMismatch], target[firstMismatch]))
+            int cIdx = 0;
+            for (int tIdx = 0; tIdx < dst; tIdx++)
             {
-                firstMismatch++;
-            }
-
-            int lastMismatch = currentCount - 1;
-            while (lastMismatch > firstMismatch && ItemsEqual(Items[lastMismatch], target[lastMismatch]))
-            {
-                lastMismatch--;
-            }
-
-            if (firstMismatch < lastMismatch)
-            {
-                if (ItemsEqual(Items[firstMismatch], target[lastMismatch]))
+                while (!ItemsEqual(Items[cIdx], target[tIdx]))
                 {
-                    bool forwardShiftMatches = true;
-                    for (int i = firstMismatch; i < lastMismatch; i++)
-                    {
-                        if (!ItemsEqual(Items[i + 1], target[i]))
-                        {
-                            forwardShiftMatches = false;
-                            break;
-                        }
-                    }
-                    if (forwardShiftMatches)
-                    {
-                        Move(firstMismatch, lastMismatch);
-                        return;
-                    }
+                    RemoveAt(cIdx);
                 }
-
-                if (ItemsEqual(Items[lastMismatch], target[firstMismatch]))
+                cIdx++;
+            }
+            while (Count > dst)
+            {
+                RemoveAt(Count - 1);
+            }
+            return;
+        }
+        else if (dst > cur && dst - cur <= 8 && IsSubsequence(this, target))
+        {
+            for (int ti = 0; ti < dst; ti++)
+            {
+                if (ti >= Count || !ItemsEqual(Items[ti], target[ti]))
                 {
-                    bool backwardShiftMatches = true;
-                    for (int i = firstMismatch; i < lastMismatch; i++)
-                    {
-                        if (!ItemsEqual(Items[i], target[i + 1]))
-                        {
-                            backwardShiftMatches = false;
-                            break;
-                        }
-                    }
-                    if (backwardShiftMatches)
-                    {
-                        Move(lastMismatch, firstMismatch);
-                        return;
-                    }
+                    Insert(ti, target[ti]);
                 }
             }
+            return;
         }
 
-        // 5. Small order-preserving delta (<= 8 edits) via zero-alloc two-pointer subsequence checks.
-        if (targetCount < currentCount && currentCount - targetCount <= 8)
-        {
-            int ti = 0;
-            for (int ci = 0; ci < currentCount && ti < targetCount; ci++)
-            {
-                if (ItemsEqual(Items[ci], target[ti]))
-                {
-                    ti++;
-                }
-            }
-            if (ti == targetCount)
-            {
-                int cIdx = 0;
-                for (int tIdx = 0; tIdx < targetCount; tIdx++)
-                {
-                    T want = target[tIdx];
-                    while (!ItemsEqual(Items[cIdx], want))
-                    {
-                        RemoveAt(cIdx);
-                    }
-                    cIdx++;
-                }
-                while (Count > targetCount)
-                {
-                    RemoveAt(Count - 1);
-                }
-                return;
-            }
-        }
-        else if (targetCount > currentCount && targetCount - currentCount <= 8)
-        {
-            int ci = 0;
-            for (int ti = 0; ti < targetCount && ci < currentCount; ti++)
-            {
-                if (ItemsEqual(Items[ci], target[ti]))
-                {
-                    ci++;
-                }
-            }
-            if (ci == currentCount)
-            {
-                for (int ti = 0; ti < targetCount; ti++)
-                {
-                    if (ti >= Count || !ItemsEqual(Items[ti], target[ti]))
-                    {
-                        Insert(ti, target[ti]);
-                    }
-                }
-                return;
-            }
-        }
-
-        // 6. Fallback -> ReplaceAll(target) (single Reset).
         ReplaceAll(target);
     }
 
-    private static bool ItemsEqual(T a, T b)
-        => typeof(T).IsValueType
-            ? EqualityComparer<T>.Default.Equals(a, b)
-            : ReferenceEquals(a, b);
+    private bool RangeMatches(int srcStart, int dstStart, int count, IReadOnlyList<T> target)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (!ItemsEqual(Items[srcStart + i], target[dstStart + i]))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsSubsequence(IReadOnlyList<T> sub, IReadOnlyList<T> sup)
+    {
+        int si = 0;
+        for (int i = 0; i < sup.Count && si < sub.Count; i++)
+        {
+            if (ItemsEqual(sup[i], sub[si]))
+            {
+                si++;
+            }
+        }
+        return si == sub.Count;
+    }
+
+    private static bool ItemsEqual(T a, T b) => typeof(T).IsValueType ? EqualityComparer<T>.Default.Equals(a, b) : ReferenceEquals(a, b);
 }

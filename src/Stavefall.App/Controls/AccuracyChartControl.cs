@@ -1,20 +1,17 @@
 using System.Globalization;
 using SkiaSharp;
-using Stavefall.App.Theming;
 using Stavefall.Core.Models;
 
 namespace Stavefall.App.Controls;
 
 /// <summary>Pure Skia zero-per-frame-allocation line and area chart renderer displaying practice accuracy over time.</summary>
-public sealed class AccuracyChartRenderer : IDisposable
+public sealed class AccuracyChartRenderer : SkiaRendererBase
 {
     private static readonly float[] GridPercents = [0f, 25f, 50f, 75f, 100f];
     private static readonly string[] GridLabels = ["0%", "25%", "50%", "75%", "100%"];
 
-    private readonly Action? _onInvalidate;
     private readonly SkiaRenderCache.SkiaSurfaceCache _surfaceCache = new();
     private readonly SkiaRenderCache.SurfaceRecorder _recordChart;
-    private readonly Lock _drawSync = new();
 
     private double[] _accuracies = [];
     private float[] _pointsX = [], _pointsY = [];
@@ -22,9 +19,6 @@ public sealed class AccuracyChartRenderer : IDisposable
     private float _cachedPathW = -1f, _cachedPathH = -1f;
     private double? _bestScore;
     private string? _firstDateLabel, _lastDateLabel;
-    private bool _isDarkTheme, _resourcesReady;
-    private CanvasTheme _theme = CanvasTheme.Light;
-    private ContrastColors? _contrast;
 
     private SkiaRenderCache.SkiaPaintBundle? _paints;
     private SKFont? _axisFont, _emptyFont;
@@ -35,73 +29,9 @@ public sealed class AccuracyChartRenderer : IDisposable
     private SkiaRenderCache.CachedTextBlob _emptyBlob, _firstDateBlob, _lastDateBlob;
 
     /// <summary>Initializes a new instance of <see cref="AccuracyChartRenderer"/>.</summary>
-    public AccuracyChartRenderer(Action? onInvalidate = null)
-    {
-        _onInvalidate = onInvalidate;
-        _recordChart = RecordChartSurface;
-    }
+    public AccuracyChartRenderer(Action? onInvalidate = null) : base(onInvalidate) => _recordChart = RecordChartSurface;
 
-    private void InvalidateVisual() => _onInvalidate?.Invoke();
-
-    /// <summary>Gets or sets a value indicating whether the chart renders using dark theme colors.</summary>
-    public bool IsDarkTheme
-    {
-        get
-        {
-            lock (_drawSync)
-            {
-                return _isDarkTheme;
-            }
-        }
-        set
-        {
-            bool changed;
-            lock (_drawSync)
-            {
-                changed = _isDarkTheme != value;
-                if (changed)
-                {
-                    _isDarkTheme = value;
-                    _theme = CanvasTheme.For(value, _contrast);
-                    _surfaceCache.InvalidateImageOnly();
-                }
-            }
-            if (changed)
-            {
-                InvalidateVisual();
-            }
-        }
-    }
-
-    /// <summary>Gets or sets the Windows contrast theme colours, or <see langword="null"/> to use the designed themes.</summary>
-    public ContrastColors? Contrast
-    {
-        get
-        {
-            lock (_drawSync)
-            {
-                return _contrast;
-            }
-        }
-        set
-        {
-            bool changed;
-            lock (_drawSync)
-            {
-                changed = !Equals(_contrast, value);
-                if (changed)
-                {
-                    _contrast = value;
-                    _theme = CanvasTheme.For(_isDarkTheme, value);
-                    _surfaceCache.InvalidateImageOnly();
-                }
-            }
-            if (changed)
-            {
-                InvalidateVisual();
-            }
-        }
-    }
+    private protected override void OnThemeChangedLocked() => _surfaceCache.InvalidateImageOnly();
 
     /// <summary>Updates the chart series from chronological practice runs and optional best-score benchmark.</summary>
     public void SetRuns(IReadOnlyList<PracticeRunResult> chronologicalRuns, double? bestScore)
@@ -117,7 +47,6 @@ public sealed class AccuracyChartRenderer : IDisposable
                 _pointsX = new float[newLen];
                 _pointsY = new float[newLen];
             }
-
             for (int i = 0; i < count; i++)
             {
                 _accuracies[i] = Math.Clamp(chronologicalRuns[i].AccuracyPercent, 0.0, 100.0);
@@ -130,7 +59,6 @@ public sealed class AccuracyChartRenderer : IDisposable
             _lastDateLabel = count > 1 ? chronologicalRuns[count - 1].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.CurrentCulture) : null;
             RebuildDataBlobsIfReady();
         }
-
         InvalidateVisual();
     }
 
@@ -143,8 +71,36 @@ public sealed class AccuracyChartRenderer : IDisposable
         }
     }
 
+    internal override void ReleaseCaches() => ReleaseCachedImages();
+
     /// <inheritdoc />
-    public void Dispose() => DisposeResources();
+    public override void Dispose()
+    {
+        lock (_drawSync)
+        {
+            _surfaceCache.Invalidate();
+            _cachedPathVersion = -1;
+            _cachedPathW = _cachedPathH = -1f;
+            if (!_resourcesReady)
+            {
+                return;
+            }
+            _resourcesReady = false;
+            SkiaRenderCache.DisposeBlobArray(_yAxisBlobs);
+            _yAxisBlobs = [];
+            SkiaRenderCache.DisposeBlob(ref _emptyBlob);
+            SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
+            SkiaRenderCache.DisposeBlob(ref _lastDateBlob);
+            SkiaRenderCache.DisposeAndNull(ref _linePath);
+            SkiaRenderCache.DisposeAndNull(ref _areaPath);
+            SkiaRenderCache.DisposeAndNull(ref _bestDashEffect);
+            SkiaRenderCache.DisposeAndNull(ref _axisFont);
+            SkiaRenderCache.DisposeAndNull(ref _emptyFont);
+            SkiaRenderCache.DisposeAndNull(ref _paints);
+            SkiaRenderCache.DisposeAndNull(ref _linePaint);
+            SkiaRenderCache.DisposeAndNull(ref _bestLinePaint);
+        }
+    }
 
     internal void DrawFrame(SKCanvas canvas, float width, float height)
     {
@@ -200,7 +156,6 @@ public sealed class AccuracyChartRenderer : IDisposable
                 p.FillAa.Color = axisColor;
                 canvas.DrawText(_emptyBlob.Blob, Math.Max(4f, width * 0.5f - _emptyBlob.MidX), height * 0.5f - _emptyBlob.MidY, p.FillAa);
             }
-
             return;
         }
 
@@ -272,7 +227,6 @@ public sealed class AccuracyChartRenderer : IDisposable
             float firstX = _pointCount == 1 ? Math.Clamp((plotLeft + plotWidth * 0.5f) - _firstDateBlob.MidX, plotLeft, plotRight - _firstDateBlob.Width) : plotLeft;
             canvas.DrawText(_firstDateBlob.Blob, firstX, bottomLabelY, p.FillAa);
         }
-
         if (_lastDateBlob.Blob is not null && plotWidth > _firstDateBlob.Width + _lastDateBlob.Width + 16f)
         {
             canvas.DrawText(_lastDateBlob.Blob, plotRight - _lastDateBlob.Width, bottomLabelY, p.FillAa);
@@ -319,34 +273,6 @@ public sealed class AccuracyChartRenderer : IDisposable
         if (_lastDateLabel is not null)
         {
             _lastDateBlob = SkiaRenderCache.CreateTextBlob(_lastDateLabel, _axisFont);
-        }
-    }
-
-    private void DisposeResources()
-    {
-        lock (_drawSync)
-        {
-            _surfaceCache.Invalidate();
-            _cachedPathVersion = -1;
-            _cachedPathW = _cachedPathH = -1f;
-            if (!_resourcesReady)
-            {
-                return;
-            }
-            _resourcesReady = false;
-            SkiaRenderCache.DisposeBlobArray(_yAxisBlobs);
-            _yAxisBlobs = [];
-            SkiaRenderCache.DisposeBlob(ref _emptyBlob);
-            SkiaRenderCache.DisposeBlob(ref _firstDateBlob);
-            SkiaRenderCache.DisposeBlob(ref _lastDateBlob);
-            SkiaRenderCache.DisposeAndNull(ref _linePath);
-            SkiaRenderCache.DisposeAndNull(ref _areaPath);
-            SkiaRenderCache.DisposeAndNull(ref _bestDashEffect);
-            SkiaRenderCache.DisposeAndNull(ref _axisFont);
-            SkiaRenderCache.DisposeAndNull(ref _emptyFont);
-            SkiaRenderCache.DisposeAndNull(ref _paints);
-            SkiaRenderCache.DisposeAndNull(ref _linePaint);
-            SkiaRenderCache.DisposeAndNull(ref _bestLinePaint);
         }
     }
 }
