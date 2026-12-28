@@ -190,11 +190,17 @@ While practicing in **`Play Along`** or **`Wait`** mode:
 ## 7. Sheet Music, Fingerings & Split View
 
 Use the **View** dropdown in Practice to switch layouts live:
-- **`Falling Notes`:** Full-height falling blocks above the interactive 88-key keyboard (supports mouse, pen, and multi-touch glissando), with bar lines and optional note names.
-- **`Sheet Music`:** Grand staff (Treble + Bass) engraved with the **Bravura** SMuFL music font, displaying key signatures (including cancellation naturals on key changes and minor-key enharmonic spelling), time signatures, stems, beams, rests, barline ties, **`1–5` fingerings** (from MusicXML), a moving playback cursor, and WCAG AA high-contrast pitch labels. Drag or `Shift+Wheel` to pan; pinch or `Ctrl+Wheel` to zoom.
+- **`Falling Notes`:** Full-height falling blocks above the interactive 88-key keyboard (supports mouse, pen, and multi-touch glissando), with bar lines, optional note names, and optional **`1–5` fingerings**.
+- **`Sheet Music`:** Grand staff (Treble + Bass) engraved with the **Bravura** SMuFL music font, displaying key signatures (including cancellation naturals on key changes and minor-key enharmonic spelling), time signatures, stems, beams, rests, barline ties, **`1–5` fingerings** (from MusicXML or **Auto Fingering**), a moving playback cursor, and WCAG AA high-contrast pitch labels. Drag or `Shift+Wheel` to pan; pinch or `Ctrl+Wheel` to zoom.
 - **`Split View`:** Grand-staff sheet music on top with a draggable divider above falling notes and the 88-key keyboard.
 
 Use the **Grid** dropdown under **Options** (`1/4`, `1/8`, `1/16` default, `1/32`) to control rhythmic quantization snapping.
+
+### Auto Fingering (Offline, Powered by PianoPlayer)
+Click **Auto Fingering** in the Practice toolbar (or press **`Ctrl+Shift+F`** in Practice or Library) to generate ergonomic `1–5` piano fingerings for any MIDI or MusicXML song completely offline:
+- **Quick Generate:** Click the **Auto Fingering** button to compute fingerings immediately with your saved default hand size and search depth (keeping existing fingerings as anchors when present).
+- **Configure Auto Fingering (`Ctrl+Shift+F`):** Choose from **7 hand sizes** (`XXS`–`XXL`), target **Both Hands**, **Right Hand Only**, or **Left Hand Only**, choose **Keep existing as anchors** or **Replace all**, and under **Advanced Options** set lookahead **Search Depth** (`Auto` or `5–9` notes) and **Whole song** or **Bar range**.
+- **Visibility, Undo & Persistence:** Toggle **Show Fingerings (1–5)** from the **Auto Fingering** menu or **Options** drawer to show/hide finger numbers on both Sheet Music and Falling Notes simultaneously. Generated fingerings persist per song alongside one-click **Undo**, **Clear Fingerings**, and **Restore Original MusicXML Fingerings**.
 
 ---
 
@@ -217,6 +223,7 @@ Open **Settings** from the left navigation rail to configure:
 | | **Default Fall Speed** | `1.00x` (`0.25x`–`4.00x`) |
 | | **Note Names** | On (`true`) |
 | | **Default Single-Track Split Point** | `C4 (MIDI 60)` (`21` A0 – `108` C8) |
+| | **Auto Fingering Defaults** | **Default Hand Size** (`M`, `XXS–XXL`) & **Default Search Depth** (`Auto`, `5–9` notes) |
 | **Hand Colors** | **Right Hand / Left Hand Color** | `#2563EB` / `#16A34A` (custom hex or preset chips) |
 | **Data & About** | **Backup & Logs** | **Export Backup**, **Restore Backup**, **Open Logs**, **Reset Defaults** |
 | | **About Stavefall** | App version, active MIDI backend (`WinRT + WinMM`), **Privacy Policy**, **Help & Support**, **GitHub Repository**, and **Third-Party Notices** |
@@ -239,6 +246,7 @@ Press **`F1`** or **`?`** (`Shift+/`) anywhere in Stavefall to open the Shortcut
 | `+` / `-` | Tempo `+5%` / `-5%` | Clamped between `25%` and `150%` |
 | `Ctrl+W` (or `W`) | Toggle `Wait` vs `Play Along` | Use `Ctrl+W` when **PC Piano** is enabled |
 | `Ctrl+H` (or `H`) | Cycle hand (`Both` → `Right` → `Left`) | Use `Ctrl+H` when **PC Piano** is enabled |
+| `Ctrl+Shift+F` | Open Auto Fingering dialog | Works in Practice and Library workspaces |
 | `PageUp` / `PageDown` / `Up` / `Down` | Scroll modal dialogs | Scrolls active modal content even when footer buttons have focus |
 | `F1` or `?` | Toggle Shortcuts Help | Available in all workspaces |
 | `Esc` | Close active overlay / dialog | Closes Help, Calibration, or Post-Run Summary |

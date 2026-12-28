@@ -83,7 +83,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "Track progress locally — 100% offline & private",
-                    "No account, no subscription, no ads. Export CSV history or back up your library in one click.")
+                    "No account, no subscription, no ads. Export CSV history or back up your library in one click."),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "Smart Auto Fingering for your hand size",
+                    "Generate 1–5 fingerings offline with PianoPlayer on both sheet music and falling notes.")
             ]),
         new LanguageShowcaseSpec(
             "zh-CN",
@@ -132,7 +138,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "本地追踪练习进度，100% 离线私密",
-                    "无账号、无订阅、无广告。支持导出 CSV 历史记录或一键备份恢复整个曲库。")
+                    "无账号、无订阅、无广告。支持导出 CSV 历史记录或一键备份恢复整个曲库。"),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "贴合手型的智能自动指法",
+                    "由 PianoPlayer 驱动，100% 离线为五线谱与瀑布流一键生成 1–5 钢琴指法。")
             ]),
         new LanguageShowcaseSpec(
             "ja-JP",
@@ -181,7 +193,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "上達をローカルで記録 — 完全オフライン＆安心",
-                    "アカウント・サブスク・広告なし。CSV 出力やライブラリ丸ごとのバックアップもワンクリック。")
+                    "アカウント・サブスク・広告なし。CSV 出力やライブラリ丸ごとのバックアップもワンクリック。"),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "手のサイズに合わせた自動運指生成",
+                    "PianoPlayer 搭載 — 完全オフラインで楽譜とフォーリングノーツに 1–5 の運指を自動配置。")
             ]),
         new LanguageShowcaseSpec(
             "ko-KR",
@@ -230,7 +248,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "100% 오프라인 로컬 진도 관리와 완벽한 개인정보 보호",
-                    "계정·구독·광고 없음. CSV 기록 내보내기와 원클릭 라이브러리 백업·복원을 지원합니다.")
+                    "계정·구독·광고 없음. CSV 기록 내보내기와 원클릭 라이브러리 백업·복원을 지원합니다."),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "내 손 크기에 맞춘 스마트 자동 운지",
+                    "PianoPlayer 기반으로 악보와 폴링 노트에 1–5 손가락 번호를 100% 오프라인 자동 생성합니다.")
             ]),
         new LanguageShowcaseSpec(
             "es-ES",
@@ -279,7 +303,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "Sigue tu progreso en local — 100 % sin conexión y privado",
-                    "Sin cuenta, sin suscripción, sin anuncios. Exporta tu historial en CSV o haz una copia en un clic.")
+                    "Sin cuenta, sin suscripción, sin anuncios. Exporta tu historial en CSV o haz una copia en un clic."),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "Digitación automática adaptada a tu mano",
+                    "Genera digitaciones 1–5 sin conexión con PianoPlayer en partitura y notas descendentes.")
             ]),
         new LanguageShowcaseSpec(
             "fr-FR",
@@ -328,7 +358,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "Suivez vos progrès en local — 100 % hors ligne et privé",
-                    "Sans compte, sans abonnement, sans pub. Exportez en CSV ou sauvegardez votre bibliothèque en un clic.")
+                    "Sans compte, sans abonnement, sans pub. Exportez en CSV ou sauvegardez votre bibliothèque en un clic."),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "Doigtés automatiques adaptés à votre main",
+                    "Générez des doigtés 1–5 hors ligne avec PianoPlayer sur la partition et les notes défilantes.")
             ]),
         new LanguageShowcaseSpec(
             "de-DE",
@@ -377,7 +413,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "Fortschritt lokal verfolgen — 100 % offline & privat",
-                    "Kein Konto, kein Abo, keine Werbung. CSV-Export oder komplettes Bibliothek-Backup mit einem Klick.")
+                    "Kein Konto, kein Abo, keine Werbung. CSV-Export oder komplettes Bibliothek-Backup mit einem Klick."),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "Smarter Auto-Fingersatz für Ihre Handgröße",
+                    "Erzeugt 1–5 Fingersätze offline mit PianoPlayer auf Notenblatt und fallenden Noten.")
             ]),
         new LanguageShowcaseSpec(
             "ar-SA",
@@ -426,7 +468,13 @@ internal static partial class BenchmarkHook
                     "05-progress.png",
                     IsDark: false,
                     "تابع تقدمك محلياً — بدون إنترنت 100% وبخصوصية تامة",
-                    "بلا حساب أو اشتراك أو إعلانات. صدّر سجل CSV أو انسخ مكتبتك احتياطياً بنقرة واحدة.")
+                    "بلا حساب أو اشتراك أو إعلانات. صدّر سجل CSV أو انسخ مكتبتك احتياطياً بنقرة واحدة."),
+                new(
+                    "08-auto-fingering.png",
+                    "26-auto-fingering.png",
+                    IsDark: false,
+                    "ترقيم أصابع تلقائي يناسب مقاس يدك",
+                    "أنشئ أرقام الأصابع 1–5 بدون إنترنت عبر PianoPlayer على النوتة الموسيقية والنوتات المتساقطة.")
             ])
     ];
 
@@ -501,6 +549,7 @@ internal static partial class BenchmarkHook
             vm.Practice.CountInEnabled = false;
             vm.Practice.ShowNoteNames = true;
             await vm.Library.PracticeSongAsync(practiceSong);
+            vm.Practice.DismissAutoFingeringTip();
             await WaitRenderFramesAsync(window, 3, 150);
             int[] heldFallingKeys = await PrepareLiveMidSongPerformanceAsync(window, vm, chordsToPlay: 8);
             try
@@ -568,7 +617,30 @@ internal static partial class BenchmarkHook
             await WaitRenderFramesAsync(window, 4, 240);
             await CaptureRawAsync("18-musicxml-fingering.png", isDark: false);
 
-            // Compose all 7 framed 1920x1080 Store Showcase slides using native DirectWrite banners.
+            // 8. Auto Fingering in Split View with 1–5 fingerings on Sheet Music + Falling Notes (Light)
+            vm.Practice.SelectedViewMode = FindViewMode(vm.Practice, PracticeViewMode.SplitView);
+            vm.Practice.SelectedMode = PracticeMode.PlayAlong;
+            vm.Practice.CountInEnabled = false;
+            vm.Practice.ShowNoteNames = true;
+            vm.Practice.ShowFingerings = true;
+            await vm.Library.PracticeSongAsync(practiceSong);
+            vm.Practice.DismissAutoFingeringTip();
+            await WaitForQuantizedScoreAsync(vm);
+            await vm.Practice.QuickAutoFingeringAsync();
+            if (!vm.Practice.HasActiveFingerings)
+            {
+                throw new InvalidOperationException($"QuickAutoFingeringAsync did not populate fingerings for '{lang.Tag}' 26-auto-fingering.png.");
+            }
+            await WaitForQuantizedScoreAsync(vm);
+            vm.Practice.SeekToMs(0.0);
+            window.PulseRenderLoop();
+            await WaitRenderFramesAsync(window, 5, 250);
+            await CaptureRawAsync("26-auto-fingering.png", isDark: false);
+            await vm.Practice.ClearFingeringsAsync();
+            vm.Practice.DismissFingeringInfoBar();
+            await WaitRenderFramesAsync(window, 2, 100);
+
+            // Compose all 8 framed 1920x1080 Store Showcase slides using native DirectWrite banners.
             foreach (LocalizedSlideSpec slide in lang.Slides)
             {
                 using SKBitmap bannerBitmap = await RenderDirectWriteBannerAsync(

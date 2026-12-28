@@ -20,7 +20,7 @@
     <DisplayName>Stavefall</DisplayName>
     <PublisherDisplayName>$PUBLISHER_DISPLAY_NAME$</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
-    <Description>Offline piano practice with falling notes, Bravura sheet music with fingerings, Built-in Piano audio, Wait mode, loops, and a Speed Trainer for USB and Bluetooth LE MIDI keyboards.</Description>
+    <Description>Offline piano practice with falling notes, Bravura sheet music with Auto Fingering, Built-in Piano audio, Wait mode, loops, and a Speed Trainer for USB and Bluetooth LE MIDI keyboards.</Description>
   </Properties>
 
   <Dependencies>
@@ -42,7 +42,7 @@
     <Application Id="Stavefall" Executable="Stavefall.App.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Stavefall"
-        Description="Offline piano practice for USB, Bluetooth LE MIDI, and PC Piano with Built-in Piano audio and MusicXML support"
+        Description="Offline piano practice for USB, Bluetooth LE MIDI, and PC Piano with Built-in Piano audio, Auto Fingering, and MusicXML support"
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"
         Square44x44Logo="Images\Square44x44Logo.png">

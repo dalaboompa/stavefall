@@ -90,7 +90,8 @@
 
 | Area | Highlights |
 |---|---|
-| **Three Synchronized Views** | Switch live between **Falling Notes** (88-key interactive keyboard), **Bravura Grand-Staff Sheet Music** (continuous smooth scrolling across measures, `1–5` MusicXML fingerings, flat/sharp pitch labels, staggered chord labels), and **Split View** combining both. |
+| **Three Synchronized Views** | Switch live between **Falling Notes** (88-key interactive keyboard with optional `1–5` fingerings), **Bravura Grand-Staff Sheet Music** (continuous smooth scrolling across measures, `1–5` fingerings, flat/sharp pitch labels, staggered chord labels), and **Split View** combining both. |
+| **Offline Auto Fingering** | Automatically generate ergonomic `1–5` piano fingerings for any MIDI or MusicXML piece with **PianoPlayer** (`7` hand sizes `XXS–XXL`, `Auto` or `5–9` lookahead depth, keep-anchors or replace-all, whole song or bar range, `Show Fingerings` toggle, one-click Undo, and per-song persistence). |
 | **Smart Practice Modes** | **Wait** mode pauses at each note or chord until you play the right keys simultaneously; **Play Along** supports configurable start readiness (**Wait for first key** by default, or an adjustable `0–10 s` **Ready countdown**) plus automatic **mid-song pause rewind** to the last note or chord onset; **Listen** mode auditions pieces at any tempo. |
 | **Targeted Practice Drills** | Practice **Both**, **Right**, or **Left** hand independently (with optional **Auto-Play Other Hand**), adjust tempo from `25%` to `150%`, `Shift+Drag` on the top timeline to loop any section, ramp speed gradually with **Speed Trainer**, and jump straight to your highest-mistake measure via **Loop this bar** after each run. |
 | **Searchable Song Library** | Ships with **48 graded starter pieces** (12 each across Beginner, Elementary, Intermediate, and Advanced), imports Standard MIDI (`.mid`, `.midi`) and MusicXML (`.musicxml`, `.mxl`, `.xml`) via dialog, drag-and-drop, or File Explorer, and supports instant multi-term search plus **8 persisted sort orders**. |
@@ -216,6 +217,7 @@ Press **`F1`** or **`?`** anywhere in Stavefall to open the in-app Shortcuts Hel
 | `+` / `-` | Adjust tempo `+5%` / `-5%` (`25%`–`150%`) |
 | `Ctrl+W` *(or `W`)* | Toggle **Wait** vs. **Play Along** mode |
 | `Ctrl+H` *(or `H`)* | Cycle active hand (`Both` → `Right` → `Left`) |
+| `Ctrl+Shift+F` | Open **Auto Fingering** configuration dialog |
 | `F1` or `?` | Open / close Shortcuts Help overlay |
 | `Esc` | Close active overlay / dialog *(or clear Library search)* |
 
@@ -294,6 +296,7 @@ Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms and
 ## Acknowledgments
 
 - **[Steinberg Bravura](https://github.com/steinbergmedia/bravura)** (`SIL OFL-1.1`) for SMuFL music engraving glyphs
+- **[marcomusy/pianoplayer](https://github.com/marcomusy/pianoplayer)** (`v3.0.2`, `MIT`) for the piano auto-fingering optimization algorithm ported to C#
 - **[Windows App SDK / WinUI 3](https://github.com/microsoft/WindowsAppSDK)**, **[SkiaSharp](https://github.com/mono/SkiaSharp)**, and **[CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)**
 - Public-domain classical composers and arrangers represented in the 48-piece starter repertoire
 

@@ -5,6 +5,17 @@ All notable changes to **Stavefall** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-27
+
+Smart offline **Auto Fingering** feature update and WinUI 3 accessibility/stability improvements for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
+
+### Added
+- **Auto Fingering Engine (`marcomusy/pianoplayer` v3.0.2 Port):** Added a 100% offline, pure-managed C# port of `PianoPlayer` (`src/Stavefall.Core/Fingering/`) that generates ergonomic `1–5` piano fingerings tailored to **7 pianist hand sizes** (`XXS`, `XS`, `S`, `M`, `L`, `XL`, `XXL`) with configurable lookahead search depth (`Auto` or `5–9` notes), **Both / Right / Left** hand targeting, **Whole song** or **Bar range** scope, **Keep existing as anchors** vs. **Replace all** policies, physically accurate chord-stretch scaling across hand sizes, circled Unicode (`①–⑤`) MusicXML fingering anchor import, and atomic per-song sidecar persistence (`<songId>.fingerings.json`).
+- **Auto Fingering UI, Falling-Note Fingerings & 8-Language Localization:** Added the Practice toolbar **Auto Fingering** `SplitButton` (one-click generation with saved defaults + dropdown menu for **Configure Auto Fingering...**, **Show Fingerings (1–5)** toggle, **Restore Original MusicXML Fingerings**, and **Clear Fingerings**), `Ctrl+Shift+F` keyboard shortcut, native WinUI 3 `AutoFingeringDialog` with live progress & cancellation, **Library** song inspector fingering status/actions, **Settings → Practice** default hand size & lookahead depth selectors, first-run discovery `TeachingTip` on unfingered MIDI pieces, one-click **Undo** `InfoBar`, zero-allocation `1–5` finger-number rendering on both **Falling Notes** blocks and **Bravura Grand-Staff Sheet Music**, and full localization (`79` verified keys each) across all 8 languages (`en-US`, `zh-CN`, `ja-JP`, `ko-KR`, `es-ES`, `fr-FR`, `de-DE`, and `ar-SA` RTL).
+
+### Fixed
+- **WinUI 3 Dialog & Accessibility Polish:** Added a shared window-level `UiDialogGate` to serialize `ContentDialog` calls (preventing concurrent `COMException` errors) while consistently propagating `XamlRoot`, `ActualTheme`, and RTL `FlowDirection`; removed hardcoded `TabIndex="99"` from the title-bar MIDI badge to restore natural keyboard Tab order; removed per-frame `AutomationProperties.LiveSetting="Polite"` from live Combo and Accuracy HUD counters to prevent screen-reader spam; wired `AppDiagnostics.SetPersistenceFlushCallback(vm.FlushPersistence)` in `App.xaml.cs` so crash handling flushes unsaved library, settings, and history before exit; and resolved embedded `THIRD_PARTY_NOTICES.md` manifest resources cleanly in **Settings → About Stavefall**.
+
 ## [1.1.1] - 2026-12-09
 
 Visual branding and Store asset refresh for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).

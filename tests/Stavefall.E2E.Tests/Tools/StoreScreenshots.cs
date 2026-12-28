@@ -46,7 +46,8 @@ public sealed class StoreScreenshots
         "04-song-library-search-sort.png",
         "05-musicxml-fingerings.png",
         "06-smart-practice-drills.png",
-        "07-progress-and-privacy.png"
+        "07-progress-and-privacy.png",
+        "08-auto-fingering.png"
     ];
 
     private static readonly (string FileName, int Width, int Height)[] ExpectedScreenshots =
@@ -83,7 +84,8 @@ public sealed class StoreScreenshots
         ("22-rtl-practice-split.png", 1920, 1080),
         ("23-rtl-settings.png", 1920, 1080),
         ("24-rtl-post-run-summary.png", 1920, 1080),
-        ("25-rtl-progress.png", 1920, 1080)
+        ("25-rtl-progress.png", 1920, 1080),
+        ("26-auto-fingering.png", 1920, 1080)
     ];
 
     [Fact]
@@ -130,7 +132,13 @@ public sealed class StoreScreenshots
 
         LiveProcessProbe.SeedDataDirectory(
             dataDir,
-            new AppSettings { Theme = "Light", PracticeMode = PracticeMode.Wait, OutputMode = MidiOutputMode.BuiltInPiano },
+            new AppSettings
+            {
+                Theme = "Light",
+                PracticeMode = PracticeMode.Wait,
+                OutputMode = MidiOutputMode.BuiltInPiano,
+                HasSeenAutoFingeringTip = true
+            },
             starterFiles);
         SeedPracticeHistory(dataDir);
         SeedMusicXmlFingeringFixture(dataDir, sandbox);
@@ -221,7 +229,13 @@ public sealed class StoreScreenshots
 
         LiveProcessProbe.SeedDataDirectory(
             dataDir,
-            new AppSettings { Theme = "Light", PracticeMode = PracticeMode.Wait, OutputMode = MidiOutputMode.BuiltInPiano },
+            new AppSettings
+            {
+                Theme = "Light",
+                PracticeMode = PracticeMode.Wait,
+                OutputMode = MidiOutputMode.BuiltInPiano,
+                HasSeenAutoFingeringTip = true
+            },
             starterFiles);
         SeedPracticeHistory(dataDir);
         SeedMusicXmlFingeringFixture(dataDir, sandbox);
@@ -336,6 +350,13 @@ public sealed class StoreScreenshots
                 false,
                 "Track progress locally — 100% offline & private",
                 "No account, no subscription, no ads. Export CSV history or back up your library in one click."
+            ),
+            (
+                "08-auto-fingering.png",
+                "26-auto-fingering.png",
+                false,
+                "Smart Auto Fingering for your hand size",
+                "Generate 1–5 fingerings offline with PianoPlayer on both sheet music and falling notes."
             )
         ];
 

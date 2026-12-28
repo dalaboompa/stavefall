@@ -350,6 +350,7 @@ internal static partial class BenchmarkHook
         vm.Practice.CountInEnabled = false;
         vm.Practice.ShowNoteNames = true;
         await vm.Library.PracticeSongAsync(practiceSong);
+        vm.Practice.DismissAutoFingeringTip();
         await WaitRenderFramesAsync(window, 3, 150);
         int[] heldFallbackKeys = await PrepareLiveMidSongPerformanceAsync(window, vm, chordsToPlay: 8);
         try
@@ -511,6 +512,30 @@ internal static partial class BenchmarkHook
         window.PulseRenderLoop();
         await WaitRenderFramesAsync(window, 4, 250);
         await CaptureDesktopAsync("18-musicxml-fingering-dark.png", isDark: true);
+
+        // 26. Auto Fingering in Split View with generated 1-5 fingerings on Sheet Music + Falling Notes (Light)
+        await SetThemeAsync(window, root, isDark: false);
+        vm.Practice.SelectedViewMode = FindViewMode(vm.Practice, PracticeViewMode.SplitView);
+        vm.Practice.SelectedMode = PracticeMode.PlayAlong;
+        vm.Practice.CountInEnabled = false;
+        vm.Practice.ShowNoteNames = true;
+        vm.Practice.ShowFingerings = true;
+        await vm.Library.PracticeSongAsync(practiceSong);
+        vm.Practice.DismissAutoFingeringTip();
+        await WaitForQuantizedScoreAsync(vm);
+        await vm.Practice.QuickAutoFingeringAsync();
+        if (!vm.Practice.HasActiveFingerings)
+        {
+            throw new InvalidOperationException("QuickAutoFingeringAsync did not populate fingerings for 26-auto-fingering.png.");
+        }
+        await WaitForQuantizedScoreAsync(vm);
+        vm.Practice.SeekToMs(0.0);
+        window.PulseRenderLoop();
+        await WaitRenderFramesAsync(window, 5, 250);
+        await CaptureDesktopAsync("26-auto-fingering.png", isDark: false);
+        await vm.Practice.ClearFingeringsAsync();
+        vm.Practice.DismissFingeringInfoBar();
+        await WaitRenderFramesAsync(window, 2, 100);
 
         // 21-25. Arabic RTL (ar-SA) verification captures at 1280x720 DIPs, Light
         await SetThemeAsync(window, root, isDark: false);
