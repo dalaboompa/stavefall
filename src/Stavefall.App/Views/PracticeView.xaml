@@ -12,8 +12,30 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Unified Fluent 2 Studio Control Deck (HUD + Timeline + Uniform 36px Transport) -->
-        <Border Grid.Row="0" Style="{StaticResource FluentCardBorderStyle}" Padding="14,10">
+        <!-- Top Collapsible Auto Fingering Feedback InfoBar + Unified Fluent 2 Studio Control Deck -->
+        <StackPanel Grid.Row="0" Spacing="10">
+            <InfoBar
+                x:Name="FingeringInfoBar"
+                Severity="Success"
+                Visibility="{Binding HasFingeringInfoBar, Converter={StaticResource BoolToVisibility}}"
+                IsOpen="{Binding HasFingeringInfoBar, Mode=OneWay}"
+                Message="{Binding FingeringInfoBarMessage}"
+                IsClosable="True"
+                AutomationProperties.AutomationId="PracticeFingeringInfoBar"
+                AutomationProperties.LiveSetting="Polite"
+                CloseButtonClick="OnFingeringInfoBarCloseClick">
+                <InfoBar.ActionButton>
+                    <Button
+                        x:Name="PracticeUndoFingeringButton"
+                        Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}"
+                        Visibility="{Binding CanUndoFingering, Converter={StaticResource BoolToVisibility}}"
+                        Command="{Binding UndoFingeringChangeCommand}"
+                        AutomationProperties.AutomationId="PracticeUndoFingeringButton"
+                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <Border Style="{StaticResource FluentCardBorderStyle}" Padding="14,10">
             <StackPanel Spacing="10">
                 <!-- Row 1: Piece Title, Position & Clean Inline Metrics (SongTitle trims cleanly before Time/Bar) -->
                 <Grid ColumnSpacing="14">
@@ -69,8 +91,7 @@
                                 Text="{Binding ComboText}"
                                 Style="{StaticResource BodyStrongTextBlockStyle}"
                                 Foreground="{ThemeResource FluentAccentBrush}"
-                                VerticalAlignment="Center"
-                                AutomationProperties.LiveSetting="Polite" />
+                                VerticalAlignment="Center" />
                         </StackPanel>
 
                         <Border
@@ -88,8 +109,7 @@
                             <TextBlock
                                 Text="{Binding AccuracyText}"
                                 Style="{StaticResource BodyStrongTextBlockStyle}"
-                                VerticalAlignment="Center"
-                                AutomationProperties.LiveSetting="Polite" />
+                                VerticalAlignment="Center" />
                         </StackPanel>
 
                         <Border
@@ -288,10 +308,80 @@
                         AutomationProperties.AutomationId="MoreOptionsToggle"
                         AutomationProperties.Name="Show more practice options">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon Glyph="&#xE9E9;" FontSize="13" />
+                            <FontIcon Glyph="&#xE9E9;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeOptions, Mode=OneWay}" VerticalAlignment="Center" />
                         </StackPanel>
                     </ToggleButton>
+
+                    <SplitButton
+                        x:Name="AutoFingeringSplitButton"
+                        MinHeight="36"
+                        Height="Auto"
+                        VerticalAlignment="Center"
+                        CornerRadius="{StaticResource FluentControlRadius}"
+                        IsEnabled="{Binding HasLoadedSong}"
+                        Click="OnAutoFingeringQuickClick"
+                        AutomationProperties.AutomationId="AutoFingeringSplitButton"
+                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringAutomationName, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringToolTip, Mode=OneWay}">
+                        <SplitButton.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F" Modifiers="Control,Shift" Invoked="OnAutoFingeringAcceleratorInvoked" />
+                        </SplitButton.KeyboardAccelerators>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE815;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingering, Mode=OneWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem
+                                    x:Name="ConfigureAutoFingeringMenuItem"
+                                    Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringConfigure, Mode=OneWay}"
+                                    KeyboardAcceleratorTextOverride="Ctrl+Shift+F"
+                                    Click="OnConfigureAutoFingeringClick"
+                                    AutomationProperties.AutomationId="ConfigureAutoFingeringMenuItem">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE713;" AutomationProperties.AccessibilityView="Raw" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <ToggleMenuFlyoutItem
+                                    x:Name="ShowFingeringsMenuToggle"
+                                    Text="{x:Bind loc:LocalizationService.Instance.PracticeShowFingerings, Mode=OneWay}"
+                                    IsChecked="{Binding ShowFingerings, Mode=TwoWay}"
+                                    AutomationProperties.AutomationId="ShowFingeringsMenuToggle" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem
+                                    x:Name="ClearFingeringsMenuItem"
+                                    Text="{x:Bind loc:LocalizationService.Instance.PracticeClearFingerings, Mode=OneWay}"
+                                    IsEnabled="{Binding HasActiveFingerings}"
+                                    Command="{Binding ClearFingeringsCommand}"
+                                    AutomationProperties.AutomationId="ClearFingeringsMenuItem">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" AutomationProperties.AccessibilityView="Raw" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem
+                                    x:Name="RestoreMusicXmlFingeringsMenuItem"
+                                    Text="{x:Bind loc:LocalizationService.Instance.PracticeRestoreMusicXmlFingerings, Mode=OneWay}"
+                                    IsEnabled="{Binding CanRestoreOriginalFingerings}"
+                                    Command="{Binding RestoreOriginalMusicXmlFingeringsCommand}"
+                                    AutomationProperties.AutomationId="RestoreMusicXmlFingeringsMenuItem">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE777;" AutomationProperties.AccessibilityView="Raw" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
+
+                    <ProgressRing
+                        x:Name="PracticeBusyRing"
+                        Width="18"
+                        Height="18"
+                        VerticalAlignment="Center"
+                        IsActive="{Binding IsBusyIndicatorVisible}"
+                        Visibility="{Binding IsBusyIndicatorVisible, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.AutomationId="PracticeBusyRing"
+                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringProgressPreparing, Mode=OneWay}" />
                 </controls:WrapPanel>
 
                 <!-- Secondary Expandable Practice Drawer (bounded scrollable height on narrow viewports) -->
@@ -427,6 +517,14 @@
                                 AutomationProperties.AutomationId="ShowNoteNamesCheckBox"
                                 AutomationProperties.Name="Show pitch note names on keys and falling blocks" />
 
+                            <CheckBox
+                                x:Name="ShowFingeringsCheckBox"
+                                Style="{StaticResource FluentCheckBoxStyle}"
+                                Content="{x:Bind loc:LocalizationService.Instance.PracticeShowFingeringsShort, Mode=OneWay}"
+                                IsChecked="{Binding ShowFingerings, Mode=TwoWay}"
+                                AutomationProperties.AutomationId="ShowFingeringsCheckBox"
+                                AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeShowFingeringsAutomationName, Mode=OneWay}" />
+
                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                 <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeFallSpeed, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
                                 <Slider
@@ -450,7 +548,8 @@
                     </ScrollViewer>
                 </StackPanel>
             </StackPanel>
-        </Border>
+            </Border>
+        </StackPanel>
 
         <!-- Edge-to-Edge Practice Canvas Stage (Left-to-Right musical grand staff & 88-key piano) -->
         <Border Grid.Row="1" FlowDirection="LeftToRight" Style="{StaticResource FluentCardBorderStyle}" Padding="2">
@@ -497,5 +596,19 @@
                     AutomationProperties.Name="Falling notes and interactive 88-key piano keyboard" />
             </Grid>
         </Border>
+
+        <!-- One-time Non-Blocking Auto Fingering Discovery Tip -->
+        <TeachingTip
+            x:Name="AutoFingeringTeachingTip"
+            Target="{x:Bind AutoFingeringSplitButton}"
+            IsOpen="{Binding IsAutoFingeringTipOpen, Mode=TwoWay}"
+            IsLightDismissEnabled="True"
+            PreferredPlacement="Bottom"
+            Title="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipTitle, Mode=OneWay}"
+            Subtitle="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipSubtitle, Mode=OneWay}"
+            ActionButtonContent="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipAction, Mode=OneWay}"
+            ActionButtonClick="OnAutoFingeringTipActionClick"
+            Closed="OnAutoFingeringTipClosed"
+            AutomationProperties.AutomationId="AutoFingeringTeachingTip" />
     </Grid>
 </UserControl>

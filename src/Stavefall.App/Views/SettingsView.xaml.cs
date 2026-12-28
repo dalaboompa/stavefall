@@ -112,6 +112,8 @@ public sealed partial class SettingsView : UserControl
         ApplyResponsiveCard(LanguageCtrlCol, SettingsLanguageComboBox, compact);
         ApplyResponsiveCard(FallSpeedCtrlCol, FallSpeedControlPanel, compact);
         ApplyResponsiveCard(SplitPointCtrlCol, SplitPointControlPanel, compact);
+        ApplyResponsiveCard(DefaultHandSizeCtrlCol, SettingsDefaultHandSizeComboBox, compact);
+        ApplyResponsiveCard(DefaultFingeringDepthCtrlCol, SettingsDefaultFingeringDepthComboBox, compact);
         ApplyResponsiveCard(BackupCtrlCol, BackupActionsPanel, compact);
     }
 
@@ -205,11 +207,10 @@ public sealed partial class SettingsView : UserControl
                 Content = LocalizationService.GetString("Settings_RestoreConfirmBody"),
                 PrimaryButtonText = LocalizationService.GetString("Settings_RestoreConfirmPrimary"),
                 CloseButtonText = LocalizationService.GetString("Settings_RestoreConfirmCancel"),
-                DefaultButton = ContentDialogButton.Close,
-                FlowDirection = LocalizationService.Instance.CurrentFlowDirection,
-                XamlRoot = XamlRoot
+                DefaultButton = ContentDialogButton.Close
             };
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+            ContentDialogResult? confirmResult = await UiDialogGate.Shared.ShowAsync(confirm, this);
+            if (confirmResult != ContentDialogResult.Primary)
             {
                 return;
             }
@@ -313,10 +314,17 @@ public sealed partial class SettingsView : UserControl
             return;
         }
         _noticesLoaded = true;
+        using Stream? embedded = Assembly.GetExecutingAssembly().GetManifestResourceStream(AppLinks.ThirdPartyNoticesResource);
+        if (embedded is not null)
+        {
+            using var reader = new StreamReader(embedded);
+            ThirdPartyNoticesText.Text = reader.ReadToEnd();
+            return;
+        }
         string? noticesPath = FindThirdPartyNoticesPath();
         ThirdPartyNoticesText.Text = noticesPath is not null
             ? File.ReadAllText(noticesPath)
-            : "THIRD_PARTY_NOTICES.md was not found in the application directory.";
+            : AppLinks.ReadThirdPartyNotices();
     }
 
     private static string? FindThirdPartyNoticesPath()

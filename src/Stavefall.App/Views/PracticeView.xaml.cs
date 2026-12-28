@@ -1,9 +1,12 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Stavefall.App.Localization;
+using Stavefall.App.Platform;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
+using Stavefall.Core.Fingering;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
 
@@ -85,12 +88,16 @@ public sealed partial class PracticeView : UserControl
         _boundVm.SongLoaded += OnSongLoaded;
         _boundVm.ScoreChanged += OnScoreChanged;
         _boundVm.ViewModeChanged += OnViewModeChanged;
+        _boundVm.EffectiveFingeringsChanged += OnEffectiveFingeringsChanged;
+        _boundVm.PropertyChanged += OnViewModelPropertyChanged;
 
         TimelineControl.SetEngine(_boundVm.Engine);
         NotesControl.SetEngine(_boundVm.Engine);
         SheetControl.SetEngine(_boundVm.Engine);
         SyncVisualSettings(_boundVm);
+        SyncFingeringInfoBarSeverity(_boundVm);
         SyncViewModeLayout(_boundVm.SelectedViewMode.Mode);
+        NotesControl.SetEffectiveNoteFingerings(_boundVm.Engine.EffectiveNoteFingerings);
         SheetControl.NotifyScoreChanged(_boundVm.CurrentQuantizedScore);
     }
 
@@ -140,6 +147,8 @@ public sealed partial class PracticeView : UserControl
         _boundVm.SongLoaded -= OnSongLoaded;
         _boundVm.ScoreChanged -= OnScoreChanged;
         _boundVm.ViewModeChanged -= OnViewModeChanged;
+        _boundVm.EffectiveFingeringsChanged -= OnEffectiveFingeringsChanged;
+        _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
         _boundVm = null;
     }
 
@@ -155,10 +164,12 @@ public sealed partial class PracticeView : UserControl
     {
         NotesControl.FallSpeed = vm.FallSpeed;
         NotesControl.ShowNoteNames = vm.ShowNoteNames;
+        NotesControl.ShowFingerings = vm.ShowFingerings;
         NotesControl.RightHandHexColor = vm.RightHandColor;
         NotesControl.LeftHandHexColor = vm.LeftHandColor;
 
         SheetControl.ShowNoteNames = vm.ShowNoteNames;
+        SheetControl.ShowFingerings = vm.ShowFingerings;
         SheetControl.RightHandHexColor = vm.RightHandColor;
         SheetControl.LeftHandHexColor = vm.LeftHandColor;
     }
@@ -167,8 +178,95 @@ public sealed partial class PracticeView : UserControl
     {
         TimelineControl.NotifySongChanged(song);
         NotesControl.NotifySongChanged(song);
+        if (_boundVm is not null)
+        {
+            NotesControl.SetEffectiveNoteFingerings(_boundVm.Engine.EffectiveNoteFingerings);
+        }
         SheetControl.ResetUserPan();
     }
+
+    private void OnEffectiveFingeringsChanged(IReadOnlyDictionary<int, byte>? fingerings)
+    {
+        NotesControl.SetEffectiveNoteFingerings(fingerings);
+        InvalidateCanvases();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_boundVm is not null
+            && e.PropertyName is nameof(PracticeViewModel.IsFingeringInfoBarError) or nameof(PracticeViewModel.HasFingeringInfoBar))
+        {
+            SyncFingeringInfoBarSeverity(_boundVm);
+        }
+    }
+
+    private void SyncFingeringInfoBarSeverity(PracticeViewModel vm)
+        => FingeringInfoBar.Severity = vm.IsFingeringInfoBarError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
+
+    /// <summary>Opens the native WinUI 3 <see cref="AutoFingeringDialog"/> for the currently loaded song.</summary>
+    internal async Task OpenAutoFingeringDialogAsync()
+    {
+        if (ViewModel is not { HasLoadedSong: true } vm)
+        {
+            return;
+        }
+        if (((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
+        {
+            return;
+        }
+
+        if (vm.IsAutoFingeringTipOpen)
+        {
+            vm.DismissAutoFingeringTip();
+        }
+
+        AutoFingeringDialogViewModel? dialogVm = vm.CreateAutoFingeringDialogViewModel();
+        if (dialogVm is null)
+        {
+            return;
+        }
+
+        var dialog = new AutoFingeringDialog(dialogVm);
+        ContentDialogResult? result = await UiDialogGate.Shared.ShowAsync(dialog, this);
+        if (result == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        {
+            await vm.ApplyAutoFingeringResultAsync(generated);
+        }
+    }
+
+    private void OnAutoFingeringQuickClick(SplitButton sender, SplitButtonClickEventArgs args)
+    {
+        if (ViewModel is { HasLoadedSong: true } vm)
+        {
+            _ = vm.QuickAutoFingeringAsync();
+        }
+    }
+
+    private void OnConfigureAutoFingeringClick(object sender, RoutedEventArgs e)
+        => _ = OpenAutoFingeringDialogAsync();
+
+    private void OnAutoFingeringAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        _ = OpenAutoFingeringDialogAsync();
+    }
+
+    private void OnFingeringInfoBarCloseClick(InfoBar sender, object args)
+    {
+        if (ViewModel is { } vm && vm.DismissFingeringInfoBarCommand.CanExecute(null))
+        {
+            vm.DismissFingeringInfoBarCommand.Execute(null);
+        }
+    }
+
+    private void OnAutoFingeringTipActionClick(TeachingTip sender, object args)
+    {
+        ViewModel?.DismissAutoFingeringTip();
+        _ = OpenAutoFingeringDialogAsync();
+    }
+
+    private void OnAutoFingeringTipClosed(TeachingTip sender, TeachingTipClosedEventArgs args)
+        => ViewModel?.DismissAutoFingeringTip();
 
     private void OnScoreChanged(QuantizedScore? score) => SheetControl.NotifyScoreChanged(score);
 

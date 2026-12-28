@@ -775,4 +775,241 @@
   <data name="LibrarySort_RecentlyAdded" xml:space="preserve">
     <value>Recently Added</value>
   </data>
+  <data name="AutoFingering_Title" xml:space="preserve">
+    <value>Auto Fingering</value>
+  </data>
+  <data name="AutoFingering_Subtitle" xml:space="preserve">
+    <value>Automatically assign 1–5 piano fingerings tailored to your hand size using PianoPlayer.</value>
+  </data>
+  <data name="AutoFingering_GenerateButton" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="AutoFingering_CancelButton" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AutoFingering_HandSizeLabel" xml:space="preserve">
+    <value>Hand Size</value>
+  </data>
+  <data name="AutoFingering_HandSizeAutomationName" xml:space="preserve">
+    <value>Pianist hand size</value>
+  </data>
+  <data name="AutoFingering_HandSizeSpanFormat" xml:space="preserve">
+    <value>Approximate span: {0} cm relaxed / {1} cm max</value>
+  </data>
+  <data name="AutoFingering_HandsLabel" xml:space="preserve">
+    <value>Hands to Finger</value>
+  </data>
+  <data name="AutoFingering_HandsAutomationName" xml:space="preserve">
+    <value>Hands to generate fingerings for</value>
+  </data>
+  <data name="AutoFingering_HandsBoth" xml:space="preserve">
+    <value>Both Hands</value>
+  </data>
+  <data name="AutoFingering_HandsRightOnly" xml:space="preserve">
+    <value>Right Hand Only</value>
+  </data>
+  <data name="AutoFingering_HandsLeftOnly" xml:space="preserve">
+    <value>Left Hand Only</value>
+  </data>
+  <data name="AutoFingering_ExistingLabel" xml:space="preserve">
+    <value>Existing Fingerings</value>
+  </data>
+  <data name="AutoFingering_ExistingAutomationName" xml:space="preserve">
+    <value>Existing fingerings policy</value>
+  </data>
+  <data name="AutoFingering_ExistingKeepAnchors" xml:space="preserve">
+    <value>Keep existing as anchors</value>
+  </data>
+  <data name="AutoFingering_ExistingReplaceAll" xml:space="preserve">
+    <value>Replace all fingerings</value>
+  </data>
+  <data name="AutoFingering_AdvancedHeader" xml:space="preserve">
+    <value>Advanced Options</value>
+  </data>
+  <data name="AutoFingering_DepthLabel" xml:space="preserve">
+    <value>Search Depth</value>
+  </data>
+  <data name="AutoFingering_DepthDesc" xml:space="preserve">
+    <value>Higher lookahead improves complex passages at longer compute time.</value>
+  </data>
+  <data name="AutoFingering_DepthAutomationName" xml:space="preserve">
+    <value>Auto fingering search depth</value>
+  </data>
+  <data name="AutoFingering_DepthAuto" xml:space="preserve">
+    <value>Auto (Recommended)</value>
+  </data>
+  <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
+    <value>{0} notes</value>
+  </data>
+  <data name="AutoFingering_RangeLabel" xml:space="preserve">
+    <value>Measure Range</value>
+  </data>
+  <data name="AutoFingering_RangeAutomationName" xml:space="preserve">
+    <value>Measure range scope</value>
+  </data>
+  <data name="AutoFingering_RangeWholeSong" xml:space="preserve">
+    <value>Whole song</value>
+  </data>
+  <data name="AutoFingering_RangeBarRange" xml:space="preserve">
+    <value>Bar range</value>
+  </data>
+  <data name="AutoFingering_RangeFrom" xml:space="preserve">
+    <value>From bar</value>
+  </data>
+  <data name="AutoFingering_RangeTo" xml:space="preserve">
+    <value>To bar</value>
+  </data>
+  <data name="AutoFingering_ProgressPreparing" xml:space="preserve">
+    <value>Preparing auto fingering...</value>
+  </data>
+  <data name="AutoFingering_ProgressFormat" xml:space="preserve">
+    <value>Computing {0} hand (Bar {1}) — {2} / {3} notes</value>
+  </data>
+  <data name="AutoFingering_ErrorFormat" xml:space="preserve">
+    <value>Could not generate fingerings: {0}</value>
+  </data>
+  <data name="AutoFingering_NoTargetNotesError" xml:space="preserve">
+    <value>No notes matched the selected hand and measure range.</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXS" xml:space="preserve">
+    <value>XXS — Extra-Extra Small</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XS" xml:space="preserve">
+    <value>XS — Extra Small</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_S" xml:space="preserve">
+    <value>S — Small</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_M" xml:space="preserve">
+    <value>M — Medium (Standard)</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_L" xml:space="preserve">
+    <value>L — Large</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XL" xml:space="preserve">
+    <value>XL — Extra Large</value>
+  </data>
+  <data name="AutoFingering_HandSizeOption_XXL" xml:space="preserve">
+    <value>XXL — Extra-Extra Large</value>
+  </data>
+  <data name="Practice_AutoFingering" xml:space="preserve">
+    <value>Auto Fingering</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationName" xml:space="preserve">
+    <value>Generate piano fingerings with saved defaults</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
+    <value>Generate 1–5 fingerings with saved defaults (Ctrl+Shift+F for options)</value>
+  </data>
+  <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
+    <value>Configure Auto Fingering...</value>
+  </data>
+  <data name="Practice_ShowFingerings" xml:space="preserve">
+    <value>Show Fingerings (1–5)</value>
+  </data>
+  <data name="Practice_ShowFingeringsShort" xml:space="preserve">
+    <value>Fingerings</value>
+  </data>
+  <data name="Practice_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Show 1 to 5 piano fingerings on sheet music and falling notes</value>
+  </data>
+  <data name="Practice_ClearFingerings" xml:space="preserve">
+    <value>Clear Fingerings</value>
+  </data>
+  <data name="Practice_RestoreMusicXmlFingerings" xml:space="preserve">
+    <value>Restore Original MusicXML Fingerings</value>
+  </data>
+  <data name="Practice_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
+    <value>Generated fingerings for {0} notes (Hand size {1}).</value>
+  </data>
+  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
+    <value>Generated fingerings for {0} notes ({1} anchored, Hand size {2}).</value>
+  </data>
+  <data name="Practice_FingeringCleared" xml:space="preserve">
+    <value>Cleared fingerings for this song.</value>
+  </data>
+  <data name="Practice_FingeringRestored" xml:space="preserve">
+    <value>Restored original MusicXML fingerings.</value>
+  </data>
+  <data name="Practice_FingeringUndone" xml:space="preserve">
+    <value>Reverted fingering changes.</value>
+  </data>
+  <data name="Practice_FingeringTipTitle" xml:space="preserve">
+    <value>Generate piano fingerings</value>
+  </data>
+  <data name="Practice_FingeringTipSubtitle" xml:space="preserve">
+    <value>Automatically add 1–5 finger numbers for your hand size.</value>
+  </data>
+  <data name="Practice_FingeringTipAction" xml:space="preserve">
+    <value>Configure...</value>
+  </data>
+  <data name="Library_FingeringsTitle" xml:space="preserve">
+    <value>Fingerings</value>
+  </data>
+  <data name="Library_FingeringsGenerateButton" xml:space="preserve">
+    <value>Generate Fingerings...</value>
+  </data>
+  <data name="Library_FingeringsGenerateAutomationName" xml:space="preserve">
+    <value>Generate piano fingerings for selected song</value>
+  </data>
+  <data name="Library_FingeringsClearButton" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Library_FingeringsClearAutomationName" xml:space="preserve">
+    <value>Clear saved auto fingerings for selected song</value>
+  </data>
+  <data name="Library_FingeringsStatusNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
+    <value>Original (MusicXML)</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
+    <value>Auto (Hand {0})</value>
+  </data>
+  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
+    <value>Generated fingerings for {0} notes (Hand size {1}).</value>
+  </data>
+  <data name="Library_FingeringsCleared" xml:space="preserve">
+    <value>Cleared auto fingerings for this song.</value>
+  </data>
+  <data name="Library_FingeringsUndone" xml:space="preserve">
+    <value>Reverted fingering changes.</value>
+  </data>
+  <data name="Settings_SectionAutoFingering" xml:space="preserve">
+    <value>Auto Fingering</value>
+  </data>
+  <data name="Settings_ShowFingerings" xml:space="preserve">
+    <value>Show Fingerings (1–5)</value>
+  </data>
+  <data name="Settings_ShowFingeringsDesc" xml:space="preserve">
+    <value>Display 1–5 finger numbers above sheet music staves and on falling note blocks.</value>
+  </data>
+  <data name="Settings_ShowFingeringsAutomationName" xml:space="preserve">
+    <value>Show 1 to 5 piano fingerings</value>
+  </data>
+  <data name="Settings_DefaultHandSize" xml:space="preserve">
+    <value>Default Hand Size</value>
+  </data>
+  <data name="Settings_DefaultHandSizeDesc" xml:space="preserve">
+    <value>Sets the virtual hand span used when automatically generating fingerings.</value>
+  </data>
+  <data name="Settings_DefaultHandSizeAutomationName" xml:space="preserve">
+    <value>Default pianist hand size for auto fingering</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepth" xml:space="preserve">
+    <value>Default Search Depth</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthDesc" xml:space="preserve">
+    <value>Controls how many notes ahead PianoPlayer evaluates when optimizing fingerings.</value>
+  </data>
+  <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
+    <value>Default auto fingering lookahead depth</value>
+  </data>
+  <data name="Help_ShortcutAutoFingering" xml:space="preserve">
+    <value>Open Auto Fingering options for the current song</value>
+  </data>
 </root>

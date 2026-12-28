@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stavefall.App.Localization;
 using Stavefall.Core.Engine;
+using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -188,14 +189,24 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly BatchObservableCollection<TrackHandItemViewModel> _trackConfigs = [];
     private readonly Action<LibrarySortOrder>? _onSortOrderChanged;
     private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint;
+    private HandSize _defaultAutoFingeringHandSize = AppSettings.DefaultAutoFingeringHandSize;
+    private int _defaultAutoFingeringDepth = AppSettings.DefaultAutoFingeringDepthSetting;
     private bool _suppressPreferencePersistence, _suppressSortPersistence, _preservingSelectionDuringSync, _deferNextSelectionHydration, _isSelectedSongHydrated;
     private SongModel? _selectedSongModel;
+    private LibraryFingeringUndoState? _fingeringUndoState;
     private CtsSlot _hydrationCts, _practiceCts, _splitPersistCts;
     private int _hydrationVersion, _practiceVersion, _splitPersistVersion;
     private string? _pendingSplitSongId;
     private int? _pendingSplitPoint;
     private Task? _backgroundIoTask;
     private volatile bool _disposed;
+
+    private sealed record LibraryFingeringUndoState(
+        string SongId,
+        bool HadAutoFingerings,
+        IReadOnlyDictionary<int, byte>? SavedFingerings,
+        HandSize? HandSize,
+        int? Depth);
 
     /// <summary>Initializes a new instance of <see cref="LibraryViewModel"/>.</summary>
     public LibraryViewModel(LibraryService libraryService, MidiFileImporter? importer = null, bool deferInitialSelectionHydration = false)
@@ -222,6 +233,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public event Action<SongModel, LibraryEntry>? PracticeRequested;
     /// <summary>Raised when hand preferences or pitch split point are modified for a song.</summary>
     public event Action<string, IReadOnlyDictionary<int, HandAssignment>?, int?>? PreferencesUpdated;
+    /// <summary>Raised when saved auto fingerings are generated, cleared, or undone for a song.</summary>
+    public event Action<string>? SongFingeringsChanged;
 
     internal bool UseAsyncBackgroundWork
     {
@@ -270,6 +283,19 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isBannerError;
     /// <summary>Gets or sets a value indicating whether the current banner represents a non-fatal warning.</summary>
     [ObservableProperty] private bool _isBannerWarning;
+    /// <summary>Gets a value indicating whether the active library banner exposes an Undo action button.</summary>
+    [ObservableProperty] private bool _canUndoBannerAction;
+    /// <summary>Gets the localized fingering status tag text for the currently selected song.</summary>
+    [ObservableProperty] private string _selectedSongFingeringStatusText = LocalizationService.GetString("Library_FingeringsStatusNone");
+    /// <summary>Gets a value indicating whether the currently selected song has saved auto-generated fingerings.</summary>
+    [ObservableProperty] private bool _selectedSongHasAutoFingerings;
+
+    /// <summary>Updates the default Auto Fingering hand size and search depth sourced from <see cref="AppSettings"/>.</summary>
+    public void SetAutoFingeringDefaults(HandSize handSize, int depth)
+    {
+        _defaultAutoFingeringHandSize = Enum.IsDefined(handSize) ? handSize : AppSettings.DefaultAutoFingeringHandSize;
+        _defaultAutoFingeringDepth = AutoFingeringOptions.NormalizeDepth(depth);
+    }
 
     /// <summary>Updates the default split point sourced from <see cref="AppSettings.SplitPoint"/>.</summary>
     public void SetDefaultSplitPoint(int splitPoint)
@@ -350,6 +376,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             ApplyFilterAndSort();
         }
+        UpdateSelectedSongFingeringStatus();
     }
 
     /// <summary>Hydrates track metadata and hand split configuration for <see cref="SelectedSong"/> if deferred.</summary>
@@ -476,6 +503,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             return;
         }
         item.UpdateFrom(updated);
+        if (ReferenceEquals(SelectedSong, item))
+        {
+            UpdateSelectedSongFingeringStatus();
+        }
         if (SelectedSortOrder is LibrarySortOrder.RecentlyPracticed or LibrarySortOrder.BestScoreDescending)
         {
             ApplyFilterAndSort();
@@ -698,6 +729,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Displays an error banner when file picker or drag-and-drop import fails unexpectedly.</summary>
     public void ReportImportError(string message)
     {
+        _fingeringUndoState = null;
+        CanUndoBannerAction = false;
         IsBannerWarning = false;
         IsBannerError = true;
         BannerMessage = string.IsNullOrWhiteSpace(message) ? "Could not import the selected MIDI file(s)." : message;
@@ -764,8 +797,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Shows a dismissible warning banner at the top of the Library page.</summary>
     public void ShowWarningBanner(string message) => SetBanner(message, isError: false, isWarning: true);
 
-    private void SetBanner(string msg, bool isError, bool isWarning)
+    private void SetBanner(string msg, bool isError, bool isWarning, bool canUndo = false)
     {
+        if (!canUndo)
+        {
+            _fingeringUndoState = null;
+        }
+        CanUndoBannerAction = canUndo;
         IsBannerError = isError;
         IsBannerWarning = isWarning;
         BannerMessage = msg;
@@ -784,10 +822,247 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void DismissBanner()
     {
+        _fingeringUndoState = null;
+        CanUndoBannerAction = false;
         HasBanner = false;
         BannerMessage = string.Empty;
         IsBannerError = false;
         IsBannerWarning = false;
+    }
+
+    /// <summary>Creates an <see cref="AutoFingeringDialogViewModel"/> pre-populated for <see cref="SelectedSong"/>.</summary>
+    public async Task<AutoFingeringDialogViewModel?> CreateAutoFingeringDialogViewModelAsync(CancellationToken cancellationToken = default)
+    {
+        if (_disposed || SelectedSong is not { } item)
+        {
+            return null;
+        }
+
+        if (!_isSelectedSongHydrated || _selectedSongModel is null || !string.Equals(_selectedSongModel.Id, item.Id, StringComparison.Ordinal))
+        {
+            if (UseAsyncBackgroundWork)
+            {
+                await HydrateSelectedSongAsync(cancellationToken).ConfigureAwait(true);
+            }
+            else
+            {
+                HydrateSongItem(item);
+            }
+        }
+
+        if (_disposed || !ReferenceEquals(SelectedSong, item) || _selectedSongModel is not { } model)
+        {
+            return null;
+        }
+
+        int splitPoint = string.Equals(_pendingSplitSongId, item.Id, StringComparison.Ordinal) && _pendingSplitPoint.HasValue
+            ? _pendingSplitPoint.Value
+            : (item.Entry.SplitPoint ?? _defaultSplitPoint);
+        HandSplitResult split = HandSplitter.Split(model, item.Entry.TrackHandOverrides, splitPoint);
+        HandAssignment[] handsCopy = new HandAssignment[split.NoteHands.Count];
+        for (int i = 0; i < handsCopy.Length; i++)
+        {
+            handsCopy[i] = split.NoteHands[i];
+        }
+
+        IReadOnlyDictionary<int, byte>? savedSidecar = UseAsyncBackgroundWork
+            ? await _libraryService.LoadSongFingeringsAsync(item.Id, cancellationToken).ConfigureAwait(true)
+            : _libraryService.LoadSongFingerings(item.Id);
+
+        if (_disposed || !ReferenceEquals(SelectedSong, item))
+        {
+            return null;
+        }
+
+        IReadOnlyDictionary<int, byte>? activeFingerings = savedSidecar ?? model.NoteFingerings;
+        return new AutoFingeringDialogViewModel(
+            model,
+            handsCopy,
+            activeFingerings,
+            _defaultAutoFingeringHandSize,
+            _defaultAutoFingeringDepth);
+    }
+
+    /// <summary>Persists generated Auto Fingering output for <paramref name="songId"/> and shows a Library InfoBar with Undo.</summary>
+    public async Task ApplyAutoFingeringResultAsync(string songId, AutoFingeringResult result, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (_disposed || string.IsNullOrWhiteSpace(songId))
+        {
+            return;
+        }
+
+        LibraryEntry? previousEntry = UseAsyncBackgroundWork
+            ? await _libraryService.GetByIdAsync(songId, cancellationToken).ConfigureAwait(true)
+            : _libraryService.GetById(songId);
+        IReadOnlyDictionary<int, byte>? previousSidecar = previousEntry is { HasAutoFingerings: true }
+            ? (UseAsyncBackgroundWork
+                ? await _libraryService.LoadSongFingeringsAsync(songId, cancellationToken).ConfigureAwait(true)
+                : _libraryService.LoadSongFingerings(songId))
+            : null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        _fingeringUndoState = new LibraryFingeringUndoState(
+            songId,
+            previousEntry?.HasAutoFingerings ?? false,
+            previousSidecar is not null ? new Dictionary<int, byte>(previousSidecar) : null,
+            previousEntry?.AutoFingeringHandSize,
+            previousEntry?.AutoFingeringDepth);
+
+        bool saved = UseAsyncBackgroundWork
+            ? await _libraryService.SaveSongFingeringsAsync(songId, result.Fingerings, result.HandSize, result.Depth, cancellationToken).ConfigureAwait(true)
+            : _libraryService.SaveSongFingerings(songId, result.Fingerings, result.HandSize, result.Depth);
+        if (_disposed || !saved)
+        {
+            return;
+        }
+
+        LibraryEntry? refreshed = UseAsyncBackgroundWork
+            ? await _libraryService.GetByIdAsync(songId, cancellationToken).ConfigureAwait(true)
+            : _libraryService.GetById(songId);
+        if (_disposed)
+        {
+            return;
+        }
+        if (refreshed is not null)
+        {
+            ApplyUpdatedEntry(refreshed);
+        }
+
+        SongFingeringsChanged?.Invoke(songId);
+        SetBanner(
+            LocalizationService.Format(
+                "Library_FingeringsGeneratedFormat",
+                result.AnnotatedNoteCount.ToString(CultureInfo.CurrentCulture),
+                result.HandSize),
+            isError: false,
+            isWarning: false,
+            canUndo: true);
+    }
+
+    /// <summary>Clears saved auto fingerings for <see cref="SelectedSong"/> and enables Undo via the Library InfoBar.</summary>
+    [RelayCommand]
+    public async Task ClearSelectedSongFingeringsAsync()
+    {
+        if (_disposed || SelectedSong is not { } item || !item.Entry.HasAutoFingerings)
+        {
+            return;
+        }
+
+        string songId = item.Id;
+        LibraryEntry previousEntry = item.Entry;
+        IReadOnlyDictionary<int, byte>? previousSidecar = UseAsyncBackgroundWork
+            ? await _libraryService.LoadSongFingeringsAsync(songId).ConfigureAwait(true)
+            : _libraryService.LoadSongFingerings(songId);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _fingeringUndoState = new LibraryFingeringUndoState(
+            songId,
+            HadAutoFingerings: true,
+            previousSidecar is not null ? new Dictionary<int, byte>(previousSidecar) : null,
+            previousEntry.AutoFingeringHandSize,
+            previousEntry.AutoFingeringDepth);
+
+        bool cleared = UseAsyncBackgroundWork
+            ? await _libraryService.ClearSongFingeringsAsync(songId).ConfigureAwait(true)
+            : _libraryService.ClearSongFingerings(songId);
+        if (_disposed || !cleared)
+        {
+            return;
+        }
+
+        LibraryEntry? refreshed = UseAsyncBackgroundWork
+            ? await _libraryService.GetByIdAsync(songId).ConfigureAwait(true)
+            : _libraryService.GetById(songId);
+        if (_disposed)
+        {
+            return;
+        }
+        if (refreshed is not null)
+        {
+            ApplyUpdatedEntry(refreshed);
+        }
+
+        SongFingeringsChanged?.Invoke(songId);
+        SetBanner(LocalizationService.GetString("Library_FingeringsCleared"), isError: false, isWarning: false, canUndo: true);
+    }
+
+    /// <summary>Undoes the most recent Auto Fingering generation or clear performed from the Library inspector.</summary>
+    [RelayCommand]
+    public async Task UndoLastFingeringChangeAsync()
+    {
+        if (_disposed || _fingeringUndoState is not { } undo)
+        {
+            return;
+        }
+
+        _fingeringUndoState = null;
+        if (undo.HadAutoFingerings && undo.SavedFingerings is not null)
+        {
+            HandSize size = undo.HandSize ?? _defaultAutoFingeringHandSize;
+            int depth = undo.Depth ?? _defaultAutoFingeringDepth;
+            _ = UseAsyncBackgroundWork
+                ? await _libraryService.SaveSongFingeringsAsync(undo.SongId, undo.SavedFingerings, size, depth).ConfigureAwait(true)
+                : _libraryService.SaveSongFingerings(undo.SongId, undo.SavedFingerings, size, depth);
+        }
+        else
+        {
+            _ = UseAsyncBackgroundWork
+                ? await _libraryService.ClearSongFingeringsAsync(undo.SongId).ConfigureAwait(true)
+                : _libraryService.ClearSongFingerings(undo.SongId);
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        LibraryEntry? refreshed = UseAsyncBackgroundWork
+            ? await _libraryService.GetByIdAsync(undo.SongId).ConfigureAwait(true)
+            : _libraryService.GetById(undo.SongId);
+        if (_disposed)
+        {
+            return;
+        }
+        if (refreshed is not null)
+        {
+            ApplyUpdatedEntry(refreshed);
+        }
+
+        SongFingeringsChanged?.Invoke(undo.SongId);
+        SetBanner(LocalizationService.GetString("Library_FingeringsUndone"), isError: false, isWarning: false, canUndo: false);
+    }
+
+    private void UpdateSelectedSongFingeringStatus()
+    {
+        if (SelectedSong is not { } item)
+        {
+            SelectedSongHasAutoFingerings = false;
+            SelectedSongFingeringStatusText = LocalizationService.GetString("Library_FingeringsStatusNone");
+            return;
+        }
+
+        if (item.Entry.HasAutoFingerings)
+        {
+            SelectedSongHasAutoFingerings = true;
+            HandSize size = item.Entry.AutoFingeringHandSize ?? HandSize.M;
+            SelectedSongFingeringStatusText = LocalizationService.Format("Library_FingeringsStatusAutoFormat", size);
+            return;
+        }
+
+        SelectedSongHasAutoFingerings = false;
+        bool hasOriginal = _selectedSongModel is not null
+            && string.Equals(_selectedSongModel.Id, item.Id, StringComparison.Ordinal)
+            && _selectedSongModel.NoteFingerings is { Count: > 0 };
+        SelectedSongFingeringStatusText = hasOriginal
+            ? LocalizationService.GetString("Library_FingeringsStatusOriginal")
+            : LocalizationService.GetString("Library_FingeringsStatusNone");
     }
 
     [RelayCommand]
@@ -1019,8 +1294,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             UsesPitchSplit = false;
             IsMultiTrackConfig = false;
+            UpdateSelectedSongFingeringStatus();
             return;
         }
+        UpdateSelectedSongFingeringStatus();
         if (UseAsyncBackgroundWork)
         {
             _ = HydrateSelectedSongAsync();
@@ -1092,6 +1369,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             _trackConfigs.ReplaceAll(rows ?? []);
         }
         finally { _suppressPreferencePersistence = false; }
+        UpdateSelectedSongFingeringStatus();
     }
 
     partial void OnSplitPointChanged(int value)

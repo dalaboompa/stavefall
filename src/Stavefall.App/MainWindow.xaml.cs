@@ -70,6 +70,7 @@ public sealed partial class MainWindow : Window
         _viewModel.ThemeChanged += OnViewModelThemeChanged;
         _viewModel.ActiveTabChanged += OnActiveTabChanged;
         _viewModel.LibrarySongPracticeStarted += OnLibrarySongPracticeStarted;
+        _viewModel.AutoFingeringDialogRequested += OnAutoFingeringDialogRequested;
         _themeService.SystemTextScaleChanged += OnSystemTextScaleChanged;
         _themeService.SystemContrastChanged += OnSystemContrastChanged;
         _themeService.SystemColorsChanged += OnSystemColorsChanged;
@@ -350,6 +351,22 @@ public sealed partial class MainWindow : Window
         if (!_closed && RootNavView.IsPaneOpen)
         {
             RootNavView.IsPaneOpen = false;
+        }
+    }
+
+    private void OnAutoFingeringDialogRequested()
+    {
+        if (_closed || _viewModel.IsAnyModalOpen)
+        {
+            return;
+        }
+        if (_viewModel.IsPracticeActive && _viewModel.Practice.HasLoadedSong)
+        {
+            _ = PracticeViewControl.OpenAutoFingeringDialogAsync();
+        }
+        else if (_viewModel.IsLibraryActive && _viewModel.Library.HasSelectedSong)
+        {
+            _ = LibraryViewControl.OpenAutoFingeringDialogAsync();
         }
     }
 
@@ -832,6 +849,7 @@ public sealed partial class MainWindow : Window
         _viewModel.ThemeChanged -= OnViewModelThemeChanged;
         _viewModel.ActiveTabChanged -= OnActiveTabChanged;
         _viewModel.LibrarySongPracticeStarted -= OnLibrarySongPracticeStarted;
+        _viewModel.AutoFingeringDialogRequested -= OnAutoFingeringDialogRequested;
         _themeService.SystemTextScaleChanged -= OnSystemTextScaleChanged;
         _themeService.SystemContrastChanged -= OnSystemContrastChanged;
         _themeService.SystemColorsChanged -= OnSystemColorsChanged;
@@ -842,6 +860,7 @@ public sealed partial class MainWindow : Window
         ProgressViewControl.ReleaseOffscreenCaches();
 
         _windowSubclass.Dispose();
+        AppDiagnostics.SetPersistenceFlushCallback(null);
         _viewModel.Dispose();
         _themeService.Dispose();
         AppDiagnostics.Flush();

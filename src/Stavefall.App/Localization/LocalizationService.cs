@@ -459,4 +459,118 @@ public sealed partial class LocalizationService : ObservableObject
     public string HelpSubtitle => Lookup("Help_Subtitle");
     /// <summary>Gets the localized Shortcuts Help overlay Close button label.</summary>
     public string HelpClose => Lookup("Help_Close");
+    /// <summary>Gets the localized Shortcuts Help description for the Auto Fingering shortcut.</summary>
+    public string HelpShortcutAutoFingering => Lookup("Help_ShortcutAutoFingering");
+
+    /// <summary>Gets the localized Auto Fingering dialog title.</summary>
+    public string AutoFingeringTitle => Lookup("AutoFingering_Title");
+    /// <summary>Gets the localized Auto Fingering dialog subtitle.</summary>
+    public string AutoFingeringSubtitle => Lookup("AutoFingering_Subtitle");
+    /// <summary>Gets the localized Auto Fingering Generate button label.</summary>
+    public string AutoFingeringGenerateButton => Lookup("AutoFingering_GenerateButton");
+    /// <summary>Gets the localized Auto Fingering Cancel button label.</summary>
+    public string AutoFingeringCancelButton => Lookup("AutoFingering_CancelButton");
+    /// <summary>Gets the localized Auto Fingering Hand Size label.</summary>
+    public string AutoFingeringHandSizeLabel => Lookup("AutoFingering_HandSizeLabel");
+    /// <summary>Gets the localized Auto Fingering Hand Size automation name.</summary>
+    public string AutoFingeringHandSizeAutomationName => Lookup("AutoFingering_HandSizeAutomationName");
+    /// <summary>Gets the localized Auto Fingering Hands to Finger label.</summary>
+    public string AutoFingeringHandsLabel => Lookup("AutoFingering_HandsLabel");
+    /// <summary>Gets the localized Auto Fingering Hands to Finger automation name.</summary>
+    public string AutoFingeringHandsAutomationName => Lookup("AutoFingering_HandsAutomationName");
+    /// <summary>Gets the localized Auto Fingering Both Hands option.</summary>
+    public string AutoFingeringHandsBoth => Lookup("AutoFingering_HandsBoth");
+    /// <summary>Gets the localized Auto Fingering Right Hand Only option.</summary>
+    public string AutoFingeringHandsRightOnly => Lookup("AutoFingering_HandsRightOnly");
+    /// <summary>Gets the localized Auto Fingering Left Hand Only option.</summary>
+    public string AutoFingeringHandsLeftOnly => Lookup("AutoFingering_HandsLeftOnly");
+    /// <summary>Gets the localized Auto Fingering Existing Fingerings label.</summary>
+    public string AutoFingeringExistingLabel => Lookup("AutoFingering_ExistingLabel");
+    /// <summary>Gets the localized Auto Fingering Existing Fingerings automation name.</summary>
+    public string AutoFingeringExistingAutomationName => Lookup("AutoFingering_ExistingAutomationName");
+    /// <summary>Gets the localized Auto Fingering Keep Existing as Anchors option.</summary>
+    public string AutoFingeringExistingKeepAnchors => Lookup("AutoFingering_ExistingKeepAnchors");
+    /// <summary>Gets the localized Auto Fingering Replace All option.</summary>
+    public string AutoFingeringExistingReplaceAll => Lookup("AutoFingering_ExistingReplaceAll");
+    /// <summary>Gets the localized Auto Fingering Advanced Options expander header.</summary>
+    public string AutoFingeringAdvancedHeader => Lookup("AutoFingering_AdvancedHeader");
+    /// <summary>Gets the localized Auto Fingering Search Depth label.</summary>
+    public string AutoFingeringDepthLabel => Lookup("AutoFingering_DepthLabel");
+    /// <summary>Gets the localized Auto Fingering Search Depth description.</summary>
+    public string AutoFingeringDepthDesc => Lookup("AutoFingering_DepthDesc");
+    /// <summary>Gets the localized Auto Fingering Search Depth automation name.</summary>
+    public string AutoFingeringDepthAutomationName => Lookup("AutoFingering_DepthAutomationName");
+    /// <summary>Gets the localized Auto Fingering Measure Range label.</summary>
+    public string AutoFingeringRangeLabel => Lookup("AutoFingering_RangeLabel");
+    /// <summary>Gets the localized Auto Fingering Measure Range automation name.</summary>
+    public string AutoFingeringRangeAutomationName => Lookup("AutoFingering_RangeAutomationName");
+    /// <summary>Gets the localized Auto Fingering Whole Song option.</summary>
+    public string AutoFingeringRangeWholeSong => Lookup("AutoFingering_RangeWholeSong");
+    /// <summary>Gets the localized Auto Fingering Bar Range option.</summary>
+    public string AutoFingeringRangeBarRange => Lookup("AutoFingering_RangeBarRange");
+    /// <summary>Gets the localized Auto Fingering From Bar label.</summary>
+    public string AutoFingeringRangeFrom => Lookup("AutoFingering_RangeFrom");
+    /// <summary>Gets the localized Auto Fingering To Bar label.</summary>
+    public string AutoFingeringRangeTo => Lookup("AutoFingering_RangeTo");
+    /// <summary>Gets the localized Auto Fingering preparing status text.</summary>
+    public string AutoFingeringProgressPreparing => Lookup("AutoFingering_ProgressPreparing");
+
+    /// <summary>Gets the localized Practice Auto Fingering button label.</summary>
+    public string PracticeAutoFingering => Lookup("Practice_AutoFingering");
+    /// <summary>Gets the localized Practice Auto Fingering automation name.</summary>
+    public string PracticeAutoFingeringAutomationName => Lookup("Practice_AutoFingeringAutomationName");
+    /// <summary>Gets the localized Practice Auto Fingering tooltip.</summary>
+    public string PracticeAutoFingeringToolTip => Lookup("Practice_AutoFingeringToolTip");
+    /// <summary>Gets the localized Practice Configure Auto Fingering menu item.</summary>
+    public string PracticeAutoFingeringConfigure => Lookup("Practice_AutoFingeringConfigure");
+    /// <summary>Gets the localized Practice Show Fingerings menu label.</summary>
+    public string PracticeShowFingerings => Lookup("Practice_ShowFingerings");
+    /// <summary>Gets the localized Practice Show Fingerings short checkbox label.</summary>
+    public string PracticeShowFingeringsShort => Lookup("Practice_ShowFingeringsShort");
+    /// <summary>Gets the localized Practice Show Fingerings automation name.</summary>
+    public string PracticeShowFingeringsAutomationName => Lookup("Practice_ShowFingeringsAutomationName");
+    /// <summary>Gets the localized Practice Clear Fingerings menu item.</summary>
+    public string PracticeClearFingerings => Lookup("Practice_ClearFingerings");
+    /// <summary>Gets the localized Practice Restore Original MusicXML Fingerings menu item.</summary>
+    public string PracticeRestoreMusicXmlFingerings => Lookup("Practice_RestoreMusicXmlFingerings");
+    /// <summary>Gets the localized Undo button label.</summary>
+    public string PracticeUndo => Lookup("Practice_Undo");
+    /// <summary>Gets the localized Auto Fingering TeachingTip title.</summary>
+    public string PracticeFingeringTipTitle => Lookup("Practice_FingeringTipTitle");
+    /// <summary>Gets the localized Auto Fingering TeachingTip subtitle.</summary>
+    public string PracticeFingeringTipSubtitle => Lookup("Practice_FingeringTipSubtitle");
+    /// <summary>Gets the localized Auto Fingering TeachingTip action button label.</summary>
+    public string PracticeFingeringTipAction => Lookup("Practice_FingeringTipAction");
+
+    /// <summary>Gets the localized Library Fingerings inspector heading.</summary>
+    public string LibraryFingeringsTitle => Lookup("Library_FingeringsTitle");
+    /// <summary>Gets the localized Library Generate Fingerings button label.</summary>
+    public string LibraryFingeringsGenerateButton => Lookup("Library_FingeringsGenerateButton");
+    /// <summary>Gets the localized Library Generate Fingerings automation name.</summary>
+    public string LibraryFingeringsGenerateAutomationName => Lookup("Library_FingeringsGenerateAutomationName");
+    /// <summary>Gets the localized Library Clear Fingerings button label.</summary>
+    public string LibraryFingeringsClearButton => Lookup("Library_FingeringsClearButton");
+    /// <summary>Gets the localized Library Clear Fingerings automation name.</summary>
+    public string LibraryFingeringsClearAutomationName => Lookup("Library_FingeringsClearAutomationName");
+
+    /// <summary>Gets the localized Settings Auto Fingering section header.</summary>
+    public string SettingsSectionAutoFingering => Lookup("Settings_SectionAutoFingering");
+    /// <summary>Gets the localized Settings Show Fingerings label.</summary>
+    public string SettingsShowFingerings => Lookup("Settings_ShowFingerings");
+    /// <summary>Gets the localized Settings Show Fingerings description.</summary>
+    public string SettingsShowFingeringsDesc => Lookup("Settings_ShowFingeringsDesc");
+    /// <summary>Gets the localized Settings Show Fingerings automation name.</summary>
+    public string SettingsShowFingeringsAutomationName => Lookup("Settings_ShowFingeringsAutomationName");
+    /// <summary>Gets the localized Settings Default Hand Size label.</summary>
+    public string SettingsDefaultHandSize => Lookup("Settings_DefaultHandSize");
+    /// <summary>Gets the localized Settings Default Hand Size description.</summary>
+    public string SettingsDefaultHandSizeDesc => Lookup("Settings_DefaultHandSizeDesc");
+    /// <summary>Gets the localized Settings Default Hand Size automation name.</summary>
+    public string SettingsDefaultHandSizeAutomationName => Lookup("Settings_DefaultHandSizeAutomationName");
+    /// <summary>Gets the localized Settings Default Search Depth label.</summary>
+    public string SettingsDefaultFingeringDepth => Lookup("Settings_DefaultFingeringDepth");
+    /// <summary>Gets the localized Settings Default Search Depth description.</summary>
+    public string SettingsDefaultFingeringDepthDesc => Lookup("Settings_DefaultFingeringDepthDesc");
+    /// <summary>Gets the localized Settings Default Search Depth automation name.</summary>
+    public string SettingsDefaultFingeringDepthAutomationName => Lookup("Settings_DefaultFingeringDepthAutomationName");
 }

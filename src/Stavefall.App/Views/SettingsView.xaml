@@ -628,6 +628,136 @@
                     </Grid>
                 </Border>
 
+                <!-- SECTION 3B: Auto Fingering -->
+                <TextBlock
+                    Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionAutoFingering, Mode=OneWay}"
+                    Style="{StaticResource FluentSectionHeaderStyle}"
+                    AutomationProperties.HeadingLevel="Level2" />
+
+                <Border Style="{StaticResource FluentSettingsCardStyle}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Grid.Column="0"
+                            Glyph="&#xE815;"
+                            FontSize="18"
+                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsShowFingerings, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="{x:Bind loc:LocalizationService.Instance.SettingsShowFingeringsDesc, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="SettingsShowFingeringsToggle"
+                            Grid.Column="2"
+                            MinWidth="0"
+                            OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay}"
+                            OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay}"
+                            VerticalAlignment="Center"
+                            IsOn="{Binding ShowFingerings, Mode=TwoWay}"
+                            AutomationProperties.AutomationId="SettingsShowFingeringsToggle"
+                            AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsShowFingeringsAutomationName, Mode=OneWay}" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource FluentSettingsCardStyle}">
+                    <Grid ColumnSpacing="16" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="DefaultHandSizeCtrlCol" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <FontIcon
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Glyph="&#xE7C9;"
+                            FontSize="18"
+                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSize, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSizeDesc, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="{Binding DefaultHandSizeSpanText}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource FluentAccentBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox
+                            x:Name="SettingsDefaultHandSizeComboBox"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            Style="{StaticResource FluentComboBoxStyle}"
+                            MinHeight="36"
+                            Height="Auto"
+                            MinWidth="220"
+                            ItemsSource="{Binding HandSizeOptions}"
+                            SelectedItem="{Binding SelectedDefaultHandSize, Mode=TwoWay}"
+                            AutomationProperties.AutomationId="SettingsDefaultHandSizeComboBox"
+                            AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSizeAutomationName, Mode=OneWay}" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource FluentSettingsCardStyle}">
+                    <Grid ColumnSpacing="16" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="DefaultFingeringDepthCtrlCol" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <FontIcon
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Glyph="&#xE9E9;"
+                            FontSize="18"
+                            Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepth, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepthDesc, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource FluentTextSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox
+                            x:Name="SettingsDefaultFingeringDepthComboBox"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            Style="{StaticResource FluentComboBoxStyle}"
+                            MinHeight="36"
+                            Height="Auto"
+                            MinWidth="220"
+                            ItemsSource="{Binding FingeringDepthOptions}"
+                            SelectedItem="{Binding SelectedDefaultFingeringDepth, Mode=TwoWay}"
+                            AutomationProperties.AutomationId="SettingsDefaultFingeringDepthComboBox"
+                            AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepthAutomationName, Mode=OneWay}" />
+                    </Grid>
+                </Border>
+
                 <!-- SECTION 4: Hand Colors (crisp Windows 11 rounded-square swatches, zero circles) -->
                 <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionHandColors, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
 

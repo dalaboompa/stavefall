@@ -135,7 +135,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             UseAsyncBackgroundWork = UseAsyncBackgroundWork
         };
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
-        Practice = new PracticeViewModel(_engine, _settingsStore, _settings, RequestWake, ApplyAndPersistSettings) { UseAsyncBackgroundWork = UseAsyncBackgroundWork };
+        Library.SetAutoFingeringDefaults(_settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth);
+        Practice = new PracticeViewModel(_engine, _settingsStore, _settings, RequestWake, ApplyAndPersistSettings, _libraryService, OnPracticeSongFingeringsChanged) { UseAsyncBackgroundWork = UseAsyncBackgroundWork };
         Progress = new ProgressViewModel(_runHistoryStore, _libraryService) { UseAsyncBackgroundWork = UseAsyncBackgroundWork };
         Settings = new SettingsViewModel(_deviceManager, _settings, ApplyAndPersistSettings, ResetSettingsToDefaults, OpenCalibration);
         PostRunSummary = new PostRunSummaryViewModel(PracticeAgainFromSummary, ViewProgressFromSummary, BackToLibraryFromSummary, DismissPostRunSummary, LoopWorstBarFromSummary);
@@ -160,6 +161,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Practice.VirtualPianoKeyTriggered += OnVirtualPianoKeyTriggered;
         Library.PracticeRequested += OnLibraryPracticeRequested;
         Library.PreferencesUpdated += OnLibraryPreferencesUpdated;
+        Library.SongFingeringsChanged += OnLibrarySongFingeringsChanged;
         Library.PropertyChanged += OnLibraryPropertyChanged;
 
         _suppressDeviceSync = true;
@@ -360,6 +362,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     internal event Action? ActiveTabChanged;
     /// <summary>Raised when the user chooses a song from the Library to practice.</summary>
     internal event Action? LibrarySongPracticeStarted;
+    /// <summary>Raised when the <c>Ctrl+Shift+F</c> keyboard shortcut requests opening Auto Fingering options.</summary>
+    internal event Action? AutoFingeringDialogRequested;
 
     /// <summary>Gets the Library workspace view model.</summary>
     public LibraryViewModel Library
@@ -640,6 +644,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             case KeyboardShortcutAction.CycleHand:
                 Practice.CycleHand();
                 break;
+            case KeyboardShortcutAction.AutoFingering:
+                if ((IsPracticeActive && Practice.HasLoadedSong) || (IsLibraryActive && Library.HasSelectedSong))
+                {
+                    AutoFingeringDialogRequested?.Invoke();
+                    break;
+                }
+                return false;
             case KeyboardShortcutAction.SustainHold:
                 _keyboardMapper.SetSustainHold(true);
                 RequestWake();
@@ -871,6 +882,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Practice.VirtualPianoKeyTriggered -= OnVirtualPianoKeyTriggered;
         Library.PracticeRequested -= OnLibraryPracticeRequested;
         Library.PreferencesUpdated -= OnLibraryPreferencesUpdated;
+        Library.SongFingeringsChanged -= OnLibrarySongFingeringsChanged;
         Library.PropertyChanged -= OnLibraryPropertyChanged;
 
         _keyboardMapper.ReleaseAll();
@@ -1375,6 +1387,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LocalizationService.Instance.ApplyLanguage(_settings.LanguageTag);
         Practice.ApplyExternalSettings(_settings);
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
+        Library.SetAutoFingeringDefaults(_settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth);
         Library.ApplyExternalSortOrder(_settings.LibrarySortOrder);
         _suppressThemeSync = true;
         try
@@ -1462,6 +1475,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Practice.RefreshNotation();
         RequestWake();
     }
+
+    private void OnLibrarySongFingeringsChanged(string entryId)
+        => Practice.RefreshFingeringsFromLibrary(entryId);
+
+    private void OnPracticeSongFingeringsChanged(string entryId)
+        => Library.RefreshSongEntry(entryId);
 
     private void RequestWake()
     {

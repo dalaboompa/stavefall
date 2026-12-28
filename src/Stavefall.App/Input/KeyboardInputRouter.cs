@@ -23,6 +23,8 @@ public enum KeyboardShortcutAction
     ToggleWaitMode,
     /// <summary>Cycle active practice hand (<c>H</c> / <c>Ctrl+H</c>).</summary>
     CycleHand,
+    /// <summary>Open Auto Fingering options for the current song (<c>Ctrl+Shift+F</c>).</summary>
+    AutoFingering,
     /// <summary>Toggle keyboard shortcuts help overlay (<c>?</c> / <c>F1</c>).</summary>
     ToggleHelpOverlay,
     /// <summary>Dismiss active modal overlay (<c>Esc</c>).</summary>
@@ -113,6 +115,10 @@ public static class KeyboardInputRouter
 
         if (!isPracticeActive)
         {
+            if (hasCtrl && hasShift && !hasAlt && key == AppKey.F)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.AutoFingering);
+            }
             return isF1 || isQuestionMark
                 ? new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay)
                 : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
@@ -177,6 +183,10 @@ public static class KeyboardInputRouter
         }
         if (hasCtrl && !hasAlt)
         {
+            if (hasShift && key == AppKey.F)
+            {
+                return new KeyboardRouteResult(KeyboardShortcutAction.AutoFingering);
+            }
             return TryMapWrH(key) is { } ctrlAction
                 ? new KeyboardRouteResult(ctrlAction)
                 : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);

@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Stavefall.App.Localization;
+using Stavefall.App.Platform;
 using Stavefall.App.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -201,6 +202,35 @@ public sealed partial class LibraryView : UserControl
         if (sender is FrameworkElement { DataContext: LibrarySongItemViewModel item } && ViewModel is { } vm)
         {
             _ = vm.PracticeSongAsync(item);
+        }
+    }
+
+    private void OnGenerateFingeringsClick(object sender, RoutedEventArgs e)
+        => _ = OpenAutoFingeringDialogAsync();
+
+    /// <summary>Opens the native WinUI 3 <see cref="AutoFingeringDialog"/> for the currently selected song.</summary>
+    internal async Task OpenAutoFingeringDialogAsync()
+    {
+        if (ViewModel is not { HasSelectedSong: true } vm)
+        {
+            return;
+        }
+        if (((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
+        {
+            return;
+        }
+
+        AutoFingeringDialogViewModel? dialogVm = await vm.CreateAutoFingeringDialogViewModelAsync();
+        if (dialogVm is null)
+        {
+            return;
+        }
+
+        var dialog = new AutoFingeringDialog(dialogVm);
+        ContentDialogResult? result = await UiDialogGate.Shared.ShowAsync(dialog, this);
+        if (result == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        {
+            await vm.ApplyAutoFingeringResultAsync(dialogVm.SongId, generated);
         }
     }
 

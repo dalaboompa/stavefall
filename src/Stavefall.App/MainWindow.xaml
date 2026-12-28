@@ -75,7 +75,6 @@
                     MinHeight="32"
                     Padding="10,0"
                     VerticalAlignment="Center"
-                    TabIndex="99"
                     CornerRadius="{StaticResource FluentControlRadius}"
                     Background="{ThemeResource FluentCardBackgroundBrush}"
                     BorderBrush="{ThemeResource FluentCardStrokeBrush}"

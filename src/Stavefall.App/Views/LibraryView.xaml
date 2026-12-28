@@ -69,7 +69,17 @@
             Message="{Binding BannerMessage}"
             AutomationProperties.LiveSetting="Polite"
             IsClosable="True"
-            CloseButtonClick="OnInfoBarCloseClick" />
+            CloseButtonClick="OnInfoBarCloseClick">
+            <InfoBar.ActionButton>
+                <Button
+                    x:Name="LibraryUndoFingeringButton"
+                    Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}"
+                    Visibility="{Binding CanUndoBannerAction, Converter={StaticResource BoolToVisibility}}"
+                    Command="{Binding UndoLastFingeringChangeCommand}"
+                    AutomationProperties.AutomationId="LibraryUndoFingeringButton"
+                    AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
 
         <!-- Clean Master-Detail Workspace (no double-boxed frames) -->
         <Grid x:Name="MasterDetailGrid" Grid.Row="2" ColumnSpacing="20" RowSpacing="16">
@@ -471,6 +481,64 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                            </StackPanel>
+
+                            <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
+
+                            <!-- Per-Song Auto Fingering Status & Actions -->
+                            <StackPanel Spacing="10">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Grid.Column="0"
+                                        Text="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsTitle, Mode=OneWay}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        AutomationProperties.HeadingLevel="Level2"
+                                        VerticalAlignment="Center" />
+                                    <Border
+                                        Grid.Column="1"
+                                        Style="{StaticResource FluentTagBorderStyle}"
+                                        VerticalAlignment="Center">
+                                        <TextBlock
+                                            x:Name="LibraryFingeringStatusText"
+                                            Text="{Binding SelectedSongFingeringStatusText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource FluentAccentBrush}"
+                                            AutomationProperties.AutomationId="LibraryFingeringStatusText" />
+                                    </Border>
+                                </Grid>
+
+                                <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                                    <Button
+                                        x:Name="LibraryGenerateFingeringsButton"
+                                        Style="{StaticResource FluentTouchButtonStyle}"
+                                        MinHeight="36"
+                                        Height="Auto"
+                                        IsEnabled="{Binding HasSelectedSong}"
+                                        Click="OnGenerateFingeringsClick"
+                                        AutomationProperties.AutomationId="LibraryGenerateFingeringsButton"
+                                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsGenerateAutomationName, Mode=OneWay}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE815;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsGenerateButton, Mode=OneWay}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button
+                                        x:Name="LibraryClearFingeringsButton"
+                                        Style="{StaticResource FluentSubtleButtonStyle}"
+                                        MinHeight="36"
+                                        Height="Auto"
+                                        IsEnabled="{Binding SelectedSongHasAutoFingerings}"
+                                        Command="{Binding ClearSelectedSongFingeringsCommand}"
+                                        Content="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsClearButton, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="LibraryClearFingeringsButton"
+                                        AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.LibraryFingeringsClearAutomationName, Mode=OneWay}" />
+                                </controls:WrapPanel>
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>

@@ -50,6 +50,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
                                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Space" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
@@ -72,6 +73,9 @@
 
                                 <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="F1  /  Esc" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
                                 <TextBlock Grid.Row="6" Grid.Column="1" Text="Toggle this help sheet / close active dialog" VerticalAlignment="Center" TextWrapping="Wrap" />
+
+                                <Border Grid.Row="7" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + Shift + F" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
+                                <TextBlock Grid.Row="7" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutAutoFingering, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" />
                             </Grid>
                         </StackPanel>
 

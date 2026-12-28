@@ -95,6 +95,7 @@ public partial class App : Application
 
         string? initialFile = ResolveActivationFilePath(_startupFilePath, args);
         MainViewModel vm = MainViewModel.CreateForDesktopStartup();
+        AppDiagnostics.SetPersistenceFlushCallback(vm.FlushPersistence);
         _mainWindow = new MainWindow(vm, themeService, initialFile);
         _mainWindow.Activate();
     }
