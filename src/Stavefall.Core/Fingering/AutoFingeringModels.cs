@@ -119,6 +119,17 @@ public sealed record AutoFingeringOptions
     /// <summary>Gets how existing fingerings are handled (default <see cref="ExistingFingeringPolicy.KeepAsAnchors"/>).</summary>
     public ExistingFingeringPolicy ExistingPolicy { get; init; } = ExistingFingeringPolicy.KeepAsAnchors;
 
+    /// <summary>
+    /// Gets an optional override map of existing per-note fingerings (<c>1..5</c>) to use as the baseline
+    /// instead of <see cref="SongModel.NoteFingerings"/>. Pass <see langword="null"/> to fall back to
+    /// <see cref="SongModel.NoteFingerings"/>; pass an explicit map (including an empty dictionary) to
+    /// override it across multi-step partial runs or after clearing imported fingerings.
+    /// </summary>
+    public IReadOnlyDictionary<int, byte>? ExistingFingerings
+    {
+        get; init;
+    }
+
     /// <summary>Gets the optional inclusive 1-based starting bar number, or <see langword="null"/> to start at bar 1.</summary>
     public int? StartBar
     {

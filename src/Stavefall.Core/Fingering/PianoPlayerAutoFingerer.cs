@@ -103,7 +103,7 @@ public static class PianoPlayerAutoFingerer
 
         cancellationToken.ThrowIfCancellationRequested();
         AutoFingeringOptions normalized = (options ?? new AutoFingeringOptions()).Normalize();
-        IReadOnlyDictionary<int, byte>? existing = song.NoteFingerings;
+        IReadOnlyDictionary<int, byte>? existing = normalized.ExistingFingerings ?? song.NoteFingerings;
 
         if (notes.Length == 0)
         {
@@ -200,6 +200,8 @@ public static class PianoPlayerAutoFingerer
         int leftCount = 0;
         int anchoredCount = 0;
         int progressOffset = 0;
+        int progressReportStep = Math.Max(1, totalToProcess / 200);
+        int lastReportedProcessed = 0;
 
         if (runRight && rightBuild.Notes.Length > 0)
         {
@@ -212,7 +214,15 @@ public static class PianoPlayerAutoFingerer
 
             Action<int, int, int>? reportRight = progress is null
                 ? null
-                : (done, _, bar) => progress.Report(new AutoFingeringProgress(HandAssignment.Right, progressOffset + done, totalToProcess, bar));
+                : (done, handTotal, bar) =>
+                {
+                    int overallDone = progressOffset + done;
+                    if (done == 1 || done == handTotal || overallDone == totalToProcess || (overallDone - lastReportedProcessed) >= progressReportStep)
+                    {
+                        lastReportedProcessed = overallDone;
+                        progress.Report(new AutoFingeringProgress(HandAssignment.Right, overallDone, totalToProcess, bar));
+                    }
+                };
 
             PianoPlayerNoteOutput[] rightOutputs = rightOptimizer.Generate(
                 rightBuild.Notes,
@@ -236,7 +246,15 @@ public static class PianoPlayerAutoFingerer
 
             Action<int, int, int>? reportLeft = progress is null
                 ? null
-                : (done, _, bar) => progress.Report(new AutoFingeringProgress(HandAssignment.Left, progressOffset + done, totalToProcess, bar));
+                : (done, handTotal, bar) =>
+                {
+                    int overallDone = progressOffset + done;
+                    if (done == 1 || done == handTotal || overallDone == totalToProcess || (overallDone - lastReportedProcessed) >= progressReportStep)
+                    {
+                        lastReportedProcessed = overallDone;
+                        progress.Report(new AutoFingeringProgress(HandAssignment.Left, overallDone, totalToProcess, bar));
+                    }
+                };
 
             PianoPlayerNoteOutput[] leftOutputs = leftOptimizer.Generate(
                 leftBuild.Notes,

@@ -192,12 +192,12 @@ public sealed class AutoFingeringTests
     }
 
     [Theory]
-    [InlineData(5, new byte[] { 1, 2, 1, 2, 1, 2, 1, 2, 3, 4 })]
-    [InlineData(6, new byte[] { 2, 1, 2, 1, 2, 1, 2, 1, 2, 3, 4 })]
+    [InlineData(5, new byte[] { 1, 2, 1, 2, 1, 2 })]
+    [InlineData(6, new byte[] { 2, 1, 2, 1, 2, 1 })]
     [InlineData(7, null)]
     [InlineData(8, null)]
     [InlineData(9, null)]
-    public void ManualDepths5Through9_ProduceValidFingeringsForEveryNoteWithoutTailZeroBug(int depth, byte[]? upstreamPrefix)
+    public void ManualDepths5Through9_ProduceValidFingeringsForEveryNoteWithoutTailZeroOrMidPhraseRepeat(int depth, byte[]? upstreamPrefix)
     {
         int[] pitches = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
         SongModel song = BuildScaleSong(pitches, HandAssignment.Right, stepTicks: 240);
@@ -212,6 +212,15 @@ public sealed class AutoFingeringTests
         if (upstreamPrefix is not null)
         {
             Assert.Equal(upstreamPrefix, actual[..upstreamPrefix.Length]);
+        }
+
+        // Manual depths 5..8 must never force a mid-phrase same-finger repeat across distinct consecutive pitches.
+        if (depth < 9)
+        {
+            for (int i = 1; i < actual.Length; i++)
+            {
+                Assert.NotEqual(actual[i - 1], actual[i]);
+            }
         }
     }
 
@@ -450,6 +459,7 @@ public sealed class AutoFingeringTests
         Assert.Equal(reports[^1].TotalNotes, reports[^1].ProcessedNotes);
         Assert.Equal(1.0, reports[^1].ProgressFraction, precision: 6);
         Assert.Equal(result.AnnotatedNoteCount, reports[^1].TotalNotes);
+        Assert.Equal(result.AnnotatedNoteCount, reports.Count);
 
         // Pre-cancelled token throws OperationCanceledException immediately.
         using var preCancelled = new CancellationTokenSource();
@@ -487,6 +497,206 @@ public sealed class AutoFingeringTests
         AutoFingeringResult ignoredResult = PianoPlayerAutoFingerer.Generate(singleNoteSong, [HandAssignment.Ignored]);
         Assert.Empty(ignoredResult.Fingerings);
         Assert.Equal(0, ignoredResult.AnnotatedNoteCount);
+    }
+
+    [Fact]
+    public void ExistingFingeringsOverride_SupportsMultiStepPartialRunsAndClearedMusicXmlWithoutResurrection()
+    {
+        // Two-hand, 2-bar song (4 notes per bar: 2 RH + 2 LH = 8 notes).
+        var notes = new SongNote[]
+        {
+            new(0, 0, 0, 60, 80, 0, 960, 0.0, 1000.0, HandAssignment.Right),
+            new(1, 1, 1, 48, 80, 0, 960, 0.0, 1000.0, HandAssignment.Left),
+            new(2, 0, 0, 64, 80, 960, 960, 1000.0, 1000.0, HandAssignment.Right),
+            new(3, 1, 1, 52, 80, 960, 960, 1000.0, 1000.0, HandAssignment.Left),
+            new(4, 0, 0, 67, 80, 1920, 960, 2000.0, 1000.0, HandAssignment.Right),
+            new(5, 1, 1, 55, 80, 1920, 960, 2000.0, 1000.0, HandAssignment.Left),
+            new(6, 0, 0, 72, 80, 2880, 960, 3000.0, 1000.0, HandAssignment.Right),
+            new(7, 1, 1, 60, 80, 2880, 960, 3000.0, 1000.0, HandAssignment.Left)
+        };
+        var midiSong = new SongModel(
+            "multi-step",
+            "Multi Step",
+            "multi.mid",
+            1,
+            480,
+            4000.0,
+            3840,
+            0,
+            [
+                new SongTrack(0, "RH", 4, 0, 65.75, 60, 72, HandAssignment.Right),
+                new SongTrack(1, "LH", 4, 0, 53.75, 48, 60, HandAssignment.Left)
+            ],
+            notes,
+            [new TempoChange(0, 0.0, 500_000, 120.0)],
+            [new TimeSignatureChange(0, 0.0, 4, 4)],
+            [new KeySignatureChange(0, 0.0, 0, false)],
+            [
+                new BarMarker(1, 0, 1920, 0.0, 2000.0, 4, 4),
+                new BarMarker(2, 1920, 1920, 2000.0, 4000.0, 4, 4)
+            ]);
+
+        // 1. RightOnly then LeftOnly passing step1.Fingerings preserves RH fingerings.
+        AutoFingeringResult step1 = PianoPlayerAutoFingerer.Generate(
+            midiSong,
+            new AutoFingeringOptions { HandScope = AutoFingeringHandScope.RightOnly });
+        Assert.Equal(4, step1.Fingerings.Count);
+
+        AutoFingeringResult step2 = PianoPlayerAutoFingerer.Generate(
+            midiSong,
+            new AutoFingeringOptions
+            {
+                HandScope = AutoFingeringHandScope.LeftOnly,
+                ExistingFingerings = step1.Fingerings
+            });
+        Assert.Equal(8, step2.Fingerings.Count);
+        foreach (KeyValuePair<int, byte> kvp in step1.Fingerings)
+        {
+            Assert.Equal(kvp.Value, step2.Fingerings[kvp.Key]);
+        }
+
+        // 2. Bar 1 then Bar 2 preserves Bar 1 generated fingerings.
+        AutoFingeringResult bar1 = PianoPlayerAutoFingerer.Generate(
+            midiSong,
+            new AutoFingeringOptions { StartBar = 1, EndBar = 1 });
+        AutoFingeringResult bar1And2 = PianoPlayerAutoFingerer.Generate(
+            midiSong,
+            new AutoFingeringOptions { StartBar = 2, EndBar = 2, ExistingFingerings = bar1.Fingerings });
+        Assert.Equal(8, bar1And2.Fingerings.Count);
+        foreach (KeyValuePair<int, byte> kvp in bar1.Fingerings)
+        {
+            Assert.Equal(kvp.Value, bar1And2.Fingerings[kvp.Key]);
+        }
+
+        // 3. Cleared MusicXML song (ExistingFingerings = empty dict) never resurrects cleared LH fingerings or old anchors.
+        SongModel musicXmlSong = midiSong with
+        {
+            NoteFingerings = new Dictionary<int, byte> { [0] = 5, [1] = 1, [3] = 2 }
+        };
+        AutoFingeringResult afterClear = PianoPlayerAutoFingerer.Generate(
+            musicXmlSong,
+            new AutoFingeringOptions
+            {
+                HandScope = AutoFingeringHandScope.RightOnly,
+                ExistingPolicy = ExistingFingeringPolicy.KeepAsAnchors,
+                ExistingFingerings = new Dictionary<int, byte>(0)
+            });
+
+        Assert.Equal(4, afterClear.Fingerings.Count);
+        Assert.Equal(0, afterClear.AnchoredNoteCount);
+        Assert.False(afterClear.Fingerings.ContainsKey(1));
+        Assert.False(afterClear.Fingerings.ContainsKey(3));
+    }
+
+    [Fact]
+    public void LargeChordHeavyScoreAndNonContiguousChords_ScaleLinearlyAndPreserveConsistency()
+    {
+        // 3,000 4-note chords = 12,000 chord notes in one hand. With O(N*chordSize) consistency checks this runs rapidly.
+        const int chordCount = 3000;
+        int[][] chords = new int[chordCount][];
+        int[] patternA = [60, 64, 67, 71];
+        int[] patternB = [62, 65, 69, 72];
+        for (int i = 0; i < chordCount; i++)
+        {
+            chords[i] = (i & 1) == 0 ? patternA : patternB;
+        }
+        SongModel song = BuildChordProgressionSong(chords, HandAssignment.Right);
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        AutoFingeringResult result = PianoPlayerAutoFingerer.Generate(song, new AutoFingeringOptions { Depth = 5 });
+        sw.Stop();
+
+        Assert.Equal(chordCount * 4, result.Fingerings.Count);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), $"Expected linear-time chord optimization under 10s, took {sw.Elapsed.TotalSeconds:F2}s.");
+
+        // Spot-check chord distinctness and ascending monotonicity across beginning, middle, and end.
+        int[] sampleChords = [0, 1, chordCount / 2, chordCount - 1];
+        foreach (int c in sampleChords)
+        {
+            int baseIdx = c * 4;
+            byte f0 = result.Fingerings[baseIdx];
+            byte f1 = result.Fingerings[baseIdx + 1];
+            byte f2 = result.Fingerings[baseIdx + 2];
+            byte f3 = result.Fingerings[baseIdx + 3];
+            Assert.True(f0 < f1 && f1 < f2 && f2 < f3, $"Chord {c} must have strictly ascending fingers: [{f0},{f1},{f2},{f3}]");
+        }
+
+        // Verify non-contiguous ChordId input directly to PianoPlayerHandOptimizer still enforces distinct fingers.
+        PianoPlayerNoteInput[] nonContiguous =
+        [
+            new(0, 60, PianoPlayerKeyboard.GetKeyPositionCm(60), false, 0.0, 1.0, 1, IsChord: true, ChordId: 1, ChordMemberIndex: 0, NotesInChord: 2, AnchoredFinger: 1),
+            new(1, 64, PianoPlayerKeyboard.GetKeyPositionCm(64), false, 0.5, 0.5, 1, IsChord: false, ChordId: 0, ChordMemberIndex: 0, NotesInChord: 1, AnchoredFinger: 0),
+            new(2, 67, PianoPlayerKeyboard.GetKeyPositionCm(67), false, 0.05, 1.0, 1, IsChord: true, ChordId: 1, ChordMemberIndex: 1, NotesInChord: 2, AnchoredFinger: 0)
+        ];
+        var optimizer = new PianoPlayerHandOptimizer(HandAssignment.Right, HandSize.M, depth: 5);
+        PianoPlayerNoteOutput[] outputs = optimizer.Generate(nonContiguous);
+        Assert.Equal((byte)1, outputs[0].Finger);
+        Assert.InRange(outputs[2].Finger, (byte)2, (byte)5);
+        Assert.NotEqual(outputs[0].Finger, outputs[2].Finger);
+    }
+
+    [Fact]
+    public void Generate_ThrottlesProgressReportsOnLargeScoresWhilePreservingMonotonicEndpointsAndHandTransitions()
+    {
+        // 2,000-note two-hand song (1,000 RH + 1,000 LH).
+        const int pairs = 1000;
+        var notes = new SongNote[pairs * 2];
+        for (int i = 0; i < pairs; i++)
+        {
+            long tick = i * 240L;
+            notes[i * 2] = new SongNote(i * 2, 0, 0, 60 + (i % 8), 80, tick, 240, tick, 240, HandAssignment.Right);
+            notes[(i * 2) + 1] = new SongNote((i * 2) + 1, 1, 1, 48 + (i % 8), 80, tick, 240, tick, 240, HandAssignment.Left);
+        }
+
+        long totalTicks = pairs * 240L;
+        int barCount = (int)((totalTicks + 1919) / 1920);
+        var bars = new BarMarker[barCount];
+        for (int b = 0; b < barCount; b++)
+        {
+            bars[b] = new BarMarker(b + 1, b * 1920L, 1920L, b * 1920.0, (b + 1) * 1920.0, 4, 4);
+        }
+
+        var song = new SongModel(
+            "large-progress",
+            "Large Progress",
+            "large.mid",
+            1,
+            480,
+            totalTicks,
+            totalTicks,
+            0,
+            [
+                new SongTrack(0, "RH", pairs, 0, 64, 60, 67, HandAssignment.Right),
+                new SongTrack(1, "LH", pairs, 0, 52, 48, 55, HandAssignment.Left)
+            ],
+            notes,
+            [new TempoChange(0, 0.0, 500_000, 120.0)],
+            [new TimeSignatureChange(0, 0.0, 4, 4)],
+            [new KeySignatureChange(0, 0.0, 0, false)],
+            bars);
+
+        var reports = new List<AutoFingeringProgress>();
+        var progress = new SyncProgress(reports.Add);
+
+        AutoFingeringResult result = PianoPlayerAutoFingerer.Generate(
+            song,
+            new AutoFingeringOptions { Depth = 5 },
+            progress);
+
+        Assert.Equal(pairs * 2, result.AnnotatedNoteCount);
+        Assert.InRange(reports.Count, 50, 220);
+        Assert.Equal(1, reports[0].ProcessedNotes);
+        Assert.Equal(HandAssignment.Right, reports[0].CurrentHand);
+        Assert.Contains(reports, static p => p.CurrentHand == HandAssignment.Left);
+        Assert.Equal(pairs * 2, reports[^1].ProcessedNotes);
+        Assert.Equal(1.0, reports[^1].ProgressFraction, precision: 6);
+
+        int prev = 0;
+        foreach (AutoFingeringProgress p in reports)
+        {
+            Assert.True(p.ProcessedNotes > prev);
+            prev = p.ProcessedNotes;
+        }
     }
 
     private static byte[] ExtractFingeringArray(AutoFingeringResult result, int count)

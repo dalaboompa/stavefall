@@ -163,11 +163,39 @@ public sealed class PianoPlayerHandOptimizer
         bool isLeft = Hand == HandAssignment.Left;
         var work = new WorkingNote[nTotal];
         int effectiveTotal = 0;
+        bool chordsContiguous = true;
+        bool hasSeenAnyChord = false;
+        bool prevIsChord = false;
+        int prevChordId = 0;
+        int maxChordId = 0;
 
         for (int i = 0; i < nTotal; i++)
         {
             PianoPlayerNoteInput src = notes[i];
             byte anchor = src.AnchoredFinger is >= 1 and <= 5 ? src.AnchoredFinger : (byte)0;
+            if (src.IsChord)
+            {
+                if (!hasSeenAnyChord)
+                {
+                    hasSeenAnyChord = true;
+                    maxChordId = src.ChordId;
+                }
+                else if (prevIsChord && src.ChordId == prevChordId)
+                {
+                    // Same contiguous chord group.
+                }
+                else if (src.ChordId > maxChordId)
+                {
+                    maxChordId = src.ChordId;
+                }
+                else
+                {
+                    chordsContiguous = false;
+                }
+                prevChordId = src.ChordId;
+            }
+            prevIsChord = src.IsChord;
+
             work[i] = new WorkingNote
             {
                 SourceNoteIndex = src.SourceNoteIndex,
@@ -198,6 +226,8 @@ public sealed class PianoPlayerHandOptimizer
 
         bool currentAutoDepth = IsAutoDepth;
         int currentDepth = Math.Clamp(Depth, MinWindowDepth, WindowLength);
+        bool isShortManualDepth = !IsAutoDepth && currentDepth < WindowLength;
+        int tailPopThreshold = isShortManualDepth ? nTotal - currentDepth : nTotal - 10;
         byte startFinger = 0;
         Span<byte> outSeq = stackalloc byte[WindowLength];
         int outLen = 0;
@@ -247,7 +277,7 @@ public sealed class PianoPlayerHandOptimizer
             {
                 work[i].AssignedFinger = anchored;
                 vel = OptimizeSequence(window, anchored, currentAutoDepth, ref currentDepth, outSeq, cancellationToken);
-                outLen = WindowLength;
+                outLen = isShortManualDepth ? currentDepth : WindowLength;
                 startFinger = outSeq[1];
                 SetFingersPositions(outSeq, window, 0, _fingerPositions, forceRelaxed: !_hasPositionState);
                 _hasPositionState = true;
@@ -257,7 +287,7 @@ public sealed class PianoPlayerHandOptimizer
             }
 
             byte bestFinger;
-            if (i > nTotal - 10 && outLen > 1 && outSeq[1] is >= 1 and <= 5)
+            if (i > tailPopThreshold && outLen > 1 && outSeq[1] is >= 1 and <= 5)
             {
                 bestFinger = outSeq[1];
                 for (int k = 1; k < outLen - 1; k++)
@@ -266,17 +296,19 @@ public sealed class PianoPlayerHandOptimizer
                 }
                 outLen--;
                 outSeq[0] = bestFinger;
-                startFinger = outLen > 1 && outSeq[1] is >= 1 and <= 5 ? outSeq[1] : bestFinger;
+                startFinger = outLen > 1 && outSeq[1] is >= 1 and <= 5
+                    ? outSeq[1]
+                    : (isShortManualDepth ? (byte)0 : bestFinger);
             }
             else
             {
                 vel = OptimizeSequence(window, startFinger, currentAutoDepth, ref currentDepth, outSeq, cancellationToken);
-                outLen = WindowLength;
+                outLen = isShortManualDepth ? currentDepth : WindowLength;
                 bestFinger = outSeq[0];
                 startFinger = outSeq[1] is >= 1 and <= 5 ? outSeq[1] : outSeq[0];
             }
 
-            bestFinger = EnforceChordGroupConsistency(work, i, bestFinger, isLeft);
+            bestFinger = EnforceChordGroupConsistency(work, i, bestFinger, isLeft, chordsContiguous);
             outSeq[0] = bestFinger;
             work[i].AssignedFinger = bestFinger;
             SetFingersPositions(outSeq, window, 0, _fingerPositions, forceRelaxed: !_hasPositionState);
@@ -715,37 +747,83 @@ public sealed class PianoPlayerHandOptimizer
             _ => 0.0
         };
 
-    private static byte EnforceChordGroupConsistency(WorkingNote[] work, int index, byte finger, bool isLeft)
+    private static byte EnforceChordGroupConsistency(WorkingNote[] work, int index, byte finger, bool isLeft, bool chordsContiguous)
     {
         if (finger is < 1 or > 5 || !work[index].IsChord)
         {
             return finger;
         }
 
+        const int StackPeerCapacity = 16;
+        Span<int> peerPitches = stackalloc int[StackPeerCapacity];
+        Span<byte> peerFingers = stackalloc byte[StackPeerCapacity];
+        List<(int Pitch, byte Finger)>? overflowPeers = null;
+
         int chordId = work[index].ChordId;
         int notePitch = work[index].MidiPitch;
         int usedMask = 0;
-        bool hasPeers = false;
+        int peerCount = 0;
 
-        for (int p = 0; p < index; p++)
+        if (chordsContiguous)
         {
-            ref readonly WorkingNote prev = ref work[p];
-            if (!prev.IsChord || prev.ChordId != chordId)
+            for (int p = index - 1; p >= 0; p--)
             {
-                continue;
-            }
+                ref readonly WorkingNote prev = ref work[p];
+                if (!prev.IsChord || prev.ChordId != chordId)
+                {
+                    break;
+                }
 
-            byte pf = prev.AssignedFinger;
-            if (pf is < 1 or > 5)
+                byte pf = prev.AssignedFinger;
+                if (pf is < 1 or > 5)
+                {
+                    continue;
+                }
+
+                usedMask |= 1 << pf;
+                if (peerCount < StackPeerCapacity)
+                {
+                    peerPitches[peerCount] = prev.MidiPitch;
+                    peerFingers[peerCount] = pf;
+                    peerCount++;
+                }
+                else
+                {
+                    (overflowPeers ??= []).Add((prev.MidiPitch, pf));
+                }
+            }
+        }
+        else
+        {
+            for (int p = 0; p < index; p++)
             {
-                continue;
-            }
+                ref readonly WorkingNote prev = ref work[p];
+                if (!prev.IsChord || prev.ChordId != chordId)
+                {
+                    continue;
+                }
 
-            hasPeers = true;
-            usedMask |= 1 << pf;
+                byte pf = prev.AssignedFinger;
+                if (pf is < 1 or > 5)
+                {
+                    continue;
+                }
+
+                usedMask |= 1 << pf;
+                if (peerCount < StackPeerCapacity)
+                {
+                    peerPitches[peerCount] = prev.MidiPitch;
+                    peerFingers[peerCount] = pf;
+                    peerCount++;
+                }
+                else
+                {
+                    (overflowPeers ??= []).Add((prev.MidiPitch, pf));
+                }
+            }
         }
 
-        if (!hasPeers)
+        if (peerCount == 0)
         {
             return finger;
         }
@@ -768,41 +846,17 @@ public sealed class PianoPlayerHandOptimizer
             }
 
             int penalty = 0;
-            for (int p = 0; p < index; p++)
+            for (int k = 0; k < peerCount; k++)
             {
-                ref readonly WorkingNote prev = ref work[p];
-                if (!prev.IsChord || prev.ChordId != chordId)
-                {
-                    continue;
-                }
+                penalty += ComputeChordOrderPenalty(notePitch, cand, peerPitches[k], peerFingers[k], isLeft);
+            }
 
-                byte pf = prev.AssignedFinger;
-                if (pf is < 1 or > 5)
+            if (overflowPeers is not null)
+            {
+                for (int k = 0; k < overflowPeers.Count; k++)
                 {
-                    continue;
-                }
-
-                if (!isLeft)
-                {
-                    if (notePitch > prev.MidiPitch && cand <= pf)
-                    {
-                        penalty += 100 + (pf - cand);
-                    }
-                    else if (notePitch < prev.MidiPitch && cand >= pf)
-                    {
-                        penalty += 100 + (cand - pf);
-                    }
-                }
-                else
-                {
-                    if (notePitch > prev.MidiPitch && cand >= pf)
-                    {
-                        penalty += 100 + (cand - pf);
-                    }
-                    else if (notePitch < prev.MidiPitch && cand <= pf)
-                    {
-                        penalty += 100 + (pf - cand);
-                    }
+                    (int pp, byte pf) = overflowPeers[k];
+                    penalty += ComputeChordOrderPenalty(notePitch, cand, pp, pf, isLeft);
                 }
             }
 
@@ -818,6 +872,34 @@ public sealed class PianoPlayerHandOptimizer
         }
 
         return bestCand;
+    }
+
+    private static int ComputeChordOrderPenalty(int notePitch, byte cand, int peerPitch, byte peerFinger, bool isLeft)
+    {
+        if (!isLeft)
+        {
+            if (notePitch > peerPitch && cand <= peerFinger)
+            {
+                return 100 + (peerFinger - cand);
+            }
+            if (notePitch < peerPitch && cand >= peerFinger)
+            {
+                return 100 + (cand - peerFinger);
+            }
+        }
+        else
+        {
+            if (notePitch > peerPitch && cand >= peerFinger)
+            {
+                return 100 + (cand - peerFinger);
+            }
+            if (notePitch < peerPitch && cand <= peerFinger)
+            {
+                return 100 + (peerFinger - cand);
+            }
+        }
+
+        return 0;
     }
 
     internal struct WorkingNote
