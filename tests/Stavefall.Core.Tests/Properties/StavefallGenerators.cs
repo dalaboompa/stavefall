@@ -197,7 +197,10 @@ internal static class StavefallGenerators
         var sliced = new SongNote[newCount];
         for (int i = 0; i < newCount; i++)
         {
-            sliced[i] = song.Notes[i] with { Index = i };
+            sliced[i] = song.Notes[i] with
+            {
+                Index = i
+            };
         }
 
         Dictionary<int, byte>? fing = null;

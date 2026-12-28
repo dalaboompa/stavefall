@@ -599,6 +599,20 @@ public sealed class SheetMusicRenderer : PracticeSkiaRendererBase
         }
     }
 
+    internal (int MidiNoteNumber, float ScreenLabelX, float ScreenHeadY, bool UseFlatSpelling)[] GetRenderedNoteLabelsForTest()
+    {
+        lock (_drawSync)
+        {
+            var result = new (int, float, float, bool)[_renderNotes.Length];
+            for (int i = 0; i < _renderNotes.Length; i++)
+            {
+                RenderNote rn = _renderNotes[i];
+                result[i] = (rn.MidiNoteNumber, _headerWidth + rn.LabelX, _trebleTopY + rn.HeadY, rn.UseFlatSpelling);
+            }
+            return result;
+        }
+    }
+
     internal static KeySignatureRenderPlan ComputeKeySignaturePlan(sbyte prevFifths, sbyte newFifths)
     {
         int prev = Math.Clamp((int)prevFifths, -7, 7);

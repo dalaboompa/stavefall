@@ -140,27 +140,51 @@ public sealed class AppCounterexampleInvariantTests
         Assert.NotNull(surface);
         sheet.DrawFrame(surface!.Canvas, w, h);
 
-        (int MidiNoteNumber, float HeadX, float AccidentalX, bool NeedsSecondDisplacement)[] pos = sheet.GetRenderedNotePositionsForTest();
-        Assert.Equal(2, pos.Length);
+        (int MidiNoteNumber, float ScreenLabelX, float ScreenHeadY, bool UseFlatSpelling)[] labels = sheet.GetRenderedNoteLabelsForTest();
+        Assert.Equal(2, labels.Length);
+        Assert.False(labels[0].UseFlatSpelling, "First C#5 in D minor must use sharp spelling.");
+        Assert.False(labels[1].UseFlatSpelling, "Repeated C#5 in D minor must preserve sharp spelling instead of flipping to Db5.");
 
         using SKImage snap = surface.Snapshot();
         using SKBitmap bmp = SKBitmap.FromImage(snap);
 
-        // Compare the label pixel patch immediately to the right of each notehead.
-        // Because both notes are identical pitch C#5 on identical staff line, their note-name labels must match closely.
-        int x0 = (int)MathF.Round(pos[0].HeadX) + 12;
-        int x1 = (int)MathF.Round(pos[1].HeadX) + 12;
+        // Compare the rendered note-name pixel patch at each note's actual screen-space LabelX / HeadY,
+        // allowing +-1px horizontal tolerance for Skia Subpixel fractional glyph rasterization.
+        int x0 = (int)MathF.Round(labels[0].ScreenLabelX);
+        int x1 = (int)MathF.Round(labels[1].ScreenLabelX);
+        int yCenter = (int)MathF.Round(labels[0].ScreenHeadY);
+        int yStart = Math.Max(0, yCenter - 8);
+        int yEnd = Math.Min(h - 1, yCenter + 8);
+        int inkPixels0 = 0;
+        int inkPixels1 = 0;
         int diffs = 0;
-        for (int dy = 70; dy <= 165; dy++)
+        for (int dy = yStart; dy <= yEnd; dy++)
         {
-            for (int dx = 0; dx < 32; dx++)
+            for (int dx = 0; dx < 28; dx++)
             {
-                if (x0 + dx < w && x1 + dx < w)
+                if (x0 + dx >= 1 && x0 + dx + 1 < w && x1 + dx >= 1 && x1 + dx + 1 < w)
                 {
                     SKColor c0 = bmp.GetPixel(x0 + dx, dy);
                     SKColor c1 = bmp.GetPixel(x1 + dx, dy);
-                    int dist = Math.Abs(c0.Red - c1.Red) + Math.Abs(c0.Green - c1.Green) + Math.Abs(c0.Blue - c1.Blue);
-                    if (dist > 40)
+                    if (c0.Red + c0.Green + c0.Blue < 600)
+                    {
+                        inkPixels0++;
+                    }
+                    if (c1.Red + c1.Green + c1.Blue < 600)
+                    {
+                        inkPixels1++;
+                    }
+                    int bestDist = int.MaxValue;
+                    for (int sx = -1; sx <= 1; sx++)
+                    {
+                        SKColor nb = bmp.GetPixel(x1 + dx + sx, dy);
+                        int dist = Math.Abs(c0.Red - nb.Red) + Math.Abs(c0.Green - nb.Green) + Math.Abs(c0.Blue - nb.Blue);
+                        if (dist < bestDist)
+                        {
+                            bestDist = dist;
+                        }
+                    }
+                    if (bestDist > 60)
                     {
                         diffs++;
                     }
@@ -168,6 +192,7 @@ public sealed class AppCounterexampleInvariantTests
             }
         }
 
+        Assert.True(inkPixels0 >= 10 && inkPixels1 >= 10, $"Expected rendered note-name glyphs at both labels (ink0={inkPixels0}, ink1={inkPixels1}).");
         Assert.True(diffs <= 12, $"Repeated C#5 in D minor rendered inconsistent note-name glyphs (C#5 vs Db5): {diffs} differing label pixels.");
     }
 
