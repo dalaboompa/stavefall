@@ -123,6 +123,7 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
     private readonly SongModel _song;
     private readonly HandAssignment[] _handAssignments;
     private readonly IReadOnlyDictionary<int, byte>? _currentFingerings;
+    private readonly Lock _progressSync = new();
     private int _progressPostPending;
     private AutoFingeringProgress _latestProgress;
 
@@ -355,7 +356,10 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
 
     private void ReportProgress(AutoFingeringProgress progress)
     {
-        _latestProgress = progress;
+        lock (_progressSync)
+        {
+            _latestProgress = progress;
+        }
         IUiDispatcher dispatcher = UiPlatformServices.Dispatcher;
         if (dispatcher.IsActive && !dispatcher.HasThreadAccess)
         {
@@ -372,10 +376,16 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
     private void ApplyLatestProgressOnUiThread()
     {
         Interlocked.Exchange(ref _progressPostPending, 0);
-        if (IsRunning)
+        if (!IsRunning)
         {
-            ApplyProgressCore(_latestProgress);
+            return;
         }
+        AutoFingeringProgress snapshot;
+        lock (_progressSync)
+        {
+            snapshot = _latestProgress;
+        }
+        ApplyProgressCore(snapshot);
     }
 
     private void ApplyProgressCore(AutoFingeringProgress progress)

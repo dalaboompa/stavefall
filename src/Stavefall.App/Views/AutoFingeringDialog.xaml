@@ -85,7 +85,7 @@
       <!-- Existing Fingerings Policy (only visible when song already has active fingerings) -->
       <RadioButtons
         x:Name="ExistingPolicyRadioButtons"
-        MaxColumns="2"
+        MaxColumns="1"
         Visibility="{x:Bind ViewModel.HasExistingFingerings, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
         IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}"
         SelectedIndex="{x:Bind ViewModel.SelectedExistingPolicyIndex, Mode=TwoWay}"
