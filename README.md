@@ -91,11 +91,11 @@
 | Area | Highlights |
 |---|---|
 | **Three Synchronized Views** | Switch live between **Falling Notes** (88-key interactive keyboard with optional `1–5` fingerings), **Bravura Grand-Staff Sheet Music** (continuous smooth scrolling across measures, `1–5` fingerings, flat/sharp pitch labels, staggered chord labels), and **Split View** combining both. |
-| **Offline Auto Fingering** | Automatically generate ergonomic `1–5` piano fingerings for any MIDI or MusicXML piece with **PianoPlayer** (`7` hand sizes `XXS–XXL`, `Auto` or `5–9` lookahead depth, keep-anchors or replace-all, whole song or bar range, `Show Fingerings` toggle, one-click Undo, and per-song persistence). |
+| **Offline Auto Fingering** | Near-instantly generate ergonomic `1–5` piano fingerings for any MIDI or MusicXML piece powered by **`marcomusy/pianoplayer` v3.0.2** using an exact Viterbi dynamic programming solver (up to **3,600x faster** on complex scores, `7` hand sizes `XXS–XXL`, `Auto` or `5–9` lookahead depth, keep-anchors or replace-all, whole song or bar range, `Show Fingerings` toggle, one-click Undo, and per-song persistence). |
 | **Smart Practice Modes** | **Wait** mode pauses at each note or chord until you play the right keys simultaneously; **Play Along** supports configurable start readiness (**Wait for first key** by default, or an adjustable `0–10 s` **Ready countdown**) plus automatic **mid-song pause rewind** to the last note or chord onset; **Listen** mode auditions pieces at any tempo. |
 | **Targeted Practice Drills** | Practice **Both**, **Right**, or **Left** hand independently (with optional **Auto-Play Other Hand**), adjust tempo from `25%` to `150%`, `Shift+Drag` on the top timeline to loop any section, ramp speed gradually with **Speed Trainer**, and jump straight to your highest-mistake measure via **Loop this bar** after each run. |
-| **Searchable Song Library** | Ships with **48 graded starter pieces** (12 each across Beginner, Elementary, Intermediate, and Advanced), imports Standard MIDI (`.mid`, `.midi`) and MusicXML (`.musicxml`, `.mxl`, `.xml`) via dialog, drag-and-drop, or File Explorer, and supports instant multi-term search plus **8 persisted sort orders**. |
-| **Zero-Setup Audio & MIDI** | Auto-detects class-compliant **USB MIDI** and **Bluetooth LE (BLE) MIDI** keyboards (`WinRT` + `WinMM`) with staged hotplug reconnection and `CC64` sustain pedal support; plays responsive **Built-in Piano** audio (`WASAPI`) out of the box and falls back automatically to **PC Piano** when no hardware keyboard is attached. |
+| **Searchable Song Library** | Ships with **48 graded starter pieces** (12 each across Beginner, Elementary, Intermediate, and Advanced), imports Standard MIDI (`.mid`, `.midi`) and streaming MusicXML (`.musicxml`, `.mxl`, `.xml` — **14x–17x faster** with **95% less memory**) via dialog, drag-and-drop, or File Explorer, and supports instant multi-term search plus **8 persisted sort orders**. |
+| **Zero-Setup Audio & MIDI** | Auto-detects class-compliant **USB MIDI** and **Bluetooth LE (BLE) MIDI** keyboards (`WinRT` + `WinMM`) with staged hotplug reconnection and `CC64` sustain pedal support; plays responsive **SIMD Built-in Piano** audio (`WASAPI`, up to **34x faster**, 0 audio-thread allocations) out of the box and falls back automatically to **PC Piano** when no hardware keyboard is attached. |
 | **Progress & Portable Data** | Track accuracy trends, personal bests, completed run history, and mistake hotspots; export history to `.csv` or back up and restore your complete library, history, and settings as a single `.zip` file. |
 | **Fluent 2 & Accessibility** | Native Windows 11/10 design with Light, Dark, and Windows Contrast themes, adjustable text scaling, color + shape grading cues, full **UI Automation (`AutomationPeer`)** support across all four Skia canvases, and **8 native languages** including Right-to-Left (RTL) Arabic. |
 
@@ -168,7 +168,7 @@ cd stavefall
 .\build.ps1
 ```
 
-`build.ps1` automatically locates a compatible `.NET 10 SDK`, restores packages in locked mode (`packages.lock.json`), verifies `win-x64` and `win-arm64` native assets, enforces formatting (`dotnet format --verify-no-changes`), builds with Roslyn analyzers (`AnalysisMode=Recommended`, `TreatWarningsAsErrors=true`), runs `Stavefall.Core.Tests`, `Stavefall.App.Tests`, and `Stavefall.E2E.Tests`, and packages hook-free self-contained archives into `dist\Stavefall-win-x64.zip` and `dist\Stavefall-win-arm64.zip`.
+`build.ps1` automatically locates a compatible `.NET 10 SDK`, restores packages in locked mode (`packages.lock.json`), verifies `win-x64` and `win-arm64` native assets, enforces formatting (`dotnet format --verify-no-changes`), builds with Roslyn analyzers (`AnalysisMode=Recommended`, `TreatWarningsAsErrors=true`), runs all **1,236 tests** across `Stavefall.Core.Tests`, `Stavefall.App.Tests`, and `Stavefall.E2E.Tests` (including **55** historical-bug property tests, **19** machine-checked formal invariant proofs, and **26** resolved counterexamples documented in [docs/INVARIANTS_AND_PROOFS.md](docs/INVARIANTS_AND_PROOFS.md)), and packages hook-free self-contained archives into `dist\Stavefall-win-x64.zip` and `dist\Stavefall-win-arm64.zip`.
 
 Useful development commands:
 
@@ -190,15 +190,15 @@ python scripts/verify-branding-assets.py
 
 ## 5-Step Quick Start
 
-1. **Connect your piano (or play with PC Piano):**  
+1. **Connect your piano (or play with PC Piano):**<br />
    Plug in a USB MIDI keyboard or pair a Bluetooth LE (BLE) MIDI piano in Windows **Settings → Bluetooth & devices**. Stavefall connects automatically and shows `Connected: <device>` in the top-right title bar. Without hardware attached, **PC Piano: ON** activates automatically with **Built-in Piano** audio enabled out of the box.
-2. **Browse, search, sort, or import songs:**  
+2. **Browse, search, sort, or import songs:**<br />
    Your library starts with **48 graded starter pieces**. Filter instantly by title or filename, sort across **8 persisted orders** (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration shortest/longest, Recently added), or import `.mid`, `.midi`, `.musicxml`, `.mxl`, and `.xml` files via **Import Song**, drag-and-drop, or double-clicking in File Explorer.
-3. **Choose your hand, mode, and view:**  
+3. **Choose your hand, mode, and view:**<br />
    Click **Start Practice**. New users begin in **Wait** mode (pauses until you press the right keys); switch to **Play Along** (waits for your first key by default, or uses an adjustable `0–10 s` countdown, and rewinds to the last note/chord on mid-song pause) or **Listen**. Pick **Both**, **Right**, or **Left** hand and switch live between **Falling Notes**, **Sheet Music**, and **Split View**.
-4. **Calibrate timing only if needed (optional):**  
+4. **Calibrate timing only if needed (optional):**<br />
    Wired USB MIDI + wired audio works cleanly at `0.0 ms`. If Bluetooth headphones introduce lag, open **Settings → Calibrate**, tap along with the beat, and click **Save & Apply**.
-5. **Loop, review, and back up:**  
+5. **Loop, review, and back up:**<br />
    Press `Space` to start, `Shift+Drag` on the top timeline to loop tricky bars, click **Loop this bar** on the **Run Complete** summary to drill your highest-mistake measure, review trends in **Progress**, and use **Settings** anytime to switch themes, change **Display Language**, or **Export / Restore Backup** `.zip` archives.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -227,12 +227,12 @@ Press **`F1`** or **`?`** anywhere in Stavefall to open the in-app Shortcuts Hel
 
 ## Built With
 
-- [![.NET 10][dotnet-shield]](https://dotnet.microsoft.com/) — Self-contained `.NET 10` runtime with ReadyToRun (`win-x64` & `win-arm64`)
-- [![WinUI 3][winui-shield]](https://learn.microsoft.com/windows/apps/winui/winui3/) — Native Windows App SDK `1.7` & Fluent 2 (`MicaBackdrop`, Light/Dark/Contrast themes)
+- [![.NET 10][dotnet-shield]](https://dotnet.microsoft.com/) — Self-contained `.NET 10` LTS runtime with ReadyToRun (`win-x64` & `win-arm64`)
+- [![WinUI 3][winui-shield]](https://learn.microsoft.com/windows/apps/winui/winui3/) — Native Windows App SDK `2.7.2` & Fluent 2 (`MicaBackdrop`, Light/Dark/Contrast themes, Windows 10 1809+ & Windows 11)
 - [![SkiaSharp][skiasharp-shield]](https://github.com/mono/SkiaSharp) — VSync-synchronized 2D rendering for Falling Notes, Sheet Music, Timeline, and Accuracy Chart
 - [![CommunityToolkit.Mvvm][mvvm-shield]](https://github.com/CommunityToolkit/dotnet) — Source-generated MVVM bindings
 - **[Bravura (SMuFL)](https://www.smufl.org/fonts/)** — Standard Music Font Layout engraving font (`OFL-1.1`)
-- **Zero third-party audio or MIDI runtime dependencies** — `Stavefall.Core` and `Stavefall.Midi` are 100% pure managed C# (`BuiltInPianoSynth` over WASAPI, custom SMF & MusicXML parsers, `WinRtMidiBackend` + `WinMmMidiBackend`)
+- **Zero third-party audio or MIDI runtime dependencies** — `Stavefall.Core` and `Stavefall.Midi` are 100% pure managed C# (SIMD `BuiltInPianoSynth` over WASAPI, streaming `MusicXmlImporter` & span-based SMF parser, exact Viterbi DP `PianoPlayer` auto-fingering, `WinRtMidiBackend` + `WinMmMidiBackend`)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -247,22 +247,23 @@ Stavefall/
 │   ├── Stavefall.Midi/         # Hardware MIDI abstraction & WinMM backend (zero third-party deps)
 │   └── Stavefall.App/          # WinUI 3 shell, SkiaSharp canvases, BuiltInPianoSynth, WinRT BLE MIDI, 8 .resx locales
 ├── tests/
-│   ├── Stavefall.Core.Tests/   # Unit tests for parsers, grading, quantizer, engine, storage
-│   ├── Stavefall.App.Tests/    # ViewModel, localization/RTL, layout, backup/restore tests
+│   ├── Stavefall.Core.Tests/   # Unit, property (B-01..B-55), formal-proof & counterexample tests
+│   ├── Stavefall.App.Tests/    # ViewModel, DSP, localization/RTL, layout, backup & invariant tests
 │   └── Stavefall.E2E.Tests/    # Live WinUI 3 E2E, MSIX packaging, branding, and screenshot suites
 ├── branding/                   # Fluent 2 SVG icon masters, asset generator, and Store promotional art
 ├── packaging/msix/             # AppxManifest.xml template & 78 generated MSIX visual assets
-├── scripts/                    # MSIX bundling (build-msix.ps1), asset verification, starter song generator
-└── docs/                       # User Guide, Architecture, Developer Guide, Privacy & Support pages
+├── scripts/                    # MSIX bundling (build-msix.ps1), Store import builder, asset verification
+└── docs/                       # User Guide, Architecture, Developer Guide, Formal Proofs, Privacy & Support
 ```
 
 ### Documentation Index
 
 - **[User Guide](docs/USER_GUIDE.md)** — USB/BLE MIDI setup, Built-in Piano audio, troubleshooting, diagnostic logs, MIDI/MusicXML import, practice modes, loops, sheet music, settings, localization/RTL, and shortcuts
-- **[Architecture](docs/ARCHITECTURE.md)** — WinUI 3 / Fluent 2 design, 6 Mermaid UML diagrams, `BuiltInPianoSynth`, `MusicXmlImporter`, `WinRtMidiBackend` + `WinMmMidiBackend`, storage durability, and crash diagnostics
+- **[Architecture](docs/ARCHITECTURE.md)** — WinUI 3 / Fluent 2 design, 6 Mermaid UML diagrams, SIMD `BuiltInPianoSynth`, streaming `MusicXmlImporter`, `WinRtMidiBackend` + `WinMmMidiBackend`, storage durability, and crash diagnostics
 - **[Developer Guide](docs/DEVELOPER_GUIDE.md)** — Toolchain pinning (`global.json`, `packages.lock.json`), static quality gates, `EnableBenchmarkHook`, `win-x64`/`win-arm64` packaging, branding asset pipeline, and extending practice modes
+- **[Formal Invariants & Proofs](docs/INVARIANTS_AND_PROOFS.md)** — Zero-dependency property-testing engine, 55 historical-bug property tests (`B-01..B-55`), 19 machine-checked formal invariant proofs (`PROOF-01..19`), and 26 resolved counterexamples (`CE-01..CE-26`)
 - **[Release Checklist](docs/RELEASE_CHECKLIST.md)** — Partner Center, WACK, and GitHub Pages release verification steps
-- **[Changelog](CHANGELOG.md)** — Full version history and notable changes
+- **[Changelog](CHANGELOG.md)** — Full version history and notable changes (including v1.3.0)
 - **[Privacy Policy](https://dalaboompa.github.io/stavefall/privacy/)** & **[Help & Support](https://dalaboompa.github.io/stavefall/support/)**
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -296,7 +297,7 @@ Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms and
 ## Acknowledgments
 
 - **[Steinberg Bravura](https://github.com/steinbergmedia/bravura)** (`SIL OFL-1.1`) for SMuFL music engraving glyphs
-- **[marcomusy/pianoplayer](https://github.com/marcomusy/pianoplayer)** (`v3.0.2`, `MIT`) for the piano auto-fingering optimization algorithm ported to C#
+- **[marcomusy/pianoplayer](https://github.com/marcomusy/pianoplayer)** (`v3.0.2`, `MIT`) for the piano auto-fingering optimization algorithm ported to C# (accelerated with an exact Viterbi DP solver, up to 3,600x faster)
 - **[Windows App SDK / WinUI 3](https://github.com/microsoft/WindowsAppSDK)**, **[SkiaSharp](https://github.com/mono/SkiaSharp)**, and **[CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)**
 - Public-domain classical composers and arrangers represented in the 48-piece starter repertoire
 

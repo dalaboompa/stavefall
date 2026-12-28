@@ -1,4 +1,4 @@
-# Microsoft Store listing: Stavefall 1.2.0
+# Microsoft Store listing: Stavefall 1.3.0
 
 Ready-to-paste plain text for Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Partner Center does not render Markdown, so all copy below is formatted cleanly as plain text within Microsoft Store character limits.
 
@@ -56,10 +56,10 @@ TRACK PROGRESS & KEEP EVERYTHING PRIVATE
 ## What's new in this version (up to 1,500 characters)
 
 ```text
-Stavefall 1.2.0 introduces offline Auto Fingering powered by PianoPlayer, 1–5 fingering display on both Sheet Music and Falling Notes, and WinUI 3 accessibility polish:
-• Auto Fingering (powered by PianoPlayer v3.0.2, 100% offline): generate playable 1–5 piano fingerings for any MIDI or MusicXML piece tailored to 7 pianist hand sizes (XXS–XXL) with configurable search depth (Auto or 5–9), Both / Right / Left hand targeting, whole song or bar range, and Keep existing as anchors vs Replace all.
-• 1–5 fingerings everywhere: view finger numbers directly on both Grand-Staff Sheet Music and Falling Notes with an instant Show Fingerings toggle, quick Ctrl+Shift+F shortcut, per-song saved fingerings, one-click Undo, Clear Fingerings, and Restore Original MusicXML Fingerings.
-• WinUI 3 accessibility & polish: native ContentDialog with full Light, Dark, Contrast, and Right-to-Left (RTL) layout support, smoother keyboard Tab navigation, and cleaner screen-reader announcements.
+Stavefall 1.3.0 upgrades to Windows App SDK 2.7.2, delivers a major performance overhaul across Auto Fingering, audio, and score import, and resolves 26 subtle edge cases:
+• Windows App SDK 2.7.2: upgraded to the latest supported WinUI 3 platform for improved multi-monitor, DPI scaling, Mica backdrop, and ARM64 support—while keeping full Windows 10 (1809+) and Windows 11 compatibility.
+• Major performance overhaul: near-instant offline Auto Fingering using an exact Viterbi dynamic programming solver (up to 3,600x faster on complex scores), SIMD Built-in Piano audio synthesis (up to 34x faster with zero audio-thread allocations), streaming MusicXML import (14x–17x faster with 95% less memory), plus faster seeking, smoother Light-theme Sheet Music rendering, and quicker Library sorting.
+• Reliability & edge-case fixes: resolved 26 subtle edge cases across MusicXML ties and channels, Auto Fingering anchors, chord grading, Metronome timing, Restore Backup safety, audio clipping protection, Sheet Music note spelling, and layout—backed by 103 new property-based and formal-invariant tests.
 ```
 
 ## Product features (up to 20, each up to 200 characters)

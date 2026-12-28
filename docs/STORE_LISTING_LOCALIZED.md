@@ -1,4 +1,4 @@
-# Localized Microsoft Store Listings: Stavefall 1.2.0
+# Localized Microsoft Store Listings: Stavefall 1.3.0
 
 Copy-paste-ready **plain text** for Partner Center (**Store listings**) covering all 7 additional package languages declared in `packaging/msix/AppxManifest.xml`:
 
@@ -77,12 +77,12 @@ dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:P
 • 原生 Windows 11 / Windows 10 设计，支持浅色、深色与高对比度主题、文字缩放、屏幕阅读器及多语言界面。
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-Stavefall 1.2.0 全新推出基于 PianoPlayer 的离线自动指法、五线谱与瀑布流双视图 1–5 指法显示，以及 WinUI 3 无障碍与交互体验优化：
-• 自动指法（基于 PianoPlayer v3.0.2，100% 离线）：面向 7 档手掌大小（XXS–XXL）为任意 MIDI 或 MusicXML 曲目自动生成顺手的 1–5 钢琴指法，支持可调搜索深度（自动或 5–9）、双手 / 仅右手 / 仅左手、全曲或指定小节范围，以及“保留现有指法作为锚点”与“替换全部指法”。
-• 五线谱与瀑布流同步显示 1–5 指法：新增“显示指法 (1–5)”即时开关、Ctrl+Shift+F 快捷键、单曲持久化保存、一键撤销、清除指法与“恢复原始 MusicXML 指法”。
-• WinUI 3 无障碍与细节打磨：原生 ContentDialog 对话框全面适配浅色/深色/高对比度主题与 RTL 布局，键盘 Tab 导航更自然，屏幕阅读器播报更流畅清晰。
+Stavefall 1.3.0 升级至 Windows App SDK 2.7.2，对自动指法、钢琴音源与乐谱导入进行了全面性能重构，并修复了 26 处边界细节问题：
+• Windows App SDK 2.7.2 升级：迁移至最新受支持的 WinUI 3 平台，带来更出色的多显示器、DPI 缩放、Mica 材质与 ARM64 体验，同时保持对 Windows 10（1809+）与 Windows 11 的完整支持。
+• 全面性能飞跃：离线自动指法采用精确 Viterbi 动态规划求解，复杂曲目提速最高达 3,600 倍、瞬时出谱；内置钢琴音源全面引入 SIMD 向量合成（最高提速 34 倍、零内存分配）；流式 MusicXML 导入提速 14–17 倍并减少 95% 内存占用；同时大幅加快进度跳转、浅色主题五线谱渲染与曲库排序速度。
+• 可靠性与边界修复：修复了涵盖 MusicXML 连音线与通道、自动指法锚点、和弦评分、节拍器时机、恢复备份安全、音频削波保护、五线谱等音拼写与界面布局在内的 26 个细微边界问题，并新增 103 项属性测试与形式化不变量验证测试保驾护航。
 ```
 
 ### Product features (19)
@@ -166,12 +166,12 @@ USB & Bluetooth MIDI 対応
 • Windows 11／10 ネイティブ設計で、ライト／ダーク／コントラストテーマ、文字サイズ調整、スクリーンリーダー、多言語 UI に対応しています。
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-Stavefall 1.2.0 では、PianoPlayer を搭載したオフライン自動運指、楽譜とフォーリングノーツ両方での 1–5 運指表示、WinUI 3 のアクセシビリティ改善を追加しました：
-• 自動運指（PianoPlayer v3.0.2 搭載・100% オフライン）：7 段階の手のサイズ（XXS–XXL）に合わせて MIDI・MusicXML 曲に弾きやすい 1–5 ピアノ運指を自動生成。探索深度（自動または 5–9）、両手／右手のみ／左手のみ、全曲／小節範囲指定、「既存の運指をアンカーとして保持」と「すべての運指を置き換える」に対応します。
-• 楽譜＆フォーリングノーツに 1–5 運指を表示：「運指を表示 (1–5)」の即時切替、Ctrl+Shift+F ショートカット、曲ごとの自動保存、ワンクリック取り消し、運指をクリア、「元の MusicXML 運指を復元」を搭載しました。
-• WinUI 3 アクセシビリティと品質向上：テーマおよび RTL レイアウトに対応したネイティブ ContentDialog、自然なキーボード操作、より快適なスクリーンリーダー読み上げを実現しました。
+Stavefall 1.3.0 では Windows App SDK 2.7.2 へのアップグレードに加え、自動運指・内蔵ピアノ音源・楽譜インポートの大幅な高速化と 26 件のエッジケース修正を行いました：
+• Windows App SDK 2.7.2 へアップグレード：最新の WinUI 3 プラットフォームに対応し、マルチモニター、DPI スケーリング、Mica 背景、ARM64 の動作を改善しながら、Windows 10（1809 以降）と Windows 11 の両方を引き続きサポートします。
+• 大幅なパフォーマンス刷新：厳密な Viterbi 動的計画法によりオフライン自動運指がほぼ瞬時に完了（複雑な曲で最大 3,600 倍高速化）。SIMD 対応の内蔵ピアノ音源合成（最大 34 倍高速化・ゼロ割り当て）、ストリーミング MusicXML インポート（14〜17 倍高速化・メモリ使用量 95% 削減）に加え、シーク処理、ライトテーマでの楽譜描画、ライブラリ並べ替えも高速化しました。
+• 信頼性と細部の修正：MusicXML のタイやチャンネル処理、自動運指のアンカー、和音判定、メトロノームのタイミング、バックアップ復元、音声クリッピング保護、楽譜の音名表記、レイアウトなど 26 件のエッジケースを解消し、103 件のプロパティテストと形式的不変条件テストを新たに追加しました。
 ```
 
 ### Product features (19)
@@ -255,12 +255,12 @@ USB 및 블루투스 MIDI 지원
 • 라이트·다크·고대비 테마, 글꼴 크기 조절, 스크린 리더, 다국어 UI를 갖춘 네이티브 Windows 11/10 앱입니다.
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-Stavefall 1.2.0은 PianoPlayer 기반 오프라인 자동 운지법, 악보·폴링 노트 양쪽의 1–5 운지법 표시, 그리고 WinUI 3 접근성 개선을 선보입니다:
-• 자동 운지법(PianoPlayer v3.0.2 기반, 100% 오프라인): 7가지 손 크기(XXS–XXL)에 맞춰 모든 MIDI·MusicXML 곡에 자연스러운 1–5 피아노 운지법을 자동 생성합니다. 탐색 깊이(자동 또는 5–9), 양손/오른손만/왼손만, 전체 곡/마디 범위 지정, '기존 운지법을 기준점(앵커)으로 유지'와 '모든 운지법 바꾸기'를 지원합니다.
-• 악보 및 폴링 노트 1–5 운지법 표시: '운지법 표시 (1–5)' 즉시 전환, Ctrl+Shift+F 단축키, 곡별 자동 저장, 원클릭 실행 취소, 운지법 지우기, '원본 MusicXML 운지법 복원'을 제공합니다.
-• WinUI 3 접근성 및 완성도 향상: 라이트·다크·고대비 테마와 RTL 레이아웃을 지원하는 네이티브 ContentDialog, 자연스러운 키보드 탐색, 한층 매끄러운 스크린 리더 안내를 제공합니다.
+Stavefall 1.3.0은 Windows App SDK 2.7.2 업그레이드와 함께 자동 운지법, 내장 피아노 오디오, 악보 가져오기의 대대적인 성능 향상 및 26가지 엣지 케이스 수정을 담았습니다:
+• Windows App SDK 2.7.2 업그레이드: 최신 지원 WinUI 3 플랫폼으로 업그레이드하여 다중 모니터, DPI 배율, Mica 배경 및 ARM64 환경을 개선하면서도 Windows 10(1809+) 및 Windows 11 호환성을 그대로 유지합니다.
+• 대대적인 성능 개선: 정확한 Viterbi 동적 계획법으로 오프라인 자동 운지법이 거의 즉시 완료되며(복잡한 악보에서 최대 3,600배 향상), SIMD 기반 내장 피아노 오디오 합성(최대 34배 향상, 0 메모리 할당)과 스트리밍 MusicXML 가져오기(14–17배 향상, 메모리 95% 절감), 더욱 빠른 탐색(시크), 라이트 테마 악보 렌더링 및 라이브러리 정렬 속도를 제공합니다.
+• 안정성 및 세부 오류 수정: MusicXML 붙임줄·채널 처리, 자동 운지법 기준점(앵커), 화음 채점, 메트로놈 타이밍, 백업 복원 안전성, 오디오 클리핑 방지, 악보 음표 표기 및 레이아웃 전반의 26가지 까다로운 엣지 케이스를 해결했으며, 103개의 새로운 속성 기반 및 형식적 불변량 테스트로 검증했습니다.
 ```
 
 ### Product features (19)
@@ -344,12 +344,12 @@ SIGUE TU PROGRESO CON PRIVACIDAD TOTAL
 • Diseño nativo para Windows 11 y Windows 10 con temas Claro, Oscuro y Contraste de Windows, ajuste de texto, compatibilidad con lectores de pantalla e interfaz multilingüe.
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-Stavefall 1.2.0 incorpora Digitación automática sin conexión con PianoPlayer, números de dedo 1–5 en Partitura y Notas descendentes, y mejoras de accesibilidad en WinUI 3:
-• Digitación automática (con PianoPlayer v3.0.2, 100 % sin conexión): calcula digitaciones de piano 1–5 cómodas para cualquier pieza MIDI o MusicXML según 7 tamaños de mano (XXS–XXL), con profundidad de búsqueda configurable (Automática o 5–9), Ambas manos / Solo mano derecha / Solo mano izquierda, Canción completa o Rango de compases, y «Mantener existentes como anclas» o «Reemplazar todas las digitaciones».
-• Digitaciones 1–5 en ambas vistas: muestra los dedos tanto en la Partitura como en Notas descendentes con el interruptor instantáneo «Mostrar digitaciones (1–5)», atajo Ctrl+Shift+F, guardado por canción, Deshacer en un clic, Borrar digitaciones y Restaurar digitaciones MusicXML originales.
-• Accesibilidad y pulido WinUI 3: ContentDialog nativo con soporte completo de temas y diseño RTL, navegación con teclado más natural y experiencia mejorada con lectores de pantalla.
+Stavefall 1.3.0 actualiza a Windows App SDK 2.7.2, ofrece una gran mejora de rendimiento en Digitación automática, audio e importación de partituras y resuelve 26 casos límite:
+• Actualización a Windows App SDK 2.7.2: última plataforma WinUI 3 compatible con mejoras de varios monitores, escalado PPP (DPI), efecto Mica y ARM64, manteniendo compatibilidad con Windows 10 (1809+) y Windows 11.
+• Gran mejora de rendimiento: Digitación automática sin conexión casi instantánea mediante programación dinámica Viterbi exacta (hasta 3.600 veces más rápida en obras complejas), síntesis SIMD para el Piano integrado (hasta 34 veces más rápida y con cero asignaciones), importación MusicXML en flujo continuo (14–17 veces más rápida y 95 % menos memoria), además de búsqueda temporal más ágil, renderizado más fluido de la Partitura en tema Claro y ordenación más rápida de la Biblioteca.
+• Fiabilidad y correcciones: 26 casos límite resueltos en ligaduras y canales MusicXML, anclas de Digitación automática, evaluación de acordes, precisión del Metrónomo, restauración de copias de seguridad, protección frente a recorte de audio, ortografía musical y diseño, respaldados por 103 nuevas pruebas de propiedades e invariantes formales.
 ```
 
 ### Product features (19)
@@ -433,12 +433,12 @@ SUIVEZ VOS PROGRÈS EN TOUTE CONFIDENTIALITÉ
 • Interface native Windows 11/10 avec thèmes Clair, Sombre et Contraste élevé, mise à l'échelle du texte, lecteur d'écran et interface multilingue.
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-Stavefall 1.2.0 introduit le Doigté automatique hors ligne propulsé par PianoPlayer, l'affichage des doigtés 1–5 sur la Partition et les Notes défilantes, ainsi que des améliorations d'accessibilité WinUI 3 :
-• Doigté automatique (propulsé par PianoPlayer v3.0.2, 100 % hors ligne) : génère des doigtés de piano 1–5 adaptés à 7 tailles de main (XXS–XXL) pour tout morceau MIDI ou MusicXML, avec profondeur de recherche réglable (Automatique ou 5–9), Deux mains / Main droite uniquement / Main gauche uniquement, Morceau complet ou Plage de mesures, et « Conserver les doigtés existants comme repères » ou « Remplacer tous les doigtés ».
-• Doigtés 1–5 dans les deux vues : affichez les numéros sur la Partition comme sur les Notes défilantes grâce au bouton instantané « Afficher les doigtés (1–5) », raccourci Ctrl+Shift+F, sauvegarde par morceau, Annuler en un clic, Effacer les doigtés et Restaurer les doigtés MusicXML d'origine.
-• Accessibilité et finition WinUI 3 : ContentDialog natif adapté aux thèmes et à l'affichage RTL, navigation clavier plus fluide et annonces de lecteur d'écran optimisées.
+Stavefall 1.3.0 passe à Windows App SDK 2.7.2, apporte une refonte majeure des performances (Doigté automatique, audio et import) et corrige 26 cas limites subtils :
+• Windows App SDK 2.7.2 : mise à niveau vers la dernière plateforme WinUI 3 prise en charge, améliorant le multi-écran, la mise à l'échelle DPI, l'effet Mica et ARM64 tout en conservant la compatibilité Windows 10 (1809+) et Windows 11.
+• Refonte majeure des performances : Doigté automatique hors ligne quasi instantané par programmation dynamique Viterbi exacte (jusqu'à 3 600 fois plus rapide sur les partitions complexes), synthèse audio SIMD du Piano intégré (jusqu'à 34 fois plus rapide, zéro allocation), import MusicXML en flux continu (14 à 17 fois plus rapide, 95 % de mémoire en moins), navigation dans le morceau plus rapide, rendu accéléré de la Partition en thème Clair et tri plus vif de la Bibliothèque.
+• Fiabilité et correctifs : 26 cas limites résolus touchant les liaisons et canaux MusicXML, les repères du Doigté automatique, la notation des accords, la précision du Métronome, la restauration de sauvegarde, la protection contre l'écrêtage audio, l'orthographe des notes et la mise en page — validés par 103 nouveaux tests de propriétés et d'invariants formels.
 ```
 
 ### Product features (19)
@@ -522,12 +522,12 @@ FORTSCHRITT LOKAL VERFOLGEN — 100 % PRIVAT
 • Natives Windows-11/10-Design mit Hell-, Dunkel- und Kontrastdesign, Textskalierung, Screenreader-Unterstützung und mehrsprachiger Oberfläche.
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-Stavefall 1.2.0 bringt den Offline-Auto-Fingersatz auf Basis von PianoPlayer, 1–5 Fingersätze auf Notenblatt und Fallenden Noten sowie WinUI-3-Barrierefreiheitsverbesserungen:
-• Auto-Fingersatz (powered by PianoPlayer v3.0.2, 100 % offline): erzeugt spielbare 1–5 Klavier-Fingersätze für beliebige MIDI- und MusicXML-Stücke in 7 Handgrößen (XXS–XXL) — mit einstellbarer Suchtiefe (Automatisch oder 5–9), Beide Hände / Nur rechte Hand / Nur linke Hand, Ganzes Stück oder Taktbereich sowie „Vorhandene als Anker beibehalten“ vs. „Alle Fingersätze ersetzen“.
-• 1–5 Fingersätze in beiden Ansichten: Fingerzahlen direkt auf Notenblatt und Fallenden Noten mit Sofort-Schalter „Fingersätze anzeigen (1–5)“, Kurzbefehl Ctrl+Shift+F, Speicherung pro Stück, Ein-Klick-Rückgängig, Fingersätze löschen und „Ursprüngliche MusicXML-Fingersätze wiederherstellen“.
-• WinUI-3-Barrierefreiheit & Feinschliff: nativer ContentDialog mit voller Hell-/Dunkel-/Kontrast- und RTL-Unterstützung, natürliche Tastaturnavigation und klarere Screenreader-Ausgaben.
+Stavefall 1.3.0 aktualisiert auf Windows App SDK 2.7.2, bringt einen umfassenden Leistungsschub bei Auto-Fingersatz, Audio und Import und behebt 26 knifflige Randfälle:
+• Windows App SDK 2.7.2: Upgrade auf die neueste unterstützte WinUI-3-Plattform mit Verbesserungen bei mehreren Monitoren, DPI-Skalierung, Mica-Hintergrund und ARM64 — bei weiterhin voller Unterstützung für Windows 10 (1809+) und Windows 11.
+• Großes Leistungs-Upgrade: blitzschneller Offline-Auto-Fingersatz dank exaktem Viterbi-DP-Verfahren (bis zu 3.600x schneller bei komplexen Stücken), SIMD-Synthese für Integriertes Klavier (bis zu 34x schneller, null Speicherzuweisungen), Streaming-MusicXML-Import (14–17x schneller, 95 % weniger Speicherbedarf) sowie schnelleres Springen im Stück, flüssigeres Notenblatt-Rendering im Design Hell und zügigere Bibliothekssortierung.
+• Zuverlässigkeit & Fehlerbehebungen: 26 Randfälle bei MusicXML-Haltebögen und -Kanälen, Auto-Fingersatz-Ankern, Akkordbewertung, Metronom-Timing, Sicherungswiederherstellung, Audio-Clipping-Schutz, Notenschreibweise und Layout behoben — abgesichert durch 103 neue eigenschaftsbasierte und formale Invariantentests.
 ```
 
 ### Product features (19)
@@ -613,12 +613,12 @@ Stavefall 1.2.0 bringt den Offline-Auto-Fingersatz auf Basis von PianoPlayer, 1�
 • تصميم أصلي لنظام Windows 11 وWindows 10 مع دعم كامل للغة العربية وتخطيط من اليمين إلى اليسار (RTL)، والمظاهر الفاتح والداكن وعالي التباين، وتكبير النص، وقارئ الشاشة.
 ```
 
-### What's new in 1.2.0
+### What's new in 1.3.0
 ```text
-يقدم Stavefall 1.2.0 ميزة ترقيم الأصابع التلقائي بدون إنترنت بدعم PianoPlayer، وعرض أرقام الأصابع 1–5 على النوتة الموسيقية والنوتات المتساقطة معاً، وتحسينات إمكانية الوصول في WinUI 3:
-• ترقيم الأصابع التلقائي (بدعم PianoPlayer v3.0.2، بدون إنترنت 100%): يولّد ترقيم أصابع عملياً (1–5) لأي مقطوعة MIDI أو MusicXML بما يلائم 7 مقاسات لحجم اليد (XXS–XXL)، مع عمق بحث قابل للتخصيص (تلقائي أو 5–9)، واستهداف كلتا اليدين أو اليد اليمنى فقط أو اليد اليسرى فقط، للمقطوعة كاملة أو نطاق موازير محدد، مع خيار «الاحتفاظ بالترقيم الحالي كنقاط ارتكاز» أو «استبدال جميع ترقيمات الأصابع».
-• أرقام الأصابع 1–5 في كلا العرضين: اعرض أرقام الأصابع على النوتة الموسيقية والنوتات المتساقطة مع مفتاح «إظهار ترقيم الأصابع (1–5)» الفوري، واختصار Ctrl+Shift+F، والحفظ لكل مقطوعة، والتراجع بنقرة واحدة، ومسح ترقيم الأصابع، واستعادة ترقيم أصابع MusicXML الأصلي.
-• تحسينات WinUI 3 وإمكانية الوصول: مربع حوار ContentDialog أصلي يدعم المظاهر وتخطيط RTL بالكامل، وتنقل طبيعي بلوحة المفاتيح، وتجربة قارئ شاشة أكثر سلاسة.
+يرتقي Stavefall 1.3.0 إلى Windows App SDK 2.7.2 ويقدم قفزة كبيرة في الأداء لترقيم الأصابع التلقائي والصوت واستيراد النوتات، مع إصلاح 26 حالة حدية دقيقة:
+• الترقية إلى Windows App SDK 2.7.2: الانتقال إلى أحدث منصة WinUI 3 مدعومة مع تحسينات تعدد الشاشات ودقة العرض DPI وخلفية Mica ودعم ARM64، مع الحفاظ الكامل على دعم Windows 10 (1809+) وWindows 11.
+• قفزة كبيرة في الأداء: ترقيم الأصابع التلقائي بدون إنترنت شبه فوري عبر خوارزمية Viterbi الدقيقة (أسرع حتى 3,600 مرة في المقطوعات المعقدة)، وتوليف صوتي بتقنية SIMD للبيانو المدمج (أسرع حتى 34 مرة بدون تخصيص ذاكرة)، واستيراد MusicXML متدفق (أسرع 14–17 مرة وبذاكرة أقل بنسبة 95%)، إضافةً إلى تنقل أسرع في المقطوعة، وعرض أكثر سلاسة للنوتة الموسيقية بالمظهر الفاتح، وفرز أسرع للمكتبة.
+• الموثوقية وإصلاح الحالات الحدية: معالجة 26 حالة دقيقة في ربط النغمات وقنوات MusicXML، ونقاط ارتكاز ترقيم الأصابع التلقائي، وتقييم الأوتار، وتوقيت المسرع، وأمان استعادة النسخ الاحتياطي، والحماية من تشوه الصوت، وتهجئة النغمات، وتخطيط الواجهة — مدعومة بـ 103 اختبارات جديدة للخصائص والثوابت الصورية.
 ```
 
 ### Product features (19)
