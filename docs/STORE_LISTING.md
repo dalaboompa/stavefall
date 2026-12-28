@@ -1,4 +1,4 @@
-# Microsoft Store listing: Stavefall 1.1.1
+# Microsoft Store listing: Stavefall 1.2.0
 
 Ready-to-paste plain text for Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Partner Center does not render Markdown, so all copy below is formatted cleanly as plain text within Microsoft Store character limits.
 
@@ -34,7 +34,8 @@ LEARN AT YOUR OWN PACE — SMART PRACTICE MODES
 
 FALLING NOTES, GRAND-STAFF SHEET MUSIC, OR SPLIT VIEW
 • Switch live between Falling Notes onto an 88-key keyboard, engraved Grand-Staff Sheet Music (Bravura notation), or Split View combining both in real time.
-• Smooth barline scrolling with note-centered playhead tracking, 1–5 fingerings imported from MusicXML, minor-key enharmonic spelling, and key-signature accidentals.
+• Smooth barline scrolling with note-centered playhead tracking, minor-key enharmonic spelling, key-signature accidentals, and 1–5 fingerings displayed on both Sheet Music and Falling Notes.
+• Built-in Auto Fingering (powered by PianoPlayer, 100% offline) automatically computes playable 1–5 fingerings tailored to your hand size (XXS–XXL) for any MIDI or MusicXML score—with configurable search depth (Auto or 5–9), Both / Right / Left hand targeting, whole song or bar range, anchor preservation, and one-click Undo.
 • Real-time Perfect, Good, OK, and Miss grading with combo streaks, live accuracy, and distinct shapes alongside colors so feedback remains clear for every player.
 
 48 GRADED PIECES + MIDI & MUSICXML IMPORT
@@ -55,13 +56,10 @@ TRACK PROGRESS & KEEP EVERYTHING PRIVATE
 ## What's new in this version (up to 1,500 characters)
 
 ```text
-Stavefall 1.1.1 adds a redesigned Windows 11 Fluent 2 app icon, 8 native languages, smarter practice flow, instant library search & sorting, and smoother sheet music:
-• Redesigned Windows 11 app icon: crisp unplated Fluent 2 piano & falling-notes icon tailored for light and dark taskbars and title bars.
-• 8 native UI languages: English, Chinese (Simplified), Japanese, Korean, Spanish, French, German, and Arabic (full Right-to-Left layout).
-• Play-mode start readiness: choose "Wait for first key" (new default) or a configurable Ready Countdown (default 3 seconds, adjustable 0–10 s in Settings) whenever starting or resuming in Play Along mode.
-• Smart mid-song pause rewind: pausing mid-song in Play Along automatically rewinds to the last note or chord at or just before the pause point so you can cleanly replay missed notes on resume.
-• Instant Song Library search & sort: filter songs in real time by title or filename, sort across 8 persisted orders (Default, Title A–Z/Z–A, Recently practiced, Best score, Duration, Recently added), and enjoy cleaner header and card alignment.
-• Smoother Sheet Music: eliminated playhead and scroll jumps across measure boundaries, centered the playhead on note onsets, improved dense measure and chord label spacing, and snapped barlines cleanly across every section.
+Stavefall 1.2.0 introduces offline Auto Fingering powered by PianoPlayer, 1–5 fingering display on both Sheet Music and Falling Notes, and WinUI 3 accessibility polish:
+• Auto Fingering (powered by PianoPlayer v3.0.2, 100% offline): generate playable 1–5 piano fingerings for any MIDI or MusicXML piece tailored to 7 pianist hand sizes (XXS–XXL) with configurable search depth (Auto or 5–9), Both / Right / Left hand targeting, whole song or bar range, and Keep existing as anchors vs Replace all.
+• 1–5 fingerings everywhere: view finger numbers directly on both Grand-Staff Sheet Music and Falling Notes with an instant Show Fingerings toggle, quick Ctrl+Shift+F shortcut, per-song saved fingerings, one-click Undo, Clear Fingerings, and Restore Original MusicXML Fingerings.
+• WinUI 3 accessibility & polish: native ContentDialog with full Light, Dark, Contrast, and Right-to-Left (RTL) layout support, smoother keyboard Tab navigation, and cleaner screen-reader announcements.
 ```
 
 ## Product features (up to 20, each up to 200 characters)
@@ -84,6 +82,7 @@ Stavefall 1.1.1 adds a redesigned Windows 11 Fluent 2 app icon, 8 native languag
 16. Practice progress dashboard with accuracy trend chart, personal bests, CSV export, and .zip backup
 17. Native Windows 11 / 10 design with Light, Dark, and Contrast themes, text scaling, and screen-reader support
 18. 100% offline and private — no account, no subscription, no ads, no tracking, and no network access
+19. Offline Auto Fingering (PianoPlayer): generate 1–5 fingerings tailored to your hand size (XXS–XXL) on Sheet Music and Falling Notes
 
 ## Screenshots (1920 x 1080 — upload in this exact order)
 
@@ -95,7 +94,7 @@ $env:STAVEFALL_DOCS_IMAGES_DIR = "$PWD\docs\images"
 dotnet test tests\Stavefall.E2E.Tests -c Release -p:Platform=x64 --filter Category=StoreScreenshots
 ```
 
-Upload the 7 framed slides from `artifacts\store-screenshots\store-showcase\` (recommended for Store visual impact) — or their matching raw UI captures from `artifacts\store-screenshots\` — in the hero-first order below:
+Upload the 8 framed slides from `artifacts\store-screenshots\store-showcase\` (recommended for Store visual impact) — or their matching raw UI captures from `artifacts\store-screenshots\` — in the hero-first order below:
 
 | Order | Store Showcase Slide (Recommended) | Raw UI Capture | Caption (up to 200 characters) |
 |---|---|---|---|
@@ -106,6 +105,7 @@ Upload the 7 framed slides from `artifacts\store-screenshots\store-showcase\` (r
 | 5 | `store-showcase\05-musicxml-fingerings.png` | `18-musicxml-fingering.png` | Import MusicXML (.musicxml, .mxl) scores with 1–5 fingerings rendered clearly for both hands. |
 | 6 | `store-showcase\06-smart-practice-drills.png` | `11-post-run-summary.png` | Review accuracy and mistake hotspots after every run, then jump straight in with one-click "Loop this bar". |
 | 7 | `store-showcase\07-progress-and-privacy.png` | `05-progress.png` | Track accuracy trends and personal bests locally — 100% offline with CSV export and one-click .zip Backup & Restore. |
+| 8 | `store-showcase\08-auto-fingering.png` | `localized\en-US\08-auto-fingering.png` | Generate offline 1–5 piano fingerings tailored to your hand size (XXS–XXL) with Auto Fingering and view them live on both Sheet Music and Falling Notes. |
 
 ## Store logos and promotional artwork (`branding/store/`)
 

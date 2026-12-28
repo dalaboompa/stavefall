@@ -1,4 +1,4 @@
-# Localized Microsoft Store Listings: Stavefall 1.1.1
+# Localized Microsoft Store Listings: Stavefall 1.2.0
 
 Copy-paste-ready **plain text** for Partner Center (**Store listings**) covering all 7 additional package languages declared in `packaging/msix/AppxManifest.xml`:
 
@@ -13,7 +13,7 @@ Copy-paste-ready **plain text** for Partner Center (**Store listings**) covering
 All fields respect Partner Center limits (Short description ≤ 1,000, Description ≤ 10,000, What's new ≤ 1,500, up to 20 features ≤ 200 each, up to 7 search terms ≤ 40 each, captions ≤ 200 each).
 
 ### Localized 1920×1080 Store Showcase Screenshots
-Each language has its own dedicated set of **7 framed `1920×1080` Store Showcase slides** (with both authentic in-app UI captures and native DirectWrite headlines/subheads in that language — including full Right-to-Left layout for `ar-SA`) under `artifacts\store-screenshots\store-showcase\<lang>\`:
+Each language has its own dedicated set of **8 framed `1920×1080` Store Showcase slides** (with both authentic in-app UI captures and native DirectWrite headlines/subheads in that language — including full Right-to-Left layout for `ar-SA`) under `artifacts\store-screenshots\store-showcase\<lang>\`:
 
 - `en-US`: `artifacts\store-screenshots\store-showcase\en-US\` (also mirrored at `store-showcase\`)
 - `zh-CN`: `artifacts\store-screenshots\store-showcase\zh-CN\`
@@ -24,7 +24,7 @@ Each language has its own dedicated set of **7 framed `1920×1080` Store Showcas
 - `de-DE`: `artifacts\store-screenshots\store-showcase\de-DE\`
 - `ar-SA`: `artifacts\store-screenshots\store-showcase\ar-SA\`
 
-Upload slides `01` through `07` in numbered order for each language in Partner Center (**Store listings → <Language> → Screenshots**). To regenerate all 56 slides from source:
+Upload slides `01` through `08` in numbered order for each language in Partner Center (**Store listings → <Language> → Screenshots**), or assemble the complete Partner Center import folder with `python scripts/build-store-import.py`. To regenerate all 64 slides from source:
 
 ```powershell
 dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:Platform=x64 --no-restore --filter Category=LocalizedStoreShowcase -e STAVEFALL_LOCALIZED_SHOWCASE_DIR="$PWD\artifacts\store-screenshots"
@@ -58,7 +58,8 @@ dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:P
 
 瀑布流、五线谱与分屏视图自由切换
 • 实时切换瀑布流音符（88 键键盘）、Bravura 精排大谱表五线谱，或上下同步的分屏视图。
-• 跨小节平滑滚动，播放线精准居中于音符起拍点，支持 MusicXML 1–5 指法显示、小调等音拼写及调号还原记号。
+• 跨小节平滑滚动，播放线精准居中于音符起拍点，支持小调等音拼写、调号还原记号，并在五线谱与瀑布流上同步显示 1–5 指法。
+• 内置离线自动指法（基于 PianoPlayer）：根据手掌大小（XXS–XXL）为任意 MIDI 或 MusicXML 乐谱自动生成 1–5 指法，支持搜索深度（自动或 5–9）、双手/仅右手/仅左手、全曲或指定小节范围、保留现有指法作为锚点及一键撤销。
 • 实时评定完美、良好、不错与漏弹，统计连击与准确率，并同时使用形状与颜色标记（对色觉障碍友好）。
 
 48 首分级曲目 + MIDI 与 MusicXML 导入
@@ -76,18 +77,15 @@ dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:P
 • 原生 Windows 11 / Windows 10 设计，支持浅色、深色与高对比度主题、文字缩放、屏幕阅读器及多语言界面。
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-Stavefall 1.1.1 带来全新设计的 Windows 11 应用图标、多语言支持、更顺手的练习体验、即时曲库搜索排序以及更流畅的五线谱：
-• 全新 Windows 11 Fluent 2 应用图标：为浅色与深色任务栏及标题栏量身打造的清晰无边框钢琴与瀑布流图标。
-• 跟弹开始准备方式：新增“等待首个按键”（默认）或可调准备倒计时（0–10 秒，默认 3 秒），开始与恢复播放均生效。
-• 智能暂停回退：跟弹中途暂停时自动回退至上一个音符或和弦起拍点，方便恢复后重弹漏掉的按键。
-• 曲库搜索与排序：实时按曲名或文件名筛选曲目，支持 8 种自动保存的排序方式，界面排版更对齐简洁。
-• 五线谱体验升级：消除跨小节跳转闪烁，播放线精准居中于音符，优化密集音符/和弦音名间距与小节线对齐。
-• 新增多语言界面：完整支持简体中文、日语、韩语、西班牙语、法语、德语、英语和阿拉伯语（RTL）。
+Stavefall 1.2.0 全新推出基于 PianoPlayer 的离线自动指法、五线谱与瀑布流双视图 1–5 指法显示，以及 WinUI 3 无障碍与交互体验优化：
+• 自动指法（基于 PianoPlayer v3.0.2，100% 离线）：面向 7 档手掌大小（XXS–XXL）为任意 MIDI 或 MusicXML 曲目自动生成顺手的 1–5 钢琴指法，支持可调搜索深度（自动或 5–9）、双手 / 仅右手 / 仅左手、全曲或指定小节范围，以及“保留现有指法作为锚点”与“替换全部指法”。
+• 五线谱与瀑布流同步显示 1–5 指法：新增“显示指法 (1–5)”即时开关、Ctrl+Shift+F 快捷键、单曲持久化保存、一键撤销、清除指法与“恢复原始 MusicXML 指法”。
+• WinUI 3 无障碍与细节打磨：原生 ContentDialog 对话框全面适配浅色/深色/高对比度主题与 RTL 布局，键盘 Tab 导航更自然，屏幕阅读器播报更流畅清晰。
 ```
 
-### Product features (18)
+### Product features (19)
 1. 内置低延迟钢琴音源，支持力度动态与延音踏板，开箱即弹
 2. 88 键瀑布流音符、Bravura 大谱表五线谱与实时分屏视图自由切换
 3. 等待模式在每个音符或和弦处暂停，直到按下正确琴键
@@ -106,11 +104,12 @@ Stavefall 1.1.1 带来全新设计的 Windows 11 应用图标、多语言支持�
 16. 练习进度面板：准确率趋势图、最佳成绩、CSV 导出与 .zip 备份恢复
 17. 原生 Windows 11/10 设计，支持浅色/深色/高对比度主题、文字缩放与无障碍支持
 18. 100% 离线私密：无账号、无订阅、无广告、无跟踪、无联网
+19. 离线自动指法（PianoPlayer）：按手掌大小（XXS–XXL）自动生成 1–5 指法，并在五线谱与瀑布流同步显示
 
 ### Search terms (7)
 `钢琴, 学钢琴, 钢琴练习, MIDI键盘, 五线谱, 瀑布流, MusicXML`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. 按自己的节奏学钢琴：大谱表五线谱与瀑布流同步显示，等待模式会在正确按键前自动暂停。
 2. 内置低延迟钢琴音色、实时连击与准确率评分，支持深色与浅色主题，开箱即弹。
 3. 清晰的 Bravura 大谱表五线谱，跨小节平滑滚动并实时高亮命中与提示。
@@ -118,6 +117,7 @@ Stavefall 1.1.1 带来全新设计的 Windows 11 应用图标、多语言支持�
 5. 导入 MusicXML（.musicxml/.mxl）乐谱，清晰呈现双手 1–5 指法标记。
 6. 每次练习后定位失误最多的小节，一键“循环此小节”高效攻克难点。
 7. 本地追踪准确率趋势与个人最佳成绩——100% 离线，支持 CSV 导出与 .zip 一键备份恢复。
+8. 使用离线自动指法按手掌大小（XXS–XXL）生成 1–5 钢琴指法，在五线谱与瀑布流分屏视图中清晰呈现。
 
 ---
 
@@ -147,7 +147,8 @@ USB または Bluetooth MIDI キーボードを接続するだけで演奏でき
 
 フォーリングノーツ・楽譜・分割表示
 • 88 鍵盤へのフォーリングノーツ、Bravura による美しい大譜表楽譜、両方を同期表示する分割表示をリアルタイムに切替可能。
-• 小節をまたぐ滑らかなスクロール、音符中央に合う再生ライン、MusicXML の 1–5 運指番号、調号や臨時記号を正確に表示します。
+• 小節をまたぐ滑らかなスクロール、音符中央に合う再生ライン、調号や臨時記号の正確な表記に加え、楽譜とフォーリングノーツの両方に 1–5 運指番号を表示します。
+• オフライン自動運指（PianoPlayer 搭載）：手のサイズ（XXS–XXL）に合わせて任意の MIDI・MusicXML 曲に 1–5 運指を自動生成。探索深度（自動または 5–9）、両手・右手のみ・左手のみ、全曲または小節範囲指定、既存運指のアンカー保持、ワンクリック取り消しに対応します。
 • Perfect／Good／OK／ミスのリアルタイム判定、コンボ・正確さ表示に加え、色だけでなく形でもフィードバックを示します。
 
 48 曲のレベル別練習曲 ＋ MIDI・MusicXML インポート
@@ -165,18 +166,15 @@ USB & Bluetooth MIDI 対応
 • Windows 11／10 ネイティブ設計で、ライト／ダーク／コントラストテーマ、文字サイズ調整、スクリーンリーダー、多言語 UI に対応しています。
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-Stavefall 1.1.1 では、刷新された Windows 11 アプリアイコン、多言語対応、練習体験・ライブラリ操作・楽譜表示を強化しました：
-• 新デザインの Windows 11 Fluent 2 アプリアイコン：ライト／ダーク両方のタスクバーやタイトルバーで鮮明に映えるピアノ＆フォーリングノーツアイコン。
-• プレイアロング開始準備：開始・再開時に「最初の鍵盤を待つ」（新既定）または 0〜10 秒の開始カウントダウン（既定 3 秒）を選択可能。
-• スマート一時停止巻き戻し：曲途中で一時停止すると直前の音符／和音位置へ自動で巻き戻り、再開時に逃した鍵盤から弾き直せます。
-• 曲ライブラリの検索と並べ替え：タイトル／ファイル名での即時検索と 8 種類の保存可能な並べ替えを追加し、レイアウトをさらに整えました。
-• 楽譜スクロール改善：小節切替時のジャンプを解消し、再生ラインを音符中央に合わせ、密集音符のラベル配置と小節線描画を最適化しました。
-• 多言語 UI 追加：日本語、英語、簡体字中国語、韓国語、スペイン語、フランス語、ドイツ語、アラビア語（RTL）にネイティブ対応。
+Stavefall 1.2.0 では、PianoPlayer を搭載したオフライン自動運指、楽譜とフォーリングノーツ両方での 1–5 運指表示、WinUI 3 のアクセシビリティ改善を追加しました：
+• 自動運指（PianoPlayer v3.0.2 搭載・100% オフライン）：7 段階の手のサイズ（XXS–XXL）に合わせて MIDI・MusicXML 曲に弾きやすい 1–5 ピアノ運指を自動生成。探索深度（自動または 5–9）、両手／右手のみ／左手のみ、全曲／小節範囲指定、「既存の運指をアンカーとして保持」と「すべての運指を置き換える」に対応します。
+• 楽譜＆フォーリングノーツに 1–5 運指を表示：「運指を表示 (1–5)」の即時切替、Ctrl+Shift+F ショートカット、曲ごとの自動保存、ワンクリック取り消し、運指をクリア、「元の MusicXML 運指を復元」を搭載しました。
+• WinUI 3 アクセシビリティと品質向上：テーマおよび RTL レイアウトに対応したネイティブ ContentDialog、自然なキーボード操作、より快適なスクリーンリーダー読み上げを実現しました。
 ```
 
-### Product features (18)
+### Product features (19)
 1. ベロシティ・サステインペダル対応の低遅延ピアノ音源を内蔵し、すぐ演奏可能
 2. 88 鍵フォーリングノーツ、Bravura 大譜表楽譜、リアルタイム分割表示に対応
 3. 正しい鍵盤を押すまで待つ「待機モード」でマイペースに練習
@@ -195,11 +193,12 @@ Stavefall 1.1.1 では、刷新された Windows 11 アプリアイコン、多�
 16. 正確さ推移グラフ、自己ベスト、CSV エクスポート、.zip バックアップと復元
 17. Windows 11／10 ネイティブ UI（ライト／ダーク／コントラストテーマ、文字拡大、読み上げ対応）
 18. 完全オフライン＆プライベート：アカウント・サブスク・広告・通信・追跡なし
+19. オフライン自動運指（PianoPlayer）：手のサイズ（XXS–XXL）に合わせた 1–5 運指を楽譜とフォーリングノーツに表示
 
 ### Search terms (7)
 `ピアノ, ピアノ練習, MIDIキーボード, 楽譜, フォーリングノーツ, MusicXML, ピアノ学習`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. 自分のペースで練習：大譜表の楽譜とフォーリングノーツが連動し、待機モードが正しい鍵盤を待ちます。
 2. 内蔵ピアノ音源とリアルタイムコンボ・正確さ判定で、ダーク／ライト両テーマですぐ演奏できます。
 3. 美しい Bravura 大譜表の楽譜、滑らかな小節スクロール、色と形による直感的なヒット表示。
@@ -207,6 +206,7 @@ Stavefall 1.1.1 では、刷新された Windows 11 アプリアイコン、多�
 5. MusicXML（.musicxml/.mxl）を読み込み、両手の 1–5 運指番号を見やすく表示します。
 6. 練習後にミスの多い小節を一覧表示。「この小節をループ」で苦手をピンポイント攻略。
 7. 正確さの推移と自己ベストをローカル管理。完全オフラインで CSV 出力や .zip バックアップに対応。
+8. 手のサイズ（XXS–XXL）に合わせた 1–5 運指をオフライン自動運指で生成し、大譜表の楽譜とフォーリングノーツの両方に表示します。
 
 ---
 
@@ -236,7 +236,8 @@ USB 또는 블루투스 MIDI 키보드를 연결하거나 컴퓨터 키보드와
 
 폴링 노트, 큰보표 악보, 분할 보기
 • 88건반 폴링 노트, Bravura 기반 큰보표 악보, 두 화면을 실시간으로 함께 보는 분할 보기를 자유롭게 전환할 수 있습니다.
-• 마디 경계에서 끊김 없는 부드러운 스크롤, 음표 중앙에 맞춘 재생선, MusicXML 1–5 손가락 번호, 조표 및 임시표를 선명하게 표시합니다.
+• 마디 경계에서 끊김 없는 부드러운 스크롤, 음표 중앙에 맞춘 재생선, 조표 및 임시표와 함께 악보와 폴링 노트 모두에 1–5 손가락 번호를 선명하게 표시합니다.
+• 오프라인 자동 운지법(PianoPlayer 기반): 7단계 손 크기(XXS–XXL)에 맞춰 모든 MIDI·MusicXML 곡의 1–5 운지법을 자동 생성하며 탐색 깊이(자동 또는 5–9), 양손/오른손만/왼손만, 전체 곡/마디 범위 지정, 기준점 유지 및 원클릭 실행 취소를 지원합니다.
 • 실시간 Perfect / Good / OK / 놓침 판정과 콤보·정확도 표시, 색각 접근성을 고려한 색상+도형 피드백을 제공합니다.
 
 48개 단계별 연습곡 + MIDI 및 MusicXML 가져오기
@@ -254,18 +255,15 @@ USB 및 블루투스 MIDI 지원
 • 라이트·다크·고대비 테마, 글꼴 크기 조절, 스크린 리더, 다국어 UI를 갖춘 네이티브 Windows 11/10 앱입니다.
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-Stavefall 1.1.1에서는 새롭게 디자인된 Windows 11 앱 아이콘, 다국어 지원, 연습 흐름, 라이브러리 검색·정렬, 악보 스크롤을 한층 강화했습니다:
-• 새 Windows 11 Fluent 2 앱 아이콘: 라이트·다크 작업 표시줄과 제목 표시줄 모두에서 선명한 피아노 & 폴링 노트 아이콘을 적용했습니다.
-• 따라 치기 시작 준비: 시작 및 재개 시 '첫 건반 입력 대기'(신규 기본값) 또는 0~10초 카운트다운(기본 3초) 중 선택 가능.
-• 스마트 일시 정지 되감기: 따라 치기 중 일시 정지하면 직전 음표·화음 위치로 자동 되감기되어 놓친 건반을 바로 다시 칠 수 있습니다.
-• 곡 라이브러리 검색 및 정렬: 제목·파일명 실시간 검색과 8가지 저장 정렬 모드를 추가하고 헤더·카드 정렬을 깔끔하게 다듬었습니다.
-• 부드러운 악보 전환: 마디 진입 시 화면 튐 현상을 제거하고 재생선을 음표 중앙에 맞추며, 조밀한 마디의 음이름 간격과 마디선을 개선했습니다.
-• 다국어 UI 확장: 한국어, 영어, 중국어(간체), 일본어, 스페인어, 프랑스어, 독일어, 아랍어(RTL)를 네이티브 지원합니다.
+Stavefall 1.2.0은 PianoPlayer 기반 오프라인 자동 운지법, 악보·폴링 노트 양쪽의 1–5 운지법 표시, 그리고 WinUI 3 접근성 개선을 선보입니다:
+• 자동 운지법(PianoPlayer v3.0.2 기반, 100% 오프라인): 7가지 손 크기(XXS–XXL)에 맞춰 모든 MIDI·MusicXML 곡에 자연스러운 1–5 피아노 운지법을 자동 생성합니다. 탐색 깊이(자동 또는 5–9), 양손/오른손만/왼손만, 전체 곡/마디 범위 지정, '기존 운지법을 기준점(앵커)으로 유지'와 '모든 운지법 바꾸기'를 지원합니다.
+• 악보 및 폴링 노트 1–5 운지법 표시: '운지법 표시 (1–5)' 즉시 전환, Ctrl+Shift+F 단축키, 곡별 자동 저장, 원클릭 실행 취소, 운지법 지우기, '원본 MusicXML 운지법 복원'을 제공합니다.
+• WinUI 3 접근성 및 완성도 향상: 라이트·다크·고대비 테마와 RTL 레이아웃을 지원하는 네이티브 ContentDialog, 자연스러운 키보드 탐색, 한층 매끄러운 스크린 리더 안내를 제공합니다.
 ```
 
-### Product features (18)
+### Product features (19)
 1. 벨로시티와 서스테인 페달을 지원하는 저지연 내장 피아노 사운드로 즉시 연주
 2. 88건반 폴링 노트, Bravura 큰보표 악보, 실시간 분할 보기 지원
 3. 올바른 건반을 누를 때까지 기다려 주는 대기 모드로 내 속도에 맞춰 학습
@@ -284,11 +282,12 @@ Stavefall 1.1.1에서는 새롭게 디자인된 Windows 11 앱 아이콘, 다국
 16. 정확도 추이 차트, 최고 기록, CSV 내보내기, 원클릭 .zip 백업 및 복원
 17. 라이트·다크·고대비 테마, 텍스트 크기 조절, 스크린 리더 지원 네이티브 Windows UI
 18. 100% 오프라인 및 개인정보 보호 — 계정, 구독, 광고, 추적, 네트워크 연결 없음
+19. 오프라인 자동 운지법(PianoPlayer): 손 크기(XXS–XXL)에 맞는 1–5 운지법을 자동 생성해 악보와 폴링 노트에 표시
 
 ### Search terms (7)
 `피아노, 피아노 연습, MIDI 키보드, 악보, 폴링 노트, MusicXML, 피아노 배우기`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. 나만의 속도로 배우기: 큰보표 악보와 폴링 노트가 동기화되며 대기 모드가 올바른 건반을 기다립니다.
 2. 내장 피아노 사운드와 실시간 콤보·정확도 채점으로 다크·라이트 테마에서 즉시 연주하세요.
 3. 선명한 Bravura 큰보표 악보, 부드러운 마디 스크롤, 색상과 도형으로 직관적인 피드백을 제공합니다.
@@ -296,6 +295,7 @@ Stavefall 1.1.1에서는 새롭게 디자인된 Windows 11 앱 아이콘, 다국
 5. MusicXML(.musicxml, .mxl) 악보를 불러와 양손 1–5 손가락 번호를 깔끔하게 표시합니다.
 6. 연습 후 실수 집중 마디를 확인하고 '이 마디 반복'으로 어려운 구간만 빠르게 집중 연습하세요.
 7. 정확도 추이와 최고 기록을 기기에 로컬 저장 — 100% 오프라인, CSV 내보내기 및 .zip 백업/복원 지원.
+8. 오프라인 자동 운지법으로 손 크기(XXS–XXL)에 맞는 1–5 손가락 번호를 생성해 악보와 폴링 노트 분할 보기에서 함께 확인하세요.
 
 ---
 
@@ -325,7 +325,8 @@ APRENDE A TU PROPIO RITMO — MODOS DE PRÁCTICA INTELIGENTES
 
 NOTAS DESCENDENTES, PARTITURA O VISTA DIVIDIDA
 • Cambia en directo entre Notas descendentes sobre un teclado de 88 teclas, Partitura grabada en gran pentagrama (notación Bravura) o Vista dividida con ambas sincronizadas.
-• Desplazamiento fluido entre compases con línea de reproducción centrada en cada nota, digitaciones 1–5 importadas de MusicXML y alteraciones claras.
+• Desplazamiento fluido entre compases con línea de reproducción centrada en cada nota, alteraciones claras y digitaciones 1–5 visibles tanto en la Partitura como en Notas descendentes.
+• Digitación automática sin conexión (con tecnología de PianoPlayer): genera digitaciones 1–5 adaptadas a tu tamaño de mano (XXS–XXL) para cualquier archivo MIDI o MusicXML, con profundidad de búsqueda configurable (Automática o 5–9), ambas manos o mano individual, canción completa o rango de compases, conservación de anclas y Deshacer en un clic.
 • Evaluación en tiempo real (Perfecto, Bien, OK, Omitida) con rachas de combo, precisión y formas distintas junto a colores para accesibilidad visual.
 
 48 PIEZAS GRADUADAS + IMPORTACIÓN MIDI Y MUSICXML
@@ -343,18 +344,15 @@ SIGUE TU PROGRESO CON PRIVACIDAD TOTAL
 • Diseño nativo para Windows 11 y Windows 10 con temas Claro, Oscuro y Contraste de Windows, ajuste de texto, compatibilidad con lectores de pantalla e interfaz multilingüe.
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-Stavefall 1.1.1 estrena icono nativo de Windows 11 Fluent 2, nuevos idiomas, práctica más inteligente, búsqueda y ordenación instantánea y partituras más fluidas:
-• Icono rediseñado para Windows 11: nuevo icono Fluent 2 nítido y sin marco optimizado para barras de tareas y barras de título claras y oscuras.
-• Inicio en modo Tocar junto: elige «Esperar primera tecla» (predeterminado) o una cuenta atrás configurable (0–10 s, 3 s por defecto) al iniciar o reanudar.
-• Rebobinado inteligente al pausar: pausar a mitad de una pieza retrocede automáticamente a la última nota o acorde para repasar las notas falladas al reanudar.
-• Búsqueda y ordenación en la Biblioteca: filtra canciones en tiempo real por título o archivo, ordena con 8 criterios guardados y disfruta de una cabecera mejor alineada.
-• Partitura más fluida: eliminados los saltos al cambiar de compás, línea de reproducción centrada en cada nota y mejor espaciado en compases densos.
-• Interfaz multilingüe: ahora disponible en español, inglés, chino simplificado, japonés, coreano, francés, alemán y árabe (RTL).
+Stavefall 1.2.0 incorpora Digitación automática sin conexión con PianoPlayer, números de dedo 1–5 en Partitura y Notas descendentes, y mejoras de accesibilidad en WinUI 3:
+• Digitación automática (con PianoPlayer v3.0.2, 100 % sin conexión): calcula digitaciones de piano 1–5 cómodas para cualquier pieza MIDI o MusicXML según 7 tamaños de mano (XXS–XXL), con profundidad de búsqueda configurable (Automática o 5–9), Ambas manos / Solo mano derecha / Solo mano izquierda, Canción completa o Rango de compases, y «Mantener existentes como anclas» o «Reemplazar todas las digitaciones».
+• Digitaciones 1–5 en ambas vistas: muestra los dedos tanto en la Partitura como en Notas descendentes con el interruptor instantáneo «Mostrar digitaciones (1–5)», atajo Ctrl+Shift+F, guardado por canción, Deshacer en un clic, Borrar digitaciones y Restaurar digitaciones MusicXML originales.
+• Accesibilidad y pulido WinUI 3: ContentDialog nativo con soporte completo de temas y diseño RTL, navegación con teclado más natural y experiencia mejorada con lectores de pantalla.
 ```
 
-### Product features (18)
+### Product features (19)
 1. Piano integrado de baja latencia con dinámica de velocidad y pedal de sustain desde el primer momento
 2. Notas descendentes sobre 88 teclas, partitura Bravura en gran pentagrama o Vista dividida en directo
 3. El modo de espera se detiene en cada nota o acorde hasta que pulsas las teclas correctas
@@ -373,11 +371,12 @@ Stavefall 1.1.1 estrena icono nativo de Windows 11 Fluent 2, nuevos idiomas, pr�
 16. Panel de progreso con gráfico de precisión, récords personales, exportación CSV y copia .zip
 17. Diseño nativo de Windows 11/10 con temas Claro, Oscuro y Contraste, escala de texto y lectores de pantalla
 18. 100 % sin conexión y privado: sin cuenta, sin suscripción, sin anuncios, sin rastreo y sin internet
+19. Digitación automática sin conexión (PianoPlayer): genera digitaciones 1–5 según tu tamaño de mano (XXS–XXL) en Partitura y Notas descendentes
 
 ### Search terms (7)
 `piano, aprender piano, práctica de piano, teclado MIDI, partituras, notas descendentes, MusicXML`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. Aprende a tu ritmo: partitura en gran pentagrama y notas descendentes sincronizadas con modo de espera.
 2. Toca al instante con piano integrado, combos y precisión en tiempo real en tema Oscuro o Claro.
 3. Partitura Bravura nítida con desplazamiento suave entre compases y resaltado instantáneo de aciertos.
@@ -385,6 +384,7 @@ Stavefall 1.1.1 estrena icono nativo de Windows 11 Fluent 2, nuevos idiomas, pr�
 5. Importa partituras MusicXML (.musicxml, .mxl) con digitaciones 1–5 claras para ambas manos.
 6. Detecta los compases con más errores tras cada sesión y practícalos con «Repetir este compás».
 7. Sigue tu precisión y récords en local — 100 % sin conexión, con exportación CSV y copia de seguridad .zip.
+8. Genera digitaciones 1–5 sin conexión adaptadas a tu tamaño de mano (XXS–XXL) con Digitación automática y visualízalas en Partitura y Notas descendentes.
 
 ---
 
@@ -414,7 +414,8 @@ APPRENEZ À VOTRE RYTHME — MODES D'ENTRAÎNEMENT INTELLIGENTS
 
 NOTES DÉFILANTES, PARTITION OU VUE PARTAGÉE
 • Basculez en direct entre Notes défilantes sur un clavier 88 touches, Partition gravée sur double portée (police Bravura) ou Vue partagée combinant les deux.
-• Défilement fluide entre les mesures avec curseur centré sur chaque note, doigtés 1–5 issus de MusicXML et altérations exactes.
+• Défilement fluide entre les mesures avec curseur centré sur chaque note, altérations exactes et doigtés 1–5 affichés aussi bien sur la Partition que sur les Notes défilantes.
+• Doigté automatique hors ligne (propulsé par PianoPlayer) : calcule des doigtés 1–5 adaptés à votre taille de main (XXS–XXL) pour tout fichier MIDI ou MusicXML, avec profondeur de recherche réglable (Automatique ou 5–9), deux mains ou main isolée, morceau complet ou plage de mesures, conservation des repères et annulation en un clic.
 • Notation en temps réel (Parfait, Bien, OK, Manquée) avec séries, précision et repères par forme et couleur pour l'accessibilité visuelle.
 
 48 MORCEAUX PROGRESSIFS + IMPORT MIDI ET MUSICXML
@@ -432,18 +433,15 @@ SUIVEZ VOS PROGRÈS EN TOUTE CONFIDENTIALITÉ
 • Interface native Windows 11/10 avec thèmes Clair, Sombre et Contraste élevé, mise à l'échelle du texte, lecteur d'écran et interface multilingue.
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-Stavefall 1.1.1 inaugure une nouvelle icône Windows 11 Fluent 2, s'ouvre à de nouvelles langues, enrichit l'entraînement, ajoute recherche et tri instantanés et fluidifie la partition :
-• Nouvelle icône Windows 11 : icône Fluent 2 nette sans fond conçue pour les barres des tâches et de titre claires comme sombres.
-• Démarrage en mode Accompagnement : choisissez « Attendre la première touche » (par défaut) ou un compte à rebours réglable (0–10 s, 3 s par défaut) au démarrage et à la reprise.
-• Retour intelligent en pause : mettre en pause au milieu d'un morceau revient automatiquement à la dernière note ou accord afin de reprendre les notes manquées sans friction.
-• Recherche et tri dans la bibliothèque : filtrez par titre ou nom de fichier en temps réel, triez selon 8 modes enregistrés et profitez d'un alignement plus net.
-• Partition plus fluide : suppression des sauts au changement de mesure, curseur centré sur chaque attaque de note et meilleur espacement des mesures denses.
-• Interface multilingue : disponible en français, anglais, chinois simplifié, japonais, coréen, espagnol, allemand et arabe (RTL).
+Stavefall 1.2.0 introduit le Doigté automatique hors ligne propulsé par PianoPlayer, l'affichage des doigtés 1–5 sur la Partition et les Notes défilantes, ainsi que des améliorations d'accessibilité WinUI 3 :
+• Doigté automatique (propulsé par PianoPlayer v3.0.2, 100 % hors ligne) : génère des doigtés de piano 1–5 adaptés à 7 tailles de main (XXS–XXL) pour tout morceau MIDI ou MusicXML, avec profondeur de recherche réglable (Automatique ou 5–9), Deux mains / Main droite uniquement / Main gauche uniquement, Morceau complet ou Plage de mesures, et « Conserver les doigtés existants comme repères » ou « Remplacer tous les doigtés ».
+• Doigtés 1–5 dans les deux vues : affichez les numéros sur la Partition comme sur les Notes défilantes grâce au bouton instantané « Afficher les doigtés (1–5) », raccourci Ctrl+Shift+F, sauvegarde par morceau, Annuler en un clic, Effacer les doigtés et Restaurer les doigtés MusicXML d'origine.
+• Accessibilité et finition WinUI 3 : ContentDialog natif adapté aux thèmes et à l'affichage RTL, navigation clavier plus fluide et annonces de lecteur d'écran optimisées.
 ```
 
-### Product features (18)
+### Product features (19)
 1. Piano intégré à faible latence avec nuances de vélocité et pédale forte dès l'installation
 2. Notes défilantes sur 88 touches, partition Bravura sur double portée ou Vue partagée en direct
 3. Le mode Attente patiente à chaque note ou accord jusqu'à ce que vous jouiez les bonnes touches
@@ -462,11 +460,12 @@ Stavefall 1.1.1 inaugure une nouvelle icône Windows 11 Fluent 2, s'ouvre à de 
 16. Tableau de progression avec courbe de précision, records, export CSV et sauvegarde/restauration .zip
 17. Interface native Windows 11/10 avec thèmes Clair, Sombre et Contraste, taille du texte et lecteur d'écran
 18. 100 % hors ligne et privé — sans compte, sans abonnement, sans pub, sans suivi ni accès réseau
+19. Doigté automatique hors ligne (PianoPlayer) : génère des doigtés 1–5 adaptés à votre taille de main (XXS–XXL) sur Partition et Notes défilantes
 
 ### Search terms (7)
 `piano, apprendre piano, entraînement piano, clavier MIDI, partition, notes défilantes, MusicXML`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. Apprenez à votre rythme : partition sur double portée et notes défilantes synchronisées avec le mode Attente.
 2. Jouez tout de suite avec le piano intégré, les séries et la précision en direct en mode Sombre ou Clair.
 3. Partition Bravura précise avec défilement fluide par mesure et retours visuels couleur + forme.
@@ -474,6 +473,7 @@ Stavefall 1.1.1 inaugure une nouvelle icône Windows 11 Fluent 2, s'ouvre à de 
 5. Importez des partitions MusicXML (.musicxml, .mxl) avec doigtés 1–5 affichés clairement pour les deux mains.
 6. Identifiez vos mesures les plus difficiles après chaque séance et lancez « Boucler cette mesure » en un clic.
 7. Suivez vos progrès en local — 100 % hors ligne avec export CSV et sauvegarde complète en .zip.
+8. Générez hors ligne des doigtés 1–5 adaptés à votre taille de main (XXS–XXL) grâce au Doigté automatique et affichez-les sur la Partition et les Notes défilantes.
 
 ---
 
@@ -503,7 +503,8 @@ IN IHREM TEMPO LERNEN — SMARTE ÜBUNGSMODI
 
 FALLENDE NOTEN, NOTENBLATT ODER GETEILTE ANSICHT
 • Wechseln Sie live zwischen Fallenden Noten auf 88 Tasten, gestochen scharfem Bravura-Notenblatt (Violin- & Bassschlüssel) oder der Geteilten Ansicht mit beiden synchron.
-• Butterweiches Scrollen über Taktgrenzen hinweg, notenzentrierte Positionslinie, 1–5 Fingersätze aus MusicXML und korrekte Vorzeichen.
+• Butterweiches Scrollen über Taktgrenzen hinweg, notenzentrierte Positionslinie, korrekte Vorzeichen sowie 1–5 Fingersätze direkt auf Notenblatt und Fallenden Noten.
+• Offline Auto-Fingersatz (powered by PianoPlayer): berechnet spielbare 1–5 Fingersätze passend zu Ihrer Handgröße (XXS–XXL) für jedes MIDI- oder MusicXML-Stück — mit Suchtiefe (Automatisch oder 5–9), Beide Hände / Nur rechte oder linke Hand, Ganzes Stück oder Taktbereich, Anker-Erhalt und Ein-Klick-Rückgängig.
 • Live-Bewertung (Perfekt, Gut, OK, Verpasst) mit Kombo, Genauigkeit sowie klaren Formen zusätzlich zu Farben für optimale Lesbarkeit.
 
 48 ABGESTUFTE STÜCKE + MIDI- & MUSICXML-IMPORT
@@ -521,18 +522,15 @@ FORTSCHRITT LOKAL VERFOLGEN — 100 % PRIVAT
 • Natives Windows-11/10-Design mit Hell-, Dunkel- und Kontrastdesign, Textskalierung, Screenreader-Unterstützung und mehrsprachiger Oberfläche.
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen, einen flüssigeren Übungsfluss, sofortige Suche & Sortierung sowie ein ruhigeres Notenblatt:
-• Neues Windows-11-App-Symbol (Fluent 2): gestochen scharfes, rahmenloses Klavier- und Notensymbol optimiert für helle und dunkle Task- und Titelleisten.
-• Startbereitschaft im Mitspielmodus: wählen Sie „Auf erste Taste warten“ (neuer Standard) oder einen einstellbaren Countdown (0–10 s, Standard 3 s) beim Starten und Fortsetzen.
-• Smarter Pausen-Rücklauf: Pausieren mitten im Stück springt automatisch zur letzten Note bzw. zum letzten Akkord zurück, sodass verpasste Tasten sauber wiederholt werden.
-• Bibliothekssuche & Sortierung: Echtzeit-Filter nach Titel oder Dateiname, 8 gespeicherte Sortiermodi und sauber ausgerichtetes Layout.
-• Ruhigeres Notenblatt: Sprünge an Taktgrenzen beseitigt, Positionslinie exakt auf den Notenköpfen zentriert sowie klarere Abstände bei dichten Akkorden und Taktstrichen.
-• Neue Sprachen: Jetzt nativ auf Deutsch, Englisch, Chinesisch (vereinfacht), Japanisch, Koreanisch, Spanisch, Französisch und Arabisch (RTL).
+Stavefall 1.2.0 bringt den Offline-Auto-Fingersatz auf Basis von PianoPlayer, 1–5 Fingersätze auf Notenblatt und Fallenden Noten sowie WinUI-3-Barrierefreiheitsverbesserungen:
+• Auto-Fingersatz (powered by PianoPlayer v3.0.2, 100 % offline): erzeugt spielbare 1–5 Klavier-Fingersätze für beliebige MIDI- und MusicXML-Stücke in 7 Handgrößen (XXS–XXL) — mit einstellbarer Suchtiefe (Automatisch oder 5–9), Beide Hände / Nur rechte Hand / Nur linke Hand, Ganzes Stück oder Taktbereich sowie „Vorhandene als Anker beibehalten“ vs. „Alle Fingersätze ersetzen“.
+• 1–5 Fingersätze in beiden Ansichten: Fingerzahlen direkt auf Notenblatt und Fallenden Noten mit Sofort-Schalter „Fingersätze anzeigen (1–5)“, Kurzbefehl Ctrl+Shift+F, Speicherung pro Stück, Ein-Klick-Rückgängig, Fingersätze löschen und „Ursprüngliche MusicXML-Fingersätze wiederherstellen“.
+• WinUI-3-Barrierefreiheit & Feinschliff: nativer ContentDialog mit voller Hell-/Dunkel-/Kontrast- und RTL-Unterstützung, natürliche Tastaturnavigation und klarere Screenreader-Ausgaben.
 ```
 
-### Product features (18)
+### Product features (19)
 1. Integrierter Klavierklang mit geringer Latenz, Anschlagsdynamik und Haltepedal — sofort spielbereit
 2. Fallende Noten auf 88 Tasten, Bravura-Klaviernotenblatt oder geteilte Live-Ansicht
 3. Wartemodus pausiert an jeder Note oder jedem Akkord, bis die richtigen Tasten gedrückt werden
@@ -551,11 +549,12 @@ Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen,
 16. Fortschrittsansicht mit Genauigkeitsdiagramm, Bestleistungen, CSV-Export und .zip-Sicherung
 17. Natives Windows-11/10-Design mit Hell-, Dunkel- und Kontrastmodus, Textgröße & Screenreader-Support
 18. 100 % offline und privat — kein Konto, kein Abo, keine Werbung, kein Tracking, kein Internet
+19. Offline Auto-Fingersatz (PianoPlayer): berechnet 1–5 Fingersätze für Ihre Handgröße (XXS–XXL) auf Notenblatt und Fallenden Noten
 
 ### Search terms (7)
 `Klavier, Klavier lernen, Klavier üben, MIDI Keyboard, Notenblatt, Fallende Noten, MusicXML`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. In Ihrem Tempo lernen: Notenblatt und fallende Noten bleiben synchron, während der Wartemodus auf Ihre Tasten wartet.
 2. Sofort spielbereit mit integriertem Klavierklang, Live-Kombo und Genauigkeit im Dunkel- oder Hellmodus.
 3. Gestochen scharfes Bravura-Notenblatt mit ruhigem Scrollen über Taktgrenzen und klaren Treffer-Markierungen.
@@ -563,12 +562,13 @@ Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen,
 5. MusicXML-Partituren (.musicxml, .mxl) mit klaren 1–5 Fingersätzen für beide Hände importieren.
 6. Fehler-Hotspots nach jedem Durchgang erkennen und direkt mit „Diesen Takt wiederholen“ trainieren.
 7. Genauigkeitstrends und Bestwerte lokal verfolgen — 100 % offline mit CSV-Export und .zip-Sicherung.
+8. Offline Auto-Fingersatz für Ihre Handgröße (XXS–XXL): 1–5 Fingersätze live auf Notenblatt und Fallenden Noten in der Geteilten Ansicht.
 
 ---
 
 ## Arabic (`ar-SA`)
 
-*(Upload all 7 framed Arabic RTL `1920×1080` showcase slides from `artifacts\store-screenshots\store-showcase\ar-SA\` in numbered order `01`–`07`.)*
+*(Upload all 8 framed Arabic RTL `1920×1080` showcase slides from `artifacts\store-screenshots\store-showcase\ar-SA\` in numbered order `01`–`08`.)*
 
 ### Short description
 ```text
@@ -594,7 +594,8 @@ Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen,
 
 نوتات متساقطة، نوتة موسيقية، أو عرض منقسم
 • بدّل مباشرة بين النوتات المتساقطة على لوحة 88 مفتاحاً، أو النوتة الموسيقية بخط Bravura، أو العرض المنقسم الذي يجمعهما معاً في الوقت الفعلي.
-• تمرير سلس بين الموازير مع مؤشر تشغيل متمركز على كل نوتة، وعرض أرقام الأصابع (1–5) من ملفات MusicXML، وعلامات التحويل بدقة.
+• تمرير سلس بين الموازير مع مؤشر تشغيل متمركز على كل نوتة، وعلامات التحويل بدقة، وعرض أرقام الأصابع (1–5) على كلٍّ من النوتة الموسيقية والنوتات المتساقطة.
+• ترقيم الأصابع التلقائي بدون إنترنت (بدعم PianoPlayer): يولّد تلقائياً ترقيم أصابع (1–5) مناسباً لحجم يدك (XXS–XXL) لأي ملف MIDI أو MusicXML، مع عمق بحث قابل للتخصيص (تلقائي أو 5–9)، وتحديد كلتا اليدين أو يد واحدة، والمقطوعة كاملة أو نطاق موازير محدد، والاحتفاظ بالترقيم الحالي كنقاط ارتكاز، والتراجع بنقرة واحدة.
 • تقييم فوري (ممتاز، جيد، مقبول، فائت) مع سلاسل النجاح والدقة وإشارات واضحة بالشكل واللون معاً.
 
 48 مقطوعة متدرجة + استيراد MIDI وMusicXML
@@ -612,18 +613,15 @@ Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen,
 • تصميم أصلي لنظام Windows 11 وWindows 10 مع دعم كامل للغة العربية وتخطيط من اليمين إلى اليسار (RTL)، والمظاهر الفاتح والداكن وعالي التباين، وتكبير النص، وقارئ الشاشة.
 ```
 
-### What's new in 1.1.1
+### What's new in 1.2.0
 ```text
-يقدم Stavefall 1.1.1 أيقونة تطبيق Windows 11 معاد تصميمها وفق Fluent 2 ودعم 8 لغات أصلية وتدفق تدريب أذكى وبحثاً وفرزاً فورياً للمكتبة ونوتة موسيقية أكثر سلاسة:
-• أيقونة Windows 11 جديدة: أيقونة بيانو ونوتات متساقطة واضحة بدون خلفية مصممة لشريط المهام وشريط العنوان في الوضعين الفاتح والداكن.
-• جاهزية البدء في العزف المتزامن: اختر «انتظار المفتاح الأول» (الافتراضي الجديد) أو عداً تنازلياً قابلاً للتخصيص (0–10 ثوانٍ، 3 ثوانٍ افتراضياً) عند البدء والاستئناف.
-• الرجوع الذكي عند الإيقاف المؤقت: يرجع التشغيل تلقائياً إلى آخر نوتة أو وتر عند الإيقاف المؤقت في منتصف المقطوعة لتعويض المفاتيح الفائتة بسلاسة.
-• البحث والفرز الفوري في المكتبة: صفّ المقطوعات فوراً بالاسم أو اسم الملف، وافرزها عبر 8 أوضاع محفوظة مع محاذاة أنظف.
-• نوتة موسيقية أكثر سلاسة: إزالة قفزات التمرير عند الانتقال بين الموازير، وتوسيط مؤشر التشغيل على النوتات، وتحسين تباعد الأوتار وخطوط الموازير.
-• دعم 8 لغات أصلية: العربية (مع تخطيط RTL كامل)، والإنجليزية، والصينية المبسطة، واليابانية، والكورية، والإسبانية، والفرنسية، والألمانية.
+يقدم Stavefall 1.2.0 ميزة ترقيم الأصابع التلقائي بدون إنترنت بدعم PianoPlayer، وعرض أرقام الأصابع 1–5 على النوتة الموسيقية والنوتات المتساقطة معاً، وتحسينات إمكانية الوصول في WinUI 3:
+• ترقيم الأصابع التلقائي (بدعم PianoPlayer v3.0.2، بدون إنترنت 100%): يولّد ترقيم أصابع عملياً (1–5) لأي مقطوعة MIDI أو MusicXML بما يلائم 7 مقاسات لحجم اليد (XXS–XXL)، مع عمق بحث قابل للتخصيص (تلقائي أو 5–9)، واستهداف كلتا اليدين أو اليد اليمنى فقط أو اليد اليسرى فقط، للمقطوعة كاملة أو نطاق موازير محدد، مع خيار «الاحتفاظ بالترقيم الحالي كنقاط ارتكاز» أو «استبدال جميع ترقيمات الأصابع».
+• أرقام الأصابع 1–5 في كلا العرضين: اعرض أرقام الأصابع على النوتة الموسيقية والنوتات المتساقطة مع مفتاح «إظهار ترقيم الأصابع (1–5)» الفوري، واختصار Ctrl+Shift+F، والحفظ لكل مقطوعة، والتراجع بنقرة واحدة، ومسح ترقيم الأصابع، واستعادة ترقيم أصابع MusicXML الأصلي.
+• تحسينات WinUI 3 وإمكانية الوصول: مربع حوار ContentDialog أصلي يدعم المظاهر وتخطيط RTL بالكامل، وتنقل طبيعي بلوحة المفاتيح، وتجربة قارئ شاشة أكثر سلاسة.
 ```
 
-### Product features (18)
+### Product features (19)
 1. صوت بيانو مدمج منخفض الكمون بديناميكية اللمس ودواسة الاستدامة — جاهز للعزف فوراً
 2. نوتات متساقطة على 88 مفتاحاً، أو نوتة موسيقية Bravura، أو عرض منقسم مباشر
 3. وضع الانتظار يتوقف عند كل نوتة أو وتر حتى تعزف المفاتيح الصحيحة معاً
@@ -642,11 +640,12 @@ Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen,
 16. لوحة تقدم التدريب مع منحنى الدقة وأفضل النتائج وتصدير CSV والنسخ الاحتياطي بصيغة .zip
 17. تصميم Windows 11/10 أصلي بتخطيط عربي كامل (RTL) ومظاهر فاتح وداكن وعالي التباين وقارئ الشاشة
 18. يعمل بدون إنترنت 100% وبخصوصية تامة — بلا حساب ولا اشتراك ولا إعلانات ولا تتبّع
+19. ترقيم الأصابع التلقائي بدون إنترنت (PianoPlayer): يولّد أرقام الأصابع 1–5 وفق حجم يدك (XXS–XXL) على النوتة الموسيقية والنوتات المتساقطة
 
 ### Search terms (7)
 `بيانو, تعلم البيانو, تدريب بيانو, لوحة MIDI, نوتة موسيقية, MusicXML, نوتات متساقطة`
 
-### Screenshot captions (7)
+### Screenshot captions (8)
 1. تعلّم بإيقاعك الخاص: النوتة الموسيقية والنوتات المتساقطة متزامنتان مع وضع الانتظار وتخطيط عربي كامل.
 2. اعزف فوراً بصوت البيانو المدمج وتقييم الدقة والسلاسل المباشر بالمظهر الداكن أو الفاتح.
 3. نوتة موسيقية واضحة بخط Bravura مع تمرير سلس بين الموازير وتظليل فوري للإصابات.
@@ -654,3 +653,4 @@ Stavefall 1.1.1 bringt ein neu gestaltetes Windows-11-App-Symbol, neue Sprachen,
 5. استورد ملفات MusicXML (.musicxml, .mxl) مع عرض أرقام الأصابع 1–5 بوضوح لليدين.
 6. اكتشف الموازير الأكثر خطأً بعد كل جلسة وابدأ فوراً بزر «تكرار هذا المازور».
 7. تابع منحنى الدقة وأفضل النتائج محلياً — بدون إنترنت 100% مع تصدير CSV ونسخ احتياطي .zip.
+8. ولّد أرقام الأصابع 1–5 بدون إنترنت بما يناسب حجم يدك (XXS–XXL) عبر ترقيم الأصابع التلقائي واعرضها معاً على النوتة الموسيقية والنوتات المتساقطة.
