@@ -29,6 +29,7 @@ public sealed class PracticeEngine : IDisposable
 
     private const string LogCategory = "PracticeEngine";
     private const int InitialDrainCapacity = 512, MaxOutputSlots = 256;
+    private static readonly IReadOnlyDictionary<int, byte> EmptyNoteFingerings = new Dictionary<int, byte>(0);
 
     private readonly IPracticeClock _clock;
     private readonly ITimerResolutionProvider _timerResolutionProvider;
@@ -53,6 +54,7 @@ public sealed class PracticeEngine : IDisposable
     private SongModel? _song;
     private Dictionary<int, HandAssignment> _trackAssignments = new();
     private Dictionary<int, HandAssignment>? _trackHandOverrides;
+    private IReadOnlyDictionary<int, byte>? _noteFingeringsOverride;
     private int[] _waitChordNoteIndices = new int[256];
     private int _waitChordNoteCount;
 
@@ -107,6 +109,13 @@ public sealed class PracticeEngine : IDisposable
     }
     /// <summary>Gets the resolved track-index-to-hand mapping for the loaded song.</summary>
     public IReadOnlyDictionary<int, HandAssignment> TrackAssignments => _trackAssignments;
+    /// <summary>
+    /// Gets the active per-note fingerings (<c>1..5</c>) for the loaded song, returning any explicit override
+    /// applied via <see cref="SetNoteFingerings"/> or falling back to <see cref="SongModel.NoteFingerings"/>.
+    /// </summary>
+    public IReadOnlyDictionary<int, byte>? EffectiveNoteFingerings => _noteFingeringsOverride ?? _song?.NoteFingerings;
+    /// <summary>Gets a monotonically increasing version incremented whenever <see cref="EffectiveNoteFingerings"/> changes.</summary>
+    public int FingeringVersion => Snapshot.FingeringVersion;
     /// <summary>Gets the active single-track pitch split point (0–127).</summary>
     public int SplitPoint => _splitPoint;
     /// <summary>Gets the active tempo percentage (25–150, 5% increments).</summary>
@@ -151,6 +160,8 @@ public sealed class PracticeEngine : IDisposable
         ReleaseTimerResolutionScope();
         _song = song;
         _trackHandOverrides = trackHandOverrides is null ? null : new Dictionary<int, HandAssignment>(trackHandOverrides);
+        _noteFingeringsOverride = null;
+        Snapshot.FingeringVersion++;
         _hasSongSplitOverride = splitPoint.HasValue;
         _splitPoint = splitPoint.HasValue ? Math.Clamp(splitPoint.Value, 0, 127) : _defaultSplitPoint;
         _loop = SectionLoop.Disabled;
@@ -615,6 +626,44 @@ public sealed class PracticeEngine : IDisposable
             HandleHandChangeDuringWait();
         }
         SyncSnapshot();
+    }
+
+    /// <summary>
+    /// Sets an explicit per-note fingering override for the loaded song without mutating <see cref="CurrentSong"/>.
+    /// Pass <see langword="null"/> to revert to <see cref="SongModel.NoteFingerings"/>; pass an empty dictionary
+    /// (or call <see cref="ClearNoteFingerings"/>) to suppress all fingerings including imported MusicXML fingerings.
+    /// </summary>
+    public void SetNoteFingerings(IReadOnlyDictionary<int, byte>? noteFingerings)
+    {
+        if (noteFingerings is null)
+        {
+            _noteFingeringsOverride = null;
+        }
+        else if (noteFingerings.Count == 0)
+        {
+            _noteFingeringsOverride = EmptyNoteFingerings;
+        }
+        else
+        {
+            var copy = new Dictionary<int, byte>(noteFingerings.Count);
+            foreach (KeyValuePair<int, byte> kvp in noteFingerings)
+            {
+                if (kvp.Key >= 0 && kvp.Value is >= 1 and <= 5)
+                {
+                    copy[kvp.Key] = kvp.Value;
+                }
+            }
+            _noteFingeringsOverride = copy.Count == 0 ? EmptyNoteFingerings : copy;
+        }
+
+        Snapshot.FingeringVersion++;
+    }
+
+    /// <summary>Clears all active note fingerings for the loaded song (including any imported MusicXML fingerings).</summary>
+    public void ClearNoteFingerings()
+    {
+        _noteFingeringsOverride = EmptyNoteFingerings;
+        Snapshot.FingeringVersion++;
     }
 
     /// <summary>Updates the global default single-track pitch split point (clamped 0–127).</summary>

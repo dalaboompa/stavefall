@@ -25,12 +25,13 @@ The following 8 NuGet packages appear in `src/Stavefall.App/obj/project.assets.j
 
 ---
 
-## 2. Bundled Font & Repertoire Assets
+## 2. Bundled Font, Repertoire & Algorithmic Reference Assets
 
 | Asset | Version | License | Copyright / Attribution |
 |---|---|---|---|
 | `src/Stavefall.App/Assets/Fonts/Bravura.otf` | 1.482 | SIL Open Font License, Version 1.1 (OFL-1.1) | Copyright 2026, Steinberg Media Technologies GmbH (`http://www.steinberg.net/`), with Reserved Font Name `"Bravura"` |
 | `src/Stavefall.App/Assets/StarterSongs/*.mid` | 1.0.0 | MIT (Arrangements) / Public Domain (Compositions) | Public-domain piano compositions arranged for Stavefall (`src/Stavefall.App/Assets/StarterSongs/README.md`) |
+| `pianoplayer` Auto-Fingering Algorithm (`src/Stavefall.Core/Fingering/`) | 3.0.2 | MIT | Copyright (c) 2017 Marco Musy (`https://github.com/marcomusy/pianoplayer`) — C# port of the dynamic finger-velocity optimization engine (`hand.py`, `models.py`, `musicxml_io.py`) |
 
 UI typography uses the system-installed Windows `Segoe UI Variable` font family via WinUI 3 Fluent 2 resources (no third-party UI font binary is redistributed).
 
@@ -82,6 +83,34 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+---
+
+### MIT License (`marcomusy/pianoplayer` Auto-Fingering Algorithm Port)
+
+```text
+MIT License
+
+Copyright (c) 2017 Marco Musy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ---

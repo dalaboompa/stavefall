@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Stavefall.Core.Diagnostics;
+using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -32,6 +33,10 @@ public sealed record AppSettings
     public const int MaxPlayModeCountdownSeconds = 10;
     /// <summary>Default sort order for the Song Library.</summary>
     public const LibrarySortOrder DefaultLibrarySortOrder = LibrarySortOrder.Default;
+    /// <summary>Default pianist hand size used by Auto Fingering (<see cref="HandSize.M"/>).</summary>
+    public const HandSize DefaultAutoFingeringHandSize = HandSize.M;
+    /// <summary>Default lookahead search depth used by Auto Fingering (<c>0</c> = automatic).</summary>
+    public const int DefaultAutoFingeringDepthSetting = AutoFingeringOptions.DefaultDepth;
 
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
     public string? LastInputDeviceName
@@ -105,6 +110,17 @@ public sealed record AppSettings
     public int PlayModeCountdownSeconds { get; init; } = DefaultPlayModeCountdownSeconds;
     /// <summary>Gets the persisted sort order for the Song Library.</summary>
     public LibrarySortOrder LibrarySortOrder { get; init; } = DefaultLibrarySortOrder;
+    /// <summary>Gets a value indicating whether piano fingerings (<c>1..5</c>) are displayed on sheet music and falling notes.</summary>
+    public bool ShowFingerings { get; init; } = true;
+    /// <summary>Gets the default pianist hand-size preset used by Auto Fingering.</summary>
+    public HandSize DefaultHandSize { get; init; } = DefaultAutoFingeringHandSize;
+    /// <summary>Gets the default Auto Fingering search depth (<c>0</c> = automatic, or <c>5..9</c>).</summary>
+    public int DefaultAutoFingeringDepth { get; init; } = DefaultAutoFingeringDepthSetting;
+    /// <summary>Gets a value indicating whether the one-time Auto Fingering discovery tip has already been shown.</summary>
+    public bool HasSeenAutoFingeringTip
+    {
+        get; init;
+    }
 
     /// <summary>The text sizes a user can pick besides following Windows (<c>0</c>).</summary>
     public static IReadOnlyList<int> TextScalePercentOptions { get; } = [100, 125, 150];
@@ -134,7 +150,9 @@ public sealed record AppSettings
             LanguageTag = NormalizeLanguageTag(LanguageTag),
             PlayModeStartReadiness = Enum.IsDefined(PlayModeStartReadiness) ? PlayModeStartReadiness : DefaultPlayModeStartReadiness,
             PlayModeCountdownSeconds = Math.Clamp(PlayModeCountdownSeconds, MinPlayModeCountdownSeconds, MaxPlayModeCountdownSeconds),
-            LibrarySortOrder = Enum.IsDefined(LibrarySortOrder) ? LibrarySortOrder : DefaultLibrarySortOrder
+            LibrarySortOrder = Enum.IsDefined(LibrarySortOrder) ? LibrarySortOrder : DefaultLibrarySortOrder,
+            DefaultHandSize = Enum.IsDefined(DefaultHandSize) ? DefaultHandSize : DefaultAutoFingeringHandSize,
+            DefaultAutoFingeringDepth = AutoFingeringOptions.NormalizeDepth(DefaultAutoFingeringDepth)
         };
     }
 

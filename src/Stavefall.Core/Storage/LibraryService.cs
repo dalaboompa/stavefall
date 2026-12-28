@@ -1,6 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.Json;
 using Stavefall.Core.Diagnostics;
+using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -10,7 +12,7 @@ namespace Stavefall.Core.Storage;
 /// <summary>Manages local song library storage, copying validated MIDI and MusicXML files and persisting metadata in <c>library.json</c>.</summary>
 public sealed class LibraryService
 {
-    private const string IndexFileName = "library.json", LogCategory = "Library";
+    private const string IndexFileName = "library.json", FingeringsDirectoryName = "Fingerings", LogCategory = "Library";
     private readonly MidiFileImporter _importer;
     private readonly MusicXmlImporter _musicXmlImporter;
     private readonly string _indexFilePath;
@@ -66,6 +68,13 @@ public sealed class LibraryService
             throw new ArgumentException("Library entry file name is invalid.", nameof(entry));
         }
         return Path.Combine(LibraryDirectory, safeFileName);
+    }
+
+    /// <summary>Resolves the full path to the per-song fingering sidecar JSON file for <paramref name="entryId"/>.</summary>
+    public string GetSongFingeringsFilePath(string entryId)
+    {
+        string safeId = ValidateEntryIdForFileName(entryId);
+        return Path.Combine(LibraryDirectory, FingeringsDirectoryName, $"{safeId}.fingerings.json");
     }
 
     /// <summary>Returns <see langword="true"/> when <paramref name="filePath"/> has a MusicXML file extension (<c>.musicxml</c>, <c>.mxl</c>, or <c>.xml</c>).</summary>
@@ -136,6 +145,10 @@ public sealed class LibraryService
         {
             AtomicFileHelper.TryDeleteFileBestEffort(GetSongFilePath(removed));
         }
+        if (TryGetSongFingeringsFilePath(removed.Id, out string? sidecarPath))
+        {
+            AtomicFileHelper.TryDeleteFileBestEffort(sidecarPath);
+        }
         return true;
     }
 
@@ -171,6 +184,36 @@ public sealed class LibraryService
     /// <summary>Asynchronously persists user-configured hand assignment overrides and pitch split point for a song.</summary>
     public async Task<bool> UpdateHandPreferencesAsync(string entryId, IReadOnlyDictionary<int, HandAssignment>? trackHandOverrides, int? splitPoint, CancellationToken cancellationToken = default)
         => !string.IsNullOrWhiteSpace(entryId) && await _coordinator.EnqueueAsync(() => UpdateHandPreferencesCore(entryId, trackHandOverrides, splitPoint), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Loads persisted auto-generated per-note fingerings for <paramref name="entryId"/>, or <see langword="null"/> if none exist.</summary>
+    public IReadOnlyDictionary<int, byte>? LoadSongFingerings(string entryId)
+        => !TryGetSongFingeringsFilePath(entryId, out _) ? null : _coordinator.ExecuteSync(() => LoadSongFingeringsCore(entryId));
+
+    /// <summary>Asynchronously loads persisted auto-generated per-note fingerings for <paramref name="entryId"/>.</summary>
+    public async Task<IReadOnlyDictionary<int, byte>?> LoadSongFingeringsAsync(string entryId, CancellationToken cancellationToken = default)
+        => !TryGetSongFingeringsFilePath(entryId, out _) ? null : await _coordinator.EnqueueAsync(() => LoadSongFingeringsCore(entryId), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Atomically persists per-note fingerings for <paramref name="entryId"/> in a sidecar JSON file and updates summary metadata in <c>library.json</c>.</summary>
+    public bool SaveSongFingerings(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth)
+    {
+        ArgumentNullException.ThrowIfNull(fingerings);
+        return TryGetSongFingeringsFilePath(entryId, out _) && _coordinator.ExecuteSync(() => SaveSongFingeringsCore(entryId, fingerings, handSize, depth));
+    }
+
+    /// <summary>Asynchronously persists per-note fingerings for <paramref name="entryId"/> in a sidecar JSON file and updates summary metadata in <c>library.json</c>.</summary>
+    public async Task<bool> SaveSongFingeringsAsync(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(fingerings);
+        return TryGetSongFingeringsFilePath(entryId, out _) && await _coordinator.EnqueueAsync(() => SaveSongFingeringsCore(entryId, fingerings, handSize, depth), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Removes persisted auto-generated fingerings for <paramref name="entryId"/> and clears summary metadata in <c>library.json</c>.</summary>
+    public bool ClearSongFingerings(string entryId)
+        => TryGetSongFingeringsFilePath(entryId, out _) && _coordinator.ExecuteSync(() => ClearSongFingeringsCore(entryId));
+
+    /// <summary>Asynchronously removes persisted auto-generated fingerings for <paramref name="entryId"/> and clears summary metadata in <c>library.json</c>.</summary>
+    public async Task<bool> ClearSongFingeringsAsync(string entryId, CancellationToken cancellationToken = default)
+        => TryGetSongFingeringsFilePath(entryId, out _) && await _coordinator.EnqueueAsync(() => ClearSongFingeringsCore(entryId), cancellationToken).ConfigureAwait(false);
 
     private SongImportResult[] ParseBatchSequential(IReadOnlyList<string> sourcePaths, CancellationToken ct)
     {
@@ -306,6 +349,183 @@ public sealed class LibraryService
         return TrySaveAndCache(working, $"Updating hand preferences for library entry '{entryId}' failed.", out _);
     }
 
+    private Dictionary<int, byte>? LoadSongFingeringsCore(string entryId)
+    {
+        if (!TryGetSongFingeringsFilePath(entryId, out string? sidecarPath) || !File.Exists(sidecarPath))
+        {
+            return null;
+        }
+
+        string json;
+        try
+        {
+            json = AtomicFileHelper.ReadAllTextSharedWithRetry(sidecarPath);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogCategory, $"Fingering sidecar for library entry '{entryId}' could not be read after retries.", ex);
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            Dictionary<int, byte>? parsed = JsonSerializer.Deserialize(json, StavefallJsonContext.Default.DictionaryInt32Byte);
+            if (parsed is null)
+            {
+                AtomicFileHelper.TryQuarantineCorruptFile(sidecarPath);
+                return null;
+            }
+
+            var sanitized = new Dictionary<int, byte>(parsed.Count);
+            foreach (KeyValuePair<int, byte> kvp in parsed)
+            {
+                if (kvp.Key >= 0 && kvp.Value is >= 1 and <= 5)
+                {
+                    sanitized[kvp.Key] = kvp.Value;
+                }
+            }
+            return sanitized;
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            AtomicFileHelper.TryQuarantineCorruptFile(sidecarPath, ex);
+            return null;
+        }
+    }
+
+    private bool SaveSongFingeringsCore(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth)
+    {
+        if (!TryGetSongFingeringsFilePath(entryId, out string? sidecarPath)
+            || !TryLoadIndex(out LibraryIndexState state)
+            || !state.IndexById.TryGetValue(entryId, out int idx))
+        {
+            return false;
+        }
+
+        HandSize normalizedHandSize = Enum.IsDefined(handSize) ? handSize : HandSize.M;
+        int normalizedDepth = AutoFingeringOptions.NormalizeDepth(depth);
+        var sanitized = new Dictionary<int, byte>(fingerings.Count);
+        foreach (KeyValuePair<int, byte> kvp in fingerings)
+        {
+            if (kvp.Key >= 0 && kvp.Value is >= 1 and <= 5)
+            {
+                sanitized[kvp.Key] = kvp.Value;
+            }
+        }
+
+        bool existedBefore = File.Exists(sidecarPath);
+        try
+        {
+            string json = JsonSerializer.Serialize(sanitized, StavefallJsonContext.Default.DictionaryInt32Byte);
+            AtomicFileHelper.WriteAllTextAtomic(sidecarPath, json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogCategory, $"Writing fingering sidecar for library entry '{entryId}' failed.", ex);
+            return false;
+        }
+
+        var working = new List<LibraryEntry>(state.Entries);
+        working[idx] = working[idx] with
+        {
+            HasAutoFingerings = true,
+            AutoFingeringHandSize = normalizedHandSize,
+            AutoFingeringDepth = normalizedDepth,
+            AutoFingeringNoteCount = sanitized.Count
+        };
+
+        if (!TrySaveAndCache(working, $"Updating auto-fingering metadata for library entry '{entryId}' failed.", out _))
+        {
+            if (!existedBefore)
+            {
+                AtomicFileHelper.TryDeleteFileBestEffort(sidecarPath);
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool ClearSongFingeringsCore(string entryId)
+    {
+        if (!TryGetSongFingeringsFilePath(entryId, out string? sidecarPath)
+            || !TryLoadIndex(out LibraryIndexState state)
+            || !state.IndexById.TryGetValue(entryId, out int idx))
+        {
+            return false;
+        }
+
+        var working = new List<LibraryEntry>(state.Entries);
+        working[idx] = working[idx] with
+        {
+            HasAutoFingerings = false,
+            AutoFingeringHandSize = null,
+            AutoFingeringDepth = null,
+            AutoFingeringNoteCount = null
+        };
+
+        if (!TrySaveAndCache(working, $"Clearing auto-fingering metadata for library entry '{entryId}' failed.", out _))
+        {
+            return false;
+        }
+
+        AtomicFileHelper.TryDeleteFileBestEffort(sidecarPath);
+        return true;
+    }
+
+    private bool TryGetSongFingeringsFilePath(string? entryId, [NotNullWhen(true)] out string? sidecarPath)
+    {
+        if (!IsSafeEntryId(entryId, out string safeId))
+        {
+            sidecarPath = null;
+            return false;
+        }
+        sidecarPath = Path.Combine(LibraryDirectory, FingeringsDirectoryName, $"{safeId}.fingerings.json");
+        return true;
+    }
+
+    private static string ValidateEntryIdForFileName(string entryId)
+    {
+        if (!IsSafeEntryId(entryId, out string safeId))
+        {
+            throw new ArgumentException("Library entry identifier is invalid.", nameof(entryId));
+        }
+        return safeId;
+    }
+
+    private static bool IsSafeEntryId(string? entryId, out string safeId)
+    {
+        safeId = string.Empty;
+        if (string.IsNullOrWhiteSpace(entryId))
+        {
+            return false;
+        }
+        string trimmed = entryId.Trim();
+        if (trimmed is "." or ".." || trimmed.Contains('/', StringComparison.Ordinal) || trimmed.Contains('\\', StringComparison.Ordinal))
+        {
+            return false;
+        }
+        char[] invalid = Path.GetInvalidFileNameChars();
+        for (int i = 0; i < trimmed.Length; i++)
+        {
+            if (Array.IndexOf(invalid, trimmed[i]) >= 0)
+            {
+                return false;
+            }
+        }
+        safeId = trimmed;
+        return true;
+    }
+
     private bool TryLoadIndex(out LibraryIndexState state)
     {
         if (!JsonIndexStore.TryProbeStamp(_indexFilePath, out FileStamp stamp))
@@ -369,6 +589,9 @@ public sealed class LibraryService
             && double.IsFinite(entry.DurationMs) && entry.DurationMs >= 0.0 && entry.TrackCount >= 0 && entry.NoteCount >= 0
             && (!entry.BestScore.HasValue || (double.IsFinite(entry.BestScore.Value) && entry.BestScore.Value is >= 0.0 and <= 100.0))
             && (!entry.SplitPoint.HasValue || entry.SplitPoint.Value is >= 0 and <= 127)
+            && (!entry.AutoFingeringHandSize.HasValue || Enum.IsDefined(entry.AutoFingeringHandSize.Value))
+            && (!entry.AutoFingeringDepth.HasValue || entry.AutoFingeringDepth.Value == 0 || entry.AutoFingeringDepth.Value is >= AutoFingeringOptions.MinManualDepth and <= AutoFingeringOptions.MaxManualDepth)
+            && (!entry.AutoFingeringNoteCount.HasValue || entry.AutoFingeringNoteCount.Value >= 0)
             && (entry.TrackHandOverrides is null || entry.TrackHandOverrides.All(static kvp => kvp.Key >= 0 && Enum.IsDefined(kvp.Value)))
             && Path.GetFileName(entry.FileName) is { Length: > 0 } safe && safe is not ("." or "..") && !string.IsNullOrWhiteSpace(safe);
 

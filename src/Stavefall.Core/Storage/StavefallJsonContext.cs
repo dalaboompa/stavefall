@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
@@ -20,6 +21,8 @@ namespace Stavefall.Core.Storage;
 [JsonSerializable(typeof(BarMistake))]
 [JsonSerializable(typeof(Dictionary<int, HandAssignment>))]
 [JsonSerializable(typeof(Dictionary<int, int>))]
+[JsonSerializable(typeof(Dictionary<int, byte>))]
+[JsonSerializable(typeof(IReadOnlyDictionary<int, byte>))]
 internal sealed partial class StavefallJsonContext : JsonSerializerContext
 {
 }
@@ -51,6 +54,10 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         PlayModeStartReadiness playModeStartReadiness = d.PlayModeStartReadiness;
         int playModeCountdownSeconds = d.PlayModeCountdownSeconds;
         LibrarySortOrder librarySortOrder = d.LibrarySortOrder;
+        bool showFingerings = d.ShowFingerings;
+        HandSize defaultHandSize = d.DefaultHandSize;
+        int defaultAutoFingeringDepth = d.DefaultAutoFingeringDepth;
+        bool hasSeenAutoFingeringTip = d.HasSeenAutoFingeringTip;
 
         while (reader.Read())
         {
@@ -81,7 +88,11 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                     LanguageTag = languageTag,
                     PlayModeStartReadiness = playModeStartReadiness,
                     PlayModeCountdownSeconds = playModeCountdownSeconds,
-                    LibrarySortOrder = librarySortOrder
+                    LibrarySortOrder = librarySortOrder,
+                    ShowFingerings = showFingerings,
+                    DefaultHandSize = defaultHandSize,
+                    DefaultAutoFingeringDepth = defaultAutoFingeringDepth,
+                    HasSeenAutoFingeringTip = hasSeenAutoFingeringTip
                 };
             }
 
@@ -209,6 +220,26 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
                 ReadNext(ref reader);
                 librarySortOrder = ReadEnum<LibrarySortOrder>(ref reader);
             }
+            else if (reader.ValueTextEquals("showFingerings"u8))
+            {
+                ReadNext(ref reader);
+                showFingerings = ReadBoolean(ref reader);
+            }
+            else if (reader.ValueTextEquals("defaultHandSize"u8))
+            {
+                ReadNext(ref reader);
+                defaultHandSize = ReadEnum<HandSize>(ref reader);
+            }
+            else if (reader.ValueTextEquals("defaultAutoFingeringDepth"u8))
+            {
+                ReadNext(ref reader);
+                defaultAutoFingeringDepth = ReadInt32(ref reader);
+            }
+            else if (reader.ValueTextEquals("hasSeenAutoFingeringTip"u8))
+            {
+                ReadNext(ref reader);
+                hasSeenAutoFingeringTip = ReadBoolean(ref reader);
+            }
             else
             {
                 ReadNext(ref reader);
@@ -246,6 +277,10 @@ internal sealed class AppSettingsJsonConverter : JsonConverter<AppSettings>
         WriteEnum(writer, "playModeStartReadiness"u8, value.PlayModeStartReadiness);
         writer.WriteNumber("playModeCountdownSeconds"u8, value.PlayModeCountdownSeconds);
         WriteEnum(writer, "librarySortOrder"u8, value.LibrarySortOrder);
+        writer.WriteBoolean("showFingerings"u8, value.ShowFingerings);
+        WriteEnum(writer, "defaultHandSize"u8, value.DefaultHandSize);
+        writer.WriteNumber("defaultAutoFingeringDepth"u8, value.DefaultAutoFingeringDepth);
+        writer.WriteBoolean("hasSeenAutoFingeringTip"u8, value.HasSeenAutoFingeringTip);
         writer.WriteEndObject();
     }
 

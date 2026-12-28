@@ -992,6 +992,10 @@ public sealed class MusicXmlImporter
                 {
                     return (byte)digit;
                 }
+                if (text.Length == 1 && text[0] is >= '\u2460' and <= '\u2464')
+                {
+                    return (byte)(text[0] - '\u2460' + 1);
+                }
             }
         }
 

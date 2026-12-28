@@ -17,13 +17,13 @@ public static class SheetMusicQuantizer
     private static readonly PitchSpelling[] MinorSpellingLut = BuildMinorSpellingLut();
 
     /// <summary>Quantizes <paramref name="song"/> using each note's <see cref="SongNote.DefaultHand"/>.</summary>
-    public static QuantizedScore Quantize(SongModel song, QuantizationGrid grid = QuantizationGrid.Sixteenth)
+    public static QuantizedScore Quantize(SongModel song, QuantizationGrid grid = QuantizationGrid.Sixteenth, IReadOnlyDictionary<int, byte>? noteFingeringsOverride = null)
     {
         ArgumentNullException.ThrowIfNull(song);
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
         if (notes.Length == 0)
         {
-            return QuantizeFromSpan(song, ReadOnlySpan<HandAssignment>.Empty, grid);
+            return QuantizeFromSpan(song, ReadOnlySpan<HandAssignment>.Empty, grid, noteFingeringsOverride);
         }
 
         HandAssignment[] rented = ArrayPool<HandAssignment>.Shared.Rent(notes.Length);
@@ -33,13 +33,13 @@ public static class SheetMusicQuantizer
             {
                 rented[i] = notes[i].DefaultHand;
             }
-            return QuantizeFromSpan(song, rented.AsSpan(0, notes.Length), grid);
+            return QuantizeFromSpan(song, rented.AsSpan(0, notes.Length), grid, noteFingeringsOverride);
         }
         finally { ArrayPool<HandAssignment>.Shared.Return(rented, clearArray: false); }
     }
 
     /// <summary>Quantizes <paramref name="song"/> using an explicit per-note <paramref name="noteHands"/> list.</summary>
-    public static QuantizedScore Quantize(SongModel song, IReadOnlyList<HandAssignment> noteHands, QuantizationGrid grid = QuantizationGrid.Sixteenth)
+    public static QuantizedScore Quantize(SongModel song, IReadOnlyList<HandAssignment> noteHands, QuantizationGrid grid = QuantizationGrid.Sixteenth, IReadOnlyDictionary<int, byte>? noteFingeringsOverride = null)
     {
         ArgumentNullException.ThrowIfNull(song);
         ArgumentNullException.ThrowIfNull(noteHands);
@@ -50,15 +50,15 @@ public static class SheetMusicQuantizer
         }
         if (noteHands is HandAssignment[] arr)
         {
-            return QuantizeFromSpan(song, arr.AsSpan(), grid);
+            return QuantizeFromSpan(song, arr.AsSpan(), grid, noteFingeringsOverride);
         }
         if (noteHands is List<HandAssignment> list)
         {
-            return QuantizeFromSpan(song, CollectionsMarshal.AsSpan(list), grid);
+            return QuantizeFromSpan(song, CollectionsMarshal.AsSpan(list), grid, noteFingeringsOverride);
         }
         if (expectedCount == 0)
         {
-            return QuantizeFromSpan(song, ReadOnlySpan<HandAssignment>.Empty, grid);
+            return QuantizeFromSpan(song, ReadOnlySpan<HandAssignment>.Empty, grid, noteFingeringsOverride);
         }
 
         HandAssignment[] buffer = ArrayPool<HandAssignment>.Shared.Rent(expectedCount);
@@ -68,13 +68,13 @@ public static class SheetMusicQuantizer
             {
                 buffer[i] = noteHands[i];
             }
-            return QuantizeFromSpan(song, buffer.AsSpan(0, expectedCount), grid);
+            return QuantizeFromSpan(song, buffer.AsSpan(0, expectedCount), grid, noteFingeringsOverride);
         }
         finally { ArrayPool<HandAssignment>.Shared.Return(buffer, clearArray: false); }
     }
 
     /// <summary>Quantizes <paramref name="song"/> from a <see cref="ReadOnlySpan{T}"/> of hand assignments.</summary>
-    public static QuantizedScore QuantizeFromSpan(SongModel song, ReadOnlySpan<HandAssignment> noteHands, QuantizationGrid grid = QuantizationGrid.Sixteenth)
+    public static QuantizedScore QuantizeFromSpan(SongModel song, ReadOnlySpan<HandAssignment> noteHands, QuantizationGrid grid = QuantizationGrid.Sixteenth, IReadOnlyDictionary<int, byte>? noteFingeringsOverride = null)
     {
         ArgumentNullException.ThrowIfNull(song);
         if (!Enum.IsDefined(grid))
@@ -205,11 +205,12 @@ public static class SheetMusicQuantizer
                 int beatSlots = ComputeBeatSlots(bar.Numerator, bar.Denominator, grid);
                 bool hasNext = m + 1 < measureCount;
 
+                IReadOnlyDictionary<int, byte>? effectiveFingerings = noteFingeringsOverride ?? song.NoteFingerings;
                 (QuantizedChordEvent[] trebleEvents, QuantizedBeamGroup[] trebleBeams, int trebleHeads) = QuantizeStaff(
-                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Treble, keyFifths, keyIsMinor, song.NoteFingerings,
+                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Treble, keyFifths, keyIsMinor, effectiveFingerings,
                     sortedPlacements, trebleOffsets[m], trebleCounts[m], scratch.TrebleTieCarry, hasNext, scratch);
                 (QuantizedChordEvent[] bassEvents, QuantizedBeamGroup[] bassBeams, int bassHeads) = QuantizeStaff(
-                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Bass, keyFifths, keyIsMinor, song.NoteFingerings,
+                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Bass, keyFifths, keyIsMinor, effectiveFingerings,
                     sortedPlacements, bassOffsets[m], bassCounts[m], scratch.BassTieCarry, hasNext, scratch);
 
                 totalNoteheads += trebleHeads + bassHeads;

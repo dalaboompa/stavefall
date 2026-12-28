@@ -288,6 +288,11 @@ public sealed class PracticeRenderSnapshot
     {
         get; internal set;
     }
+    /// <summary>Gets a monotonically increasing version incremented whenever effective note fingerings change.</summary>
+    public int FingeringVersion
+    {
+        get; internal set;
+    }
     /// <summary>Gets a read-only span of per-note grading outcomes aligned with <see cref="SongModel.Notes"/>.</summary>
     public ReadOnlySpan<NoteGrade> NoteGrades => _noteGrades.AsSpan(0, NoteCount);
     /// <summary>Gets a read-only span of per-note hand assignments aligned with <see cref="SongModel.Notes"/>.</summary>
