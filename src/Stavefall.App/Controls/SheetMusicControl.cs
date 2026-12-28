@@ -261,7 +261,7 @@ public sealed class SheetMusicRenderer : IDisposable
     private ScoreLayoutSnapshot? _currentLayoutSnapshot;
     private SKPicture? _stickyHeaderPicture;
     private ChunkCacheState? _chunkCache;
-    private bool _scoreBlobsWarmed, _isDarkTheme, _showNoteNames = true, _showsWaitingPill = true, _resourcesReady;
+    private bool _scoreBlobsWarmed, _isDarkTheme, _showNoteNames = true, _showFingerings = true, _showsWaitingPill = true, _resourcesReady;
     private CanvasTheme _theme = CanvasTheme.Light;
     private CanvasTheme? _headerPictureTheme;
     private ContrastColors? _contrast;
@@ -406,6 +406,31 @@ public sealed class SheetMusicRenderer : IDisposable
                         RebuildScoreLayout();
                     }
                 }
+            }
+            if (changed)
+            {
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>Gets or sets a value indicating whether finger numbers (1–5) are drawn for notes with fingering annotations.</summary>
+    public bool ShowFingerings
+    {
+        get
+        {
+            lock (_drawSync)
+            {
+                return _showFingerings;
+            }
+        }
+        set
+        {
+            bool changed;
+            lock (_drawSync)
+            {
+                changed = _showFingerings != value;
+                _showFingerings = value;
             }
             if (changed)
             {
@@ -1622,7 +1647,6 @@ public sealed class SheetMusicRenderer : IDisposable
             float headW = headBlob.Width;
             bool isWaitWindow = isWaiting && Math.Abs(ev.StartTimeMs - waitTimeMs) <= 25.0;
             bool anyFingering = false;
-            SKColor lastFingeringColor = inkColor;
 
             for (int n = 0; n < ev.NoteCount; n++)
             {
@@ -1633,8 +1657,7 @@ public sealed class SheetMusicRenderer : IDisposable
                 bool isWaitSat = isWaitWindow && (uint)rn.MidiNoteNumber < (uint)waitSatisfied.Length && waitSatisfied[rn.MidiNoteNumber];
 
                 SKColor noteColor = ResolveNoteheadColor(rn.Hand, grade, HandSplitter.IsHandActive(rn.Hand, activeHand), isGraded, isWaitTarget, isWaitSat, out NoteheadHalo halo, out SKColor haloColor);
-                lastFingeringColor = noteColor;
-                if (rn.Fingering is >= 1 and <= 5)
+                if (_showFingerings && rn.Fingering is >= 1 and <= 5)
                 {
                     anyFingering = true;
                 }
@@ -1680,7 +1703,7 @@ public sealed class SheetMusicRenderer : IDisposable
                 }
             }
 
-            if (anyFingering && ev.NoteCount > 0)
+            if (_showFingerings && anyFingering && ev.NoteCount > 0)
             {
                 DrawEventFingerings(canvas, ev, worldOffsetX, staffOffsetY, s, headW, paperBg, grades, waitTargets, waitSatisfied, activeHand, isGraded, isWaitWindow, ref hasGlyphColor);
             }

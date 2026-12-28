@@ -302,6 +302,13 @@ public sealed class TopTimelineControl : SkiaCanvasHost, IDisposable
 /// <summary>WinUI 3 Skia canvas control rendering falling MIDI notes and the interactive 88-key piano keyboard.</summary>
 public sealed class FallingNotesControl : SkiaCanvasHost, IDisposable
 {
+    /// <summary>Identifies the <see cref="ShowFingerings"/> dependency property.</summary>
+    public static readonly DependencyProperty ShowFingeringsProperty = DependencyProperty.Register(
+        nameof(ShowFingerings),
+        typeof(bool),
+        typeof(FallingNotesControl),
+        new PropertyMetadata(true, OnShowFingeringsChanged));
+
     private readonly FallingNotesRenderer _renderer;
     private long _visibilityCallbackToken;
 
@@ -338,6 +345,13 @@ public sealed class FallingNotesControl : SkiaCanvasHost, IDisposable
     {
         get => _renderer.ShowNoteNames;
         set => _renderer.ShowNoteNames = value;
+    }
+
+    /// <summary>Gets or sets a value indicating whether finger numbers (1–5) are drawn on falling note blocks.</summary>
+    public bool ShowFingerings
+    {
+        get => (bool)GetValue(ShowFingeringsProperty);
+        set => SetValue(ShowFingeringsProperty, value);
     }
 
     /// <summary>Gets or sets a value indicating whether the control renders using dark theme colors.</summary>
@@ -381,6 +395,15 @@ public sealed class FallingNotesControl : SkiaCanvasHost, IDisposable
     /// <summary>Pre-caches song-level bar number labels and note duration bounds whenever a new song is loaded.</summary>
     public void NotifySongChanged(SongModel? song) => _renderer.NotifySongChanged(song);
 
+    /// <summary>
+    /// Sets the explicit effective per-note piano fingerings (<c>1..5</c> keyed by zero-based note index) for the
+    /// current song, overriding <see cref="SongModel.NoteFingerings"/>. Passing <see langword="null"/> or an empty
+    /// dictionary clears all fingerings for the current song even when <see cref="SongModel.NoteFingerings"/> is
+    /// populated; loading a different song resets the effective map to the new song's <see cref="SongModel.NoteFingerings"/>.
+    /// </summary>
+    public void SetEffectiveNoteFingerings(IReadOnlyDictionary<int, byte>? fingerings) =>
+        _renderer.SetEffectiveNoteFingerings(fingerings);
+
     /// <summary>Releases offscreen cached keyboard bitmap images when hidden or inactive.</summary>
     public void ReleaseCachedImages() => _renderer.ReleaseCachedImages();
 
@@ -420,6 +443,15 @@ public sealed class FallingNotesControl : SkiaCanvasHost, IDisposable
         }
         DisposeHost();
         _renderer.Dispose();
+    }
+
+    private static void OnShowFingeringsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is FallingNotesControl control && e.NewValue is bool showFingerings)
+        {
+            control._renderer.ShowFingerings = showFingerings;
+            control.InvalidateVisual();
+        }
     }
 
     private void OnControlIsEnabledChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -488,6 +520,13 @@ public sealed class FallingNotesControl : SkiaCanvasHost, IDisposable
 /// <summary>WinUI 3 Skia canvas control rendering grand-staff SMuFL (Bravura) sheet music with pan and pinch-zoom.</summary>
 public sealed class SheetMusicControl : SkiaCanvasHost, IDisposable
 {
+    /// <summary>Identifies the <see cref="ShowFingerings"/> dependency property.</summary>
+    public static readonly DependencyProperty ShowFingeringsProperty = DependencyProperty.Register(
+        nameof(ShowFingerings),
+        typeof(bool),
+        typeof(SheetMusicControl),
+        new PropertyMetadata(true, OnShowFingeringsChanged));
+
     private readonly SheetMusicRenderer _renderer;
 
     /// <summary>Initializes a new instance of <see cref="SheetMusicControl"/>.</summary>
@@ -529,6 +568,13 @@ public sealed class SheetMusicControl : SkiaCanvasHost, IDisposable
     {
         get => _renderer.ShowNoteNames;
         set => _renderer.ShowNoteNames = value;
+    }
+
+    /// <summary>Gets or sets a value indicating whether finger numbers (1–5) are drawn for notes with fingering annotations.</summary>
+    public bool ShowFingerings
+    {
+        get => (bool)GetValue(ShowFingeringsProperty);
+        set => SetValue(ShowFingeringsProperty, value);
     }
 
     /// <summary>Gets or sets the hex color used for right-hand notes.</summary>
@@ -584,6 +630,15 @@ public sealed class SheetMusicControl : SkiaCanvasHost, IDisposable
         PointerWheelChanged -= OnPointerWheelChanged;
         DisposeHost();
         _renderer.Dispose();
+    }
+
+    private static void OnShowFingeringsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is SheetMusicControl control && e.NewValue is bool showFingerings)
+        {
+            control._renderer.ShowFingerings = showFingerings;
+            control.InvalidateVisual();
+        }
     }
 
     private void OnPointerPressed(object sender, PointerRoutedEventArgs e)

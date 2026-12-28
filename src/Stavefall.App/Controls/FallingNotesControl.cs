@@ -53,6 +53,7 @@ public sealed class FallingNotesRenderer : IDisposable
     private readonly SkiaRenderCache.CachedTextBlob[] _blockNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactPitchClassBlobs = new SkiaRenderCache.CachedTextBlob[12];
+    private readonly SkiaRenderCache.CachedTextBlob[] _fingeringBlobs = new SkiaRenderCache.CachedTextBlob[6];
     private readonly SkiaRenderCache.CachedTextBlob[,] _countInBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountInBeats + 1, MaxCachedCountInBeats + 1];
     private readonly SkiaRenderCache.CachedTextBlob[] _readyCountdownBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountdownSeconds + 1];
     private readonly SkiaRenderCache.CachedTextBlob[] _waitStartKeyBlobs = new SkiaRenderCache.CachedTextBlob[128];
@@ -63,15 +64,17 @@ public sealed class FallingNotesRenderer : IDisposable
 
     private PracticeEngine? _engine;
     private SongModel? _cachedSong;
+    private byte[] _effectiveNoteFingerings = [];
+    private IReadOnlyDictionary<int, byte>? _pendingEffectiveFingerings;
     private ulong _songPitchMaskLo, _songPitchMaskHi;
-    private bool _songBlobsWarmed, _showNoteNames = true, _isDarkTheme, _isKeyboardOnly, _resourcesReady;
+    private bool _songBlobsWarmed, _showNoteNames = true, _showFingerings = true, _isDarkTheme, _isKeyboardOnly, _resourcesReady;
     private double _maxNoteDurationMs = 500.0, _fallSpeed = 1.0;
     private SKColor _rightHandColor = new(0x25, 0x63, 0xEB), _leftHandColor = new(0x16, 0xA3, 0x4A);
     private CanvasTheme _theme = CanvasTheme.Light;
     private ContrastColors? _contrast;
     private float _cachedWidth = -1f, _cachedHeight = -1f, _cachedHitLineY, _cachedWhiteKeyWidth;
     internal const float LabelFontSize = 12f, CompactLabelFontSize = 10f;
-    private SKFont? _keyFont, _compactFont, _blockFont, _barFont, _bannerFont;
+    private SKFont? _keyFont, _compactFont, _fingeringFont, _blockFont, _barFont, _bannerFont;
     private LabelTierWidths _labelTiers = new(float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue);
     private SkiaRenderCache.SkiaPaintBundle? _paints;
     private SKPath? _leftArrowPath, _rightArrowPath;
@@ -141,6 +144,31 @@ public sealed class FallingNotesRenderer : IDisposable
                         _songBlobsWarmed = false;
                     }
                 }
+            }
+            if (changed)
+            {
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>Gets or sets a value indicating whether finger numbers (1–5) are drawn on falling note blocks.</summary>
+    public bool ShowFingerings
+    {
+        get
+        {
+            lock (_drawSync)
+            {
+                return _showFingerings;
+            }
+        }
+        set
+        {
+            bool changed;
+            lock (_drawSync)
+            {
+                changed = _showFingerings != value;
+                _showFingerings = value;
             }
             if (changed)
             {
@@ -276,6 +304,50 @@ public sealed class FallingNotesRenderer : IDisposable
         {
             changed = SyncSongLocked(song);
         }
+        if (changed)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// Sets the explicit effective per-note piano fingerings (<c>1..5</c> keyed by zero-based note index) for the
+    /// current song, overriding <see cref="SongModel.NoteFingerings"/>. Passing <see langword="null"/> or an empty
+    /// dictionary clears all fingerings for the current song even when <see cref="SongModel.NoteFingerings"/> is
+    /// populated; loading a different song resets the effective map to the new song's <see cref="SongModel.NoteFingerings"/>.
+    /// </summary>
+    public void SetEffectiveNoteFingerings(IReadOnlyDictionary<int, byte>? fingerings)
+    {
+        bool changed;
+        lock (_drawSync)
+        {
+            SongModel? engineSong = _engine?.CurrentSong;
+            bool songSynced = engineSong is not null && !ReferenceEquals(engineSong, _cachedSong) && SyncSongLocked(engineSong);
+
+            if (_cachedSong is null)
+            {
+                if (fingerings is null)
+                {
+                    changed = songSynced || _pendingEffectiveFingerings is not null || _effectiveNoteFingerings.Length > 0;
+                    _pendingEffectiveFingerings = null;
+                    _effectiveNoteFingerings = [];
+                }
+                else
+                {
+                    _pendingEffectiveFingerings = CopyValidFingerings(fingerings);
+                    _effectiveNoteFingerings = [];
+                    changed = true;
+                }
+            }
+            else
+            {
+                _pendingEffectiveFingerings = null;
+                byte[] next = BakeNoteFingerings(_cachedSong, fingerings);
+                changed = songSynced || !_effectiveNoteFingerings.AsSpan().SequenceEqual(next);
+                _effectiveNoteFingerings = next;
+            }
+        }
+
         if (changed)
         {
             InvalidateVisual();
@@ -671,6 +743,7 @@ public sealed class FallingNotesRenderer : IDisposable
         {
             return false;
         }
+        bool hadSong = _cachedSong is not null;
         _cachedSong = song;
         DisposeBarLabelBlobs();
         _songPitchMaskLo = _songPitchMaskHi = 0;
@@ -678,8 +751,16 @@ public sealed class FallingNotesRenderer : IDisposable
         if (song is null)
         {
             _maxNoteDurationMs = 500.0;
+            _effectiveNoteFingerings = [];
+            _pendingEffectiveFingerings = null;
             return true;
         }
+
+        IReadOnlyDictionary<int, byte>? fingeringSource = !hadSong && _pendingEffectiveFingerings is not null
+            ? _pendingEffectiveFingerings
+            : song.NoteFingerings;
+        _pendingEffectiveFingerings = null;
+        _effectiveNoteFingerings = BakeNoteFingerings(song, fingeringSource);
 
         double maxDur = 100.0;
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
@@ -858,6 +939,7 @@ public sealed class FallingNotesRenderer : IDisposable
         }
         ReadOnlySpan<HandAssignment> noteHands = snapshot.NoteHands;
         ReadOnlySpan<NoteGrade> noteGrades = snapshot.NoteGrades;
+        ReadOnlySpan<byte> noteFingerings = _showFingerings ? _effectiveNoteFingerings : default;
         PracticeHand activeHandFilter = snapshot.Hand;
         bool isGradedMode = snapshot.Mode != PracticeMode.Listen;
         double maxStartMs = currentMs + lookaheadMs;
@@ -956,16 +1038,136 @@ public sealed class FallingNotesRenderer : IDisposable
                     }
                 }
             }
-            else if (_showNoteNames && blockH >= 12f && blockW >= 8f && (!showMissMark || blockH >= missMarkSide * 2f + 12f))
+            else
             {
-                SkiaRenderCache.CachedTextBlob blob = SelectBlockLabelBlob(note.NoteNumber, blockW, blockH);
-                if (blob.Blob is not null)
-                {
-                    p.FillAa.Color = SkiaRenderCache.SelectContrastingInk(fillColor, canvasBg, isActiveHand ? (byte)255 : (byte)210);
-                    canvas.DrawText(blob.Blob, blockX + blockW * 0.5f - blob.MidX, topY + blockH * 0.5f - blob.MidY, p.FillAa);
-                }
+                byte finger = (uint)i < (uint)noteFingerings.Length ? noteFingerings[i] : (byte)0;
+                DrawBlockFingeringAndLabel(canvas, note.NoteNumber, finger, fillColor, canvasBg, isActiveHand, blockX, topY, blockW, blockH, visibleBottomY, showMissMark, missMarkSide);
             }
         }
+    }
+
+    private void DrawBlockFingeringAndLabel(
+        SKCanvas canvas,
+        int pitch,
+        byte finger,
+        SKColor fillColor,
+        SKColor canvasBg,
+        bool isActiveHand,
+        float blockX,
+        float topY,
+        float blockW,
+        float blockH,
+        float visibleBottomY,
+        bool showMissMark,
+        float missMarkSide)
+    {
+        SkiaRenderCache.CachedTextBlob fingerBlob = finger is >= 1 and <= 5 ? _fingeringBlobs[finger] : default;
+        bool hasFingering = fingerBlob.Blob is not null && blockW >= Math.Max(8f, fingerBlob.Width + 2f);
+        if (!hasFingering)
+        {
+            if (_showNoteNames && blockH >= 12f && blockW >= 8f && (!showMissMark || blockH >= missMarkSide * 2f + 12f))
+            {
+                SkiaRenderCache.CachedTextBlob blob = SelectBlockLabelBlob(pitch, blockW, blockH);
+                if (blob.Blob is not null)
+                {
+                    _paints!.FillAa.Color = SkiaRenderCache.SelectContrastingInk(fillColor, canvasBg, isActiveHand ? (byte)255 : (byte)210);
+                    canvas.DrawText(blob.Blob, blockX + blockW * 0.5f - blob.MidX, topY + blockH * 0.5f - blob.MidY, _paints.FillAa);
+                }
+            }
+            return;
+        }
+
+        float usableBottomY = showMissMark ? visibleBottomY - missMarkSide : topY + blockH;
+        float usableH = usableBottomY - topY;
+        if (usableH < 12f)
+        {
+            return;
+        }
+
+        SKColor ink = SkiaRenderCache.SelectContrastingInk(fillColor, canvasBg, isActiveHand ? (byte)255 : (byte)210);
+        float centerX = blockX + blockW * 0.5f;
+
+        if (_showNoteNames && usableH >= 28f)
+        {
+            SkiaRenderCache.CachedTextBlob nameBlob = SelectBlockLabelBlob(pitch, blockW, usableH * 0.5f);
+            if (nameBlob.Blob is not null)
+            {
+                bool drawBadge = blockW >= 18f && usableH >= 36f;
+                float fingerCenterY = topY + (drawBadge ? Math.Clamp(usableH * 0.26f, 9.5f, 12f) : 7.5f);
+                float nameCenterY = usableBottomY - (drawBadge ? Math.Clamp(usableH * 0.26f, 9.5f, 12f) : 7.5f);
+                DrawFingeringGlyph(canvas, fingerBlob, centerX, fingerCenterY, ink, drawBadge);
+                _paints!.FillAa.Color = ink;
+                canvas.DrawText(nameBlob.Blob, centerX - nameBlob.MidX, nameCenterY - nameBlob.MidY, _paints.FillAa);
+                return;
+            }
+        }
+
+        bool centeredBadge = blockW >= 18f && usableH >= 19f;
+        DrawFingeringGlyph(canvas, fingerBlob, centerX, topY + usableH * 0.5f, ink, centeredBadge);
+    }
+
+    private void DrawFingeringGlyph(
+        SKCanvas canvas,
+        in SkiaRenderCache.CachedTextBlob fingerBlob,
+        float centerX,
+        float centerY,
+        SKColor ink,
+        bool drawBadge)
+    {
+        SkiaRenderCache.SkiaPaintBundle p = _paints!;
+        if (drawBadge)
+        {
+            p.FillAa.Color = ink;
+            canvas.DrawCircle(centerX, centerY, 7.0f, p.FillAa);
+            p.FillAa.Color = ink.Red > 127
+                ? new SKColor(0x00, 0x00, 0x00, ink.Alpha)
+                : new SKColor(0xFF, 0xFF, 0xFF, ink.Alpha);
+        }
+        else
+        {
+            p.FillAa.Color = ink;
+        }
+
+        canvas.DrawText(fingerBlob.Blob, MathF.Round(centerX - fingerBlob.MidX), MathF.Round(centerY - fingerBlob.MidY), p.FillAa);
+    }
+
+    private static byte[] BakeNoteFingerings(SongModel song, IReadOnlyDictionary<int, byte>? source)
+    {
+        if (source is null || source.Count == 0)
+        {
+            return [];
+        }
+
+        int count = song.NotesSpan.Length;
+        if (count == 0)
+        {
+            return [];
+        }
+
+        byte[]? baked = null;
+        for (int i = 0; i < count; i++)
+        {
+            if (source.TryGetValue(i, out byte finger) && finger is >= 1 and <= 5)
+            {
+                baked ??= new byte[count];
+                baked[i] = finger;
+            }
+        }
+
+        return baked ?? [];
+    }
+
+    private static Dictionary<int, byte> CopyValidFingerings(IReadOnlyDictionary<int, byte> source)
+    {
+        var copy = new Dictionary<int, byte>(source.Count);
+        foreach (KeyValuePair<int, byte> kvp in source)
+        {
+            if (kvp.Key >= 0 && kvp.Value is >= 1 and <= 5)
+            {
+                copy[kvp.Key] = kvp.Value;
+            }
+        }
+        return copy;
     }
 
     private void DrawHitFlashesAboveHitLine(SKCanvas canvas, PracticeRenderSnapshot snapshot, float hitLineY)
@@ -1788,6 +1990,7 @@ public sealed class FallingNotesRenderer : IDisposable
         // the smallest size in the Fluent type ramp; nothing on the canvases is drawn smaller.
         _keyFont = new SKFont(tf, LabelFontSize);
         _compactFont = new SKFont(tf, CompactLabelFontSize);
+        _fingeringFont = new SKFont(tf, LabelFontSize) { Embolden = true, Hinting = SKFontHinting.Full };
         _blockFont = new SKFont(tf, LabelFontSize);
         _barFont = new SKFont(tf, LabelFontSize);
         _bannerFont = new SKFont(tf, 13f);
@@ -1795,6 +1998,10 @@ public sealed class FallingNotesRenderer : IDisposable
         _paints = new SkiaRenderCache.SkiaPaintBundle();
         _leftArrowPath = BuildArrowPath(4f);
         _rightArrowPath = BuildArrowPath(-4f);
+        for (int f = 1; f <= 5; f++)
+        {
+            _fingeringBlobs[f] = SkiaRenderCache.CreateTextBlob(f.ToString(CultureInfo.InvariantCulture), _fingeringFont, 8);
+        }
         _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord", _bannerFont);
         _waitStartChordBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted keys to start", _bannerFont);
         _waitStartGenericBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted key to start", _bannerFont);
@@ -1841,6 +2048,7 @@ public sealed class FallingNotesRenderer : IDisposable
             SkiaRenderCache.DisposeBlobArray(_blockNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_compactNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_compactPitchClassBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_fingeringBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_readyCountdownBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_waitStartKeyBlobs, clearInPlace: true);
             for (int t = 0; t <= MaxCachedCountInBeats; t++)
@@ -1858,6 +2066,7 @@ public sealed class FallingNotesRenderer : IDisposable
             SkiaRenderCache.DisposeBlob(ref _noSongBlob);
             SkiaRenderCache.DisposeAndNull(ref _keyFont);
             SkiaRenderCache.DisposeAndNull(ref _compactFont);
+            SkiaRenderCache.DisposeAndNull(ref _fingeringFont);
             SkiaRenderCache.DisposeAndNull(ref _blockFont);
             SkiaRenderCache.DisposeAndNull(ref _barFont);
             SkiaRenderCache.DisposeAndNull(ref _bannerFont);
