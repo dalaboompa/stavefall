@@ -9,7 +9,7 @@ This guide covers prerequisites, reproducible builds, CI/static quality gates, t
 - **OS:** Windows 10 version 1809 (build 17763) or later / Windows 11 (`win-x64` or `win-arm64`)
 - **SDK:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), pinned via `global.json` (`10.0.404`, `"rollForward": "latestFeature"`, `"allowPrerelease": false`)
 - **Shell:** PowerShell 7 (`pwsh`) or Windows PowerShell 5.1
-- **Windows App SDK / Build Tools:** `Microsoft.WindowsAppSDK 1.7.260224002` (restored via NuGet); `makeappx.exe` and `makepri.exe` from the Windows 10/11 SDK (or NuGet `Microsoft.Windows.SDK.BuildTools` fallback) for MSIX packaging
+- **Windows App SDK / Build Tools:** `Microsoft.WindowsAppSDK 2.7.2` (restored via NuGet); `makeappx.exe` and `makepri.exe` from the Windows 10/11 SDK (or NuGet `Microsoft.Windows.SDK.BuildTools` fallback) for MSIX packaging
 
 ### Automatic `.NET 10 SDK` Discovery (`build.ps1`)
 On workstations where system `PATH` only points to older `.NET` runtimes (for example, `C:\Program Files\dotnet`) and `.NET 10` is installed per-user, `build.ps1` automatically resolves a `global.json`-compatible SDK in this order:

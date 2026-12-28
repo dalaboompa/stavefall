@@ -10,18 +10,31 @@ Stavefall ships as a self-contained `.NET 10` WinUI 3 desktop application:
 
 - **`.NET 10` Runtime (`Microsoft.NETCore.App` / `Microsoft.WindowsDesktop.App`):** MIT License — © .NET Foundation and Contributors (`https://github.com/dotnet/runtime`).
 
-The following 8 NuGet packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0-windows10.0.19041.0/win-x64` and `net10.0-windows10.0.19041.0/win-arm64`). `Stavefall.Core` and `Stavefall.Midi` are pure managed IL with zero third-party NuGet dependencies and zero native binaries.
+The following 21 NuGet packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0-windows10.0.19041.0/win-x64` and `net10.0-windows10.0.19041.0/win-arm64`). `Stavefall.Core` and `Stavefall.Midi` are pure managed IL with zero third-party NuGet dependencies and zero native binaries. Unused optional Windows App SDK leaf payloads (`AI`, `ML`, `Search`, `Widgets`, and native WinML/ONNX Runtime/DirectML binaries) are excluded from self-contained release payloads at build/publish time.
 
 | Package | Version | License | Copyright / Author | Project URL |
 |---|---|---|---|---|
 | `CommunityToolkit.Mvvm` | 8.4.2 | MIT | (c) .NET Foundation and Contributors. All rights reserved. | https://github.com/CommunityToolkit/dotnet |
-| `Microsoft.Web.WebView2` | 1.0.2903.40 | Microsoft Software License (Redistributable) | © Microsoft Corporation. All rights reserved. | https://aka.ms/webview |
-| `Microsoft.Windows.SDK.BuildTools` | 10.0.22621.756 | Microsoft Software License (Build Tooling) | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
-| `Microsoft.WindowsAppSDK` | 1.7.260224002 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.Web.WebView2` | 1.0.3719.77 | Microsoft Software License (Redistributable) | © Microsoft Corporation. All rights reserved. | https://aka.ms/webview |
+| `Microsoft.Windows.AI.MachineLearning` | 2.5.103 | Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/windowsml |
+| `Microsoft.Windows.SDK.BuildTools` | 10.0.26100.4654 | Microsoft Software License (Build Tooling) | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
+| `Microsoft.Windows.SDK.BuildTools.MSIX` | 1.7.251221100 | Microsoft Software License (Build Tooling) | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
+| `Microsoft.WindowsAppSDK` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.AI` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.Base` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.DWrite` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://aka.ms/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.Foundation` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.InteractiveExperiences` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.ML` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.Runtime` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.Search` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.Widgets` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
+| `Microsoft.WindowsAppSDK.WinUI` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
 | `SkiaSharp` | 4.159.0 | MIT | Copyright (c) 2015-2016 Xamarin, Inc.; Copyright (c) 2017-2026 Microsoft Corporation | https://github.com/mono/SkiaSharp |
 | `SkiaSharp.NativeAssets.Win32` | 4.159.0 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
 | `SkiaSharp.NativeAssets.WinUI` | 4.159.0 | MIT (SkiaSharp) / BSD-3-Clause (ANGLE) | © Microsoft Corporation / The ANGLE Project Authors | https://github.com/mono/SkiaSharp |
 | `SkiaSharp.Views.WinUI` | 4.159.0 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/mono/SkiaSharp |
+| `System.Numerics.Tensors` | 9.0.0 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 
 ---
 

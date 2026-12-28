@@ -14,6 +14,13 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Microsoft.Windows.SDK.BuildTools.MSIX 1.7 defaults ProjectPriFileName to $(TargetName).pri when
+         WindowsPackageType=None; emit canonical resources.pri for both portable and Store MSIX layouts. -->
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
+    <!-- Trim unused Windows App SDK ML/DirectML/ONNX Runtime native binaries from self-contained payloads;
+         Stavefall is an offline music practice app and does not use WinML/AI/Search/Widgets APIs. -->
+    <WinMLCopyDirectML>false</WinMLCopyDirectML>
+    <WindowsAppSDKMLPassthroughOnnxRuntime>true</WindowsAppSDKMLPassthroughOnnxRuntime>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\stavefall.ico</ApplicationIcon>
@@ -47,7 +54,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.Views.WinUI" Version="4.159.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -80,4 +87,26 @@
     <InternalsVisibleTo Include="Stavefall.E2E.Tests" />
     <InternalsVisibleTo Include="Stavefall.Benchmarks" />
   </ItemGroup>
+
+  <!-- Exclude optional Windows App SDK 2.x AI, ML, Search, and Widgets leaf component payloads
+       (native DLLs, .winmd, workloads*.json, and appxfragment WinRT registrations) when self-contained,
+       and exclude native WinML/ONNX Runtime/DirectML binaries from self-contained publish output.
+       Core WinUI 3, Foundation, InteractiveExperiences, DWrite, and WebView2 components remain intact. -->
+  <Target Name="ExcludeUnusedWindowsAppSdkComponents"
+          BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents;CreateWinRTRegistration"
+          Condition="'$(WindowsAppSDKSelfContained)' == 'true'">
+    <ItemGroup>
+      <WindowsAppSdkComponentPackages Remove="@(WindowsAppSdkComponentPackages)"
+                                      Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Identity)', '(?i)microsoft\.windowsappsdk\.(ai|ml|search|widgets)[\\/]'))" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ExcludeUnusedWindowsMLPublishAssets"
+          AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(WindowsAppSDKSelfContained)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.Windows.AI.MachineLearning' and '%(ResolvedFileToPublish.AssetType)' == 'native'" />
+    </ItemGroup>
+  </Target>
 </Project>
