@@ -110,46 +110,32 @@ public sealed record QuantizedScore(string SongId, string Title, QuantizationGri
     public int FindMeasureIndexAtSongMs(double songMs)
     {
         int count = Measures.Count;
-        if (count == 0)
+        if (count == 0 || songMs <= Measures[0].StartTimeMs)
         {
-            return -1;
-        }
-        if (songMs <= Measures[0].StartTimeMs)
-        {
-            return 0;
+            return count == 0 ? -1 : 0;
         }
         if (songMs >= Measures[count - 1].EndTimeMs)
         {
             return count - 1;
         }
-
         int lo = 0, hi = count - 1, best = 0;
         while (lo <= hi)
         {
             int mid = lo + ((hi - lo) >> 1);
             if (Measures[mid].StartTimeMs <= songMs)
             {
-                best = mid;
-                lo = mid + 1;
+                (best, lo) = (mid, mid + 1);
             }
             else
             {
                 hi = mid - 1;
             }
         }
-
         return best;
     }
 
     /// <summary>Computes the clamped <c>[0.0, 1.0]</c> progress fraction of <paramref name="songMs"/> within the measure.</summary>
     public double GetMeasureFractionAtSongMs(int measureIndex, double songMs)
-    {
-        if ((uint)measureIndex >= (uint)Measures.Count)
-        {
-            return 0.0;
-        }
-        QuantizedMeasure measure = Measures[measureIndex];
-        double span = measure.EndTimeMs - measure.StartTimeMs;
-        return span <= 1e-6 ? 0.0 : Math.Clamp((songMs - measure.StartTimeMs) / span, 0.0, 1.0);
-    }
+        => (uint)measureIndex < (uint)Measures.Count && Measures[measureIndex] is var m && m.EndTimeMs - m.StartTimeMs is double span && span > 1e-6
+            ? Math.Clamp((songMs - m.StartTimeMs) / span, 0.0, 1.0) : 0.0;
 }

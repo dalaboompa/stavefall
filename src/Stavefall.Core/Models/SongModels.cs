@@ -115,12 +115,9 @@ public sealed record SongModel(
     /// <inheritdoc />
     public bool Equals(SongModel? other)
         => ReferenceEquals(this, other) || (other is not null
-            && EqualityComparer<string>.Default.Equals(Id, other.Id)
-            && EqualityComparer<string>.Default.Equals(Title, other.Title)
-            && EqualityComparer<string>.Default.Equals(FilePath, other.FilePath)
-            && MidiFormat == other.MidiFormat && Ppqn == other.Ppqn
-            && EqualityComparer<double>.Default.Equals(DurationMs, other.DurationMs)
-            && TotalTicks == other.TotalTicks && ExcludedDrumNoteCount == other.ExcludedDrumNoteCount
+            && EqualityComparer<string>.Default.Equals(Id, other.Id) && EqualityComparer<string>.Default.Equals(Title, other.Title)
+            && EqualityComparer<string>.Default.Equals(FilePath, other.FilePath) && MidiFormat == other.MidiFormat && Ppqn == other.Ppqn
+            && EqualityComparer<double>.Default.Equals(DurationMs, other.DurationMs) && TotalTicks == other.TotalTicks && ExcludedDrumNoteCount == other.ExcludedDrumNoteCount
             && EqualityComparer<IReadOnlyList<SongTrack>>.Default.Equals(_tracks.List, other._tracks.List)
             && EqualityComparer<IReadOnlyList<SongNote>>.Default.Equals(_notes.List, other._notes.List)
             && EqualityComparer<IReadOnlyList<TempoChange>>.Default.Equals(_tempoChanges.List, other._tempoChanges.List)
@@ -132,77 +129,17 @@ public sealed record SongModel(
 
     /// <inheritdoc />
     public override int GetHashCode()
-    {
-        var hash = new HashCode();
-        hash.Add(Id);
-        hash.Add(Title);
-        hash.Add(FilePath);
-        hash.Add(MidiFormat);
-        hash.Add(Ppqn);
-        hash.Add(DurationMs);
-        hash.Add(TotalTicks);
-        hash.Add(ExcludedDrumNoteCount);
-        hash.Add(_tracks.List);
-        hash.Add(_notes.List);
-        hash.Add(_tempoChanges.List);
-        hash.Add(_timeSignatures.List);
-        hash.Add(_keySignatures.List);
-        hash.Add(_bars.List);
-        hash.Add(_controlChanges.List);
-        hash.Add(NoteFingerings);
-        return hash.ToHashCode();
-    }
+        => HashCode.Combine(
+            HashCode.Combine(Id, Title, FilePath, MidiFormat, Ppqn, DurationMs, TotalTicks, ExcludedDrumNoteCount),
+            HashCode.Combine(_tracks.List, _notes.List, _tempoChanges.List, _timeSignatures.List, _keySignatures.List, _bars.List, _controlChanges.List, NoteFingerings));
 
     /// <summary>Converts an absolute MIDI tick position to milliseconds using binary search over <see cref="TempoChanges"/>.</summary>
-    public double TickToTimeMs(long tick)
-    {
-        if (tick <= 0 || Ppqn <= 0)
-        {
-            return 0.0;
-        }
-        ReadOnlySpan<TempoChange> tempoChanges = TempoChangesSpan;
-        if (tempoChanges.Length == 0 || tick < tempoChanges[0].Tick)
-        {
-            return (double)tick * 500_000.0 / (Ppqn * 1000.0);
-        }
-
-        int lo = 0, hi = tempoChanges.Length - 1, index = 0;
-        while (lo <= hi)
-        {
-            int mid = lo + ((hi - lo) >> 1);
-            if (tempoChanges[mid].Tick <= tick)
-            {
-                index = mid;
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid - 1;
-            }
-        }
-
-        TempoChange segment = tempoChanges[index];
-        long deltaTicks = Math.Max(0L, tick - segment.Tick);
-        return Math.Max(0.0, segment.TimeMs + (double)deltaTicks * segment.MicrosecondsPerQuarterNote / (Ppqn * 1000.0));
-    }
+    public double TickToTimeMs(long tick) => SongTimelineBuilder.TickToTimeMs(tick, Ppqn, TempoChangesSpan);
 
     private readonly struct CachedSpanList<T>(IReadOnlyList<T> list)
     {
         public readonly IReadOnlyList<T> List = list;
-        public readonly T[] Array = list switch { null => [], T[] arr => arr, List<T> => [], _ => CopyToArray(list) };
+        public readonly T[] Array = list switch { null => [], T[] arr => arr, List<T> => [], _ => [.. list] };
         public ReadOnlySpan<T> Span => List is List<T> concrete ? CollectionsMarshal.AsSpan(concrete) : Array;
-        private static T[] CopyToArray(IReadOnlyList<T> source)
-        {
-            if (source.Count == 0)
-            {
-                return [];
-            }
-            var arr = new T[source.Count];
-            for (int i = 0; i < arr.Length; i++)
-            {
-                arr[i] = source[i];
-            }
-            return arr;
-        }
     }
 }

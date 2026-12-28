@@ -1,360 +1,229 @@
+using System.Buffers;
 using Stavefall.Core.Models;
 
 namespace Stavefall.Core.Fingering;
 
 /// <summary>Immutable note event supplied to <see cref="PianoPlayerHandOptimizer"/>.</summary>
 public readonly record struct PianoPlayerNoteInput(
-    int SourceNoteIndex,
-    int MidiPitch,
-    double KeyPositionCm,
-    bool IsBlackKey,
-    double TimeBeats,
-    double DurationBeats,
-    int BarNumber,
-    bool IsChord,
-    int ChordId,
-    int ChordMemberIndex,
-    int NotesInChord,
-    byte AnchoredFinger);
+    int SourceNoteIndex, int MidiPitch, double KeyPositionCm, bool IsBlackKey,
+    double TimeBeats, double DurationBeats, int BarNumber,
+    bool IsChord, int ChordId, int ChordMemberIndex, int NotesInChord, byte AnchoredFinger);
 
 /// <summary>Optimization output produced by <see cref="PianoPlayerHandOptimizer"/> for one input note.</summary>
-public readonly record struct PianoPlayerNoteOutput(
-    int SourceNoteIndex,
-    byte Finger,
-    double Cost,
-    bool IsAnchored);
+public readonly record struct PianoPlayerNoteOutput(int SourceNoteIndex, byte Finger, double Cost, bool IsAnchored);
 
 /// <summary>
 /// Single-hand dynamic finger-velocity optimizer faithfully ported from <c>marcomusy/pianoplayer</c> v3.0.2 (<c>pianoplayer/hand.py</c>).
+/// Uses exact 5-state Viterbi DP with sliding-window edge caching when posture memory is disabled, and incremental
+/// branch-and-bound DFS when posture memory or non-contiguous chords are active.
 /// </summary>
 public sealed class PianoPlayerHandOptimizer
 {
-    private const int WindowLength = 9;
-    private const int MinWindowDepth = 3;
-    private const double AutoDepthTimeHorizonBeats = 3.5;
-    private const double SentinelVelocity = 1.0e10;
-    private const double RelocationAlphaDefault = 0.3;
-    private const double BaseMaxFollowLagCm = 2.5;
-    private const double BaseMinFingerGapCm = 0.15;
-    private const int CancellationPollMask = 0x3FF;
+    private const int WindowLength = 9, MinWindowDepth = 3, CancellationPollMask = 0x3FF;
+    private const double AutoDepthTimeHorizonBeats = 3.5, SentinelVelocity = 1.0e10, InfCost = 1.0e30, RelocationAlphaDefault = 0.3, BaseMaxFollowLagCm = 2.5, BaseMinFingerGapCm = 0.15;
+    private static readonly double[] BaseFingerRestCm = [0.0, -7.0, -2.8, 0.0, 2.8, 5.6], FingerWeights = [0.0, 1.1, 1.0, 1.1, 0.9, 0.8], BlackDenoms = [0.0, 1.1 * 0.3, 1.0, 1.1 * 1.1, 0.9 * 0.8, 0.8 * 0.7];
 
-    // 1-indexed arrays so finger ids 1..5 map directly (slot 0 is unused), matching pianoplayer/hand.py.
-    private static readonly double[] BaseFingerRestCm = [0.0, -7.0, -2.8, 0.0, 2.8, 5.6];
-    private static readonly double[] FingerWeights = [0.0, 1.1, 1.0, 1.1, 0.9, 0.8];
-    private static readonly double[] BlackKeyFactors = [0.0, 0.3, 1.0, 1.1, 0.8, 0.7];
-
-    private readonly double[] _fingerRestCm = new double[6];
-    private readonly double[] _fingerPositions = new double[6];
+    private readonly HandAssignment _hand;
+    private readonly HandSize _handSize;
+    private readonly double _sizeFactor, _relocationAlpha = RelocationAlphaDefault, _maxSpanCm, _maxFollowLagCm, _minFingerGapCm;
+    private readonly int _depth;
+    private readonly bool _isAutoDepth, _preservePostureMemory, _useUpstreamChordStretchQuirk;
+    private readonly double[] _fingerRestCm = new double[6], _fingerPositions = new double[6];
     private bool _hasPositionState;
     private int _searchEvalCounter;
 
     /// <summary>Initializes a new single-hand optimizer.</summary>
     public PianoPlayerHandOptimizer(
-        HandAssignment hand,
-        HandSize handSize = HandSize.M,
-        int depth = AutoFingeringOptions.DefaultDepth,
-        bool preservePostureMemory = false,
-        bool useUpstreamChordStretchQuirk = false)
+        HandAssignment hand, HandSize handSize = HandSize.M, int depth = AutoFingeringOptions.DefaultDepth,
+        bool preservePostureMemory = false, bool useUpstreamChordStretchQuirk = false)
     {
         if (hand is not (HandAssignment.Right or HandAssignment.Left))
         {
             throw new ArgumentOutOfRangeException(nameof(hand), hand, "Hand must be Right or Left.");
         }
-
-        Hand = hand;
-        HandSize = Enum.IsDefined(handSize) ? handSize : HandSize.M;
-        SizeFactor = HandSizeMetadata.GetSizeFactor(HandSize);
-        IsAutoDepth = depth <= 0;
-        Depth = IsAutoDepth ? WindowLength : Math.Clamp(depth, AutoFingeringOptions.MinManualDepth, AutoFingeringOptions.MaxManualDepth);
-        PreservePostureMemory = preservePostureMemory;
-        UseUpstreamChordStretchQuirk = useUpstreamChordStretchQuirk;
-        RelocationAlpha = RelocationAlphaDefault;
-        MaxSpanCm = HandSizeMetadata.BaseMaxSpanCm * SizeFactor;
-        MaxFollowLagCm = BaseMaxFollowLagCm * SizeFactor;
-        MinFingerGapCm = BaseMinFingerGapCm * SizeFactor;
-
+        _hand = hand;
+        _handSize = Enum.IsDefined(handSize) ? handSize : HandSize.M;
+        _sizeFactor = HandSizeMetadata.GetSizeFactor(_handSize);
+        _isAutoDepth = depth <= 0;
+        _depth = _isAutoDepth ? WindowLength : Math.Clamp(depth, AutoFingeringOptions.MinManualDepth, AutoFingeringOptions.MaxManualDepth);
+        (_preservePostureMemory, _useUpstreamChordStretchQuirk) = (preservePostureMemory, useUpstreamChordStretchQuirk);
+        (_maxSpanCm, _maxFollowLagCm, _minFingerGapCm) = (HandSizeMetadata.BaseMaxSpanCm * _sizeFactor, BaseMaxFollowLagCm * _sizeFactor, BaseMinFingerGapCm * _sizeFactor);
         for (int f = 1; f <= 5; f++)
         {
-            _fingerRestCm[f] = BaseFingerRestCm[f] * SizeFactor;
+            _fingerRestCm[f] = BaseFingerRestCm[f] * _sizeFactor;
         }
         Array.Copy(_fingerRestCm, _fingerPositions, 6);
     }
 
     /// <summary>Gets which hand this optimizer models (<see cref="HandAssignment.Right"/> or <see cref="HandAssignment.Left"/>).</summary>
-    public HandAssignment Hand
-    {
-        get;
-    }
-
+    public HandAssignment Hand => _hand;
     /// <summary>Gets the configured <see cref="HandSize"/> preset.</summary>
-    public HandSize HandSize
-    {
-        get;
-    }
-
+    public HandSize HandSize => _handSize;
     /// <summary>Gets the linear scaling factor corresponding to <see cref="HandSize"/>.</summary>
-    public double SizeFactor
-    {
-        get;
-    }
-
+    public double SizeFactor => _sizeFactor;
     /// <summary>Gets the configured lookahead depth (<c>9</c> when <see cref="IsAutoDepth"/> is <see langword="true"/>, otherwise <c>5..9</c>).</summary>
-    public int Depth
-    {
-        get;
-    }
-
+    public int Depth => _depth;
     /// <summary>Gets a value indicating whether lookahead depth is dynamically chosen from note timing and chord size.</summary>
-    public bool IsAutoDepth
-    {
-        get;
-    }
-
+    public bool IsAutoDepth => _isAutoDepth;
     /// <summary>Gets a value indicating whether finger posture memory blending is enabled.</summary>
-    public bool PreservePostureMemory
-    {
-        get;
-    }
-
+    public bool PreservePostureMemory => _preservePostureMemory;
     /// <summary>Gets the posture-memory blend weight (<c>0.3</c> default, matching upstream <c>relocation_alpha</c>).</summary>
-    public double RelocationAlpha
-    {
-        get;
-    }
-
+    public double RelocationAlpha => _relocationAlpha;
     /// <summary>Gets a value indicating whether upstream's inverted chord-stretch scaling (<c>|dx| * hf / 0.8</c>) is enabled.</summary>
-    public bool UseUpstreamChordStretchQuirk
-    {
-        get;
-    }
-
+    public bool UseUpstreamChordStretchQuirk => _useUpstreamChordStretchQuirk;
     /// <summary>Gets the maximum allowed thumb-to-pinky span in centimeters when posture memory is active.</summary>
-    public double MaxSpanCm
-    {
-        get;
-    }
-
+    public double MaxSpanCm => _maxSpanCm;
     /// <summary>Gets the maximum follow lag in centimeters when posture memory is active.</summary>
-    public double MaxFollowLagCm
-    {
-        get;
-    }
-
+    public double MaxFollowLagCm => _maxFollowLagCm;
     /// <summary>Gets the minimum inter-finger separation gap in centimeters when posture memory is active.</summary>
-    public double MinFingerGapCm
-    {
-        get;
-    }
+    public double MinFingerGapCm => _minFingerGapCm;
 
     /// <summary>Generates fingering assignments for <paramref name="notes"/> within the optional inclusive bar bounds.</summary>
     public PianoPlayerNoteOutput[] Generate(
-        ReadOnlySpan<PianoPlayerNoteInput> notes,
-        int? startBar = null,
-        int? endBar = null,
-        Action<int, int, int>? progressCallback = null,
-        CancellationToken cancellationToken = default)
+        ReadOnlySpan<PianoPlayerNoteInput> notes, int? startBar = null, int? endBar = null,
+        Action<int, int, int>? progressCallback = null, CancellationToken cancellationToken = default)
     {
         int nTotal = notes.Length;
         if (nTotal == 0)
         {
             return [];
         }
-
-        bool isLeft = Hand == HandAssignment.Left;
-        var work = new WorkingNote[nTotal];
-        int effectiveTotal = 0;
-        bool chordsContiguous = true;
-        bool hasSeenAnyChord = false;
-        bool prevIsChord = false;
-        int prevChordId = 0;
-        int maxChordId = 0;
-
-        for (int i = 0; i < nTotal; i++)
+        bool isLeft = _hand == HandAssignment.Left, chordsContiguous = true, hasSeenChord = false, prevIsChord = false;
+        int effectiveTotal = 0, prevChordId = 0, maxChordId = 0;
+        WorkingNote[] work = ArrayPool<WorkingNote>.Shared.Rent(nTotal);
+        try
         {
-            PianoPlayerNoteInput src = notes[i];
-            byte anchor = src.AnchoredFinger is >= 1 and <= 5 ? src.AnchoredFinger : (byte)0;
-            if (src.IsChord)
+            for (int i = 0; i < nTotal; i++)
             {
-                if (!hasSeenAnyChord)
+                PianoPlayerNoteInput s = notes[i];
+                if (s.IsChord)
                 {
-                    hasSeenAnyChord = true;
-                    maxChordId = src.ChordId;
+                    if (!hasSeenChord)
+                    {
+                        (hasSeenChord, maxChordId) = (true, s.ChordId);
+                    }
+                    else if (prevIsChord && s.ChordId == prevChordId)
+                    {
+                        chordsContiguous &= s.MidiPitch > work[i - 1].MidiPitch;
+                    }
+                    else if (s.ChordId > maxChordId)
+                    {
+                        maxChordId = s.ChordId;
+                    }
+                    else
+                    {
+                        chordsContiguous = false;
+                    }
+                    prevChordId = s.ChordId;
                 }
-                else if (prevIsChord && src.ChordId == prevChordId)
+                prevIsChord = s.IsChord;
+                work[i] = new WorkingNote(s.SourceNoteIndex, s.MidiPitch, isLeft ? -s.KeyPositionCm : s.KeyPositionCm, s.IsBlackKey, s.TimeBeats, s.DurationBeats, s.BarNumber, s.IsChord, s.ChordId, s.ChordMemberIndex, s.NotesInChord, s.AnchoredFinger is >= 1 and <= 5 ? s.AnchoredFinger : (byte)0);
+                if (IsInBarRange(s.BarNumber, startBar, endBar))
                 {
-                    // Same contiguous chord group.
+                    effectiveTotal++;
                 }
-                else if (src.ChordId > maxChordId)
+            }
+
+            Array.Copy(_fingerRestCm, _fingerPositions, 6);
+            _hasPositionState = false;
+            _searchEvalCounter = 0;
+            bool canUseViterbi = !_preservePostureMemory && chordsContiguous, currentAutoDepth = _isAutoDepth;
+            int currentDepth = Math.Clamp(_depth, MinWindowDepth, WindowLength), outLen = 0, processedCount = 0;
+            bool isShortManualDepth = !_isAutoDepth && currentDepth < WindowLength;
+            int tailPopThreshold = isShortManualDepth ? nTotal - currentDepth : nTotal - 10;
+            byte startFinger = 0;
+            double vel = 0.0;
+
+            Span<byte> outSeq = stackalloc byte[WindowLength];
+            Span<WorkingNote> window = stackalloc WorkingNote[WindowLength];
+            Span<double> edgeCosts = canUseViterbi ? stackalloc double[8 * 25] : Span<double>.Empty;
+            Span<byte> edgeSkips = canUseViterbi ? stackalloc byte[8 * 6] : Span<byte>.Empty;
+            Span<int> edgeTags = canUseViterbi ? stackalloc int[8] : Span<int>.Empty;
+            if (canUseViterbi)
+            {
+                edgeTags.Fill(int.MinValue);
+            }
+
+            for (int i = 0; i < nTotal; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int barNum = work[i].BarNumber;
+                if (barNum > 0)
                 {
-                    maxChordId = src.ChordId;
+                    if (startBar.HasValue && barNum < startBar.Value)
+                    {
+                        continue;
+                    }
+                    if (endBar.HasValue && barNum > endBar.Value)
+                    {
+                        break;
+                    }
+                }
+                processedCount++;
+                if (i > nTotal - 11 && currentAutoDepth)
+                {
+                    (currentAutoDepth, currentDepth) = (false, Math.Clamp(nTotal - i, MinWindowDepth, WindowLength));
+                }
+                int sliceLen = Math.Min(WindowLength, nTotal - i);
+                work.AsSpan(i, sliceLen).CopyTo(window);
+                if (sliceLen < WindowLength)
+                {
+                    window[sliceLen..].Fill(window[sliceLen - 1]);
+                }
+
+                byte anchored = work[i].AnchoredFinger, bestFinger;
+                if (anchored is >= 1 and <= 5)
+                {
+                    bestFinger = anchored;
+                    vel = OptimizeSequence(window, i, sliceLen, anchored, currentAutoDepth, ref currentDepth, outSeq, canUseViterbi, edgeCosts, edgeSkips, edgeTags, cancellationToken);
+                    (outLen, startFinger) = (isShortManualDepth ? currentDepth : WindowLength, outSeq[1]);
+                }
+                else if (i > tailPopThreshold && outLen > 1 && outSeq[1] is >= 1 and <= 5)
+                {
+                    bestFinger = outSeq[1];
+                    for (int k = 1; k < outLen - 1; k++)
+                    {
+                        outSeq[k] = outSeq[k + 1];
+                    }
+                    outLen--;
+                    startFinger = outLen > 1 && outSeq[1] is >= 1 and <= 5 ? outSeq[1] : (isShortManualDepth ? (byte)0 : bestFinger);
+                    outSeq[0] = bestFinger = EnforceChordGroupConsistency(work, nTotal, i, bestFinger, isLeft, chordsContiguous);
                 }
                 else
                 {
-                    chordsContiguous = false;
+                    vel = OptimizeSequence(window, i, sliceLen, startFinger, currentAutoDepth, ref currentDepth, outSeq, canUseViterbi, edgeCosts, edgeSkips, edgeTags, cancellationToken);
+                    outLen = isShortManualDepth ? currentDepth : WindowLength;
+                    startFinger = outSeq[1] is >= 1 and <= 5 ? outSeq[1] : outSeq[0];
+                    outSeq[0] = bestFinger = EnforceChordGroupConsistency(work, nTotal, i, outSeq[0], isLeft, chordsContiguous);
                 }
-                prevChordId = src.ChordId;
-            }
-            prevIsChord = src.IsChord;
-
-            work[i] = new WorkingNote
-            {
-                SourceNoteIndex = src.SourceNoteIndex,
-                MidiPitch = src.MidiPitch,
-                X = isLeft ? -src.KeyPositionCm : src.KeyPositionCm,
-                IsBlack = src.IsBlackKey,
-                Time = src.TimeBeats,
-                Duration = src.DurationBeats,
-                BarNumber = src.BarNumber,
-                IsChord = src.IsChord,
-                ChordId = src.ChordId,
-                ChordMemberIndex = src.ChordMemberIndex,
-                NotesInChord = src.NotesInChord,
-                AnchoredFinger = anchor,
-                AssignedFinger = anchor,
-                Cost = 0.0
-            };
-
-            if (IsInBarRange(src.BarNumber, startBar, endBar))
-            {
-                effectiveTotal++;
-            }
-        }
-
-        Array.Copy(_fingerRestCm, _fingerPositions, 6);
-        _hasPositionState = false;
-        _searchEvalCounter = 0;
-
-        bool currentAutoDepth = IsAutoDepth;
-        int currentDepth = Math.Clamp(Depth, MinWindowDepth, WindowLength);
-        bool isShortManualDepth = !IsAutoDepth && currentDepth < WindowLength;
-        int tailPopThreshold = isShortManualDepth ? nTotal - currentDepth : nTotal - 10;
-        byte startFinger = 0;
-        Span<byte> outSeq = stackalloc byte[WindowLength];
-        int outLen = 0;
-        double vel = 0.0;
-        int processedCount = 0;
-
-        Span<WorkingNote> window = stackalloc WorkingNote[WindowLength];
-
-        for (int i = 0; i < nTotal; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            int barNum = work[i].BarNumber;
-            if (barNum > 0)
-            {
-                if (startBar.HasValue && barNum < startBar.Value)
+                (work[i].AssignedFinger, work[i].Cost) = (bestFinger, vel);
+                if (_preservePostureMemory || !_hasPositionState)
                 {
-                    continue;
+                    SetFingersPositions(outSeq, window, 0, _fingerPositions, !_hasPositionState);
+                    _hasPositionState = true;
                 }
-                if (endBar.HasValue && barNum > endBar.Value)
-                {
-                    break;
-                }
-            }
-
-            processedCount++;
-
-            if (i > nTotal - 11 && currentAutoDepth)
-            {
-                currentAutoDepth = false;
-                currentDepth = Math.Clamp(nTotal - i, MinWindowDepth, WindowLength);
-            }
-
-            int sliceLen = Math.Min(WindowLength, nTotal - i);
-            for (int w = 0; w < sliceLen; w++)
-            {
-                window[w] = work[i + w];
-            }
-            WorkingNote tailPad = window[sliceLen - 1];
-            for (int w = sliceLen; w < WindowLength; w++)
-            {
-                window[w] = tailPad;
-            }
-
-            byte anchored = work[i].AnchoredFinger;
-            if (anchored is >= 1 and <= 5)
-            {
-                work[i].AssignedFinger = anchored;
-                vel = OptimizeSequence(window, anchored, currentAutoDepth, ref currentDepth, outSeq, cancellationToken);
-                outLen = isShortManualDepth ? currentDepth : WindowLength;
-                startFinger = outSeq[1];
-                SetFingersPositions(outSeq, window, 0, _fingerPositions, forceRelaxed: !_hasPositionState);
-                _hasPositionState = true;
-                work[i].Cost = vel;
                 progressCallback?.Invoke(processedCount, effectiveTotal, barNum);
-                continue;
             }
 
-            byte bestFinger;
-            if (i > tailPopThreshold && outLen > 1 && outSeq[1] is >= 1 and <= 5)
+            var results = new PianoPlayerNoteOutput[nTotal];
+            for (int i = 0; i < nTotal; i++)
             {
-                bestFinger = outSeq[1];
-                for (int k = 1; k < outLen - 1; k++)
-                {
-                    outSeq[k] = outSeq[k + 1];
-                }
-                outLen--;
-                outSeq[0] = bestFinger;
-                startFinger = outLen > 1 && outSeq[1] is >= 1 and <= 5
-                    ? outSeq[1]
-                    : (isShortManualDepth ? (byte)0 : bestFinger);
+                results[i] = new PianoPlayerNoteOutput(work[i].SourceNoteIndex, work[i].AssignedFinger, work[i].Cost, work[i].AnchoredFinger is >= 1 and <= 5);
             }
-            else
-            {
-                vel = OptimizeSequence(window, startFinger, currentAutoDepth, ref currentDepth, outSeq, cancellationToken);
-                outLen = isShortManualDepth ? currentDepth : WindowLength;
-                bestFinger = outSeq[0];
-                startFinger = outSeq[1] is >= 1 and <= 5 ? outSeq[1] : outSeq[0];
-            }
-
-            bestFinger = EnforceChordGroupConsistency(work, i, bestFinger, isLeft, chordsContiguous);
-            outSeq[0] = bestFinger;
-            work[i].AssignedFinger = bestFinger;
-            SetFingersPositions(outSeq, window, 0, _fingerPositions, forceRelaxed: !_hasPositionState);
-            _hasPositionState = true;
-            work[i].Cost = vel;
-
-            progressCallback?.Invoke(processedCount, effectiveTotal, barNum);
+            return results;
         }
-
-        var results = new PianoPlayerNoteOutput[nTotal];
-        for (int i = 0; i < nTotal; i++)
+        finally
         {
-            results[i] = new PianoPlayerNoteOutput(
-                work[i].SourceNoteIndex,
-                work[i].AssignedFinger,
-                work[i].Cost,
-                work[i].AnchoredFinger is >= 1 and <= 5);
+            ArrayPool<WorkingNote>.Shared.Return(work, clearArray: false);
         }
-
-        return results;
     }
 
     internal static bool IsInBarRange(int barNumber, int? startBar, int? endBar)
-    {
-        if (barNumber <= 0)
-        {
-            return true;
-        }
-        if (startBar.HasValue && barNumber < startBar.Value)
-        {
-            return false;
-        }
-        if (endBar.HasValue && barNumber > endBar.Value)
-        {
-            return false;
-        }
-        return true;
-    }
+        => barNumber <= 0 || ((!startBar.HasValue || barNumber >= startBar.Value) && (!endBar.HasValue || barNumber <= endBar.Value));
 
     private double OptimizeSequence(
-        ReadOnlySpan<WorkingNote> window,
-        byte startFinger,
-        bool autoDepth,
-        ref int activeDepth,
-        Span<byte> bestFingering,
-        CancellationToken cancellationToken)
+        ReadOnlySpan<WorkingNote> window, int baseIndex, int sliceLen, byte startFinger, bool autoDepth, ref int activeDepth,
+        Span<byte> bestFingering, bool canUseViterbi, Span<double> edgeCosts, Span<byte> edgeSkips, Span<int> edgeTags, CancellationToken ct)
     {
         int depth = activeDepth;
         if (autoDepth)
@@ -365,11 +234,10 @@ public sealed class PianoPlayerHandOptimizer
             }
             else
             {
-                double tn0 = window[0].Time;
                 for (int d = 4; d <= WindowLength; d++)
                 {
                     depth = d;
-                    if (window[d - 1].Time - tn0 > AutoDepthTimeHorizonBeats)
+                    if (window[d - 1].Time - window[0].Time > AutoDepthTimeHorizonBeats)
                     {
                         break;
                     }
@@ -377,546 +245,450 @@ public sealed class PianoPlayerHandOptimizer
             }
             activeDepth = depth;
         }
-
         bestFingering.Clear();
-        Span<byte> candidate = stackalloc byte[WindowLength];
-        double minVel = SentinelVelocity;
-        bool isLeft = Hand == HandAssignment.Left;
-
-        Backtrack(0, depth, startFinger, isLeft, window, candidate, bestFingering, ref minVel, cancellationToken);
-
-        if (!UseUpstreamChordStretchQuirk && minVel >= SentinelVelocity && window[0].IsChord && startFinger != 0 && window[0].AnchoredFinger == 0)
+        bool isLeft = _hand == HandAssignment.Left;
+        double minVel = SolveWindow(window, baseIndex, sliceLen, depth, startFinger, isLeft, canUseViterbi, edgeCosts, edgeSkips, edgeTags, bestFingering, ct);
+        if (!_useUpstreamChordStretchQuirk && minVel >= SentinelVelocity && window[0].IsChord && startFinger != 0 && window[0].AnchoredFinger == 0)
         {
-            Backtrack(0, depth, startFinger: 0, isLeft, window, candidate, bestFingering, ref minVel, cancellationToken);
+            minVel = SolveWindow(window, baseIndex, sliceLen, depth, 0, isLeft, canUseViterbi, edgeCosts, edgeSkips, edgeTags, bestFingering, ct);
         }
-
         if (minVel >= SentinelVelocity)
         {
-            if (!UseUpstreamChordStretchQuirk && window[0].IsChord)
-            {
-                int chordId = window[0].ChordId;
-                int memberOffset = window[0].ChordMemberIndex;
-                byte anchorOrStart = window[0].AnchoredFinger is >= 1 and <= 5 ? window[0].AnchoredFinger : (byte)0;
-                byte baseFinger = anchorOrStart != 0
-                    ? anchorOrStart
-                    : (byte)(isLeft ? Math.Clamp(5 - memberOffset, 1, 5) : Math.Clamp(1 + memberOffset, 1, 5));
-
-                for (int k = 0; k < WindowLength; k++)
-                {
-                    if (window[k].IsChord && window[k].ChordId == chordId)
-                    {
-                        int offset = window[k].ChordMemberIndex - memberOffset;
-                        bestFingering[k] = (byte)(isLeft
-                            ? Math.Clamp(baseFinger - offset, 1, 5)
-                            : Math.Clamp(baseFinger + offset, 1, 5));
-                    }
-                    else
-                    {
-                        bestFingering[k] = k > 0 ? bestFingering[k - 1] : baseFinger;
-                    }
-                }
-            }
-            else
-            {
-                byte fallback = startFinger is >= 1 and <= 5 ? startFinger : (byte)3;
-                bestFingering.Fill(fallback);
-            }
+            FillFallbackFingering(window, startFinger, isLeft, bestFingering);
             minVel = ComputeAverageVelocity(bestFingering, window, depth, isLeft);
         }
-
         return minVel;
     }
 
-    private void Backtrack(
-        int level,
-        int depth,
-        byte startFinger,
-        bool isLeft,
-        ReadOnlySpan<WorkingNote> window,
-        Span<byte> candidate,
-        Span<byte> bestFingering,
-        ref double minVel,
-        CancellationToken cancellationToken)
+    private double SolveWindow(ReadOnlySpan<WorkingNote> window, int baseIndex, int sliceLen, int depth, byte startFinger, bool isLeft, bool canUseViterbi, Span<double> edgeCosts, Span<byte> edgeSkips, Span<int> edgeTags, Span<byte> bestFingering, CancellationToken ct)
+        => canUseViterbi ? SolveViterbi(window, baseIndex, sliceLen, depth, startFinger, isLeft, edgeCosts, edgeSkips, edgeTags, bestFingering) : SolveBranchAndBound(window, depth, startFinger, isLeft, bestFingering, ct);
+
+    private void FillFallbackFingering(ReadOnlySpan<WorkingNote> window, byte startFinger, bool isLeft, Span<byte> bestFingering)
+    {
+        if (_useUpstreamChordStretchQuirk || !window[0].IsChord)
+        {
+            bestFingering.Fill(startFinger is >= 1 and <= 5 ? startFinger : (byte)3);
+            return;
+        }
+        int chordId = window[0].ChordId, memberOffset = window[0].ChordMemberIndex, anchoredMask = 0;
+        for (int k = 1; k < WindowLength; k++)
+        {
+            if (window[k].IsChord && window[k].ChordId == chordId && window[k].AnchoredFinger is >= 1 and <= 5)
+            {
+                anchoredMask |= 1 << window[k].AnchoredFinger;
+            }
+        }
+        byte baseFinger = window[0].AnchoredFinger is >= 1 and <= 5 ? window[0].AnchoredFinger : PickNonCollidingChordFinger((byte)(isLeft ? Math.Clamp(5 - memberOffset, 1, 5) : Math.Clamp(1 + memberOffset, 1, 5)), anchoredMask);
+        for (int k = 0; k < WindowLength; k++)
+        {
+            bestFingering[k] = window[k].IsChord && window[k].ChordId == chordId
+                ? (window[k].AnchoredFinger is >= 1 and <= 5 ? window[k].AnchoredFinger : PickNonCollidingChordFinger((byte)(isLeft ? Math.Clamp(baseFinger - (window[k].ChordMemberIndex - memberOffset), 1, 5) : Math.Clamp(baseFinger + (window[k].ChordMemberIndex - memberOffset), 1, 5)), anchoredMask))
+                : (k > 0 ? bestFingering[k - 1] : baseFinger);
+        }
+    }
+
+    private static byte PickNonCollidingChordFinger(byte preferred, int forbiddenMask)
+    {
+        if ((forbiddenMask & (1 << preferred)) == 0)
+        {
+            return preferred;
+        }
+        byte best = preferred;
+        int bestDist = int.MaxValue;
+        for (byte c = 1; c <= 5; c++)
+        {
+            int d = Math.Abs(c - preferred);
+            if ((forbiddenMask & (1 << c)) == 0 && (d < bestDist || (d == bestDist && c < best)))
+            {
+                (bestDist, best) = (d, c);
+            }
+        }
+        return best;
+    }
+
+    private double SolveViterbi(
+        ReadOnlySpan<WorkingNote> window, int baseIndex, int sliceLen, int depth, byte startFinger, bool isLeft,
+        Span<double> edgeCosts, Span<byte> edgeSkips, Span<int> edgeTags, Span<byte> bestFingering)
+    {
+        Span<double> prevCost = stackalloc double[6], currCost = stackalloc double[6];
+        Span<uint> prevPath = stackalloc uint[6], currPath = stackalloc uint[6];
+        prevCost.Fill(InfCost);
+        (byte f0Min, byte f0Max) = startFinger is >= 1 and <= 5 ? (startFinger, startFinger) : ((byte)1, (byte)5);
+        for (byte f = f0Min; f <= f0Max; f++)
+        {
+            (prevCost[f], prevPath[f]) = (0.0, f);
+        }
+
+        for (int i = 1; i < depth; i++)
+        {
+            int tag = i < sliceLen ? (baseIndex + i) : -(baseIndex + sliceLen), slot = tag >= 0 ? (tag & 7) : 7;
+            if (edgeTags[slot] != tag)
+            {
+                edgeTags[slot] = tag;
+                FillEdgeTransition(in window[i - 1], in window[i], isLeft, edgeCosts.Slice(slot * 25, 25), edgeSkips.Slice(slot * 6, 6));
+            }
+            ReadOnlySpan<double> costs = edgeCosts.Slice(slot * 25, 25);
+            ReadOnlySpan<byte> skips = edgeSkips.Slice(slot * 6, 6);
+            byte fixedFb = window[i].IsChord && window[i].AnchoredFinger is >= 1 and <= 5 ? window[i].AnchoredFinger : (byte)0;
+            (byte fbMin, byte fbMax) = fixedFb != 0 ? (fixedFb, fixedFb) : ((byte)1, (byte)5);
+            currCost.Fill(InfCost);
+            for (byte fa = 1; fa <= 5; fa++)
+            {
+                double pc = prevCost[fa];
+                byte allowed = skips[fa];
+                if (pc >= InfCost || allowed == 0)
+                {
+                    continue;
+                }
+                int row = (fa - 1) * 5;
+                uint prefix = prevPath[fa] << 3;
+                for (byte fb = fbMin; fb <= fbMax; fb++)
+                {
+                    if ((allowed & (1 << fb)) == 0)
+                    {
+                        continue;
+                    }
+                    double c = pc + costs[row + (fb - 1)];
+                    uint p = prefix | fb;
+                    if (c < currCost[fb] || (c == currCost[fb] && p < currPath[fb]))
+                    {
+                        (currCost[fb], currPath[fb]) = (c, p);
+                    }
+                }
+            }
+            currCost.CopyTo(prevCost);
+            currPath.CopyTo(prevPath);
+        }
+
+        double bestVel = SentinelVelocity, denom = depth - 1;
+        uint bestPath = uint.MaxValue;
+        for (byte f = 1; f <= 5; f++)
+        {
+            if (prevCost[f] < InfCost && prevCost[f] / denom is double vel && (vel < bestVel || (vel == bestVel && prevPath[f] < bestPath)))
+            {
+                (bestVel, bestPath) = (vel, prevPath[f]);
+            }
+        }
+        if (bestVel >= SentinelVelocity)
+        {
+            return SentinelVelocity;
+        }
+        for (int k = depth - 1; k >= 0; k--, bestPath >>= 3)
+        {
+            bestFingering[k] = (byte)(bestPath & 7u);
+        }
+        return bestVel;
+    }
+
+    private void FillEdgeTransition(in WorkingNote na, in WorkingNote nb, bool isLeft, Span<double> costMatrix, Span<byte> allowedMasks)
+    {
+        double dt = Math.Abs(nb.Time - na.Time) + 0.1;
+        double[] denoms = nb.IsBlack ? BlackDenoms : FingerWeights, rest = _fingerRestCm;
+        for (byte fa = 1; fa <= 5; fa++)
+        {
+            byte mask = 0;
+            int row = (fa - 1) * 5;
+            for (byte fb = 1; fb <= 5; fb++)
+            {
+                if (!ShouldSkip(fa, fb, in na, in nb, _sizeFactor, isLeft, _useUpstreamChordStretchQuirk))
+                {
+                    mask |= (byte)(1 << fb);
+                    costMatrix[row + (fb - 1)] = (Math.Abs(nb.X - ((rest[fb] - rest[fa]) + na.X)) / dt) / denoms[fb];
+                }
+            }
+            allowedMasks[fa] = mask;
+        }
+    }
+
+    private double SolveBranchAndBound(ReadOnlySpan<WorkingNote> window, int depth, byte startFinger, bool isLeft, Span<byte> bestFingering, CancellationToken ct)
+    {
+        Span<byte> skipMasks = stackalloc byte[WindowLength * 6], chordAnchor = stackalloc byte[WindowLength], candidate = stackalloc byte[WindowLength];
+        Span<double> stepDt = stackalloc double[WindowLength], posStack = stackalloc double[WindowLength * 6];
+        for (int i = 1; i < depth; i++)
+        {
+            stepDt[i] = Math.Abs(window[i].Time - window[i - 1].Time) + 0.1;
+            chordAnchor[i] = window[i].IsChord && window[i].AnchoredFinger is >= 1 and <= 5 ? window[i].AnchoredFinger : (byte)0;
+            for (byte fa = 1; fa <= 5; fa++)
+            {
+                byte mask = 0;
+                for (byte fb = 1; fb <= 5; fb++)
+                {
+                    if (!ShouldSkip(fa, fb, in window[i - 1], in window[i], _sizeFactor, isLeft, _useUpstreamChordStretchQuirk))
+                    {
+                        mask |= (byte)(1 << fb);
+                    }
+                }
+                skipMasks[(i * 6) + fa] = mask;
+            }
+        }
+        double minVel = SentinelVelocity, invSteps = 1.0 / (depth - 1);
+        (byte f0Min, byte f0Max) = startFinger is >= 1 and <= 5 ? (startFinger, startFinger) : ((byte)1, (byte)5);
+        for (byte f0 = f0Min; f0 <= f0Max; f0++)
+        {
+            candidate[0] = f0;
+            _fingerPositions.AsSpan().CopyTo(posStack[..6]);
+            SetFingersPositions(candidate, window, 0, posStack[..6], false);
+            BacktrackBounded(1, depth, 0.0, 0.0, invSteps, isLeft, window, skipMasks, stepDt, chordAnchor, posStack, candidate, bestFingering, ref minVel, ct);
+        }
+        return minVel;
+    }
+
+    private void BacktrackBounded(
+        int level, int depth, double vSum, double chordPenalty, double invSteps, bool isLeft,
+        ReadOnlySpan<WorkingNote> window, ReadOnlySpan<byte> skipMasks, ReadOnlySpan<double> stepDt, ReadOnlySpan<byte> chordAnchor,
+        Span<double> posStack, Span<byte> candidate, Span<byte> bestFingering, ref double minVel, CancellationToken ct)
     {
         if (level == depth)
         {
             if ((++_searchEvalCounter & CancellationPollMask) == 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                ct.ThrowIfCancellationRequested();
             }
-
-            double vel = ComputeAverageVelocity(candidate, window, depth, isLeft);
+            double vel = (vSum / (depth - 1)) + chordPenalty;
             if (vel < minVel)
             {
-                candidate.CopyTo(bestFingering);
+                candidate[..depth].CopyTo(bestFingering);
                 minVel = vel;
             }
             return;
         }
-
-        byte minChoice = level == 0 && startFinger is >= 1 and <= 5 ? startFinger : (byte)1;
-        byte maxChoice = level == 0 && startFinger is >= 1 and <= 5 ? startFinger : (byte)5;
-
-        for (byte finger = minChoice; finger <= maxChoice; finger++)
+        byte allowed = skipMasks[(level * 6) + candidate[level - 1]];
+        if (allowed == 0)
         {
-            if (level > 0 && ShouldSkip(candidate[level - 1], finger, in window[level - 1], in window[level], SizeFactor, isLeft, UseUpstreamChordStretchQuirk))
+            return;
+        }
+        byte fixedFb = chordAnchor[level];
+        (byte fbMin, byte fbMax) = fixedFb != 0 ? (fixedFb, fixedFb) : ((byte)1, (byte)5);
+        ref readonly WorkingNote nb = ref window[level];
+        double dt = stepDt[level];
+        double[] denoms = nb.IsBlack ? BlackDenoms : FingerWeights;
+        ReadOnlySpan<double> prevPos = posStack.Slice((level - 1) * 6, 6);
+        Span<double> currPos = posStack.Slice(level * 6, 6);
+        for (byte fb = fbMin; fb <= fbMax; fb++)
+        {
+            if ((allowed & (1 << fb)) == 0)
             {
                 continue;
             }
-
-            candidate[level] = finger;
-            Backtrack(level + 1, depth, startFinger, isLeft, window, candidate, bestFingering, ref minVel, cancellationToken);
+            double nextSum = vSum + (Math.Abs(nb.X - prevPos[fb]) / dt) / denoms[fb];
+            double nextPenalty = nb.IsChord ? chordPenalty + ComputeIncrementalChordPenalty(level, fb, in nb, window, candidate, isLeft) : chordPenalty;
+            if ((nextSum * invSteps) + nextPenalty > minVel + 1e-12)
+            {
+                continue;
+            }
+            candidate[level] = fb;
+            if (level + 1 < depth)
+            {
+                prevPos.CopyTo(currPos);
+                SetFingersPositions(candidate, window, level, currPos, false);
+            }
+            BacktrackBounded(level + 1, depth, nextSum, nextPenalty, invSteps, isLeft, window, skipMasks, stepDt, chordAnchor, posStack, candidate, bestFingering, ref minVel, ct);
         }
     }
 
-    private double ComputeAverageVelocity(
-        ReadOnlySpan<byte> fingering,
-        ReadOnlySpan<WorkingNote> notes,
-        int depth,
-        bool isLeft)
+    private static double ComputeIncrementalChordPenalty(int level, byte fi, in WorkingNote current, ReadOnlySpan<WorkingNote> notes, ReadOnlySpan<byte> fingering, bool isLeft)
     {
-        double chordPenalty = 0.0;
+        double penalty = 0.0;
+        for (int p = 0; p < level; p++)
+        {
+            ref readonly WorkingNote prior = ref notes[p];
+            byte pf = fingering[p];
+            if (prior.IsChord && prior.ChordId == current.ChordId && pf is >= 1 and <= 5)
+            {
+                penalty += fi == pf && current.MidiPitch != prior.MidiPitch ? 1.0e6 : ComputeChordOrderPenalty(current.MidiPitch, fi, prior.MidiPitch, pf, isLeft) > 0 ? 2.0e5 : 0.0;
+            }
+        }
+        return penalty;
+    }
+
+    private double ComputeAverageVelocity(ReadOnlySpan<byte> fingering, ReadOnlySpan<WorkingNote> notes, int depth, bool isLeft)
+    {
+        double chordPenalty = 0.0, vmean = 0.0;
         for (int i = 0; i < depth; i++)
         {
-            ref readonly WorkingNote current = ref notes[i];
-            if (!current.IsChord)
+            if (notes[i].IsChord)
             {
-                continue;
-            }
-
-            byte fi = fingering[i];
-            if (fi is < 1 or > 5)
-            {
-                chordPenalty += 1.0e6;
-                continue;
-            }
-
-            for (int p = 0; p < i; p++)
-            {
-                ref readonly WorkingNote prior = ref notes[p];
-                if (!prior.IsChord || prior.ChordId != current.ChordId)
-                {
-                    continue;
-                }
-
-                byte pf = fingering[p];
-                if (pf is < 1 or > 5)
-                {
-                    continue;
-                }
-
-                if (fi == pf && current.MidiPitch != prior.MidiPitch)
-                {
-                    chordPenalty += 1.0e6;
-                    continue;
-                }
-
-                if (!isLeft)
-                {
-                    if ((current.MidiPitch > prior.MidiPitch && fi <= pf)
-                        || (current.MidiPitch < prior.MidiPitch && fi >= pf))
-                    {
-                        chordPenalty += 2.0e5;
-                    }
-                }
-                else
-                {
-                    if ((current.MidiPitch > prior.MidiPitch && fi >= pf)
-                        || (current.MidiPitch < prior.MidiPitch && fi <= pf))
-                    {
-                        chordPenalty += 2.0e5;
-                    }
-                }
+                chordPenalty += fingering[i] is < 1 or > 5 ? 1.0e6 : ComputeIncrementalChordPenalty(i, fingering[i], in notes[i], notes, fingering, isLeft);
             }
         }
-
-        Span<double> fingerPos = stackalloc double[6];
-        _fingerPositions.AsSpan().CopyTo(fingerPos);
-        SetFingersPositions(fingering, notes, 0, fingerPos, forceRelaxed: false);
-
-        double vmean = 0.0;
+        Span<double> pos = stackalloc double[6];
+        _fingerPositions.AsSpan().CopyTo(pos);
+        SetFingersPositions(fingering, notes, 0, pos, false);
         for (int i = 1; i < depth; i++)
         {
-            ref readonly WorkingNote na = ref notes[i - 1];
             ref readonly WorkingNote nb = ref notes[i];
-            byte fb = fingering[i];
-            double dx = Math.Abs(nb.X - fingerPos[fb]);
-            double dt = Math.Abs(nb.Time - na.Time) + 0.1;
-            double v = dx / dt;
-
-            double weight = FingerWeights[fb];
-            if (nb.IsBlack)
-            {
-                v /= weight * BlackKeyFactors[fb];
-            }
-            else
-            {
-                v /= weight;
-            }
-
-            vmean += v;
-            SetFingersPositions(fingering, notes, i, fingerPos, forceRelaxed: false);
+            vmean += (Math.Abs(nb.X - pos[fingering[i]]) / (Math.Abs(nb.Time - notes[i - 1].Time) + 0.1)) / (nb.IsBlack ? BlackDenoms : FingerWeights)[fingering[i]];
+            SetFingersPositions(fingering, notes, i, pos, false);
         }
-
         return (vmean / (depth - 1)) + chordPenalty;
     }
 
-    private void SetFingersPositions(
-        ReadOnlySpan<byte> fings,
-        ReadOnlySpan<WorkingNote> notes,
-        int index,
-        Span<double> fingerPositions,
-        bool forceRelaxed)
+    private void SetFingersPositions(ReadOnlySpan<byte> fings, ReadOnlySpan<WorkingNote> notes, int index, Span<double> pos, bool forceRelaxed)
     {
         byte fi = fings[index];
         if (fi is < 1 or > 5)
         {
             return;
         }
-
-        double noteX = notes[index].X;
-        double ifx = _fingerRestCm[fi];
-
-        if (forceRelaxed || !PreservePostureMemory)
+        double noteX = notes[index].X, ifx = _fingerRestCm[fi];
+        if (forceRelaxed || !_preservePostureMemory)
         {
             for (int j = 1; j <= 5; j++)
             {
-                fingerPositions[j] = (_fingerRestCm[j] - ifx) + noteX;
+                pos[j] = (_fingerRestCm[j] - ifx) + noteX;
             }
-            fingerPositions[fi] = noteX;
+            pos[fi] = noteX;
             return;
         }
-
-        Span<double> targets = stackalloc double[6];
         for (int j = 1; j <= 5; j++)
         {
-            targets[j] = (_fingerRestCm[j] - ifx) + noteX;
+            double target = (_fingerRestCm[j] - ifx) + noteX;
+            pos[j] = j == fi ? noteX : target + Math.Clamp((RelocationAlphaDefault * pos[j]) + ((1.0 - RelocationAlphaDefault) * target) - target, -_maxFollowLagCm, _maxFollowLagCm);
         }
-
-        for (int j = 1; j <= 5; j++)
-        {
-            if (j == fi)
-            {
-                fingerPositions[j] = noteX;
-            }
-            else
-            {
-                fingerPositions[j] = (RelocationAlpha * fingerPositions[j]) + ((1.0 - RelocationAlpha) * targets[j]);
-            }
-        }
-
-        ApplyPositionConstraints(fingerPositions, fi, noteX, targets);
-    }
-
-    private void ApplyPositionConstraints(
-        Span<double> fingerPositions,
-        byte activeFinger,
-        double noteX,
-        ReadOnlySpan<double> targets)
-    {
-        for (int j = 1; j <= 5; j++)
-        {
-            if (j == activeFinger)
-            {
-                continue;
-            }
-
-            double lag = fingerPositions[j] - targets[j];
-            if (lag > MaxFollowLagCm)
-            {
-                fingerPositions[j] = targets[j] + MaxFollowLagCm;
-            }
-            else if (lag < -MaxFollowLagCm)
-            {
-                fingerPositions[j] = targets[j] - MaxFollowLagCm;
-            }
-        }
-
         for (int j = 2; j <= 5; j++)
         {
-            double minAllowed = fingerPositions[j - 1] + MinFingerGapCm;
-            if (fingerPositions[j] < minAllowed)
-            {
-                fingerPositions[j] = minAllowed;
-            }
+            pos[j] = Math.Max(pos[j], pos[j - 1] + _minFingerGapCm);
         }
-
-        double span = fingerPositions[5] - fingerPositions[1];
-        if (span > MaxSpanCm)
+        if (pos[5] - pos[1] > _maxSpanCm)
         {
-            double limit = MaxSpanCm / 2.0;
+            double limit = _maxSpanCm * 0.5;
             for (int j = 1; j <= 5; j++)
             {
-                if (j == activeFinger)
+                if (j != fi)
                 {
-                    continue;
-                }
-
-                double off = fingerPositions[j] - noteX;
-                if (off > limit)
-                {
-                    fingerPositions[j] = noteX + limit;
-                }
-                else if (off < -limit)
-                {
-                    fingerPositions[j] = noteX - limit;
+                    pos[j] = noteX + Math.Clamp(pos[j] - noteX, -limit, limit);
                 }
             }
         }
-
-        fingerPositions[activeFinger] = noteX;
+        pos[fi] = noteX;
     }
 
-    internal static bool ShouldSkip(
-        byte fa,
-        byte fb,
-        in WorkingNote na,
-        in WorkingNote nb,
-        double hf,
-        bool isLeft,
-        bool useUpstreamChordStretchQuirk)
+    internal static bool ShouldSkip(byte fa, byte fb, in WorkingNote na, in WorkingNote nb, double hf, bool isLeft, bool useUpstreamChordStretchQuirk)
     {
         double xba = nb.X - na.X;
-
         if (!na.IsChord && !nb.IsChord)
         {
-            if (fa == fb && xba != 0.0 && na.Duration < 4.0)
-            {
-                return true;
-            }
-
-            if (fa > 1)
-            {
-                if (fb > 1 && (fb - fa) * xba < 0.0)
-                {
-                    return true;
-                }
-                if (fb == 1 && nb.IsBlack && xba > 0.0)
-                {
-                    return true;
-                }
-            }
-            else if (na.IsBlack && xba < 0.0 && fb > 1 && na.Duration < 2.0)
-            {
-                return true;
-            }
+            return (fa == fb && xba != 0.0 && na.Duration < 4.0)
+                || (fa > 1 ? (fb > 1 && (fb - fa) * xba < 0.0) || (fb == 1 && nb.IsBlack && xba > 0.0) : na.IsBlack && xba < 0.0 && fb > 1 && na.Duration < 2.0);
         }
-        else if (na.IsChord && nb.IsChord && na.ChordId == nb.ChordId)
+        if (na.IsChord && nb.IsChord && na.ChordId == nb.ChordId)
         {
-            if (fa == fb)
+            if (fa == fb || (isLeft ? fa < fb : fa > fb))
             {
                 return true;
             }
-            if (fa < fb && isLeft)
+            double axba = useUpstreamChordStretchQuirk ? Math.Abs(xba) * hf / 0.8 : Math.Abs(xba) * 0.8 / hf;
+            double threshold = (fa < fb ? (fa, fb) : (fb, fa)) switch
             {
-                return true;
-            }
-            if (fa > fb && !isLeft)
-            {
-                return true;
-            }
-
-            double axba = useUpstreamChordStretchQuirk
-                ? Math.Abs(xba) * hf / 0.8
-                : Math.Abs(xba) * 0.8 / hf;
-
-            int minF = fa < fb ? fa : fb;
-            int maxF = fa < fb ? fb : fa;
-            double threshold = GetChordStretchThresholdCm(minF, maxF);
-            if (threshold > 0.0 && axba > threshold)
-            {
-                return true;
-            }
+                (3, 4) or (4, 5) => 5.0,
+                (2, 3) => 6.0,
+                (2, 4) => 7.0,
+                (3, 5) => 8.0,
+                (2, 5) => 11.0,
+                (1, 2) => 12.0,
+                (1, 3) => 14.0,
+                (1, 4) => 16.0,
+                _ => 0.0
+            };
+            return threshold > 0.0 && axba > threshold;
         }
-
         return false;
     }
 
-    private static double GetChordStretchThresholdCm(int minFinger, int maxFinger)
-        => (minFinger, maxFinger) switch
-        {
-            (3, 4) => 5.0,
-            (4, 5) => 5.0,
-            (2, 3) => 6.0,
-            (2, 4) => 7.0,
-            (3, 5) => 8.0,
-            (2, 5) => 11.0,
-            (1, 2) => 12.0,
-            (1, 3) => 14.0,
-            (1, 4) => 16.0,
-            _ => 0.0
-        };
-
-    private static byte EnforceChordGroupConsistency(WorkingNote[] work, int index, byte finger, bool isLeft, bool chordsContiguous)
+    private static byte EnforceChordGroupConsistency(WorkingNote[] work, int count, int index, byte finger, bool isLeft, bool chordsContiguous)
     {
         if (finger is < 1 or > 5 || !work[index].IsChord)
         {
             return finger;
         }
-
-        const int StackPeerCapacity = 16;
-        Span<int> peerPitches = stackalloc int[StackPeerCapacity];
-        Span<byte> peerFingers = stackalloc byte[StackPeerCapacity];
-        List<(int Pitch, byte Finger)>? overflowPeers = null;
-
-        int chordId = work[index].ChordId;
-        int notePitch = work[index].MidiPitch;
-        int usedMask = 0;
-        int peerCount = 0;
-
-        if (chordsContiguous)
+        Span<int> peerPitches = stackalloc int[16];
+        Span<byte> peerFingers = stackalloc byte[16];
+        List<(int Pitch, byte Finger)>? overflow = null;
+        int chordId = work[index].ChordId, notePitch = work[index].MidiPitch, usedMask = 0, reservedAhead = 0, peerCount = 0;
+        for (int p = chordsContiguous ? index - 1 : 0; chordsContiguous ? p >= 0 : p < index; p += chordsContiguous ? -1 : 1)
         {
-            for (int p = index - 1; p >= 0; p--)
+            ref readonly WorkingNote prev = ref work[p];
+            if (!prev.IsChord || prev.ChordId != chordId)
             {
-                ref readonly WorkingNote prev = ref work[p];
-                if (!prev.IsChord || prev.ChordId != chordId)
+                if (chordsContiguous)
                 {
                     break;
                 }
-
-                byte pf = prev.AssignedFinger;
-                if (pf is < 1 or > 5)
-                {
-                    continue;
-                }
-
-                usedMask |= 1 << pf;
-                if (peerCount < StackPeerCapacity)
-                {
-                    peerPitches[peerCount] = prev.MidiPitch;
-                    peerFingers[peerCount] = pf;
-                    peerCount++;
-                }
-                else
-                {
-                    (overflowPeers ??= []).Add((prev.MidiPitch, pf));
-                }
+                continue;
             }
-        }
-        else
-        {
-            for (int p = 0; p < index; p++)
+            if (prev.AssignedFinger is >= 1 and <= 5)
             {
-                ref readonly WorkingNote prev = ref work[p];
-                if (!prev.IsChord || prev.ChordId != chordId)
+                usedMask |= 1 << prev.AssignedFinger;
+                if (peerCount < 16)
                 {
-                    continue;
-                }
-
-                byte pf = prev.AssignedFinger;
-                if (pf is < 1 or > 5)
-                {
-                    continue;
-                }
-
-                usedMask |= 1 << pf;
-                if (peerCount < StackPeerCapacity)
-                {
-                    peerPitches[peerCount] = prev.MidiPitch;
-                    peerFingers[peerCount] = pf;
-                    peerCount++;
+                    (peerPitches[peerCount], peerFingers[peerCount++]) = (prev.MidiPitch, prev.AssignedFinger);
                 }
                 else
                 {
-                    (overflowPeers ??= []).Add((prev.MidiPitch, pf));
+                    (overflow ??= []).Add((prev.MidiPitch, prev.AssignedFinger));
                 }
             }
         }
-
-        if (peerCount == 0)
+        for (int f = index + 1; f < count; f++)
+        {
+            ref readonly WorkingNote next = ref work[f];
+            if (!next.IsChord || next.ChordId != chordId)
+            {
+                if (chordsContiguous)
+                {
+                    break;
+                }
+                continue;
+            }
+            if (next.AnchoredFinger is >= 1 and <= 5)
+            {
+                reservedAhead |= 1 << next.AnchoredFinger;
+            }
+        }
+        int forbidden = usedMask | reservedAhead;
+        if ((peerCount == 0 && (reservedAhead & (1 << finger)) == 0) || (forbidden & 0b111110) == 0b111110)
         {
             return finger;
         }
-
-        bool anyUnused = (usedMask & 0b111110) != 0b111110;
-        if (!anyUnused)
-        {
-            return finger;
-        }
-
-        int bestPenalty = int.MaxValue;
-        int bestDist = int.MaxValue;
+        int bestPen = int.MaxValue, bestDist = int.MaxValue;
         byte bestCand = finger;
-
         for (byte cand = 1; cand <= 5; cand++)
         {
-            if ((usedMask & (1 << cand)) != 0)
+            if ((forbidden & (1 << cand)) != 0)
             {
                 continue;
             }
-
-            int penalty = 0;
+            int pen = 0, dist = Math.Abs(cand - finger);
             for (int k = 0; k < peerCount; k++)
             {
-                penalty += ComputeChordOrderPenalty(notePitch, cand, peerPitches[k], peerFingers[k], isLeft);
+                pen += ComputeChordOrderPenalty(notePitch, cand, peerPitches[k], peerFingers[k], isLeft);
             }
-
-            if (overflowPeers is not null)
+            if (overflow is not null)
             {
-                for (int k = 0; k < overflowPeers.Count; k++)
+                for (int k = 0; k < overflow.Count; k++)
                 {
-                    (int pp, byte pf) = overflowPeers[k];
-                    penalty += ComputeChordOrderPenalty(notePitch, cand, pp, pf, isLeft);
+                    pen += ComputeChordOrderPenalty(notePitch, cand, overflow[k].Pitch, overflow[k].Finger, isLeft);
                 }
             }
-
-            int dist = Math.Abs(cand - finger);
-            if (penalty < bestPenalty
-                || (penalty == bestPenalty && dist < bestDist)
-                || (penalty == bestPenalty && dist == bestDist && cand < bestCand))
+            if (pen < bestPen || (pen == bestPen && (dist < bestDist || (dist == bestDist && cand < bestCand))))
             {
-                bestPenalty = penalty;
-                bestDist = dist;
-                bestCand = cand;
+                (bestPen, bestDist, bestCand) = (pen, dist, cand);
             }
         }
-
         return bestCand;
     }
 
     private static int ComputeChordOrderPenalty(int notePitch, byte cand, int peerPitch, byte peerFinger, bool isLeft)
     {
-        if (!isLeft)
-        {
-            if (notePitch > peerPitch && cand <= peerFinger)
-            {
-                return 100 + (peerFinger - cand);
-            }
-            if (notePitch < peerPitch && cand >= peerFinger)
-            {
-                return 100 + (cand - peerFinger);
-            }
-        }
-        else
-        {
-            if (notePitch > peerPitch && cand >= peerFinger)
-            {
-                return 100 + (cand - peerFinger);
-            }
-            if (notePitch < peerPitch && cand <= peerFinger)
-            {
-                return 100 + (peerFinger - cand);
-            }
-        }
-
-        return 0;
+        int pitchDiff = notePitch - peerPitch, signedDiff = isLeft ? (peerFinger - cand) : (cand - peerFinger);
+        return pitchDiff != 0 && ((pitchDiff > 0 && signedDiff <= 0) || (pitchDiff < 0 && signedDiff >= 0)) ? 100 + Math.Abs(signedDiff) : 0;
     }
 
-    internal struct WorkingNote
+    internal struct WorkingNote(int sourceNoteIndex, int midiPitch, double x, bool isBlack, double time, double duration, int barNumber, bool isChord, int chordId, int chordMemberIndex, int notesInChord, byte anchoredFinger)
     {
-        public int SourceNoteIndex;
-        public int MidiPitch;
-        public double X;
-        public bool IsBlack;
-        public double Time;
-        public double Duration;
-        public int BarNumber;
-        public bool IsChord;
-        public int ChordId;
-        public int ChordMemberIndex;
-        public int NotesInChord;
-        public byte AnchoredFinger;
-        public byte AssignedFinger;
-        public double Cost;
+        public int SourceNoteIndex = sourceNoteIndex, MidiPitch = midiPitch, BarNumber = barNumber, ChordId = chordId, ChordMemberIndex = chordMemberIndex, NotesInChord = notesInChord;
+        public double X = x, Time = time, Duration = duration, Cost;
+        public bool IsBlack = isBlack, IsChord = isChord;
+        public byte AnchoredFinger = anchoredFinger, AssignedFinger = anchoredFinger;
     }
 }

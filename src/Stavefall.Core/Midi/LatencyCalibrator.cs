@@ -86,17 +86,9 @@ public sealed class LatencyCalibrator
         {
             throw new ArgumentOutOfRangeException(nameof(minRequiredTaps), $"Minimum required taps must be between 1 and {targetBeats}.");
         }
-
-        Bpm = bpm;
-        LeadInBeats = leadInBeats;
-        TargetBeats = targetBeats;
-        MinRequiredTaps = minRequiredTaps;
-        _beatIntervalMs = 60_000.0 / bpm;
+        (Bpm, LeadInBeats, TargetBeats, MinRequiredTaps) = (bpm, leadInBeats, targetBeats, minRequiredTaps);
+        (_beatIntervalMs, _beatOffsetsMs, _lastAcceptedTapMs, _unmatchedTapCount, _startTicks) = (60_000.0 / bpm, new double?[targetBeats], null, 0, _clock.NowTicks);
         _matchWindowMs = Math.Min(_beatIntervalMs * 0.45, 300.0);
-        _beatOffsetsMs = new double?[targetBeats];
-        _lastAcceptedTapMs = null;
-        _unmatchedTapCount = 0;
-        _startTicks = _clock.NowTicks;
         State = leadInBeats > 0 ? CalibrationState.LeadIn : CalibrationState.Listening;
     }
 
@@ -107,23 +99,17 @@ public sealed class LatencyCalibrator
         {
             return new CalibrationProgress(CalibrationState.Idle, 0, TotalBeats, false, 0.0, 0);
         }
-        if (State == CalibrationState.Completed)
-        {
-            return new CalibrationProgress(CalibrationState.Completed, Math.Max(0, TotalBeats - 1), TotalBeats, false, 1.0, MatchedTapCount);
-        }
-
-        double elapsedMs = Math.Max(0.0, _clock.TicksToMilliseconds(_clock.NowTicks - _startTicks));
-        if (elapsedMs >= (LeadInBeats + TargetBeats - 1) * _beatIntervalMs + _matchWindowMs)
+        double elapsedMs = State == CalibrationState.Completed ? double.PositiveInfinity : Math.Max(0.0, _clock.TicksToMilliseconds(_clock.NowTicks - _startTicks));
+        if (State == CalibrationState.Completed || elapsedMs >= (TotalBeats - 1) * _beatIntervalMs + _matchWindowMs)
         {
             State = CalibrationState.Completed;
             return new CalibrationProgress(CalibrationState.Completed, Math.Max(0, TotalBeats - 1), TotalBeats, false, 1.0, MatchedTapCount);
         }
-
-        double rawBeatPosition = elapsedMs / _beatIntervalMs;
-        int beatIndex = Math.Clamp((int)Math.Floor(rawBeatPosition), 0, Math.Max(0, TotalBeats - 1));
-        bool isLeadIn = beatIndex < LeadInBeats;
+        double rawBeat = elapsedMs / _beatIntervalMs;
+        int beatIdx = Math.Clamp((int)Math.Floor(rawBeat), 0, Math.Max(0, TotalBeats - 1));
+        bool isLeadIn = beatIdx < LeadInBeats;
         State = isLeadIn ? CalibrationState.LeadIn : CalibrationState.Listening;
-        return new CalibrationProgress(State, beatIndex, TotalBeats, isLeadIn, Math.Clamp(rawBeatPosition - Math.Floor(rawBeatPosition), 0.0, 1.0), MatchedTapCount);
+        return new CalibrationProgress(State, beatIdx, TotalBeats, isLeadIn, Math.Clamp(rawBeat - Math.Floor(rawBeat), 0.0, 1.0), MatchedTapCount);
     }
 
     /// <summary>Records a user tap and attempts to match it to the nearest target beat.</summary>
@@ -143,27 +129,22 @@ public sealed class LatencyCalibrator
             _unmatchedTapCount++;
             return false;
         }
-
-        int bestBeatIndex = -1;
-        double bestAbsDiff = double.MaxValue, bestSignedDiff = 0.0;
+        int bestBeat = -1;
+        double bestAbs = double.MaxValue, bestSigned = 0.0;
         for (int k = 0; k < TargetBeats; k++)
         {
-            double signedDiff = tapMs - (LeadInBeats + k) * _beatIntervalMs, absDiff = Math.Abs(signedDiff);
-            if (absDiff < bestAbsDiff)
+            double diff = tapMs - (LeadInBeats + k) * _beatIntervalMs, abs = Math.Abs(diff);
+            if (abs < bestAbs)
             {
-                bestAbsDiff = absDiff;
-                bestSignedDiff = signedDiff;
-                bestBeatIndex = k;
+                (bestAbs, bestSigned, bestBeat) = (abs, diff, k);
             }
         }
-
-        if (bestBeatIndex < 0 || bestAbsDiff > _matchWindowMs || _beatOffsetsMs[bestBeatIndex].HasValue)
+        if (bestBeat < 0 || bestAbs > _matchWindowMs || _beatOffsetsMs[bestBeat].HasValue)
         {
             _unmatchedTapCount++;
             return false;
         }
-        _beatOffsetsMs[bestBeatIndex] = bestSignedDiff;
-        _lastAcceptedTapMs = tapMs;
+        (_beatOffsetsMs[bestBeat], _lastAcceptedTapMs) = (bestSigned, tapMs);
         return true;
     }
 
@@ -179,49 +160,40 @@ public sealed class LatencyCalibrator
         int matchedCount = 0;
         for (int i = 0; i < _beatOffsetsMs.Length; i++)
         {
-            if (_beatOffsetsMs[i].HasValue)
+            if (_beatOffsetsMs[i] is double v)
             {
-                matched[matchedCount++] = _beatOffsetsMs[i]!.Value;
+                matched[matchedCount++] = v;
             }
         }
         if (matchedCount < MinRequiredTaps)
         {
             return new LatencyCalibrationResult(false, 0.0, matchedCount, 0, 0, $"Not enough taps recorded ({matchedCount} of {MinRequiredTaps} required).");
         }
-
         double median = ComputeMedian(matched[..matchedCount], work[..matchedCount]);
         for (int i = 0; i < matchedCount; i++)
         {
             deviations[i] = Math.Abs(matched[i] - median);
         }
-        double cutoff = Math.Max(3.0 * MadScaleFactor * ComputeMedian(deviations[..matchedCount], work[..matchedCount]), MinOutlierCutoffMs);
-
-        int keptCount = 0;
-        double sum = 0.0;
+        double cutoff = Math.Max(3.0 * MadScaleFactor * ComputeMedian(deviations[..matchedCount], work[..matchedCount]), MinOutlierCutoffMs), sum = 0.0;
+        int kept = 0;
         for (int i = 0; i < matchedCount; i++)
         {
-            if (Math.Abs(matched[i] - median) <= cutoff)
+            if (deviations[i] <= cutoff)
             {
                 sum += matched[i];
-                keptCount++;
+                kept++;
             }
         }
-        int rejectedCount = matchedCount - keptCount;
-        if (keptCount < MinRequiredTaps)
-        {
-            return new LatencyCalibrationResult(false, 0.0, matchedCount, keptCount, rejectedCount, $"Recorded taps were too inconsistent ({keptCount} consistent taps, {MinRequiredTaps} required).");
-        }
-        return new LatencyCalibrationResult(true, Math.Round(Math.Clamp(sum / keptCount, -500.0, 500.0), 1, MidpointRounding.AwayFromZero), matchedCount, keptCount, rejectedCount, null);
+        int rejected = matchedCount - kept;
+        return kept < MinRequiredTaps
+            ? new LatencyCalibrationResult(false, 0.0, matchedCount, kept, rejected, $"Recorded taps were too inconsistent ({kept} consistent taps, {MinRequiredTaps} required).")
+            : new LatencyCalibrationResult(true, Math.Round(Math.Clamp(sum / kept, -500.0, 500.0), 1, MidpointRounding.AwayFromZero), matchedCount, kept, rejected, null);
     }
 
     /// <summary>Resets the calibrator back to <see cref="CalibrationState.Idle"/> and returns <c>0.0</c> ms.</summary>
     public double Reset()
     {
-        _beatOffsetsMs = [];
-        _lastAcceptedTapMs = null;
-        _unmatchedTapCount = 0;
-        _startTicks = 0;
-        State = CalibrationState.Idle;
+        (_beatOffsetsMs, _lastAcceptedTapMs, _unmatchedTapCount, _startTicks, State) = ([], null, 0, 0, CalibrationState.Idle);
         return 0.0;
     }
 

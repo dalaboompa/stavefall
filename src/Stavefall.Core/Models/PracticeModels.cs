@@ -127,7 +127,5 @@ public sealed record PracticeRunResult(
     public IReadOnlyList<BarMistake> GetTopMistakeBars(int maxBars = int.MaxValue)
         => maxBars <= 0 || BarMistakeCounts is null || BarMistakeCounts.Count == 0
             ? []
-            : BarMistakeCounts.Where(kvp => kvp.Key > 0 && kvp.Value > 0)
-                .OrderByDescending(kvp => kvp.Value).ThenBy(kvp => kvp.Key)
-                .Take(maxBars).Select(kvp => new BarMistake(kvp.Key, kvp.Value)).ToArray();
+            : BarMistakeCounts.Where(static kvp => kvp.Key > 0 && kvp.Value > 0).OrderByDescending(static kvp => kvp.Value).ThenBy(static kvp => kvp.Key).Take(maxBars).Select(static kvp => new BarMistake(kvp.Key, kvp.Value)).ToArray();
 }

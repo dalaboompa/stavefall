@@ -28,82 +28,19 @@ public sealed class MidiInputQueue
     }
 
     /// <summary>Gets the number of events currently queued.</summary>
-    public int Count
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _count;
-            }
-        }
-    }
+    public int Count => ReadLocked(static q => q._count);
     /// <summary>Gets a value indicating whether the queue is currently empty.</summary>
-    public bool IsEmpty
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _count == 0;
-            }
-        }
-    }
+    public bool IsEmpty => ReadLocked(static q => q._count == 0);
     /// <summary>Gets a value indicating whether the sustain pedal (CC 64) is currently pressed (&gt;= 64).</summary>
-    public bool IsSustainPressed
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _isSustainPressed;
-            }
-        }
-    }
+    public bool IsSustainPressed => ReadLocked(static q => q._isSustainPressed);
     /// <summary>Gets the latest CC 64 sustain pedal value (0–127) tracked by the queue.</summary>
-    public int SustainPedalValue
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _sustainPedalValue;
-            }
-        }
-    }
+    public int SustainPedalValue => ReadLocked(static q => q._sustainPedalValue);
     /// <summary>Gets a value indicating whether the sustain pedal is currently in the half-pedal range (1–63).</summary>
-    public bool IsHalfPedalActive
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _sustainPedalValue is > 0 and < 64;
-            }
-        }
-    }
+    public bool IsHalfPedalActive => ReadLocked(static q => q._sustainPedalValue is > 0 and < 64);
     /// <summary>Gets the total number of oldest events dropped due to queue capacity overflow.</summary>
-    public long DroppedCount
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _droppedCount;
-            }
-        }
-    }
+    public long DroppedCount => ReadLocked(static q => q._droppedCount);
     /// <summary>Gets a monotonically increasing sequence number incremented whenever <see cref="Clear"/> resets the queue.</summary>
-    public long ResetSequence
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _resetSequence;
-            }
-        }
-    }
+    public long ResetSequence => ReadLocked(static q => q._resetSequence);
 
     /// <summary>Normalizes and enqueues a MIDI input event, updating sustain state if CC 64 is received.</summary>
     public void Enqueue(MidiInputEvent midiEvent)
@@ -113,30 +50,26 @@ public sealed class MidiInputQueue
         {
             if (normalized.IsSustain)
             {
-                _isSustainPressed = normalized.IsSustainPressed;
-                _sustainPedalValue = normalized.ControllerValue;
+                (_isSustainPressed, _sustainPedalValue) = (normalized.IsSustainPressed, normalized.ControllerValue);
             }
             if (_count == _maxCapacity)
             {
-                if (++_head == _buffer.Length)
-                {
-                    _head = 0;
-                }
+                _head = (_head + 1) % _buffer.Length;
                 _count--;
                 _droppedCount++;
             }
             else if (_count == _buffer.Length)
             {
-                GrowBufferLocked();
+                var grown = new MidiInputEvent[(int)Math.Min((long)_buffer.Length * 2, _maxCapacity)];
+                int firstPart = _buffer.Length - _head;
+                Array.Copy(_buffer, _head, grown, 0, firstPart);
+                if (_head > 0)
+                {
+                    Array.Copy(_buffer, 0, grown, firstPart, _head);
+                }
+                (_buffer, _head) = (grown, 0);
             }
-
-            int tail = _head + _count;
-            if (tail >= _buffer.Length)
-            {
-                tail -= _buffer.Length;
-            }
-            _buffer[tail] = normalized;
-            _count++;
+            _buffer[(_head + _count++) % _buffer.Length] = normalized;
         }
     }
 
@@ -151,10 +84,7 @@ public sealed class MidiInputQueue
                 return false;
             }
             midiEvent = _buffer[_head];
-            if (++_head == _buffer.Length)
-            {
-                _head = 0;
-            }
+            _head = (_head + 1) % _buffer.Length;
             _count--;
             return true;
         }
@@ -175,7 +105,6 @@ public sealed class MidiInputQueue
         {
             throw new ArgumentOutOfRangeException(nameof(maxEvents), "Maximum drain count cannot be negative.");
         }
-
         lock (_sync)
         {
             int toDrain = Math.Min(maxEvents, _count);
@@ -188,9 +117,7 @@ public sealed class MidiInputQueue
                 }
             }
             _count -= toDrain;
-            resetSequence = _resetSequence;
-            isSustainPressed = _isSustainPressed;
-            sustainPedalValue = _sustainPedalValue;
+            (resetSequence, isSustainPressed, sustainPedalValue) = (_resetSequence, _isSustainPressed, _sustainPedalValue);
             return toDrain;
         }
     }
@@ -200,31 +127,24 @@ public sealed class MidiInputQueue
     {
         lock (_sync)
         {
-            _head = 0;
-            _count = 0;
+            _head = _count = 0;
             if (_buffer.Length > DefaultMaxCapacity && _maxCapacity > DefaultMaxCapacity)
             {
                 _buffer = new MidiInputEvent[DefaultMaxCapacity];
             }
             if (resetSustainState)
             {
-                _isSustainPressed = false;
-                _sustainPedalValue = 0;
+                (_isSustainPressed, _sustainPedalValue) = (false, 0);
             }
             _resetSequence++;
         }
     }
 
-    private void GrowBufferLocked()
+    private T ReadLocked<T>(Func<MidiInputQueue, T> getter)
     {
-        var grown = new MidiInputEvent[(int)Math.Min((long)_buffer.Length * 2, _maxCapacity)];
-        int firstPart = _buffer.Length - _head;
-        Array.Copy(_buffer, _head, grown, 0, firstPart);
-        if (_head > 0)
+        lock (_sync)
         {
-            Array.Copy(_buffer, 0, grown, firstPart, _head);
+            return getter(this);
         }
-        _buffer = grown;
-        _head = 0;
     }
 }

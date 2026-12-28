@@ -13,7 +13,6 @@ internal sealed class MetronomeScheduler
 {
     public const int DrumChannel = 9, AccentNote = 76, RegularNote = 77, AccentVelocity = 110, RegularVelocity = 85;
     public const double ClickDurationMs = 40.0;
-    private const long DefaultMicrosecondsPerQuarterNote = 500_000;
 
     private PrecomputedBeat[] _beats = [];
     private int _nextBeatIndex, _scheduledBeatIndex, _activeClickNote = -1;
@@ -34,22 +33,18 @@ internal sealed class MetronomeScheduler
     public void LoadSong(SongModel song)
     {
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
+        _nextBeatIndex = _scheduledBeatIndex = 0;
         if (bars.Length == 0 || song.Ppqn <= 0)
         {
             _beats = [];
-            _nextBeatIndex = 0;
-            _scheduledBeatIndex = 0;
             return;
         }
-
         var list = new List<PrecomputedBeat>(bars.Length * 4);
         for (int i = 0; i < bars.Length; i++)
         {
             BarMarker bar = bars[i];
-            int denominator = bar.Denominator > 0 ? bar.Denominator : 4;
-            double ticksPerBeat = (double)song.Ppqn * 4.0 / denominator;
+            double ticksPerBeat = (double)song.Ppqn * 4.0 / (bar.Denominator > 0 ? bar.Denominator : 4);
             long barEndTick = bar.StartTick + bar.LengthTicks;
-
             for (int b = 0; b < bar.Numerator; b++)
             {
                 long beatTick = bar.StartTick + (long)Math.Round(b * ticksPerBeat, MidpointRounding.AwayFromZero);
@@ -60,10 +55,7 @@ internal sealed class MetronomeScheduler
                 list.Add(new PrecomputedBeat(bar.BarNumber, b + 1, bar.Numerator, b == 0, song.TickToTimeMs(beatTick), beatTick));
             }
         }
-
         _beats = list.ToArray();
-        _nextBeatIndex = 0;
-        _scheduledBeatIndex = 0;
     }
 
     public void ResetPlaybackCursor(double startSongMs) => _nextBeatIndex = _scheduledBeatIndex = FindBeatIndexAtOrAfter(startSongMs);
@@ -74,31 +66,23 @@ internal sealed class MetronomeScheduler
 
     public bool TryConsumeNextCountInBeatUpTo(int maxBeatIndexInclusive, out MetronomeBeatEvent beatEvent)
     {
-        if (_countInNextBeatIndex <= maxBeatIndexInclusive && _countInNextBeatIndex < _countInNumerator)
+        bool hit = _countInNextBeatIndex <= maxBeatIndexInclusive && _countInNextBeatIndex < _countInNumerator;
+        beatEvent = hit ? CreateCountInBeat(_countInNextBeatIndex++) : default;
+        if (hit)
         {
-            beatEvent = CreateCountInBeat(_countInNextBeatIndex++);
-            if (_countInScheduledBeatIndex < _countInNextBeatIndex)
-            {
-                _countInScheduledBeatIndex = _countInNextBeatIndex;
-            }
-            return true;
+            _countInScheduledBeatIndex = Math.Max(_countInScheduledBeatIndex, _countInNextBeatIndex);
         }
-
-        beatEvent = default;
-        return false;
+        return hit;
     }
 
     public bool TryConsumeNextPlaybackBeatUpTo(double maxSongTimeMs, bool isLoopEnabled, double loopEndMs, out MetronomeBeatEvent beatEvent)
     {
-        if (!TryAdvancePlaybackBeat(ref _nextBeatIndex, maxSongTimeMs, isLoopEnabled, loopEndMs, out beatEvent))
+        bool hit = TryAdvancePlaybackBeat(ref _nextBeatIndex, maxSongTimeMs, isLoopEnabled, loopEndMs, out beatEvent);
+        if (hit)
         {
-            return false;
+            _scheduledBeatIndex = Math.Max(_scheduledBeatIndex, _nextBeatIndex);
         }
-        if (_scheduledBeatIndex < _nextBeatIndex)
-        {
-            _scheduledBeatIndex = _nextBeatIndex;
-        }
-        return true;
+        return hit;
     }
 
     public void AdvancePlaybackCursor(double songTimeMs)
@@ -112,78 +96,36 @@ internal sealed class MetronomeScheduler
 
     public void PrepareCountIn(SongModel song, double startSongMs)
     {
-        _countInTargetSongMs = startSongMs;
-        _countInNextBeatIndex = 0;
-        _countInScheduledBeatIndex = 0;
-
+        (_countInTargetSongMs, _countInNextBeatIndex, _countInScheduledBeatIndex) = (startSongMs, 0, 0);
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
         if (bars.Length == 0 || song.Ppqn <= 0)
         {
-            _countInBarNumber = 1;
-            _countInNumerator = 4;
-            _countInDenominator = 4;
-            _countInTotalSongMs = 2000.0;
-            _countInBeatSongMs = 500.0;
+            (_countInBarNumber, _countInNumerator, _countInDenominator, _countInTotalSongMs, _countInBeatSongMs) = (1, 4, 4, 2000.0, 500.0);
             return;
         }
-
-        BarMarker startBar = FindBarAtSongMs(bars, startSongMs);
-        long usPerQuarter = FindTempoAtTick(song.TempoChangesSpan, startBar.StartTick);
-        int numerator = Math.Max(1, startBar.Numerator);
-        int denominator = startBar.Denominator > 0 ? startBar.Denominator : 4;
-        long fullBarTicks = Math.Max(1L, (long)numerator * song.Ppqn * 4L / denominator);
-        double totalSongMs = (double)fullBarTicks * usPerQuarter / (song.Ppqn * 1000.0);
-        if (!double.IsFinite(totalSongMs) || totalSongMs <= 0.0)
+        BarMarker bar = FindBarAtSongMs(bars, startSongMs);
+        int num = Math.Max(1, bar.Numerator), den = bar.Denominator > 0 ? bar.Denominator : 4;
+        ReadOnlySpan<TempoChange> tempos = song.TempoChangesSpan;
+        long usPerQ = tempos.Length == 0 || bar.StartTick < tempos[0].Tick ? SongTimelineBuilder.DefaultUsPerQuarter : tempos[SongTimelineBuilder.FindTempoSegmentIndex(tempos, 0, bar.StartTick)].MicrosecondsPerQuarterNote;
+        double totalMs = (double)Math.Max(1L, (long)num * song.Ppqn * 4L / den) * usPerQ / (song.Ppqn * 1000.0);
+        if (!double.IsFinite(totalMs) || totalMs <= 0.0)
         {
-            totalSongMs = 2000.0;
+            totalMs = 2000.0;
         }
-
-        _countInBarNumber = startBar.BarNumber;
-        _countInNumerator = numerator;
-        _countInDenominator = denominator;
-        _countInTotalSongMs = totalSongMs;
-        _countInBeatSongMs = totalSongMs / numerator;
+        (_countInBarNumber, _countInNumerator, _countInDenominator, _countInTotalSongMs, _countInBeatSongMs) = (bar.BarNumber, num, den, totalMs, totalMs / num);
     }
 
-    public bool TryGetNextCountInBeat(double countInElapsedSongMs, out MetronomeBeatEvent beatEvent)
+    public bool TryGetNextCountInBeat(double elapsedMs, out MetronomeBeatEvent beatEvent)
+        => TryAdvanceCountInBeat(ref _countInNextBeatIndex, elapsedMs, out _, out beatEvent);
+
+    public bool TryGetNextScheduledCountInBeat(double maxElapsedMs, out double beatElapsedMs, out MetronomeBeatEvent beatEvent)
+        => TryAdvanceCountInBeat(ref _countInScheduledBeatIndex, maxElapsedMs, out beatElapsedMs, out beatEvent);
+
+    public bool TryPeekNextCountInBeatElapsedSongMs(out double beatElapsedMs)
     {
-        if (_countInNextBeatIndex < _countInNumerator && countInElapsedSongMs + 1e-6 >= _countInNextBeatIndex * _countInBeatSongMs)
-        {
-            beatEvent = CreateCountInBeat(_countInNextBeatIndex++);
-            return true;
-        }
-
-        beatEvent = default;
-        return false;
-    }
-
-    public bool TryGetNextScheduledCountInBeat(double maxElapsedSongMs, out double beatElapsedSongMs, out MetronomeBeatEvent beatEvent)
-    {
-        if (_countInScheduledBeatIndex < _countInNumerator)
-        {
-            double triggerMs = _countInScheduledBeatIndex * _countInBeatSongMs;
-            if (triggerMs <= maxElapsedSongMs + 1e-6)
-            {
-                beatElapsedSongMs = triggerMs;
-                beatEvent = CreateCountInBeat(_countInScheduledBeatIndex++);
-                return true;
-            }
-        }
-
-        beatElapsedSongMs = 0.0;
-        beatEvent = default;
-        return false;
-    }
-
-    public bool TryPeekNextCountInBeatElapsedSongMs(out double beatElapsedSongMs)
-    {
-        if (_countInNextBeatIndex < _countInNumerator)
-        {
-            beatElapsedSongMs = _countInNextBeatIndex * _countInBeatSongMs;
-            return true;
-        }
-        beatElapsedSongMs = 0.0;
-        return false;
+        bool ok = _countInNextBeatIndex < _countInNumerator;
+        beatElapsedMs = ok ? _countInNextBeatIndex * _countInBeatSongMs : 0.0;
+        return ok;
     }
 
     public bool TryGetNextPlaybackBeat(double songTimeMs, bool isLoopEnabled, double loopEndMs, out MetronomeBeatEvent beatEvent)
@@ -194,18 +136,9 @@ internal sealed class MetronomeScheduler
 
     public bool TryPeekNextPlaybackBeatSongMs(bool isLoopEnabled, double loopEndMs, out double beatSongMs)
     {
-        if (_nextBeatIndex < _beats.Length)
-        {
-            PrecomputedBeat beat = _beats[_nextBeatIndex];
-            if (!isLoopEnabled || beat.SongTimeMs < loopEndMs - 1e-6)
-            {
-                beatSongMs = beat.SongTimeMs;
-                return true;
-            }
-        }
-
-        beatSongMs = 0.0;
-        return false;
+        bool ok = _nextBeatIndex < _beats.Length && (!isLoopEnabled || _beats[_nextBeatIndex].SongTimeMs < loopEndMs - 1e-6);
+        beatSongMs = ok ? _beats[_nextBeatIndex].SongTimeMs : 0.0;
+        return ok;
     }
 
     public void TriggerAudibleClick(IMidiOutput? midiOutput, bool isDownbeat, long nowTicks, long clickDurationTicks)
@@ -220,8 +153,7 @@ internal sealed class MetronomeScheduler
         }
         int note = isDownbeat ? AccentNote : RegularNote;
         midiOutput.SendNoteOn(DrumChannel, note, isDownbeat ? AccentVelocity : RegularVelocity);
-        _activeClickNote = note;
-        _clickOffTicks = nowTicks + clickDurationTicks;
+        (_activeClickNote, _clickOffTicks) = (note, nowTicks + clickDurationTicks);
     }
 
     public void UpdateClickNoteOff(IMidiOutput? midiOutput, long nowTicks)
@@ -241,8 +173,7 @@ internal sealed class MetronomeScheduler
         }
     }
 
-    public static BarMarker FindBarAtSongMs(ReadOnlySpan<BarMarker> bars, double songTimeMs)
-        => bars[FindBarIndexAtSongMs(bars, songTimeMs, 0, bars.Length - 1)];
+    public static BarMarker FindBarAtSongMs(ReadOnlySpan<BarMarker> bars, double songTimeMs) => bars[FindBarIndexAtSongMs(bars, songTimeMs, 0, bars.Length - 1)];
 
     internal static int FindBarIndexAtSongMs(ReadOnlySpan<BarMarker> bars, double songTimeMs, int lo, int hi)
     {
@@ -260,7 +191,6 @@ internal sealed class MetronomeScheduler
                 hi = mid - 1;
             }
         }
-
         return idx;
     }
 
@@ -279,51 +209,31 @@ internal sealed class MetronomeScheduler
                 hi = mid;
             }
         }
-
         return lo;
     }
 
-    private MetronomeBeatEvent CreateCountInBeat(int beatIndex)
-        => new(_countInBarNumber, beatIndex + 1, _countInNumerator, beatIndex == 0, true, _countInTargetSongMs);
+    private MetronomeBeatEvent CreateCountInBeat(int beatIndex) => new(_countInBarNumber, beatIndex + 1, _countInNumerator, beatIndex == 0, true, _countInTargetSongMs);
 
-    private bool TryAdvancePlaybackBeat(ref int index, double maxSongTimeMs, bool isLoopEnabled, double loopEndMs, out MetronomeBeatEvent beatEvent)
+    private bool TryAdvanceCountInBeat(ref int index, double maxElapsedMs, out double beatElapsedMs, out MetronomeBeatEvent beatEvent)
     {
-        if (index < _beats.Length)
+        if (index < _countInNumerator && (beatElapsedMs = index * _countInBeatSongMs) <= maxElapsedMs + 1e-6)
         {
-            PrecomputedBeat beat = _beats[index];
-            if ((!isLoopEnabled || beat.SongTimeMs < loopEndMs - 1e-6) && beat.SongTimeMs <= maxSongTimeMs + 1e-6)
-            {
-                index++;
-                beatEvent = new MetronomeBeatEvent(beat.BarNumber, beat.BeatInBar, beat.BeatsInBar, beat.IsDownbeat, false, beat.SongTimeMs);
-                return true;
-            }
+            beatEvent = CreateCountInBeat(index++);
+            return true;
         }
-
-        beatEvent = default;
+        (beatElapsedMs, beatEvent) = (0.0, default);
         return false;
     }
 
-    private static long FindTempoAtTick(ReadOnlySpan<TempoChange> tempoChanges, long tick)
+    private bool TryAdvancePlaybackBeat(ref int index, double maxSongTimeMs, bool isLoopEnabled, double loopEndMs, out MetronomeBeatEvent beatEvent)
     {
-        if (tempoChanges.Length == 0)
+        if (index < _beats.Length && _beats[index] is var b && (!isLoopEnabled || b.SongTimeMs < loopEndMs - 1e-6) && b.SongTimeMs <= maxSongTimeMs + 1e-6)
         {
-            return DefaultMicrosecondsPerQuarterNote;
+            index++;
+            beatEvent = new MetronomeBeatEvent(b.BarNumber, b.BeatInBar, b.BeatsInBar, b.IsDownbeat, false, b.SongTimeMs);
+            return true;
         }
-        int lo = 0, hi = tempoChanges.Length - 1, idx = 0;
-        while (lo <= hi)
-        {
-            int mid = lo + ((hi - lo) >> 1);
-            if (tempoChanges[mid].Tick <= tick)
-            {
-                idx = mid;
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid - 1;
-            }
-        }
-
-        return tempoChanges[idx].MicrosecondsPerQuarterNote;
+        beatEvent = default;
+        return false;
     }
 }

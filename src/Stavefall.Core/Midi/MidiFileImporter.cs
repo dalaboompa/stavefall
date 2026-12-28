@@ -11,12 +11,10 @@ namespace Stavefall.Core.Midi;
 /// <summary>Parses Standard MIDI Files (Type 0 and Type 1) using zero-allocation span decoding into <see cref="SongModel"/>.</summary>
 public sealed class MidiFileImporter
 {
-    private const int DefaultUsPerQuarter = 500_000, DrumChannelZeroBased = 9, MiddleCMidiNote = 60, MaxBarCount = 100_000, QueueSlotCount = 2048;
-    private const int ParallelTrackCountThreshold = 2, MaxTrackParseParallelism = 4;
+    private const int DrumChannelZeroBased = 9, QueueSlotCount = 2048, ParallelTrackCountThreshold = 2, MaxTrackParseParallelism = 4;
     private const long ParallelTrackBytesThreshold = 10_000;
     private const string LogCategory = "MidiImport";
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
     private readonly MidiImportLimits _limits;
 
     /// <summary>Initializes a new instance of <see cref="MidiFileImporter"/>.</summary>
@@ -31,38 +29,9 @@ public sealed class MidiFileImporter
 
     /// <summary>Imports a Standard MIDI File from disk.</summary>
     public SongImportResult Import(string filePath, bool includeDrumChannel = false)
-    {
-        if (string.IsNullOrWhiteSpace(filePath))
-        {
-            return SongImportResult.Failure("MIDI file path cannot be empty.");
-        }
-        if (!File.Exists(filePath))
-        {
-            return SongImportResult.Failure($"MIDI file not found: {filePath}");
-        }
-
-        try
-        {
-            var fileInfo = new FileInfo(filePath);
-            if (fileInfo.Length == 0)
-            {
-                return SongImportResult.Failure("The MIDI file is empty (0 bytes).");
-            }
-            if (fileInfo.Length > _limits.MaxFileSizeBytes)
-            {
-                AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Rejected oversized MIDI file '{Path.GetFileName(filePath)}' ({fileInfo.Length:N0} bytes)."));
-                return SongImportResult.Failure(BuildFileTooLargeMessage(fileInfo.Length));
-            }
-
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            return Import(stream, Path.GetFileNameWithoutExtension(filePath), filePath, includeDrumChannel);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
-        {
-            AppLog.Warn(LogCategory, $"Unable to open MIDI file '{Path.GetFileName(filePath)}'.", ex);
-            return SongImportResult.Failure($"Unable to open MIDI file: {ex.Message}");
-        }
-    }
+        => SongTimelineBuilder.ImportFileWithChecks(
+            filePath, "MIDI", LogCategory, _limits.MaxFileSizeBytes, BuildFileTooLargeMessage,
+            s => Import(s, Path.GetFileNameWithoutExtension(filePath), filePath, includeDrumChannel));
 
     /// <summary>Imports a Standard MIDI File from a readable stream.</summary>
     public SongImportResult Import(Stream stream, string displayName, string sourcePath = "", bool includeDrumChannel = false)
@@ -87,107 +56,37 @@ public sealed class MidiFileImporter
         byte[]? rentedBytes = null;
         TrackSlice[]? trackSlices = null;
         RawNote[]? rawNotes = null;
-
         try
         {
             if (!stream.CanRead)
             {
                 return SongImportResult.Failure("MIDI stream is not readable.");
             }
-            if (!TryReadBoundedPooled(stream, _limits.MaxFileSizeBytes, out rentedBytes, out int dataLength, out long observedLength))
+            if (!SongTimelineBuilder.TryReadBoundedPooled(stream, _limits.MaxFileSizeBytes, out rentedBytes, out int dataLen, out long observed))
             {
-                if (observedLength == 0)
+                if (observed == 0)
                 {
                     return SongImportResult.Failure("The MIDI file is empty (0 bytes).");
                 }
-                AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Rejected oversized MIDI stream '{displayName}' ({observedLength:N0} bytes)."));
-                return SongImportResult.Failure(BuildFileTooLargeMessage(observedLength));
+                AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Rejected oversized MIDI stream '{displayName}' ({observed:N0} bytes)."));
+                return SongImportResult.Failure(BuildFileTooLargeMessage(observed));
             }
 
-            if (dataLength == 0)
+            ReadOnlySpan<byte> data = rentedBytes.AsSpan(0, dataLen);
+            if (!TryParseSmfHeaderAndTracks(data, out int midiFormat, out int ppqn, out trackSlices, out int trackCount, out long totalTrackBytes, out SongImportResult? headerErr))
             {
-                return SongImportResult.Failure("The MIDI file is empty (0 bytes).");
-            }
-            ReadOnlySpan<byte> data = rentedBytes.AsSpan(0, dataLength);
-            if (!TryParseSmfHeaderAndTracks(data, out int midiFormat, out int ppqn, out trackSlices, out int trackCount, out long totalTrackBytes, out SongImportResult? headerError))
-            {
-                return headerError!;
+                return headerErr!;
             }
 
             RawTrackData[] rawTracks = trackCount > 0 ? new RawTrackData[trackCount] : [];
-            var rawTempos = new List<RawMetaEvent>(4);
-            var rawTimeSigs = new List<RawMetaEvent>(4);
-            var rawKeySigs = new List<RawMetaEvent>(4);
-            var rawControlChanges = new List<RawControlChange>(16);
-            int noteCount = 0, excludedDrumCount = 0;
+            List<RawMetaEvent> rawTempos = new(4), rawTimeSigs = new(4), rawKeySigs = new(4);
+            var rawCcs = new List<RawControlChange>(16);
+            int noteCount = 0, excludedDrums = 0;
             long eventCounter = 0;
 
             if (midiFormat == 1 && trackCount >= ParallelTrackCountThreshold && totalTrackBytes >= ParallelTrackBytesThreshold)
             {
-                var trackResults = new TrackParseResult[trackCount];
-                try
-                {
-                    try
-                    {
-                        byte[] backing = rentedBytes!;
-                        TrackSlice[] slices = trackSlices!;
-                        Parallel.For(0, trackCount, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(trackCount, Math.Min(Environment.ProcessorCount, MaxTrackParseParallelism)) },
-                            t => trackResults[t] = ParseTrackParallel(backing.AsSpan(slices[t].Offset, slices[t].Length), t, includeDrumChannel, _limits.MaxTrackEventCount, ref eventCounter));
-                    }
-                    catch (AggregateException aex)
-                    {
-                        AggregateException flat = aex.Flatten();
-                        Exception inner = flat.InnerExceptions.FirstOrDefault(static e => e is OutOfMemoryException or MidiImportLimitExceededException) ?? flat.InnerExceptions[0];
-                        ExceptionDispatchInfo.Capture(inner).Throw();
-                    }
-
-                    for (int t = 0; t < trackCount; t++)
-                    {
-                        rawTracks[t] = trackResults[t].TrackData;
-                        noteCount += trackResults[t].NoteCount;
-                        excludedDrumCount += trackResults[t].ExcludedDrumCount;
-                        if (trackResults[t].Tempos is { Count: > 0 } ts)
-                        {
-                            rawTempos.AddRange(ts);
-                        }
-                        if (trackResults[t].TimeSigs is { Count: > 0 } ms)
-                        {
-                            rawTimeSigs.AddRange(ms);
-                        }
-                        if (trackResults[t].KeySigs is { Count: > 0 } ks)
-                        {
-                            rawKeySigs.AddRange(ks);
-                        }
-                        if (trackResults[t].ControlChanges is { Count: > 0 } ccs)
-                        {
-                            rawControlChanges.AddRange(ccs);
-                        }
-                    }
-
-                    if (noteCount > 0)
-                    {
-                        rawNotes = ArrayPool<RawNote>.Shared.Rent(noteCount);
-                        int offset = 0;
-                        for (int t = 0; t < trackCount; t++)
-                        {
-                            if (trackResults[t].Notes is { } tn && trackResults[t].NoteCount > 0)
-                            {
-                                Array.Copy(tn, 0, rawNotes, offset, trackResults[t].NoteCount);
-                                offset += trackResults[t].NoteCount;
-                            }
-                        }
-                    }
-                }
-                finally
-                {
-                    for (int t = 0; t < trackCount; t++)
-                    {
-                        if (trackResults[t].Notes is { } tn)
-                        {
-                            ArrayPool<RawNote>.Shared.Return(tn, clearArray: false);
-                        }
-                    }
-                }
+                rawNotes = ParseTracksInParallel(rentedBytes!, trackSlices!, trackCount, includeDrumChannel, ref eventCounter, rawTracks, rawTempos, rawTimeSigs, rawKeySigs, rawCcs, out noteCount, out excludedDrums);
             }
             else
             {
@@ -197,12 +96,10 @@ public sealed class MidiFileImporter
                 try
                 {
                     List<RawMetaEvent>? seqT = rawTempos, seqM = rawTimeSigs, seqK = rawKeySigs;
-                    List<RawControlChange>? seqCc = rawControlChanges;
+                    List<RawControlChange>? seqCc = rawCcs;
                     for (int t = 0; t < trackCount; t++)
                     {
-                        rawTracks[t] = ParseTrackSpan(
-                            data.Slice(trackSlices![t].Offset, trackSlices[t].Length), t, includeDrumChannel, false, _limits.MaxTrackEventCount, ref eventCounter,
-                            head, tail, ref pending, ref rawNotes, ref noteCount, ref excludedDrumCount, ref seqT, ref seqM, ref seqK, ref seqCc);
+                        rawTracks[t] = ParseTrackSpan(data.Slice(trackSlices![t].Offset, trackSlices[t].Length), t, includeDrumChannel, false, _limits.MaxTrackEventCount, ref eventCounter, head, tail, ref pending, ref rawNotes, ref noteCount, ref excludedDrums, ref seqT, ref seqM, ref seqK, ref seqCc);
                     }
                 }
                 finally
@@ -215,65 +112,51 @@ public sealed class MidiFileImporter
 
             if (noteCount == 0 || rawNotes is null)
             {
-                return excludedDrumCount > 0
-                    ? SongImportResult.Failure(string.Create(CultureInfo.InvariantCulture, $"This MIDI file contains only percussion notes on MIDI channel 10 ({excludedDrumCount} note(s)), which are excluded by default. No melodic notes remain to practice."))
-                    : SongImportResult.Failure("This MIDI file contains no playable notes.");
+                return SongImportResult.Failure(excludedDrums > 0
+                    ? string.Create(CultureInfo.InvariantCulture, $"This MIDI file contains only percussion notes on MIDI channel 10 ({excludedDrums} note(s)), which are excluded by default. No melodic notes remain to practice.")
+                    : "This MIDI file contains no playable notes.");
             }
-
             if (noteCount > _limits.MaxNoteCount)
             {
                 AppLog.Warn(LogCategory, string.Create(CultureInfo.InvariantCulture, $"Rejected MIDI '{displayName}' with {noteCount:N0} playable notes."));
                 return SongImportResult.Failure(string.Create(CultureInfo.InvariantCulture, $"This MIDI file contains too many notes ({noteCount:N0}; the maximum supported is {_limits.MaxNoteCount:N0}). The file is rejected to protect application memory."));
             }
 
-            TempoChange[] tempoChanges = BuildTempoChanges(rawTempos, ppqn);
-            TimeSignatureChange[] timeSignatures = BuildTimeSignatures(rawTimeSigs, ppqn, tempoChanges);
-            KeySignatureChange[] keySignatures = BuildKeySignatures(rawKeySigs, ppqn, tempoChanges);
-            SongControlChange[] controlChanges = BuildControlChanges(rawControlChanges, ppqn, tempoChanges);
-            SongTrack[] tracks = AssignDefaultTrackHands(rawTracks, out HandAssignment[] trackHands, out int melodicTrackCount);
-            bool singleMelodicTrack = melodicTrackCount == 1;
+            TempoChange[] tempoChanges = SongTimelineBuilder.BuildTempoChanges(rawTempos, ppqn);
+            TimeSignatureChange[] timeSigs = SongTimelineBuilder.BuildTimeSignatures(rawTimeSigs, ppqn, tempoChanges);
+            KeySignatureChange[] keySigs = SongTimelineBuilder.BuildKeySignatures(rawKeySigs, ppqn, tempoChanges);
+            SongControlChange[] controlChanges = BuildControlChanges(rawCcs, ppqn, tempoChanges);
+            SongTrack[] tracks = AssignDefaultTrackHands(rawTracks, out HandAssignment[] trackHands, out int melodicCount);
 
             Array.Sort(rawNotes, 0, noteCount, RawNoteComparer.Instance);
             var sortedNotes = new SongNote[noteCount];
-            long maxNoteEndTick = 0;
+            long maxEndTick = 0;
             int tempoCursor = 0;
             double ppqnMsFactor = ppqn * 1000.0;
 
             for (int i = 0; i < noteCount; i++)
             {
                 RawNote n = rawNotes[i];
-                long startTick = n.StartTick, durationTicks = n.DurationTicks;
-                long endTick = startTick > long.MaxValue - durationTicks ? long.MaxValue : startTick + durationTicks;
-                double startTimeMs = AdvanceTempoCursorMs(tempoChanges, ref tempoCursor, startTick, ppqnMsFactor);
-                double endTimeMs = durationTicks == 0 ? startTimeMs
-                    : tempoCursor + 1 >= tempoChanges.Length || endTick < tempoChanges[tempoCursor + 1].Tick
-                        ? ComputeSegMs(tempoChanges[tempoCursor], endTick, ppqnMsFactor)
-                        : ComputeSegMs(tempoChanges[FindTempoSegmentIndex(tempoChanges, tempoCursor + 1, endTick)], endTick, ppqnMsFactor);
-
-                HandAssignment hand = singleMelodicTrack || (uint)n.TrackIndex >= (uint)trackHands.Length
-                    ? (n.NoteNumber >= MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left)
+                long endTick = n.StartTick > long.MaxValue - n.DurationTicks ? long.MaxValue : n.StartTick + n.DurationTicks;
+                double startMs = SongTimelineBuilder.AdvanceTempoCursorMs(tempoChanges, ref tempoCursor, n.StartTick, ppqnMsFactor);
+                double endMs = SongTimelineBuilder.ComputeNoteEndMs(tempoChanges, tempoCursor, endTick, n.DurationTicks, startMs, ppqnMsFactor);
+                HandAssignment hand = melodicCount == 1 || (uint)n.TrackIndex >= (uint)trackHands.Length
+                    ? (n.NoteNumber >= SongTimelineBuilder.MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left)
                     : trackHands[n.TrackIndex];
-
-                sortedNotes[i] = new SongNote(i, n.TrackIndex, n.Channel, n.NoteNumber, n.Velocity, startTick, durationTicks, startTimeMs, Math.Max(0.0, endTimeMs - startTimeMs), hand);
-                if (endTick > maxNoteEndTick)
-                {
-                    maxNoteEndTick = endTick;
-                }
+                sortedNotes[i] = new SongNote(i, n.TrackIndex, n.Channel, n.NoteNumber, n.Velocity, n.StartTick, n.DurationTicks, startMs, Math.Max(0.0, endMs - startMs), hand);
+                maxEndTick = Math.Max(maxEndTick, endTick);
             }
 
-            double durationMs = TickToTimeMs(maxNoteEndTick, ppqn, tempoChanges);
-            if (!TryBuildBarMarkers(maxNoteEndTick, ppqn, tempoChanges, timeSignatures, out BarMarker[] bars))
+            if (!SongTimelineBuilder.TryBuildBarMarkers(maxEndTick, ppqn, tempoChanges, timeSigs, out BarMarker[] bars))
             {
-                return SongImportResult.Failure(string.Create(CultureInfo.InvariantCulture, $"This MIDI file exceeds the maximum supported bar count ({MaxBarCount:N0} bars)."));
+                return SongImportResult.Failure(string.Create(CultureInfo.InvariantCulture, $"This MIDI file exceeds the maximum supported bar count ({SongTimelineBuilder.MaxBarCount:N0} bars)."));
             }
 
-            string? warning = excludedDrumCount > 0 ? string.Create(CultureInfo.InvariantCulture, $"Excluded {excludedDrumCount} drum note(s) on MIDI channel 10.") : null;
-            return SongImportResult.Success(
-                new SongModel(string.Empty, ResolveTitle(displayName, tracks), sourcePath, midiFormat, ppqn, durationMs, maxNoteEndTick, excludedDrumCount, tracks, sortedNotes, tempoChanges, timeSignatures, keySignatures, bars)
-                {
-                    ControlChanges = controlChanges
-                },
-                warning);
+            string? warning = excludedDrums > 0 ? string.Create(CultureInfo.InvariantCulture, $"Excluded {excludedDrums} drum note(s) on MIDI channel 10.") : null;
+            return SongImportResult.Success(new SongModel(string.Empty, SongTimelineBuilder.ResolveTitle(displayName, null, tracks), sourcePath, midiFormat, ppqn, SongTimelineBuilder.TickToTimeMs(maxEndTick, ppqn, tempoChanges), maxEndTick, excludedDrums, tracks, sortedNotes, tempoChanges, timeSigs, keySigs, bars)
+            {
+                ControlChanges = controlChanges
+            }, warning);
         }
         catch (MidiImportLimitExceededException ex)
         {
@@ -301,90 +184,86 @@ public sealed class MidiFileImporter
         }
     }
 
+    private RawNote[]? ParseTracksInParallel(
+        byte[] backing, TrackSlice[] slices, int trackCount, bool includeDrums, ref long eventCounter,
+        RawTrackData[] rawTracks, List<RawMetaEvent> tempos, List<RawMetaEvent> timeSigs, List<RawMetaEvent> keySigs, List<RawControlChange> ccs,
+        out int noteCount, out int excludedDrums)
+    {
+        var results = new TrackParseResult[trackCount];
+        long sharedEvents = eventCounter;
+        try
+        {
+            try
+            {
+                Parallel.For(0, trackCount, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(trackCount, Math.Min(Environment.ProcessorCount, MaxTrackParseParallelism)) },
+                    t => results[t] = ParseTrackParallel(backing.AsSpan(slices[t].Offset, slices[t].Length), t, includeDrums, _limits.MaxTrackEventCount, ref sharedEvents));
+            }
+            catch (AggregateException aex)
+            {
+                AggregateException flat = aex.Flatten();
+                ExceptionDispatchInfo.Capture(flat.InnerExceptions.FirstOrDefault(static e => e is OutOfMemoryException or MidiImportLimitExceededException) ?? flat.InnerExceptions[0]).Throw();
+            }
+
+            eventCounter = sharedEvents;
+            noteCount = excludedDrums = 0;
+            for (int t = 0; t < trackCount; t++)
+            {
+                TrackParseResult r = results[t];
+                rawTracks[t] = r.TrackData;
+                noteCount += r.NoteCount;
+                excludedDrums += r.ExcludedDrumCount;
+                if (r.Tempos is { Count: > 0 })
+                {
+                    tempos.AddRange(r.Tempos);
+                }
+                if (r.TimeSigs is { Count: > 0 })
+                {
+                    timeSigs.AddRange(r.TimeSigs);
+                }
+                if (r.KeySigs is { Count: > 0 })
+                {
+                    keySigs.AddRange(r.KeySigs);
+                }
+                if (r.ControlChanges is { Count: > 0 })
+                {
+                    ccs.AddRange(r.ControlChanges);
+                }
+            }
+            if (noteCount == 0)
+            {
+                return null;
+            }
+            RawNote[] merged = ArrayPool<RawNote>.Shared.Rent(noteCount);
+            for (int t = 0, offset = 0; t < trackCount; t++)
+            {
+                if (results[t].Notes is { } tn && results[t].NoteCount > 0)
+                {
+                    Array.Copy(tn, 0, merged, offset, results[t].NoteCount);
+                    offset += results[t].NoteCount;
+                }
+            }
+            return merged;
+        }
+        finally
+        {
+            for (int t = 0; t < trackCount; t++)
+            {
+                if (results[t].Notes is { } tn)
+                {
+                    ArrayPool<RawNote>.Shared.Return(tn, clearArray: false);
+                }
+            }
+        }
+    }
+
     private string BuildFileTooLargeMessage(long actualBytes)
-        => $"This MIDI file is too large ({FormatBytes(actualBytes)}; the maximum supported size is {FormatBytes(_limits.MaxFileSizeBytes)}). The file is rejected to protect application memory.";
-
-    private static string FormatBytes(long bytes)
-        => bytes >= 1024 * 1024 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024.0):0.##} MiB") : string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.##} KiB");
-
-    private static void GrowPooled<T>(ref T[] array, int copyCount, int maxCap = int.MaxValue)
-    {
-        T[] grown = ArrayPool<T>.Shared.Rent((int)Math.Min((long)array.Length * 2, maxCap));
-        Array.Copy(array, grown, copyCount);
-        ArrayPool<T>.Shared.Return(array, clearArray: false);
-        array = grown;
-    }
-
-    private static bool TryReadBoundedPooled(Stream stream, long maxBytes, out byte[]? buffer, out int length, out long observedLength)
-    {
-        if (stream.CanSeek)
-        {
-            long remaining = Math.Max(0L, stream.Length - stream.Position);
-            if (remaining == 0 || remaining > maxBytes)
-            {
-                buffer = null;
-                length = 0;
-                observedLength = remaining;
-                return false;
-            }
-
-            buffer = ArrayPool<byte>.Shared.Rent((int)remaining);
-            int total = 0;
-            while (total < remaining)
-            {
-                int read = stream.Read(buffer, total, (int)remaining - total);
-                if (read <= 0)
-                {
-                    break;
-                }
-                total += read;
-            }
-            length = total;
-            observedLength = total;
-            return true;
-        }
-
-        buffer = ArrayPool<byte>.Shared.Rent(65536);
-        int nonSeekTotal = 0, cap = (int)Math.Min(maxBytes, Array.MaxLength);
-        while (true)
-        {
-            if (nonSeekTotal >= maxBytes)
-            {
-                Span<byte> probe = stackalloc byte[1];
-                if (stream.Read(probe) > 0)
-                {
-                    length = 0;
-                    observedLength = nonSeekTotal + 1L;
-                    return false;
-                }
-                break;
-            }
-
-            if (nonSeekTotal == buffer.Length)
-            {
-                GrowPooled(ref buffer, nonSeekTotal, cap);
-            }
-            int read = stream.Read(buffer, nonSeekTotal, (int)Math.Min(buffer.Length - nonSeekTotal, maxBytes - nonSeekTotal));
-            if (read <= 0)
-            {
-                break;
-            }
-            nonSeekTotal += read;
-        }
-
-        length = nonSeekTotal;
-        observedLength = nonSeekTotal;
-        return true;
-    }
+        => $"This MIDI file is too large ({SongTimelineBuilder.FormatBytes(actualBytes)}; the maximum supported size is {SongTimelineBuilder.FormatBytes(_limits.MaxFileSizeBytes)}). The file is rejected to protect application memory.";
 
     private bool TryParseSmfHeaderAndTracks(ReadOnlySpan<byte> data, out int midiFormat, out int ppqn, out TrackSlice[] trackSlices, out int trackCount, out long totalTrackBytes, out SongImportResult? error)
     {
-        midiFormat = 0;
-        ppqn = 0;
-        trackCount = 0;
+        midiFormat = ppqn = trackCount = 0;
         totalTrackBytes = 0;
         trackSlices = ArrayPool<TrackSlice>.Shared.Rent(16);
-
         if (data.Length < 14 || !data[..4].SequenceEqual("MThd"u8))
         {
             error = SongImportResult.Failure("Invalid or unreadable MIDI file: Missing MThd header chunk.");
@@ -396,14 +275,12 @@ public sealed class MidiFileImporter
             error = SongImportResult.Failure("Invalid or unreadable MIDI file: Truncated MThd header chunk.");
             return false;
         }
-
         midiFormat = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(8, 2));
         if (midiFormat is not (0 or 1))
         {
             error = SongImportResult.Failure("MIDI Format 2 (multi-sequence) is not supported. Please use a Type 0 or Type 1 MIDI file.");
             return false;
         }
-
         ushort division = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(12, 2));
         if ((division & 0x8000) != 0 || division == 0)
         {
@@ -412,8 +289,7 @@ public sealed class MidiFileImporter
         }
 
         ppqn = division;
-        int pos = 8 + (int)headerLen;
-        while (pos < data.Length)
+        for (int pos = 8 + (int)headerLen; pos < data.Length;)
         {
             if (pos + 8 > data.Length)
             {
@@ -427,7 +303,6 @@ public sealed class MidiFileImporter
                 error = SongImportResult.Failure("Invalid or unreadable MIDI file: Truncated chunk payload.");
                 return false;
             }
-
             if (data.Slice(pos, 4).SequenceEqual("MTrk"u8))
             {
                 if (++trackCount > _limits.MaxTrackCount)
@@ -435,37 +310,36 @@ public sealed class MidiFileImporter
                     error = SongImportResult.Failure(string.Create(CultureInfo.InvariantCulture, $"This MIDI file has too many tracks (more than {_limits.MaxTrackCount:N0}). The file is rejected to protect application memory."));
                     return false;
                 }
-
                 if (trackCount > trackSlices.Length)
                 {
-                    GrowPooled(ref trackSlices, trackCount - 1);
+                    SongTimelineBuilder.GrowPooled(ref trackSlices, trackCount - 1);
                 }
                 trackSlices[trackCount - 1] = new TrackSlice(pos + 8, (int)len);
                 totalTrackBytes += len;
             }
-
             pos = (int)nextPos;
         }
-
         error = null;
         return true;
     }
 
-    private static TrackParseResult ParseTrackParallel(ReadOnlySpan<byte> trackSpan, int trackIndex, bool includeDrumChannel, int maxEvents, ref long sharedEventCount)
+    private static TrackParseResult ParseTrackParallel(ReadOnlySpan<byte> span, int trackIndex, bool includeDrums, int maxEvents, ref long sharedEvents)
     {
         int[] head = ArrayPool<int>.Shared.Rent(QueueSlotCount), tail = ArrayPool<int>.Shared.Rent(QueueSlotCount);
         PendingNoteOn[] pending = ArrayPool<PendingNoteOn>.Shared.Rent(256);
-        RawNote[] localNotes = ArrayPool<RawNote>.Shared.Rent(512);
-        int noteCount = 0, excludedDrumCount = 0;
-        List<RawMetaEvent>? tempos = null, timeSigs = null, keySigs = null;
-        List<RawControlChange>? controlChanges = null;
-
+        RawNote[] notes = ArrayPool<RawNote>.Shared.Rent(512);
+        int noteCount = 0, excludedDrums = 0;
+        List<RawMetaEvent>? t = null, ts = null, ks = null;
+        List<RawControlChange>? cc = null;
         try
         {
-            RawTrackData td = ParseTrackSpan(trackSpan, trackIndex, includeDrumChannel, true, maxEvents, ref sharedEventCount, head, tail, ref pending, ref localNotes, ref noteCount, ref excludedDrumCount, ref tempos, ref timeSigs, ref keySigs, ref controlChanges);
-            return new TrackParseResult(td, localNotes, noteCount, excludedDrumCount, tempos, timeSigs, keySigs, controlChanges);
+            return new TrackParseResult(ParseTrackSpan(span, trackIndex, includeDrums, true, maxEvents, ref sharedEvents, head, tail, ref pending, ref notes, ref noteCount, ref excludedDrums, ref t, ref ts, ref ks, ref cc), notes, noteCount, excludedDrums, t, ts, ks, cc);
         }
-        catch { ArrayPool<RawNote>.Shared.Return(localNotes, clearArray: false); throw; }
+        catch
+        {
+            ArrayPool<RawNote>.Shared.Return(notes, clearArray: false);
+            throw;
+        }
         finally
         {
             ArrayPool<int>.Shared.Return(head, clearArray: false);
@@ -475,13 +349,13 @@ public sealed class MidiFileImporter
     }
 
     private static RawTrackData ParseTrackSpan(
-        ReadOnlySpan<byte> track, int trackIndex, bool includeDrumChannel, bool isParallel, int maxEvents, ref long eventCounter,
-        int[] head, int[] tail, ref PendingNoteOn[] pending, ref RawNote[] rawNotes, ref int noteCount, ref int excludedDrumCount,
-        ref List<RawMetaEvent>? rawTempos, ref List<RawMetaEvent>? rawTimeSigs, ref List<RawMetaEvent>? rawKeySigs,
-        ref List<RawControlChange>? rawControlChanges)
+        ReadOnlySpan<byte> track, int trackIndex, bool includeDrums, bool isParallel, int maxEvents, ref long eventCounter,
+        int[] head, int[] tail, ref PendingNoteOn[] pending, ref RawNote[] rawNotes, ref int noteCount, ref int excludedDrums,
+        ref List<RawMetaEvent>? tempos, ref List<RawMetaEvent>? timeSigs, ref List<RawMetaEvent>? keySigs, ref List<RawControlChange>? ccs)
     {
         head.AsSpan(0, QueueSlotCount).Fill(-1);
-        int pendingAllocated = 0, freeHead = -1, trackNoteCount = 0, trackDrumCount = 0, minPitch = int.MaxValue, maxPitch = int.MinValue, pos = 0, eventSeq = 0, localBatch = 0;
+        Span<int> pitchHist = stackalloc int[128];
+        int pendingAlloc = 0, freeHead = -1, trackNotes = 0, trackDrums = 0, minP = int.MaxValue, maxP = int.MinValue, pos = 0, eventSeq = 0, localBatch = 0;
         long pitchSum = 0, tick = 0;
         string? trackName = null;
         byte runningStatus = 0;
@@ -493,46 +367,21 @@ public sealed class MidiFileImporter
             {
                 throw new InvalidDataException("Unexpected end of MIDI track.");
             }
-            byte first = track[pos], status;
+            byte first = track[pos], status = first >= 0x80 ? track[pos++] : runningStatus != 0 ? runningStatus : throw new InvalidDataException("Missing MIDI running status byte.");
             if (first >= 0x80)
             {
-                status = first;
-                pos++;
                 runningStatus = status < 0xF0 ? status : (byte)0;
-            }
-            else if (runningStatus != 0)
-            {
-                status = runningStatus;
-            }
-            else
-            {
-                throw new InvalidDataException("Missing MIDI running status byte.");
             }
 
             int seq = eventSeq++;
-            if (isParallel)
-            {
-                if (++localBatch == 256)
-                {
-                    localBatch = 0;
-                    if (Interlocked.Add(ref eventCounter, 256) > maxEvents)
-                    {
-                        throw TooManyEvents(maxEvents);
-                    }
-                }
-            }
-            else if (++eventCounter > maxEvents)
+            if (isParallel ? (++localBatch == 256 && ((localBatch = 0) == 0) && Interlocked.Add(ref eventCounter, 256) > maxEvents) : (++eventCounter > maxEvents))
             {
                 throw TooManyEvents(maxEvents);
             }
 
             if (status == 0xFF)
             {
-                if (pos >= track.Length)
-                {
-                    throw new InvalidDataException("Truncated MIDI meta event.");
-                }
-                byte metaType = track[pos++];
+                byte metaType = pos < track.Length ? track[pos++] : throw new InvalidDataException("Truncated MIDI meta event.");
                 int metaLen = ReadVarLenInt(track, ref pos);
                 if ((uint)metaLen > (uint)(track.Length - pos))
                 {
@@ -544,19 +393,10 @@ public sealed class MidiFileImporter
                 {
                     break;
                 }
-
                 if (metaType == 0x51)
                 {
-                    if (metaLen != 3)
-                    {
-                        throw new InvalidDataException("Invalid SetTempo meta event length.");
-                    }
-                    long usPerQ = ((long)payload[0] << 16) | ((long)payload[1] << 8) | payload[2];
-                    if (usPerQ <= 0)
-                    {
-                        throw new InvalidDataException("Tempo microseconds per quarter note must be positive.");
-                    }
-                    (rawTempos ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, usPerQ, 0));
+                    long usPerQ = metaLen == 3 ? ((long)payload[0] << 16) | ((long)payload[1] << 8) | payload[2] : throw new InvalidDataException("Invalid SetTempo meta event length.");
+                    (tempos ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, usPerQ > 0 ? usPerQ : throw new InvalidDataException("Tempo microseconds per quarter note must be positive."), 0));
                 }
                 else if (metaType == 0x58)
                 {
@@ -564,18 +404,13 @@ public sealed class MidiFileImporter
                     {
                         throw new InvalidDataException("Invalid TimeSignature meta event length.");
                     }
-                    int num = payload[0];
-                    if (num <= 0)
-                    {
-                        throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"Time signature numerator is zero or negative ({num})."));
-                    }
+                    int num = payload[0] > 0 ? payload[0] : throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"Time signature numerator is zero or negative ({payload[0]})."));
                     int den = payload[1] < 31 ? (1 << payload[1]) : 0;
                     if (den <= 0 || (den & (den - 1)) != 0)
                     {
-                        num = 4;
-                        den = 4;
+                        (num, den) = (4, 4);
                     }
-                    (rawTimeSigs ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, num, den));
+                    (timeSigs ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, num, den));
                 }
                 else if (metaType == 0x59)
                 {
@@ -583,15 +418,11 @@ public sealed class MidiFileImporter
                     {
                         throw new InvalidDataException("Invalid KeySignature meta event length.");
                     }
-                    (rawKeySigs ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, Math.Clamp((sbyte)payload[0], (sbyte)-7, (sbyte)7), payload[1] != 0 ? 1 : 0));
+                    (keySigs ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, Math.Clamp((sbyte)payload[0], (sbyte)-7, (sbyte)7), payload[1] != 0 ? 1 : 0));
                 }
-                else if (metaType == 0x03 && trackName is null)
+                else if (metaType == 0x03 && trackName is null && DecodeMidiText(payload).Trim('\0', ' ', '\t', '\r', '\n') is { Length: > 0 } cleaned)
                 {
-                    string cleaned = DecodeMidiText(payload).Trim('\0', ' ', '\t', '\r', '\n');
-                    if (!string.IsNullOrEmpty(cleaned))
-                    {
-                        trackName = cleaned;
-                    }
+                    trackName = cleaned;
                 }
             }
             else if (status is 0xF0 or 0xF7)
@@ -610,58 +441,53 @@ public sealed class MidiFileImporter
             else
             {
                 byte msgType = (byte)(status & 0xF0);
-                if (msgType is 0xC0 or 0xD0)
-                {
-                    if (pos >= track.Length)
-                    {
-                        throw new InvalidDataException("Truncated channel message.");
-                    }
-                    pos++;
-                    continue;
-                }
-                if (pos + 2 > track.Length)
+                int need = msgType is 0xC0 or 0xD0 ? 1 : 2;
+                if (pos + need > track.Length)
                 {
                     throw new InvalidDataException("Truncated channel message.");
                 }
-                int channel = status & 0x0F, noteNumber = track[pos] & 0x7F;
-                byte velocity = (byte)(track[pos + 1] & 0x7F);
+                if (need == 1)
+                {
+                    pos++;
+                    continue;
+                }
+                int ch = status & 0x0F, note = track[pos] & 0x7F;
+                byte vel = (byte)(track[pos + 1] & 0x7F);
                 pos += 2;
 
-                if (msgType == 0x90 && velocity > 0)
+                if (msgType == 0x90 && vel > 0)
                 {
-                    int key = (channel << 7) | noteNumber, slotIdx;
+                    int key = (ch << 7) | note, slot;
                     if (freeHead >= 0)
                     {
-                        slotIdx = freeHead;
-                        freeHead = pending[slotIdx].Next;
+                        (slot, freeHead) = (freeHead, pending[freeHead].Next);
                     }
                     else
                     {
-                        if (pendingAllocated == pending.Length)
+                        if (pendingAlloc == pending.Length)
                         {
-                            GrowPooled(ref pending, pendingAllocated);
+                            SongTimelineBuilder.GrowPooled(ref pending, pendingAlloc);
                         }
-                        slotIdx = pendingAllocated++;
+                        slot = pendingAlloc++;
                     }
-                    pending[slotIdx] = new PendingNoteOn(tick, velocity, -1);
+                    pending[slot] = new PendingNoteOn(tick, vel, -1);
                     if (head[key] < 0)
                     {
-                        head[key] = slotIdx;
-                        tail[key] = slotIdx;
+                        head[key] = tail[key] = slot;
                     }
                     else
                     {
-                        pending[tail[key]].Next = slotIdx;
-                        tail[key] = slotIdx;
+                        pending[tail[key]].Next = slot;
+                        tail[key] = slot;
                     }
                 }
                 else if (msgType is 0x80 or 0x90)
                 {
-                    ClosePendingNote((channel << 7) | noteNumber, channel, noteNumber, trackIndex, tick, includeDrumChannel, head, tail, pending, ref freeHead, ref rawNotes, ref noteCount, ref excludedDrumCount, ref trackNoteCount, ref trackDrumCount, ref pitchSum, ref minPitch, ref maxPitch);
+                    ClosePendingNote((ch << 7) | note, ch, note, trackIndex, tick, includeDrums, head, tail, pending, ref freeHead, ref rawNotes, ref noteCount, ref excludedDrums, ref trackNotes, ref trackDrums, ref pitchSum, ref minP, ref maxP, pitchHist);
                 }
-                else if (msgType == 0xB0 && noteNumber == 64 && (includeDrumChannel || channel != DrumChannelZeroBased))
+                else if (msgType == 0xB0 && note == 64 && (includeDrums || ch != DrumChannelZeroBased))
                 {
-                    (rawControlChanges ??= new List<RawControlChange>(16)).Add(new RawControlChange(tick, trackIndex, seq, channel, 64, velocity));
+                    (ccs ??= new List<RawControlChange>(16)).Add(new RawControlChange(tick, trackIndex, seq, ch, 64, vel));
                 }
             }
         }
@@ -670,18 +496,16 @@ public sealed class MidiFileImporter
         {
             while (head[key] >= 0)
             {
-                int channel = key >> 7;
-                int noteNumber = key & 0x7F;
-                long endTick = Math.Max(pending[head[key]].StartTick + 1L, tick);
-                ClosePendingNote(key, channel, noteNumber, trackIndex, endTick, includeDrumChannel, head, tail, pending, ref freeHead, ref rawNotes, ref noteCount, ref excludedDrumCount, ref trackNoteCount, ref trackDrumCount, ref pitchSum, ref minPitch, ref maxPitch);
+                ClosePendingNote(key, key >> 7, key & 0x7F, trackIndex, Math.Max(pending[head[key]].StartTick + 1L, tick), includeDrums, head, tail, pending, ref freeHead, ref rawNotes, ref noteCount, ref excludedDrums, ref trackNotes, ref trackDrums, ref pitchSum, ref minP, ref maxP, pitchHist);
             }
         }
-
         if (isParallel && localBatch > 0 && Interlocked.Add(ref eventCounter, localBatch) > maxEvents)
         {
             throw TooManyEvents(maxEvents);
         }
-        return new RawTrackData(trackIndex, trackName ?? string.Create(CultureInfo.InvariantCulture, $"Track {trackIndex + 1}"), trackNoteCount, trackDrumCount, trackNoteCount > 0 ? (double)pitchSum / trackNoteCount : 0.0, trackNoteCount > 0 ? minPitch : 0, trackNoteCount > 0 ? maxPitch : 0);
+
+        double median = trackNotes > 0 ? SongTimelineBuilder.ComputeMedianFromHistogram(pitchHist, trackNotes) : 0.0;
+        return new RawTrackData(trackIndex, trackName ?? string.Create(CultureInfo.InvariantCulture, $"Track {trackIndex + 1}"), trackNotes, trackDrums, trackNotes > 0 ? (double)pitchSum / trackNotes : 0.0, median, trackNotes > 0 ? minP : 0, trackNotes > 0 ? maxP : 0);
     }
 
     private static string DecodeMidiText(ReadOnlySpan<byte> payload)
@@ -704,186 +528,52 @@ public sealed class MidiFileImporter
         int value = 0;
         for (int i = 0; i < 4; i++)
         {
-            if (pos >= data.Length)
-            {
-                throw new InvalidDataException("Unexpected end of MIDI variable-length quantity.");
-            }
-            byte b = data[pos++];
+            byte b = pos < data.Length ? data[pos++] : throw new InvalidDataException("Unexpected end of MIDI variable-length quantity.");
             value = (value << 7) | (b & 0x7F);
             if ((b & 0x80) == 0)
             {
                 return value;
             }
         }
-
         throw new InvalidDataException("MIDI variable-length quantity exceeds 4 bytes.");
     }
 
     private static void ClosePendingNote(
-        int key, int channel, int noteNumber, int trackIndex, long tick, bool includeDrumChannel,
+        int key, int channel, int noteNumber, int trackIndex, long tick, bool includeDrums,
         int[] head, int[] tail, PendingNoteOn[] pending, ref int freeHead, ref RawNote[] rawNotes, ref int noteCount,
-        ref int excludedDrumCount, ref int trackNoteCount, ref int trackDrumCount, ref long pitchSum, ref int minPitch, ref int maxPitch)
+        ref int excludedDrums, ref int trackNotes, ref int trackDrums, ref long pitchSum, ref int minP, ref int maxP, Span<int> pitchHist)
     {
-        int slotIdx = head[key];
-        if (slotIdx < 0)
+        int slot = head[key];
+        if (slot < 0)
         {
             return;
         }
-        head[key] = pending[slotIdx].Next;
-        if (head[key] < 0)
+        if ((head[key] = pending[slot].Next) < 0)
         {
             tail[key] = -1;
         }
-        long startTick = pending[slotIdx].StartTick;
-        byte velocity = pending[slotIdx].Velocity;
-        pending[slotIdx].Next = freeHead;
-        freeHead = slotIdx;
+        long startTick = pending[slot].StartTick;
+        byte vel = pending[slot].Velocity;
+        pending[slot].Next = freeHead;
+        freeHead = slot;
 
-        if (!includeDrumChannel && channel == DrumChannelZeroBased)
+        if (!includeDrums && channel == DrumChannelZeroBased)
         {
-            excludedDrumCount++;
-            trackDrumCount++;
+            excludedDrums++;
+            trackDrums++;
             return;
         }
         if (noteCount == rawNotes.Length)
         {
-            GrowPooled(ref rawNotes, noteCount);
+            SongTimelineBuilder.GrowPooled(ref rawNotes, noteCount);
         }
-        rawNotes[noteCount] = new RawNote(startTick, Math.Max(0L, tick - startTick), trackIndex, channel, noteNumber, velocity, noteCount);
+        rawNotes[noteCount] = new RawNote(startTick, Math.Max(0L, tick - startTick), trackIndex, channel, noteNumber, vel, noteCount);
         noteCount++;
-        trackNoteCount++;
+        trackNotes++;
         pitchSum += noteNumber;
-        minPitch = Math.Min(minPitch, noteNumber);
-        maxPitch = Math.Max(maxPitch, noteNumber);
-    }
-
-    private static int SortAndFilterMeta(List<RawMetaEvent> events, bool dedupeRedundant, long initA, int initB)
-    {
-        events.Sort(static (a, b) => a.Tick.CompareTo(b.Tick) is int c1 && c1 != 0 ? c1 : a.TrackIndex.CompareTo(b.TrackIndex) is int c2 && c2 != 0 ? c2 : a.EventSeq.CompareTo(b.EventSeq));
-        int unique = 0;
-        for (int i = 0; i < events.Count; i++)
-        {
-            if (i + 1 >= events.Count || events[i + 1].Tick != events[i].Tick)
-            {
-                events[unique++] = events[i];
-            }
-        }
-        if (!dedupeRedundant)
-        {
-            return unique;
-        }
-
-        int effective = 0;
-        long activeA = initA;
-        int activeB = initB;
-        for (int i = 0; i < unique; i++)
-        {
-            RawMetaEvent ev = events[i];
-            if (ev.Tick > 0 && ev.ArgA == activeA && ev.ArgB == activeB)
-            {
-                continue;
-            }
-            activeA = ev.ArgA;
-            activeB = ev.ArgB;
-            events[effective++] = ev;
-        }
-
-        return effective;
-    }
-
-    private static double ComputeSegMs(TempoChange seg, long tick, double ppqnMsFactor)
-        => tick <= 0 || ppqnMsFactor <= 0.0 ? 0.0 : seg.TimeMs + (double)(tick - seg.Tick) * seg.MicrosecondsPerQuarterNote / ppqnMsFactor;
-
-    private static double AdvanceTempoCursorMs(TempoChange[] tempoChanges, ref int cursor, long tick, double ppqnMsFactor)
-    {
-        if (tick <= 0 || ppqnMsFactor <= 0.0)
-        {
-            return 0.0;
-        }
-        while (cursor + 1 < tempoChanges.Length && tempoChanges[cursor + 1].Tick <= tick)
-        {
-            cursor++;
-        }
-        return ComputeSegMs(tempoChanges[cursor], tick, ppqnMsFactor);
-    }
-
-    private static TempoChange[] BuildTempoChanges(List<RawMetaEvent> rawEvents, int ppqn)
-    {
-        if (rawEvents.Count == 0)
-        {
-            return [new TempoChange(0L, 0.0, DefaultUsPerQuarter, 60_000_000.0 / DefaultUsPerQuarter)];
-        }
-        int count = SortAndFilterMeta(rawEvents, true, DefaultUsPerQuarter, 0);
-        if (count == 0)
-        {
-            return [new TempoChange(0L, 0.0, DefaultUsPerQuarter, 60_000_000.0 / DefaultUsPerQuarter)];
-        }
-
-        bool needsZero = rawEvents[0].Tick > 0;
-        var result = new TempoChange[count + (needsZero ? 1 : 0)];
-        int outIdx = 0;
-        if (needsZero)
-        {
-            result[outIdx++] = new TempoChange(0L, 0.0, DefaultUsPerQuarter, 60_000_000.0 / DefaultUsPerQuarter);
-        }
-        double ppqnMsFactor = ppqn * 1000.0;
-        for (int i = 0; i < count; i++)
-        {
-            RawMetaEvent ev = rawEvents[i];
-            double timeMs = outIdx > 0 ? ComputeSegMs(result[outIdx - 1], ev.Tick, ppqnMsFactor) : 0.0;
-            result[outIdx++] = new TempoChange(ev.Tick, timeMs, ev.ArgA, 60_000_000.0 / ev.ArgA);
-        }
-
-        return result;
-    }
-
-    private static TimeSignatureChange[] BuildTimeSignatures(List<RawMetaEvent> rawEvents, int ppqn, TempoChange[] tempoChanges)
-    {
-        if (rawEvents.Count == 0)
-        {
-            return [new TimeSignatureChange(0L, 0.0, 4, 4)];
-        }
-        int count = SortAndFilterMeta(rawEvents, true, 4, 4);
-        if (count == 0)
-        {
-            return [new TimeSignatureChange(0L, 0.0, 4, 4)];
-        }
-
-        bool needsZero = rawEvents[0].Tick > 0;
-        var result = new TimeSignatureChange[count + (needsZero ? 1 : 0)];
-        int outIdx = 0, cursor = 0;
-        double ppqnMsFactor = ppqn * 1000.0;
-        if (needsZero)
-        {
-            result[outIdx++] = new TimeSignatureChange(0L, 0.0, 4, 4);
-        }
-        for (int i = 0; i < count; i++)
-        {
-            result[outIdx++] = new TimeSignatureChange(rawEvents[i].Tick, AdvanceTempoCursorMs(tempoChanges, ref cursor, rawEvents[i].Tick, ppqnMsFactor), (int)rawEvents[i].ArgA, rawEvents[i].ArgB);
-        }
-        return result;
-    }
-
-    private static KeySignatureChange[] BuildKeySignatures(List<RawMetaEvent> rawEvents, int ppqn, TempoChange[] tempoChanges)
-    {
-        if (rawEvents.Count == 0)
-        {
-            return [new KeySignatureChange(0L, 0.0, 0, false)];
-        }
-        int count = SortAndFilterMeta(rawEvents, false, 0, 0);
-        bool needsZero = rawEvents[0].Tick > 0;
-        var result = new KeySignatureChange[count + (needsZero ? 1 : 0)];
-        int outIdx = 0, cursor = 0;
-        double ppqnMsFactor = ppqn * 1000.0;
-        if (needsZero)
-        {
-            result[outIdx++] = new KeySignatureChange(0L, 0.0, 0, false);
-        }
-        for (int i = 0; i < count; i++)
-        {
-            result[outIdx++] = new KeySignatureChange(rawEvents[i].Tick, AdvanceTempoCursorMs(tempoChanges, ref cursor, rawEvents[i].Tick, ppqnMsFactor), (sbyte)rawEvents[i].ArgA, rawEvents[i].ArgB != 0);
-        }
-        return result;
+        pitchHist[noteNumber]++;
+        minP = Math.Min(minP, noteNumber);
+        maxP = Math.Max(maxP, noteNumber);
     }
 
     private static SongControlChange[] BuildControlChanges(List<RawControlChange> rawEvents, int ppqn, TempoChange[] tempoChanges)
@@ -899,7 +589,7 @@ public sealed class MidiFileImporter
         for (int i = 0; i < rawEvents.Count; i++)
         {
             RawControlChange cc = rawEvents[i];
-            result[i] = new SongControlChange(cc.Tick, AdvanceTempoCursorMs(tempoChanges, ref cursor, cc.Tick, ppqnMsFactor), cc.Channel, cc.Controller, cc.Value);
+            result[i] = new SongControlChange(cc.Tick, SongTimelineBuilder.AdvanceTempoCursorMs(tempoChanges, ref cursor, cc.Tick, ppqnMsFactor), cc.Channel, cc.Controller, cc.Value);
         }
         return result;
     }
@@ -911,33 +601,28 @@ public sealed class MidiFileImporter
         int first = -1, second = -1;
         for (int i = 0; i < rawTracks.Length; i++)
         {
-            if (rawTracks[i].NoteCount > 0)
-            {
-                melodicCount++;
-                if (first < 0)
-                {
-                    first = i;
-                }
-                else if (second < 0)
-                {
-                    second = i;
-                }
-            }
-            else
+            if (rawTracks[i].NoteCount == 0)
             {
                 trackHands[i] = HandAssignment.Ignored;
             }
+            else if (melodicCount++ == 0)
+            {
+                first = i;
+            }
+            else if (second < 0)
+            {
+                second = i;
+            }
         }
-
         if (melodicCount == 1)
         {
             trackHands[first] = HandAssignment.Right;
         }
         else if (melodicCount == 2)
         {
-            bool fh = rawTracks[first].AveragePitch >= rawTracks[second].AveragePitch;
-            trackHands[first] = fh ? HandAssignment.Right : HandAssignment.Left;
-            trackHands[second] = fh ? HandAssignment.Left : HandAssignment.Right;
+            HandAssignment? n0 = SongTimelineBuilder.TryParseExplicitHandName(rawTracks[first].Name), n1 = SongTimelineBuilder.TryParseExplicitHandName(rawTracks[second].Name);
+            bool firstRight = n0.HasValue && n1.HasValue && n0.Value != n1.Value ? n0.Value == HandAssignment.Right : rawTracks[first].MedianPitch >= rawTracks[second].MedianPitch;
+            (trackHands[first], trackHands[second]) = firstRight ? (HandAssignment.Right, HandAssignment.Left) : (HandAssignment.Left, HandAssignment.Right);
         }
         else if (melodicCount > 2)
         {
@@ -945,11 +630,10 @@ public sealed class MidiFileImporter
             {
                 if (rawTracks[i].NoteCount > 0)
                 {
-                    trackHands[i] = rawTracks[i].AveragePitch >= MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left;
+                    trackHands[i] = SongTimelineBuilder.TryParseExplicitHandName(rawTracks[i].Name) ?? (rawTracks[i].MedianPitch >= SongTimelineBuilder.MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left);
                 }
             }
         }
-
         var tracks = new SongTrack[rawTracks.Length];
         for (int i = 0; i < rawTracks.Length; i++)
         {
@@ -959,95 +643,17 @@ public sealed class MidiFileImporter
         return tracks;
     }
 
-    private static bool TryBuildBarMarkers(long maxNoteEndTick, int ppqn, TempoChange[] tempoChanges, TimeSignatureChange[] timeSignatures, out BarMarker[] barMarkers)
-    {
-        long coverageEndTick = Math.Max(1L, maxNoteEndTick), tick = 0;
-        var bars = new List<BarMarker>((int)Math.Min(MaxBarCount, Math.Max(4L, coverageEndTick / Math.Max(1L, 4L * ppqn) + 2)));
-        double startTimeMs = 0.0, ppqnMsFactor = ppqn * 1000.0;
-        int barNumber = 1, tsIndex = 0, tempoCursor = 0;
-
-        while (tick < coverageEndTick)
-        {
-            if (bars.Count >= MaxBarCount)
-            {
-                barMarkers = [];
-                return false;
-            }
-            while (tsIndex + 1 < timeSignatures.Length && timeSignatures[tsIndex + 1].Tick <= tick)
-            {
-                tsIndex++;
-            }
-            TimeSignatureChange ts = timeSignatures[tsIndex];
-            long ticksPerBar = Math.Max(1L, (long)ts.Numerator * ppqn * 4 / ts.Denominator);
-            long barEndTick = tsIndex + 1 < timeSignatures.Length ? Math.Min(tick + ticksPerBar, timeSignatures[tsIndex + 1].Tick) : tick + ticksPerBar;
-            if (barEndTick <= tick)
-            {
-                barEndTick = tick + ticksPerBar;
-            }
-            double endTimeMs = AdvanceTempoCursorMs(tempoChanges, ref tempoCursor, barEndTick, ppqnMsFactor);
-            bars.Add(new BarMarker(barNumber++, tick, barEndTick - tick, startTimeMs, endTimeMs, ts.Numerator, ts.Denominator));
-            tick = barEndTick;
-            startTimeMs = endTimeMs;
-        }
-
-        barMarkers = bars.ToArray();
-        return true;
-    }
-
-    private static int FindTempoSegmentIndex(TempoChange[] tempoChanges, int minIndex, long tick)
-    {
-        int lo = minIndex, hi = tempoChanges.Length - 1, index = Math.Max(0, minIndex - 1);
-        while (lo <= hi)
-        {
-            int mid = lo + ((hi - lo) >> 1);
-            if (tempoChanges[mid].Tick <= tick)
-            {
-                index = mid;
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid - 1;
-            }
-        }
-        return index;
-    }
-
-    private static double TickToTimeMs(long tick, int ppqn, TempoChange[] tempoChanges)
-        => tick <= 0 || ppqn <= 0 ? 0.0 : ComputeSegMs(tempoChanges[tempoChanges.Length == 1 ? 0 : FindTempoSegmentIndex(tempoChanges, 0, tick)], tick, ppqn * 1000.0);
-
-    private static string ResolveTitle(string displayName, SongTrack[] tracks)
-    {
-        string trimmed = (displayName ?? string.Empty).Trim();
-        if (!string.IsNullOrEmpty(trimmed))
-        {
-            return trimmed;
-        }
-        for (int i = 0; i < tracks.Length; i++)
-        {
-            if (!string.IsNullOrWhiteSpace(tracks[i].Name) && !tracks[i].Name.StartsWith("Track ", StringComparison.Ordinal))
-            {
-                return tracks[i].Name;
-            }
-        }
-        return "Untitled Song";
-    }
-
     private readonly record struct TrackSlice(int Offset, int Length);
     private struct PendingNoteOn(long startTick, byte velocity, int next)
     {
-        public long StartTick = startTick; public byte Velocity = velocity; public int Next = next;
+        public long StartTick = startTick;
+        public byte Velocity = velocity;
+        public int Next = next;
     }
-    private readonly record struct RawTrackData(int TrackIndex, string Name, int NoteCount, int DrumNoteCount, double AveragePitch, int MinPitch, int MaxPitch);
+    private readonly record struct RawTrackData(int TrackIndex, string Name, int NoteCount, int DrumNoteCount, double AveragePitch, double MedianPitch, int MinPitch, int MaxPitch);
     private readonly record struct RawNote(long StartTick, long DurationTicks, int TrackIndex, int Channel, int NoteNumber, int Velocity, int Sequence);
-    private readonly record struct RawMetaEvent(long Tick, int TrackIndex, int EventSeq, long ArgA, int ArgB);
     private readonly record struct RawControlChange(long Tick, int TrackIndex, int EventSeq, int Channel, byte Controller, byte Value);
-    private struct TrackParseResult(RawTrackData td, RawNote[]? notes, int nc, int dc, List<RawMetaEvent>? t, List<RawMetaEvent>? ts, List<RawMetaEvent>? ks, List<RawControlChange>? cc)
-    {
-        public RawTrackData TrackData = td; public RawNote[]? Notes = notes; public int NoteCount = nc, ExcludedDrumCount = dc;
-        public List<RawMetaEvent>? Tempos = t, TimeSigs = ts, KeySigs = ks;
-        public List<RawControlChange>? ControlChanges = cc;
-    }
+    private readonly record struct TrackParseResult(RawTrackData TrackData, RawNote[]? Notes, int NoteCount, int ExcludedDrumCount, List<RawMetaEvent>? Tempos, List<RawMetaEvent>? TimeSigs, List<RawMetaEvent>? KeySigs, List<RawControlChange>? ControlChanges);
 
     private sealed class RawNoteComparer : IComparer<RawNote>
     {

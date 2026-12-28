@@ -10,6 +10,7 @@ internal static class AtomicFileHelper
     internal const string LogCategory = "Storage";
     internal static readonly int[] ReadRetryDelaysMs = [10, 20, 40, 60, 80, 100, 120, 150];
     internal static readonly int[] WriteRetryDelaysMs = [2, 4, 8, 16, 25, 40, 60, 80, 100, 165];
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     internal static int ReadRetryBudgetMs => ReadRetryDelaysMs.Sum();
     internal static int WriteRetryBudgetMs => WriteRetryDelaysMs.Sum();
@@ -23,9 +24,18 @@ internal static class AtomicFileHelper
     }
 
     internal static string ReadAllTextSharedWithRetry(string path)
+        => RetryIo(() => ReadAllTextShared(path), ReadRetryDelaysMs, $"Read of '{Path.GetFileName(path)}' still failing");
+
+    internal static byte[] ReadAllBytesSharedWithRetry(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return RetryIo(() => ReadAllTextShared(path), ReadRetryDelaysMs, $"Read of '{Path.GetFileName(path)}' still failing");
+        return RetryIo(() =>
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var ms = new MemoryStream(checked((int)Math.Min(stream.Length, int.MaxValue)));
+            stream.CopyTo(ms);
+            return ms.Length == 0 ? [] : ms.TryGetBuffer(out ArraySegment<byte> seg) && seg.Offset == 0 && seg.Count == seg.Array!.Length ? seg.Array : ms.ToArray();
+        }, ReadRetryDelaysMs, $"Read of '{Path.GetFileName(path)}' still failing");
     }
 
     internal static void ReplaceWithRetry(string tempPath, string destinationPath)
@@ -36,28 +46,45 @@ internal static class AtomicFileHelper
         {
             _ = RetryIo(() => { File.Move(tempPath, destinationPath, overwrite: true); return true; }, WriteRetryDelaysMs, $"Atomic replace of '{Path.GetFileName(destinationPath)}' failed");
         }
-        finally { TryDeleteFileBestEffort(tempPath); }
+        finally
+        {
+            TryDeleteFileBestEffort(tempPath);
+        }
     }
 
     internal static void WriteAllTextAtomic(string destinationPath, string contents)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
         ArgumentNullException.ThrowIfNull(contents);
+        WriteAtomicCore(destinationPath, contents, static (fs, text) =>
+        {
+            using var writer = new StreamWriter(fs, Utf8NoBom, bufferSize: 4096, leaveOpen: true);
+            writer.Write(text);
+            writer.Flush();
+        });
+    }
+
+    internal static void WriteAllBytesAtomic(string destinationPath, ReadOnlyMemory<byte> contents)
+        => WriteAtomicCore(destinationPath, contents, static (fs, bytes) => fs.Write(bytes.Span));
+
+    private static void WriteAtomicCore<TState>(string destinationPath, TState state, Action<FileStream, TState> writeBody)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
         string directory = Path.GetDirectoryName(destinationPath) ?? throw new ArgumentException("Destination path must include a directory.", nameof(destinationPath));
         Directory.CreateDirectory(directory);
         string tempPath = Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp"));
         try
         {
             using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(fs, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
             {
-                writer.Write(contents);
-                writer.Flush();
+                writeBody(fs, state);
                 fs.Flush(flushToDisk: true);
             }
             ReplaceWithRetry(tempPath, destinationPath);
         }
-        finally { TryDeleteFileBestEffort(tempPath); }
+        finally
+        {
+            TryDeleteFileBestEffort(tempPath);
+        }
     }
 
     internal static void DeleteWithRetry(string path)
@@ -70,25 +97,25 @@ internal static class AtomicFileHelper
     {
         try
         {
-            string directory = Path.GetDirectoryName(path) ?? string.Empty, fileName = Path.GetFileName(path);
+            string dir = Path.GetDirectoryName(path) ?? string.Empty, name = Path.GetFileName(path);
             string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
             for (int suffix = 0; ; suffix++)
             {
-                string backupName = suffix == 0
-                    ? string.Create(CultureInfo.InvariantCulture, $"{fileName}.corrupt.{stamp}.bak")
-                    : string.Create(CultureInfo.InvariantCulture, $"{fileName}.corrupt.{stamp}.{suffix}.bak");
-                string backupPath = Path.Combine(directory, backupName);
-                if (File.Exists(backupPath))
+                string bakName = suffix == 0 ? $"{name}.corrupt.{stamp}.bak" : string.Create(CultureInfo.InvariantCulture, $"{name}.corrupt.{stamp}.{suffix}.bak");
+                string bakPath = Path.Combine(dir, bakName);
+                if (File.Exists(bakPath))
                 {
                     continue;
                 }
                 try
                 {
-                    File.Move(path, backupPath, overwrite: false);
-                    AppLog.Warn(LogCategory, $"Quarantined corrupt '{fileName}' to '{backupName}'.", reason);
-                    return backupPath;
+                    File.Move(path, bakPath, overwrite: false);
+                    AppLog.Warn(LogCategory, $"Quarantined corrupt '{name}' to '{bakName}'.", reason);
+                    return bakPath;
                 }
-                catch (IOException) when (File.Exists(backupPath)) { }
+                catch (IOException) when (File.Exists(bakPath))
+                {
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -107,11 +134,14 @@ internal static class AtomicFileHelper
                 File.Delete(path);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException) { AppLog.Warn(LogCategory, $"Could not delete temporary file '{Path.GetFileName(path)}'.", ex); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            AppLog.Warn(LogCategory, $"Could not delete temporary file '{Path.GetFileName(path)}'.", ex);
+        }
     }
 
     internal static bool IsRetryableIoFailure(Exception ex)
-        => ex is UnauthorizedAccessException || (ex is IOException && ex is not FileNotFoundException && ex is not DirectoryNotFoundException);
+        => ex is UnauthorizedAccessException || (ex is IOException and not (FileNotFoundException or DirectoryNotFoundException));
 
     internal static T RetryIo<T>(Func<T> action, int[] delaysMs, string failureContext)
     {

@@ -1,98 +1,22 @@
-using System.Buffers;
-using System.Runtime.InteropServices;
 using Stavefall.Core.Models;
 
 namespace Stavefall.Core.Fingering;
 
-/// <summary>
-/// Generates automatic piano fingerings (<c>1..5</c>) for a <see cref="SongModel"/> using a faithful C# port
-/// of the <c>marcomusy/pianoplayer</c> v3.0.2 dynamic finger-velocity optimization algorithm.
-/// </summary>
+/// <summary>Generates automatic piano fingerings (<c>1..5</c>) for a <see cref="SongModel"/> using a faithful C# port of <c>marcomusy/pianoplayer</c> v3.0.2.</summary>
 public static class PianoPlayerAutoFingerer
 {
-    /// <summary>Generates fingerings for <paramref name="song"/> using each note's <see cref="SongNote.DefaultHand"/>.</summary>
-    public static AutoFingeringResult Generate(
-        SongModel song,
-        AutoFingeringOptions? options = null,
-        IProgress<AutoFingeringProgress>? progress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(song);
-        ReadOnlySpan<SongNote> notes = song.NotesSpan;
-        if (notes.Length == 0)
-        {
-            return Generate(song, ReadOnlySpan<HandAssignment>.Empty, options, progress, cancellationToken);
-        }
+    private const int ParallelHandNoteThreshold = 256;
 
-        HandAssignment[] rented = ArrayPool<HandAssignment>.Shared.Rent(notes.Length);
-        try
-        {
-            for (int i = 0; i < notes.Length; i++)
-            {
-                rented[i] = notes[i].DefaultHand;
-            }
-            return Generate(song, rented.AsSpan(0, notes.Length), options, progress, cancellationToken);
-        }
-        finally
-        {
-            ArrayPool<HandAssignment>.Shared.Return(rented, clearArray: false);
-        }
-    }
+    /// <summary>Generates fingerings for <paramref name="song"/> using each note's <see cref="SongNote.DefaultHand"/>.</summary>
+    public static AutoFingeringResult Generate(SongModel song, AutoFingeringOptions? options = null, IProgress<AutoFingeringProgress>? progress = null, CancellationToken cancellationToken = default)
+        => SongTimelineBuilder.WithDefaultHands(song, (options, progress, cancellationToken), static (s, h, st) => Generate(s, h, st.options, st.progress, st.cancellationToken));
 
     /// <summary>Generates fingerings for <paramref name="song"/> using an explicit per-note <paramref name="handAssignments"/> list.</summary>
-    public static AutoFingeringResult Generate(
-        SongModel song,
-        IReadOnlyList<HandAssignment> handAssignments,
-        AutoFingeringOptions? options = null,
-        IProgress<AutoFingeringProgress>? progress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(song);
-        ArgumentNullException.ThrowIfNull(handAssignments);
-
-        int expectedCount = song.NotesSpan.Length;
-        if (handAssignments.Count != expectedCount)
-        {
-            throw new ArgumentException($"Expected {expectedCount} hand assignments to match song notes, got {handAssignments.Count}.", nameof(handAssignments));
-        }
-
-        if (handAssignments is HandAssignment[] array)
-        {
-            return Generate(song, array.AsSpan(), options, progress, cancellationToken);
-        }
-
-        if (handAssignments is List<HandAssignment> list)
-        {
-            return Generate(song, CollectionsMarshal.AsSpan(list), options, progress, cancellationToken);
-        }
-
-        if (expectedCount == 0)
-        {
-            return Generate(song, ReadOnlySpan<HandAssignment>.Empty, options, progress, cancellationToken);
-        }
-
-        HandAssignment[] buffer = ArrayPool<HandAssignment>.Shared.Rent(expectedCount);
-        try
-        {
-            for (int i = 0; i < expectedCount; i++)
-            {
-                buffer[i] = handAssignments[i];
-            }
-            return Generate(song, buffer.AsSpan(0, expectedCount), options, progress, cancellationToken);
-        }
-        finally
-        {
-            ArrayPool<HandAssignment>.Shared.Return(buffer, clearArray: false);
-        }
-    }
+    public static AutoFingeringResult Generate(SongModel song, IReadOnlyList<HandAssignment> handAssignments, AutoFingeringOptions? options = null, IProgress<AutoFingeringProgress>? progress = null, CancellationToken cancellationToken = default)
+        => SongTimelineBuilder.WithHandsList(song, handAssignments, (options, progress, cancellationToken), static (s, h, st) => Generate(s, h, st.options, st.progress, st.cancellationToken));
 
     /// <summary>Generates fingerings for <paramref name="song"/> using resolved per-note <paramref name="handAssignments"/>.</summary>
-    public static AutoFingeringResult Generate(
-        SongModel song,
-        ReadOnlySpan<HandAssignment> handAssignments,
-        AutoFingeringOptions? options = null,
-        IProgress<AutoFingeringProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+    public static AutoFingeringResult Generate(SongModel song, ReadOnlySpan<HandAssignment> handAssignments, AutoFingeringOptions? options = null, IProgress<AutoFingeringProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(song);
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
@@ -100,39 +24,25 @@ public static class PianoPlayerAutoFingerer
         {
             throw new ArgumentException($"Expected {notes.Length} hand assignments to match song notes, got {handAssignments.Length}.", nameof(handAssignments));
         }
-
         cancellationToken.ThrowIfCancellationRequested();
         AutoFingeringOptions normalized = (options ?? new AutoFingeringOptions()).Normalize();
         IReadOnlyDictionary<int, byte>? existing = normalized.ExistingFingerings ?? song.NoteFingerings;
-
         if (notes.Length == 0)
         {
-            return new AutoFingeringResult(
-                new Dictionary<int, byte>(0),
-                AnnotatedNoteCount: 0,
-                AnchoredNoteCount: 0,
-                RightHandCount: 0,
-                LeftHandCount: 0,
-                HandSize: normalized.HandSize,
-                Depth: normalized.Depth);
+            return new AutoFingeringResult(new Dictionary<int, byte>(0), 0, 0, 0, 0, normalized.HandSize, normalized.Depth);
         }
 
         bool runRight = normalized.HandScope is AutoFingeringHandScope.BothHands or AutoFingeringHandScope.RightOnly;
         bool runLeft = normalized.HandScope is AutoFingeringHandScope.BothHands or AutoFingeringHandScope.LeftOnly;
-
-        int ppqn = Math.Max(1, song.Ppqn);
+        int ppqn = Math.Max(1, song.Ppqn), barCursor = 0;
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
         long fallbackBarTicks = 4L * ppqn;
-
-        var rightIndices = new List<int>(runRight ? notes.Length / 2 : 0);
-        var leftIndices = new List<int>(runLeft ? notes.Length / 2 : 0);
+        List<int> rightIndices = new(runRight ? notes.Length / 2 : 0), leftIndices = new(runLeft ? notes.Length / 2 : 0);
         var noteBarNumbers = new int[notes.Length];
 
-        int barCursor = 0;
         for (int i = 0; i < notes.Length; i++)
         {
             long startTick = notes[i].StartTick;
-            int barNum;
             if (bars.Length > 0)
             {
                 while (barCursor + 1 < bars.Length && bars[barCursor + 1].StartTick <= startTick)
@@ -143,162 +53,115 @@ public static class PianoPlayerAutoFingerer
                 {
                     barCursor--;
                 }
-                barNum = bars[barCursor].BarNumber;
+                noteBarNumbers[i] = bars[barCursor].BarNumber;
             }
             else
             {
-                barNum = startTick <= 0 ? 1 : 1 + (int)(startTick / fallbackBarTicks);
+                noteBarNumbers[i] = startTick <= 0 ? 1 : (int)Math.Min((long)int.MaxValue, 1L + (startTick / fallbackBarTicks));
             }
-
-            noteBarNumbers[i] = barNum;
-
-            HandAssignment hand = handAssignments[i];
-            if (hand == HandAssignment.Right && runRight)
+            if (handAssignments[i] == HandAssignment.Right && runRight)
             {
                 rightIndices.Add(i);
             }
-            else if (hand == HandAssignment.Left && runLeft)
+            else if (handAssignments[i] == HandAssignment.Left && runLeft)
             {
                 leftIndices.Add(i);
             }
         }
 
         bool keepAnchors = normalized.ExistingPolicy == ExistingFingeringPolicy.KeepAsAnchors;
+        HandSequenceBuild rightBuild = runRight ? BuildHandSequence(notes, rightIndices, noteBarNumbers, ppqn, normalized, existing, keepAnchors) : HandSequenceBuild.Empty;
+        HandSequenceBuild leftBuild = runLeft ? BuildHandSequence(notes, leftIndices, noteBarNumbers, ppqn, normalized, existing, keepAnchors) : HandSequenceBuild.Empty;
+        int totalToProcess = rightBuild.TotalInRange + leftBuild.TotalInRange;
 
-        HandSequenceBuild rightBuild = runRight
-            ? BuildHandSequence(notes, rightIndices, noteBarNumbers, ppqn, normalized, existing, keepAnchors)
-            : HandSequenceBuild.Empty;
-        HandSequenceBuild leftBuild = runLeft
-            ? BuildHandSequence(notes, leftIndices, noteBarNumbers, ppqn, normalized, existing, keepAnchors)
-            : HandSequenceBuild.Empty;
-
-        int totalToProcess = rightBuild.InRangeCount + leftBuild.InRangeCount;
-
-        // Preserve existing valid fingerings outside the targeted hand(s) and bar range.
         var outputFingerings = new Dictionary<int, byte>(notes.Length);
         if (existing is { Count: > 0 })
         {
+            bool dropIgnored = !keepAnchors && runRight && runLeft;
             foreach (KeyValuePair<int, byte> kvp in existing)
             {
-                if ((uint)kvp.Key >= (uint)notes.Length || kvp.Value is < 1 or > 5)
+                if ((uint)kvp.Key < (uint)notes.Length && kvp.Value is >= 1 and <= 5)
                 {
-                    continue;
-                }
-
-                HandAssignment hand = handAssignments[kvp.Key];
-                bool handTargeted = (hand == HandAssignment.Right && runRight) || (hand == HandAssignment.Left && runLeft);
-                bool barTargeted = PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[kvp.Key], normalized.StartBar, normalized.EndBar);
-
-                if (!handTargeted || !barTargeted)
-                {
-                    outputFingerings[kvp.Key] = kvp.Value;
+                    HandAssignment h = handAssignments[kvp.Key];
+                    bool targeted = (h == HandAssignment.Right && runRight) || (h == HandAssignment.Left && runLeft) || (h == HandAssignment.Ignored && dropIgnored);
+                    if (!targeted || !PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[kvp.Key], normalized.StartBar, normalized.EndBar))
+                    {
+                        outputFingerings[kvp.Key] = kvp.Value;
+                    }
                 }
             }
         }
 
-        int rightCount = 0;
-        int leftCount = 0;
-        int anchoredCount = 0;
-        int progressOffset = 0;
-        int progressReportStep = Math.Max(1, totalToProcess / 200);
-        int lastReportedProcessed = 0;
-
-        if (runRight && rightBuild.Notes.Length > 0)
+        PianoPlayerNoteOutput[]? rightOutputs = null, leftOutputs = null;
+        bool hasRight = runRight && rightBuild.Notes.Length > 0, hasLeft = runLeft && leftBuild.Notes.Length > 0;
+        if (hasRight && hasLeft && progress is null && (rightBuild.Notes.Length + leftBuild.Notes.Length) >= ParallelHandNoteThreshold)
         {
-            var rightOptimizer = new PianoPlayerHandOptimizer(
-                HandAssignment.Right,
-                normalized.HandSize,
-                normalized.Depth,
-                normalized.PreservePostureMemory,
-                normalized.UseUpstreamChordStretchQuirk);
-
-            Action<int, int, int>? reportRight = progress is null
-                ? null
-                : (done, handTotal, bar) =>
-                {
-                    int overallDone = progressOffset + done;
-                    if (done == 1 || done == handTotal || overallDone == totalToProcess || (overallDone - lastReportedProcessed) >= progressReportStep)
-                    {
-                        lastReportedProcessed = overallDone;
-                        progress.Report(new AutoFingeringProgress(HandAssignment.Right, overallDone, totalToProcess, bar));
-                    }
-                };
-
-            PianoPlayerNoteOutput[] rightOutputs = rightOptimizer.Generate(
-                rightBuild.Notes,
-                normalized.StartBar,
-                normalized.EndBar,
-                reportRight,
-                cancellationToken);
-
-            ApplyHandOutputs(rightOutputs, rightBuild.DuplicateMappings, noteBarNumbers, normalized, outputFingerings, ref rightCount, ref anchoredCount);
-            progressOffset += rightBuild.InRangeCount;
+            Parallel.Invoke(
+                new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = 2 },
+                () => rightOutputs = RunHandOptimizer(HandAssignment.Right, normalized, rightBuild.Notes, null, cancellationToken),
+                () => leftOutputs = RunHandOptimizer(HandAssignment.Left, normalized, leftBuild.Notes, null, cancellationToken));
+        }
+        else
+        {
+            int step = Math.Max(1, totalToProcess / 200);
+            if (hasRight)
+            {
+                rightOutputs = RunHandOptimizer(HandAssignment.Right, normalized, rightBuild.Notes, CreateProgressReporter(HandAssignment.Right, progress, rightBuild, 0, totalToProcess, step), cancellationToken);
+            }
+            if (hasLeft)
+            {
+                leftOutputs = RunHandOptimizer(HandAssignment.Left, normalized, leftBuild.Notes, CreateProgressReporter(HandAssignment.Left, progress, leftBuild, hasRight ? rightBuild.TotalInRange : 0, totalToProcess, step), cancellationToken);
+            }
         }
 
-        if (runLeft && leftBuild.Notes.Length > 0)
+        int rightCount = 0, leftCount = 0, anchoredCount = 0;
+        if (rightOutputs is not null)
         {
-            var leftOptimizer = new PianoPlayerHandOptimizer(
-                HandAssignment.Left,
-                normalized.HandSize,
-                normalized.Depth,
-                normalized.PreservePostureMemory,
-                normalized.UseUpstreamChordStretchQuirk);
-
-            Action<int, int, int>? reportLeft = progress is null
-                ? null
-                : (done, handTotal, bar) =>
-                {
-                    int overallDone = progressOffset + done;
-                    if (done == 1 || done == handTotal || overallDone == totalToProcess || (overallDone - lastReportedProcessed) >= progressReportStep)
-                    {
-                        lastReportedProcessed = overallDone;
-                        progress.Report(new AutoFingeringProgress(HandAssignment.Left, overallDone, totalToProcess, bar));
-                    }
-                };
-
-            PianoPlayerNoteOutput[] leftOutputs = leftOptimizer.Generate(
-                leftBuild.Notes,
-                normalized.StartBar,
-                normalized.EndBar,
-                reportLeft,
-                cancellationToken);
-
+            ApplyHandOutputs(rightOutputs, rightBuild.DuplicateMappings, noteBarNumbers, normalized, outputFingerings, ref rightCount, ref anchoredCount);
+        }
+        if (leftOutputs is not null)
+        {
             ApplyHandOutputs(leftOutputs, leftBuild.DuplicateMappings, noteBarNumbers, normalized, outputFingerings, ref leftCount, ref anchoredCount);
         }
+        return new AutoFingeringResult(outputFingerings, rightCount + leftCount, anchoredCount, rightCount, leftCount, normalized.HandSize, normalized.Depth);
+    }
 
-        return new AutoFingeringResult(
-            outputFingerings,
-            AnnotatedNoteCount: rightCount + leftCount,
-            AnchoredNoteCount: anchoredCount,
-            RightHandCount: rightCount,
-            LeftHandCount: leftCount,
-            HandSize: normalized.HandSize,
-            Depth: normalized.Depth);
+    private static PianoPlayerNoteOutput[] RunHandOptimizer(HandAssignment hand, AutoFingeringOptions o, PianoPlayerNoteInput[] notes, Action<int, int, int>? cb, CancellationToken ct)
+        => new PianoPlayerHandOptimizer(hand, o.HandSize, o.Depth, o.PreservePostureMemory, o.UseUpstreamChordStretchQuirk).Generate(notes, o.StartBar, o.EndBar, cb, ct);
+
+    private static Action<int, int, int>? CreateProgressReporter(HandAssignment hand, IProgress<AutoFingeringProgress>? progress, HandSequenceBuild build, int offset, int total, int step)
+    {
+        if (progress is null)
+        {
+            return null;
+        }
+        int extraDups = build.TotalInRange - build.InRangeCount, lastReported = offset;
+        return (done, handTotal, bar) =>
+        {
+            int overall = offset + done + (done == handTotal ? extraDups : 0);
+            if (done == 1 || done == handTotal || overall == total || (overall - lastReported) >= step)
+            {
+                lastReported = overall;
+                progress.Report(new AutoFingeringProgress(hand, overall, total, bar));
+            }
+        };
     }
 
     private static HandSequenceBuild BuildHandSequence(
-        ReadOnlySpan<SongNote> notes,
-        List<int> handNoteIndices,
-        int[] noteBarNumbers,
-        int ppqn,
-        AutoFingeringOptions options,
-        IReadOnlyDictionary<int, byte>? existing,
-        bool keepAnchors)
+        ReadOnlySpan<SongNote> notes, List<int> handNoteIndices, int[] noteBarNumbers, int ppqn,
+        AutoFingeringOptions options, IReadOnlyDictionary<int, byte>? existing, bool keepAnchors)
     {
         if (handNoteIndices.Count == 0)
         {
             return HandSequenceBuild.Empty;
         }
-
         var sequence = new List<PianoPlayerNoteInput>(handNoteIndices.Count);
-        List<(int PrimaryNoteIndex, int DuplicateNoteIndex)>? duplicateMappings = null;
-        var uniquePitchScratch = new List<int>(8);
-        int nextChordId = 0;
-        int inRangeCount = 0;
+        List<(int Primary, int Dup)>? dups = null;
+        var scratch = new List<int>(8);
+        int nextChordId = 0, inRangeCount = 0, inRangeDupCount = 0;
         double stagger = options.ChordNoteStaggerBeats;
 
-        int cursor = 0;
-        while (cursor < handNoteIndices.Count)
+        for (int cursor = 0; cursor < handNoteIndices.Count;)
         {
             long onsetTick = notes[handNoteIndices[cursor]].StartTick;
             int groupEnd = cursor + 1;
@@ -306,177 +169,117 @@ public static class PianoPlayerAutoFingerer
             {
                 groupEnd++;
             }
-
-            uniquePitchScratch.Clear();
+            scratch.Clear();
             if (groupEnd - cursor == 1)
             {
-                uniquePitchScratch.Add(handNoteIndices[cursor]);
+                scratch.Add(handNoteIndices[cursor]);
             }
             else
             {
-                // Deduplicate same-onset, same-pitch unisons (keeping longest duration, tie-breaking on anchor),
-                // then sort distinct pitches ascending (low -> high) as expected by PianoPlayerHandOptimizer.
                 for (int k = cursor; k < groupEnd; k++)
                 {
-                    int candidateIdx = handNoteIndices[k];
-                    SongNote candidate = notes[candidateIdx];
-                    int existingSlot = -1;
-                    for (int u = 0; u < uniquePitchScratch.Count; u++)
+                    int candIdx = handNoteIndices[k], slot = -1;
+                    SongNote cand = notes[candIdx];
+                    for (int u = 0; u < scratch.Count; u++)
                     {
-                        if (notes[uniquePitchScratch[u]].NoteNumber == candidate.NoteNumber)
+                        if (notes[scratch[u]].NoteNumber == cand.NoteNumber)
                         {
-                            existingSlot = u;
+                            slot = u;
                             break;
                         }
                     }
-
-                    if (existingSlot < 0)
+                    if (slot < 0)
                     {
-                        uniquePitchScratch.Add(candidateIdx);
+                        scratch.Add(candIdx);
                         continue;
                     }
-
-                    int incumbentIdx = uniquePitchScratch[existingSlot];
-                    SongNote incumbent = notes[incumbentIdx];
-                    byte candidateAnchor = GetAnchor(candidateIdx, existing, keepAnchors);
-                    byte incumbentAnchor = GetAnchor(incumbentIdx, existing, keepAnchors);
-
-                    bool replace = candidate.DurationTicks > incumbent.DurationTicks
-                        || (candidate.DurationTicks == incumbent.DurationTicks && candidateAnchor != 0 && incumbentAnchor == 0);
-
+                    int incIdx = scratch[slot];
+                    bool candAnc = GetAnchor(candIdx, existing, keepAnchors) != 0, incAnc = GetAnchor(incIdx, existing, keepAnchors) != 0;
+                    bool replace = (candAnc && !incAnc) || (candAnc == incAnc && cand.DurationTicks > notes[incIdx].DurationTicks);
+                    if (PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[replace ? incIdx : candIdx], options.StartBar, options.EndBar))
+                    {
+                        inRangeDupCount++;
+                    }
                     if (replace)
                     {
-                        uniquePitchScratch[existingSlot] = candidateIdx;
-                        (duplicateMappings ??= []).Add((candidateIdx, incumbentIdx));
+                        scratch[slot] = candIdx;
+                        (dups ??= []).Add((candIdx, incIdx));
                     }
                     else
                     {
-                        (duplicateMappings ??= []).Add((incumbentIdx, candidateIdx));
+                        (dups ??= []).Add((incIdx, candIdx));
                     }
                 }
-
-                // Insertion sort ascending by (MidiNoteNumber, SourceNoteIndex).
-                for (int a = 1; a < uniquePitchScratch.Count; a++)
+                for (int a = 1; a < scratch.Count; a++)
                 {
-                    int keyIdx = uniquePitchScratch[a];
-                    int keyPitch = notes[keyIdx].NoteNumber;
-                    int b = a - 1;
-                    while (b >= 0)
+                    int keyIdx = scratch[a], keyPitch = notes[keyIdx].NoteNumber, b = a - 1;
+                    while (b >= 0 && (notes[scratch[b]].NoteNumber > keyPitch || (notes[scratch[b]].NoteNumber == keyPitch && scratch[b] > keyIdx)))
                     {
-                        int prevIdx = uniquePitchScratch[b];
-                        int prevPitch = notes[prevIdx].NoteNumber;
-                        if (prevPitch < keyPitch || (prevPitch == keyPitch && prevIdx <= keyIdx))
-                        {
-                            break;
-                        }
-                        uniquePitchScratch[b + 1] = prevIdx;
-                        b--;
+                        scratch[b + 1] = scratch[b--];
                     }
-                    uniquePitchScratch[b + 1] = keyIdx;
+                    scratch[b + 1] = keyIdx;
                 }
             }
 
-            int count = uniquePitchScratch.Count;
+            int count = scratch.Count, chordId = count > 1 ? nextChordId++ : 0;
             bool isChord = count > 1;
-            int chordId = isChord ? nextChordId++ : 0;
             double onsetBeats = onsetTick / (double)ppqn;
-
             for (int j = 0; j < count; j++)
             {
-                int noteIdx = uniquePitchScratch[j];
+                int noteIdx = scratch[j], barNum = noteBarNumbers[noteIdx];
                 SongNote note = notes[noteIdx];
-                int barNum = noteBarNumbers[noteIdx];
                 bool inRange = PianoPlayerHandOptimizer.IsInBarRange(barNum, options.StartBar, options.EndBar);
                 if (inRange)
                 {
                     inRangeCount++;
                 }
-
-                double durationBeats = Math.Max(0.0, note.DurationTicks / (double)ppqn);
-                double staggeredTime = isChord ? onsetBeats - (stagger * (count - j - 1)) : onsetBeats;
-                double staggeredDuration = isChord ? durationBeats + (stagger * (count - 1)) : durationBeats;
-                byte anchor = inRange ? GetAnchor(noteIdx, existing, keepAnchors) : (byte)0;
-
+                double durBeats = Math.Max(0.0, note.DurationTicks / (double)ppqn);
                 sequence.Add(new PianoPlayerNoteInput(
-                    SourceNoteIndex: noteIdx,
-                    MidiPitch: note.NoteNumber,
-                    KeyPositionCm: PianoPlayerKeyboard.GetKeyPositionCm(note.NoteNumber),
-                    IsBlackKey: PianoPlayerKeyboard.IsBlackKey(note.NoteNumber),
-                    TimeBeats: staggeredTime,
-                    DurationBeats: staggeredDuration,
-                    BarNumber: barNum,
-                    IsChord: isChord,
-                    ChordId: chordId,
-                    ChordMemberIndex: j,
-                    NotesInChord: count,
-                    AnchoredFinger: anchor));
+                    noteIdx, note.NoteNumber, PianoPlayerKeyboard.GetKeyPositionCm(note.NoteNumber), PianoPlayerKeyboard.IsBlackKey(note.NoteNumber),
+                    isChord ? onsetBeats - (stagger * (count - j - 1)) : onsetBeats, isChord ? durBeats + (stagger * (count - 1)) : durBeats,
+                    barNum, isChord, chordId, j, count, inRange ? GetAnchor(noteIdx, existing, keepAnchors) : (byte)0));
             }
-
             cursor = groupEnd;
         }
-
-        return new HandSequenceBuild(sequence.ToArray(), duplicateMappings, inRangeCount);
+        return new HandSequenceBuild(sequence.ToArray(), dups, inRangeCount, inRangeCount + inRangeDupCount);
     }
 
     private static byte GetAnchor(int noteIndex, IReadOnlyDictionary<int, byte>? existing, bool keepAnchors)
-        => keepAnchors && existing is not null && existing.TryGetValue(noteIndex, out byte finger) && finger is >= 1 and <= 5
-            ? finger
-            : (byte)0;
+        => keepAnchors && existing is not null && existing.TryGetValue(noteIndex, out byte finger) && finger is >= 1 and <= 5 ? finger : (byte)0;
 
     private static void ApplyHandOutputs(
-        PianoPlayerNoteOutput[] outputs,
-        List<(int PrimaryNoteIndex, int DuplicateNoteIndex)>? duplicateMappings,
-        int[] noteBarNumbers,
-        AutoFingeringOptions options,
-        Dictionary<int, byte> destination,
-        ref int handCount,
-        ref int anchoredCount)
+        PianoPlayerNoteOutput[] outputs, List<(int Primary, int Dup)>? dups, int[] noteBarNumbers,
+        AutoFingeringOptions options, Dictionary<int, byte> destination, ref int handCount, ref int anchoredCount)
     {
         for (int i = 0; i < outputs.Length; i++)
         {
             PianoPlayerNoteOutput item = outputs[i];
-            if (!PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[item.SourceNoteIndex], options.StartBar, options.EndBar))
+            if (PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[item.SourceNoteIndex], options.StartBar, options.EndBar) && item.Finger is >= 1 and <= 5)
             {
-                continue;
-            }
-
-            if (item.Finger is < 1 or > 5)
-            {
-                continue;
-            }
-
-            destination[item.SourceNoteIndex] = item.Finger;
-            handCount++;
-            if (item.IsAnchored)
-            {
-                anchoredCount++;
+                destination[item.SourceNoteIndex] = item.Finger;
+                handCount++;
+                if (item.IsAnchored)
+                {
+                    anchoredCount++;
+                }
             }
         }
-
-        if (duplicateMappings is not null)
+        if (dups is not null)
         {
-            for (int i = duplicateMappings.Count - 1; i >= 0; i--)
+            for (int i = dups.Count - 1; i >= 0; i--)
             {
-                (int primaryIdx, int duplicateIdx) = duplicateMappings[i];
-                if (!PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[duplicateIdx], options.StartBar, options.EndBar))
+                (int primaryIdx, int dupIdx) = dups[i];
+                if (PianoPlayerHandOptimizer.IsInBarRange(noteBarNumbers[dupIdx], options.StartBar, options.EndBar) && destination.TryGetValue(primaryIdx, out byte finger) && finger is >= 1 and <= 5)
                 {
-                    continue;
-                }
-
-                if (destination.TryGetValue(primaryIdx, out byte finger) && finger is >= 1 and <= 5)
-                {
-                    destination[duplicateIdx] = finger;
+                    destination[dupIdx] = finger;
                     handCount++;
                 }
             }
         }
     }
 
-    private readonly record struct HandSequenceBuild(
-        PianoPlayerNoteInput[] Notes,
-        List<(int PrimaryNoteIndex, int DuplicateNoteIndex)>? DuplicateMappings,
-        int InRangeCount)
+    private readonly record struct HandSequenceBuild(PianoPlayerNoteInput[] Notes, List<(int Primary, int Dup)>? DuplicateMappings, int InRangeCount, int TotalInRange)
     {
-        public static readonly HandSequenceBuild Empty = new([], null, 0);
+        public static readonly HandSequenceBuild Empty = new([], null, 0, 0);
     }
 }

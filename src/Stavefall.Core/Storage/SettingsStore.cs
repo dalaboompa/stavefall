@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
@@ -38,6 +40,35 @@ public sealed record AppSettings
     /// <summary>Default lookahead search depth used by Auto Fingering (<c>0</c> = automatic).</summary>
     public const int DefaultAutoFingeringDepthSetting = AutoFingeringOptions.DefaultDepth;
 
+    private readonly string _theme = DefaultTheme, _rightHandColor = DefaultRightHandColor, _leftHandColor = DefaultLeftHandColor;
+
+    /// <summary>Initializes a new <see cref="AppSettings"/> instance with default values.</summary>
+    public AppSettings()
+    {
+    }
+
+    [JsonConstructor]
+    internal AppSettings(
+        string? lastInputDeviceName = null, string? lastOutputDeviceName = null, MidiOutputMode outputMode = MidiOutputMode.BuiltInPiano,
+        double latencyOffsetMs = 0.0, int perfectMs = 50, int goodMs = 100, int okMs = 150, int splitPoint = 60,
+        string? theme = DefaultTheme, double fallSpeed = 1.0, bool showNoteNames = true,
+        string? rightHandColor = DefaultRightHandColor, string? leftHandColor = DefaultLeftHandColor,
+        QuantizationGrid quantizationGrid = DefaultQuantizationGrid, PracticeViewMode viewMode = DefaultViewMode,
+        PracticeMode practiceMode = DefaultPracticeMode, bool showAllPracticeControls = false, int textScalePercent = 0,
+        bool starterSongsOffered = false, bool midiThruEnabled = true, string? languageTag = null,
+        PlayModeStartReadiness playModeStartReadiness = DefaultPlayModeStartReadiness,
+        int playModeCountdownSeconds = DefaultPlayModeCountdownSeconds, LibrarySortOrder librarySortOrder = DefaultLibrarySortOrder,
+        bool showFingerings = true, HandSize defaultHandSize = DefaultAutoFingeringHandSize,
+        int defaultAutoFingeringDepth = DefaultAutoFingeringDepthSetting, bool hasSeenAutoFingeringTip = false)
+    {
+        (LastInputDeviceName, LastOutputDeviceName, OutputMode, LatencyOffsetMs) = (lastInputDeviceName, lastOutputDeviceName, outputMode, latencyOffsetMs);
+        (PerfectMs, GoodMs, OkMs, SplitPoint, Theme, FallSpeed, ShowNoteNames) = (perfectMs, goodMs, okMs, splitPoint, theme ?? DefaultTheme, fallSpeed, showNoteNames);
+        (RightHandColor, LeftHandColor, QuantizationGrid, ViewMode, PracticeMode) = (rightHandColor ?? DefaultRightHandColor, leftHandColor ?? DefaultLeftHandColor, quantizationGrid, viewMode, practiceMode);
+        (ShowAllPracticeControls, TextScalePercent, StarterSongsOffered, MidiThruEnabled, LanguageTag) = (showAllPracticeControls, textScalePercent, starterSongsOffered, midiThruEnabled, languageTag);
+        (PlayModeStartReadiness, PlayModeCountdownSeconds, LibrarySortOrder, ShowFingerings) = (playModeStartReadiness, playModeCountdownSeconds, librarySortOrder, showFingerings);
+        (DefaultHandSize, DefaultAutoFingeringDepth, HasSeenAutoFingeringTip) = (defaultHandSize, defaultAutoFingeringDepth, hasSeenAutoFingeringTip);
+    }
+
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
     public string? LastInputDeviceName
     {
@@ -49,6 +80,7 @@ public sealed record AppSettings
         get; init;
     }
     /// <summary>Gets the active MIDI playback output mode.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<MidiOutputMode>))]
     public MidiOutputMode OutputMode { get; init; } = MidiOutputMode.BuiltInPiano;
     /// <summary>Gets the calibrated MIDI input latency offset in milliseconds.</summary>
     public double LatencyOffsetMs
@@ -64,30 +96,39 @@ public sealed record AppSettings
     /// <summary>Gets the default MIDI pitch split point (0–127) for single-track hand splitting.</summary>
     public int SplitPoint { get; init; } = 60;
     /// <summary>Gets the UI theme preference (<c>"System"</c>, <c>"Light"</c>, or <c>"Dark"</c>).</summary>
-    public string Theme { get; init; } = DefaultTheme;
+    public string Theme
+    {
+        get => _theme; init => _theme = value ?? DefaultTheme;
+    }
     /// <summary>Gets the falling-notes zoom/speed multiplier (0.25–4.0).</summary>
     public double FallSpeed { get; init; } = 1.0;
     /// <summary>Gets a value indicating whether note pitch names are displayed on keys and falling blocks.</summary>
     public bool ShowNoteNames { get; init; } = true;
     /// <summary>Gets the hex color string used for right-hand notes.</summary>
-    public string RightHandColor { get; init; } = DefaultRightHandColor;
+    public string RightHandColor
+    {
+        get => _rightHandColor; init => _rightHandColor = value ?? DefaultRightHandColor;
+    }
     /// <summary>Gets the hex color string used for left-hand notes.</summary>
-    public string LeftHandColor { get; init; } = DefaultLeftHandColor;
+    public string LeftHandColor
+    {
+        get => _leftHandColor; init => _leftHandColor = value ?? DefaultLeftHandColor;
+    }
     /// <summary>Gets the sheet-music quantization grid subdivision.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<QuantizationGrid>))]
     public QuantizationGrid QuantizationGrid { get; init; } = DefaultQuantizationGrid;
     /// <summary>Gets the active practice workspace view mode.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<PracticeViewMode>))]
     public PracticeViewMode ViewMode { get; init; } = DefaultViewMode;
     /// <summary>Gets the practice mode restored on launch; new users start in <see cref="PracticeMode.Wait"/>.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<PracticeMode>))]
     public PracticeMode PracticeMode { get; init; } = DefaultPracticeMode;
     /// <summary>Gets a value indicating whether the Practice toolbar shows its secondary options row.</summary>
     public bool ShowAllPracticeControls
     {
         get; init;
     }
-    /// <summary>
-    /// Gets the interface text size in percent: <c>0</c> follows the Windows text size setting; otherwise one of
-    /// <see cref="TextScalePercentOptions"/>.
-    /// </summary>
+    /// <summary>Gets the interface text size in percent: <c>0</c> follows Windows; otherwise one of <see cref="TextScalePercentOptions"/>.</summary>
     public int TextScalePercent
     {
         get; init;
@@ -99,20 +140,23 @@ public sealed record AppSettings
     }
     /// <summary>Gets a value indicating whether live input notes are routed through to the active synthesizer.</summary>
     public bool MidiThruEnabled { get; init; } = true;
-    /// <summary>Gets the preferred BCP-47 UI language tag (for example, <c>"en-US"</c> or <c>"ar-SA"</c>), or <see langword="null"/> to follow the system language.</summary>
+    /// <summary>Gets the preferred BCP-47 UI language tag, or <see langword="null"/> to follow the system language.</summary>
     public string? LanguageTag
     {
         get; init;
     }
     /// <summary>Gets the Play Along start-readiness behavior applied when starting or resuming playback.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<PlayModeStartReadiness>))]
     public PlayModeStartReadiness PlayModeStartReadiness { get; init; } = DefaultPlayModeStartReadiness;
     /// <summary>Gets the Play Along start-readiness countdown duration in seconds (0–10).</summary>
     public int PlayModeCountdownSeconds { get; init; } = DefaultPlayModeCountdownSeconds;
     /// <summary>Gets the persisted sort order for the Song Library.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<LibrarySortOrder>))]
     public LibrarySortOrder LibrarySortOrder { get; init; } = DefaultLibrarySortOrder;
     /// <summary>Gets a value indicating whether piano fingerings (<c>1..5</c>) are displayed on sheet music and falling notes.</summary>
     public bool ShowFingerings { get; init; } = true;
     /// <summary>Gets the default pianist hand-size preset used by Auto Fingering.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<HandSize>))]
     public HandSize DefaultHandSize { get; init; } = DefaultAutoFingeringHandSize;
     /// <summary>Gets the default Auto Fingering search depth (<c>0</c> = automatic, or <c>5..9</c>).</summary>
     public int DefaultAutoFingeringDepth { get; init; } = DefaultAutoFingeringDepthSetting;
@@ -139,7 +183,7 @@ public sealed record AppSettings
             GoodMs = goodMs,
             OkMs = Math.Clamp(OkMs, goodMs, 2000),
             SplitPoint = Math.Clamp(SplitPoint, 0, 127),
-            Theme = NormalizeTheme(Theme),
+            Theme = string.Equals(Theme?.Trim(), "Light", StringComparison.OrdinalIgnoreCase) ? "Light" : string.Equals(Theme?.Trim(), "Dark", StringComparison.OrdinalIgnoreCase) ? "Dark" : DefaultTheme,
             FallSpeed = double.IsFinite(FallSpeed) ? Math.Clamp(FallSpeed, 0.25, 4.0) : 1.0,
             RightHandColor = NormalizeHexColor(RightHandColor, DefaultRightHandColor),
             LeftHandColor = NormalizeHexColor(LeftHandColor, DefaultLeftHandColor),
@@ -158,27 +202,13 @@ public sealed record AppSettings
 
     private static string? NormalizeLanguageTag(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw))
+        if (string.IsNullOrWhiteSpace(raw) || raw.Trim() is not { Length: <= 32 } trimmed || trimmed.Any(static c => !(char.IsAsciiLetterOrDigit(c) || c == '-')))
         {
             return null;
-        }
-        string trimmed = raw.Trim();
-        if (trimmed.Length > 32)
-        {
-            return null;
-        }
-        for (int i = 0; i < trimmed.Length; i++)
-        {
-            char ch = trimmed[i];
-            if (!(char.IsAsciiLetterOrDigit(ch) || ch == '-'))
-            {
-                return null;
-            }
         }
         try
         {
-            var culture = CultureInfo.GetCultureInfo(trimmed);
-            return string.IsNullOrWhiteSpace(culture.Name) ? null : culture.Name;
+            return CultureInfo.GetCultureInfo(trimmed).Name is { Length: > 0 } name ? name : null;
         }
         catch (CultureNotFoundException)
         {
@@ -186,36 +216,17 @@ public sealed record AppSettings
         }
     }
 
-    private static string NormalizeTheme(string? raw)
-        => string.Equals(raw?.Trim(), "Light", StringComparison.OrdinalIgnoreCase) ? "Light"
-            : string.Equals(raw?.Trim(), "Dark", StringComparison.OrdinalIgnoreCase) ? "Dark" : DefaultTheme;
+    private static readonly SearchValues<char> HexDigits = SearchValues.Create("0123456789abcdefABCDEF");
 
     private static string NormalizeHexColor(string? raw, string fallback)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return fallback;
-        }
-        string t = raw.Trim();
-        if (t[0] != '#' || (t.Length != 7 && t.Length != 9))
-        {
-            return fallback;
-        }
-        for (int i = 1; i < t.Length; i++)
-        {
-            if (!char.IsAsciiHexDigit(t[i]))
-            {
-                return fallback;
-            }
-        }
-        return t.ToUpperInvariant();
-    }
+        => !string.IsNullOrWhiteSpace(raw) && raw.Trim() is { Length: 7 or 9 } t && t[0] == '#' && t.AsSpan(1).IndexOfAnyExcept(HexDigits) < 0 ? t.ToUpperInvariant() : fallback;
 }
 
 /// <summary>Persists <see cref="AppSettings"/> as JSON using atomic writes, recovery, and coalesced single-writer scheduling.</summary>
 public sealed class SettingsStore
 {
     private const string SettingsFileName = "settings.json", LogCategory = "Settings";
+    private readonly string _settingsDirectory, _settingsFilePath;
     private readonly StoragePathCoordinator _coordinator;
     private readonly Lock _coalesceLock = new();
     private bool _hasQueuedSave, _flushScheduled;
@@ -225,51 +236,44 @@ public sealed class SettingsStore
     /// <summary>Initializes a new instance of <see cref="SettingsStore"/>.</summary>
     public SettingsStore(string? settingsDirectory = null)
     {
-        SettingsDirectory = string.IsNullOrWhiteSpace(settingsDirectory) ? StoragePathResolver.ResolveDefaultAppDataDirectory() : Path.GetFullPath(settingsDirectory);
-        SettingsFilePath = Path.Combine(SettingsDirectory, SettingsFileName);
-        _coordinator = StoragePathCoordinator.ForPath(SettingsFilePath);
+        _settingsDirectory = string.IsNullOrWhiteSpace(settingsDirectory) ? StoragePathResolver.ResolveDefaultAppDataDirectory() : Path.GetFullPath(settingsDirectory);
+        _settingsFilePath = Path.Combine(_settingsDirectory, SettingsFileName);
+        _coordinator = StoragePathCoordinator.ForPath(_settingsFilePath);
     }
 
     /// <summary>Gets the directory containing <c>settings.json</c>.</summary>
-    public string SettingsDirectory
-    {
-        get;
-    }
+    public string SettingsDirectory => _settingsDirectory;
     /// <summary>Gets the full path to <c>settings.json</c>.</summary>
-    public string SettingsFilePath
-    {
-        get;
-    }
+    public string SettingsFilePath => _settingsFilePath;
 
     /// <summary>Loads persisted settings from disk, recovering gracefully with defaults if missing or corrupt.</summary>
-    public AppSettings Load() => _coordinator.ExecuteSync(LoadCore);
+    public AppSettings Load() => _coordinator.ExecuteSync(this, static s => s.LoadCore());
     /// <summary>Asynchronously loads persisted settings from disk.</summary>
-    public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => await _coordinator.EnqueueAsync(LoadCore, cancellationToken).ConfigureAwait(false);
+    public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => _coordinator.EnqueueAsync(LoadCore, cancellationToken);
     /// <summary>Normalizes and atomically persists <paramref name="settings"/> to <see cref="SettingsFilePath"/>.</summary>
     public AppSettings Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        AppSettings n = settings.Normalize();
-        return _coordinator.ExecuteSync(() => SaveCore(n));
+        return _coordinator.ExecuteSync((this, settings.Normalize()), static x => x.Item1.SaveCore(x.Item2));
     }
     /// <summary>Asynchronously normalizes and atomically persists <paramref name="settings"/>.</summary>
-    public async Task<AppSettings> SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
+    public Task<AppSettings> SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
         AppSettings n = settings.Normalize();
-        return await _coordinator.EnqueueAsync(() => SaveCore(n), cancellationToken).ConfigureAwait(false);
+        return _coordinator.EnqueueAsync(() => SaveCore(n), cancellationToken);
     }
     /// <summary>Atomically loads, mutates, and persists the normalized settings under the path coordinator.</summary>
     public AppSettings Update(Func<AppSettings, AppSettings> mutator)
     {
         ArgumentNullException.ThrowIfNull(mutator);
-        return _coordinator.ExecuteSync(() => UpdateCore(mutator));
+        return _coordinator.ExecuteSync((this, mutator), static x => x.Item1.UpdateCore(x.Item2));
     }
     /// <summary>Asynchronously loads, mutates, and persists the normalized settings.</summary>
-    public async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> mutator, CancellationToken cancellationToken = default)
+    public Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> mutator, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(mutator);
-        return await _coordinator.EnqueueAsync(() => UpdateCore(mutator), cancellationToken).ConfigureAwait(false);
+        return _coordinator.EnqueueAsync(() => UpdateCore(mutator), cancellationToken);
     }
     /// <summary>Resets settings to defaults and persists them to disk.</summary>
     public AppSettings Reset() => Save(new AppSettings());
@@ -322,18 +326,15 @@ public sealed class SettingsStore
         List<Func<AppSettings, AppSettings>>? mutators = null;
         lock (_coalesceLock)
         {
-            hasSave = _hasQueuedSave;
-            baseSettings = _queuedBase;
+            (hasSave, baseSettings) = (_hasQueuedSave, _queuedBase);
             if (_queuedMutators is { Count: > 0 })
             {
                 mutators = new List<Func<AppSettings, AppSettings>>(_queuedMutators);
                 _queuedMutators.Clear();
             }
-            _hasQueuedSave = false;
+            _hasQueuedSave = _flushScheduled = false;
             _queuedBase = null;
-            _flushScheduled = false;
         }
-
         if (!hasSave && mutators is null)
         {
             return;
@@ -350,7 +351,10 @@ public sealed class SettingsStore
             }
             _ = SaveCore(target);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Error(LogCategory, "Background settings persistence failed; saved settings were preserved.", ex); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Error(LogCategory, "Background settings persistence failed; saved settings were preserved.", ex);
+        }
     }
 
     private AppSettings UpdateCore(Func<AppSettings, AppSettings> mutator)
@@ -358,7 +362,7 @@ public sealed class SettingsStore
 
     private AppSettings LoadCore()
     {
-        if (TryReadFromDisk(out AppSettings settings, out Exception? failure))
+        if (TryReadFromDisk(requireReadHandleProbe: false, out AppSettings settings, out Exception? failure))
         {
             return settings;
         }
@@ -373,7 +377,7 @@ public sealed class SettingsStore
 
     private AppSettings LoadForUpdateCore()
     {
-        if (TryReadFromDisk(out AppSettings settings, out Exception? failure))
+        if (TryReadFromDisk(requireReadHandleProbe: true, out AppSettings settings, out Exception? failure))
         {
             return settings;
         }
@@ -381,10 +385,10 @@ public sealed class SettingsStore
         throw new IOException("settings.json exists but could not be read (locked or access denied); the update was aborted to avoid overwriting saved settings.", failure);
     }
 
-    private bool TryReadFromDisk(out AppSettings settings, out Exception? failure)
+    private bool TryReadFromDisk(bool requireReadHandleProbe, out AppSettings settings, out Exception? failure)
     {
         failure = null;
-        if (!JsonIndexStore.TryProbeStamp(SettingsFilePath, out FileStamp stamp))
+        if (!(requireReadHandleProbe ? JsonIndexStore.TryProbeStamp(_settingsFilePath, out FileStamp stamp) : JsonIndexStore.TryProbeFastStat(_settingsFilePath, out stamp)))
         {
             settings = null!;
             failure = new IOException("settings.json could not be accessed.");
@@ -404,42 +408,46 @@ public sealed class SettingsStore
         string json;
         try
         {
-            json = AtomicFileHelper.ReadAllTextSharedWithRetry(SettingsFilePath);
+            json = AtomicFileHelper.ReadAllTextSharedWithRetry(_settingsFilePath);
         }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { settings = new AppSettings().Normalize(); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { settings = null!; failure = ex; return false; }
-
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            settings = new AppSettings().Normalize();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            settings = null!;
+            failure = ex;
+            return false;
+        }
         if (string.IsNullOrWhiteSpace(json))
         {
             AppLog.Warn(LogCategory, "settings.json is empty; using defaults.");
             settings = new AppSettings().Normalize();
             return true;
         }
-
         try
         {
-            AppSettings? parsed = JsonSerializer.Deserialize(json, StavefallJsonContext.Default.AppSettings);
-            if (parsed is null)
+            if (JsonSerializer.Deserialize(json, StavefallJsonContext.Default.AppSettings) is { } parsed)
             {
-                AtomicFileHelper.TryQuarantineCorruptFile(SettingsFilePath);
-                settings = Remember(new AppSettings().Normalize(), default);
+                settings = Remember(parsed.Normalize(), stamp);
                 return true;
             }
-            settings = Remember(parsed.Normalize(), stamp);
-            return true;
+            AtomicFileHelper.TryQuarantineCorruptFile(_settingsFilePath);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            AtomicFileHelper.TryQuarantineCorruptFile(SettingsFilePath, ex);
-            settings = Remember(new AppSettings().Normalize(), default);
-            return true;
+            AtomicFileHelper.TryQuarantineCorruptFile(_settingsFilePath, ex);
         }
+        settings = Remember(new AppSettings().Normalize(), default);
+        return true;
     }
 
     private AppSettings SaveCore(AppSettings normalized)
     {
-        AtomicFileHelper.WriteAllTextAtomic(SettingsFilePath, JsonSerializer.Serialize(normalized, StavefallJsonContext.Default.AppSettings));
-        _ = JsonIndexStore.TryProbeStamp(SettingsFilePath, out FileStamp stamp);
+        AtomicFileHelper.WriteAllTextAtomic(_settingsFilePath, JsonSerializer.Serialize(normalized, StavefallJsonContext.Default.AppSettings));
+        _ = JsonIndexStore.TryProbeFastStat(_settingsFilePath, out FileStamp stamp);
         return Remember(normalized, stamp);
     }
 

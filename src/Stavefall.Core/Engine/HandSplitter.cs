@@ -24,49 +24,84 @@ public static class HandSplitter
         return new HandSplitResult(noteHands, trackHands, usesPitchSplit, clampedSplit);
     }
 
+    /// <summary>Determines whether a note with <paramref name="noteHand"/> is actively played by the user under <paramref name="practiceHand"/>.</summary>
+    public static bool IsHandActive(HandAssignment noteHand, PracticeHand practiceHand)
+        => noteHand != HandAssignment.Ignored && (practiceHand == PracticeHand.Both || (practiceHand == PracticeHand.Right && noteHand == HandAssignment.Right) || (practiceHand == PracticeHand.Left && noteHand == HandAssignment.Left));
+
+    /// <summary>Determines whether a note with <paramref name="noteHand"/> should be auto-played by the engine.</summary>
+    public static bool ShouldAutoPlay(HandAssignment noteHand, PracticeMode mode, PracticeHand practiceHand, bool autoPlayInactiveHand)
+        => noteHand != HandAssignment.Ignored && (mode == PracticeMode.Listen ? (IsHandActive(noteHand, practiceHand) || autoPlayInactiveHand) : (!IsHandActive(noteHand, practiceHand) && autoPlayInactiveHand));
+
     internal static Dictionary<int, HandAssignment> ComputeAssignments(
-        SongModel song,
-        HandAssignment[] noteHandsDestination,
-        IReadOnlyDictionary<int, HandAssignment>? trackHandOverrides,
-        int clampedSplitPoint,
-        out bool usesPitchSplit)
+        SongModel song, HandAssignment[] noteHandsDestination, IReadOnlyDictionary<int, HandAssignment>? trackHandOverrides,
+        int clampedSplitPoint, out bool usesPitchSplit)
     {
         ReadOnlySpan<SongTrack> tracks = song.TracksSpan;
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
         int trackCount = tracks.Length;
 
-        bool canUseFastPath = trackCount is >= 1 and <= 16;
-        for (int t = 0; canUseFastPath && t < trackCount; t++)
+        bool contiguous = trackCount >= 1;
+        for (int t = 0; contiguous && t < trackCount; t++)
         {
-            if (tracks[t].TrackIndex != t)
+            contiguous = tracks[t].TrackIndex == t;
+        }
+        for (int i = 0; contiguous && i < notes.Length; i++)
+        {
+            contiguous = notes[i].Channel == DrumChannelZeroBased || ((uint)notes[i].TrackIndex < (uint)trackCount && (uint)notes[i].NoteNumber < 128u);
+        }
+
+        Dictionary<int, int>? slotMap = null;
+        int[]? slotTrackIds = null;
+        string?[]? slotNames = null;
+        int slotCount = trackCount;
+
+        if (!contiguous)
+        {
+            slotMap = new Dictionary<int, int>(trackCount);
+            var ids = new List<int>(trackCount);
+            var names = new List<string?>(trackCount);
+            for (int i = 0; i < trackCount; i++)
             {
-                canUseFastPath = false;
+                if (slotMap.TryAdd(tracks[i].TrackIndex, ids.Count))
+                {
+                    ids.Add(tracks[i].TrackIndex);
+                    names.Add(tracks[i].Name);
+                }
+            }
+            for (int i = 0; i < notes.Length; i++)
+            {
+                if (notes[i].Channel != DrumChannelZeroBased && slotMap.TryAdd(notes[i].TrackIndex, ids.Count))
+                {
+                    ids.Add(notes[i].TrackIndex);
+                    names.Add(null);
+                }
+            }
+            slotCount = ids.Count;
+            slotTrackIds = ids.ToArray();
+            slotNames = names.ToArray();
+            Array.Sort(slotTrackIds, slotNames);
+            for (int i = 0; i < slotCount; i++)
+            {
+                slotMap[slotTrackIds[i]] = i;
             }
         }
 
-        if (canUseFastPath && TryComputeAssignmentsFastPath(trackCount, notes, noteHandsDestination, trackHandOverrides, clampedSplitPoint, out usesPitchSplit, out Dictionary<int, HandAssignment>? fast))
-        {
-            return fast!;
-        }
+        int histLen = Math.Max(1, slotCount * 128);
+        int[] histograms = ArrayPool<int>.Shared.Rent(histLen);
+        int[]? rentedCounts = slotCount > 32 ? ArrayPool<int>.Shared.Rent(slotCount) : null;
+        int[]? rentedMelSlots = slotCount > 32 ? ArrayPool<int>.Shared.Rent(slotCount) : null;
+        double[]? rentedMedians = slotCount > 32 ? ArrayPool<double>.Shared.Rent(slotCount) : null;
+        HandAssignment[]? rentedResolved = slotCount > 32 ? ArrayPool<HandAssignment>.Shared.Rent(slotCount) : null;
 
-        return ComputeAssignmentsFallback(tracks, notes, noteHandsDestination, trackHandOverrides, clampedSplitPoint, out usesPitchSplit);
-    }
-
-    private static bool TryComputeAssignmentsFastPath(
-        int trackCount,
-        ReadOnlySpan<SongNote> notes,
-        HandAssignment[] noteHandsDestination,
-        IReadOnlyDictionary<int, HandAssignment>? trackHandOverrides,
-        int clampedSplitPoint,
-        out bool usesPitchSplit,
-        out Dictionary<int, HandAssignment>? trackHandsResult)
-    {
-        int histLength = trackCount * 128;
-        int[] histograms = ArrayPool<int>.Shared.Rent(histLength);
         try
         {
-            histograms.AsSpan(0, histLength).Clear();
-            Span<int> trackCounts = stackalloc int[16];
+            histograms.AsSpan(0, histLen).Clear();
+            Span<int> counts = rentedCounts is not null ? rentedCounts.AsSpan(0, slotCount) : stackalloc int[slotCount];
+            Span<int> melodicSlots = rentedMelSlots is not null ? rentedMelSlots.AsSpan(0, slotCount) : stackalloc int[slotCount];
+            Span<double> melodicMedians = rentedMedians is not null ? rentedMedians.AsSpan(0, slotCount) : stackalloc double[slotCount];
+            Span<HandAssignment> resolved = rentedResolved is not null ? rentedResolved.AsSpan(0, slotCount) : stackalloc HandAssignment[slotCount];
+            counts.Clear();
+
             for (int i = 0; i < notes.Length; i++)
             {
                 SongNote note = notes[i];
@@ -74,49 +109,68 @@ public static class HandSplitter
                 {
                     continue;
                 }
-                if ((uint)note.TrackIndex >= (uint)trackCount || (uint)note.NoteNumber >= 128u)
-                {
-                    usesPitchSplit = false;
-                    trackHandsResult = null;
-                    return false;
-                }
-                histograms[(note.TrackIndex << 7) + note.NoteNumber]++;
-                trackCounts[note.TrackIndex]++;
+                int slot = contiguous ? note.TrackIndex : slotMap![note.TrackIndex];
+                histograms[(slot << 7) + Math.Clamp(note.NoteNumber, 0, 127)]++;
+                counts[slot]++;
             }
 
-            Span<int> melodicIndices = stackalloc int[16];
-            Span<double> melodicMedians = stackalloc double[16];
-            Span<HandAssignment> resolved = stackalloc HandAssignment[16];
             int melodicCount = 0;
-            var trackHands = new Dictionary<int, HandAssignment>(trackCount);
-
-            for (int t = 0; t < trackCount; t++)
+            var trackHands = new Dictionary<int, HandAssignment>(slotCount);
+            for (int s = 0; s < slotCount; s++)
             {
-                int count = trackCounts[t];
-                if (count == 0)
+                int tid = contiguous ? s : slotTrackIds![s];
+                if (counts[s] == 0)
                 {
-                    resolved[t] = HandAssignment.Ignored;
-                    trackHands[t] = HandAssignment.Ignored;
-                    continue;
+                    resolved[s] = trackHands[tid] = HandAssignment.Ignored;
                 }
-                melodicIndices[melodicCount] = t;
-                melodicMedians[melodicCount++] = ComputeMedianFromHistogram(histograms.AsSpan(t << 7, 128), count);
+                else
+                {
+                    melodicSlots[melodicCount] = s;
+                    melodicMedians[melodicCount++] = SongTimelineBuilder.ComputeMedianFromHistogram(histograms.AsSpan(s << 7, 128), counts[s]);
+                }
             }
 
-            AssignMelodicTrackHands(melodicIndices[..melodicCount], melodicMedians[..melodicCount], resolved, trackHands);
+            if (melodicCount == 1)
+            {
+                int s0 = melodicSlots[0];
+                resolved[s0] = trackHands[contiguous ? s0 : slotTrackIds![s0]] = HandAssignment.Right;
+            }
+            else if (melodicCount == 2)
+            {
+                int s0 = melodicSlots[0], s1 = melodicSlots[1];
+                HandAssignment? n0 = SongTimelineBuilder.TryParseExplicitHandName(contiguous ? tracks[s0].Name : slotNames![s0]);
+                HandAssignment? n1 = SongTimelineBuilder.TryParseExplicitHandName(contiguous ? tracks[s1].Name : slotNames![s1]);
+                bool firstRight = n0.HasValue && n1.HasValue && n0.Value != n1.Value ? n0.Value == HandAssignment.Right : melodicMedians[0] >= melodicMedians[1];
+                resolved[s0] = trackHands[contiguous ? s0 : slotTrackIds![s0]] = firstRight ? HandAssignment.Right : HandAssignment.Left;
+                resolved[s1] = trackHands[contiguous ? s1 : slotTrackIds![s1]] = firstRight ? HandAssignment.Left : HandAssignment.Right;
+            }
+            else
+            {
+                for (int i = 0; i < melodicCount; i++)
+                {
+                    int s = melodicSlots[i];
+                    HandAssignment h = SongTimelineBuilder.TryParseExplicitHandName(contiguous ? tracks[s].Name : slotNames![s])
+                        ?? (melodicMedians[i] >= DefaultSplitPoint ? HandAssignment.Right : HandAssignment.Left);
+                    resolved[s] = trackHands[contiguous ? s : slotTrackIds![s]] = h;
+                }
+            }
 
             bool singleTrackOverridden = false;
             if (trackHandOverrides is not null)
             {
                 foreach (KeyValuePair<int, HandAssignment> kvp in trackHandOverrides)
                 {
-                    if (!Enum.IsDefined(kvp.Value) || (uint)kvp.Key >= (uint)trackCount)
+                    if (!Enum.IsDefined(kvp.Value))
                     {
                         continue;
                     }
-                    resolved[kvp.Key] = kvp.Value;
-                    trackHands[kvp.Key] = kvp.Value;
-                    if (melodicCount == 1 && kvp.Key == melodicIndices[0])
+                    int slot = contiguous ? ((uint)kvp.Key < (uint)slotCount ? kvp.Key : -1) : (slotMap!.TryGetValue(kvp.Key, out int mapped) ? mapped : -1);
+                    if (slot < 0)
+                    {
+                        continue;
+                    }
+                    resolved[slot] = trackHands[kvp.Key] = kvp.Value;
+                    if (melodicCount == 1 && slot == melodicSlots[0])
                     {
                         singleTrackOverridden = true;
                     }
@@ -129,195 +183,24 @@ public static class HandSplitter
                 SongNote note = notes[i];
                 noteHandsDestination[i] = note.Channel == DrumChannelZeroBased
                     ? HandAssignment.Ignored
-                    : (usesPitchSplit ? (note.NoteNumber >= clampedSplitPoint ? HandAssignment.Right : HandAssignment.Left) : resolved[note.TrackIndex]);
+                    : usesPitchSplit
+                        ? (note.NoteNumber >= clampedSplitPoint ? HandAssignment.Right : HandAssignment.Left)
+                        : contiguous
+                            ? resolved[note.TrackIndex]
+                            : (slotMap!.TryGetValue(note.TrackIndex, out int s) ? resolved[s] : HandAssignment.Ignored);
             }
-
-            trackHandsResult = trackHands;
-            return true;
+            return trackHands;
         }
-        finally { ArrayPool<int>.Shared.Return(histograms, clearArray: false); }
-    }
-
-    private static void AssignMelodicTrackHands(
-        ReadOnlySpan<int> melodicIndices,
-        ReadOnlySpan<double> melodicMedians,
-        Span<HandAssignment> resolved,
-        Dictionary<int, HandAssignment> trackHands)
-    {
-        if (melodicIndices.Length == 1)
+        finally
         {
-            int t0 = melodicIndices[0];
-            if (!resolved.IsEmpty)
+            ArrayPool<int>.Shared.Return(histograms, clearArray: false);
+            if (rentedCounts is not null)
             {
-                resolved[t0] = HandAssignment.Right;
-            }
-            trackHands[t0] = HandAssignment.Right;
-        }
-        else if (melodicIndices.Length == 2)
-        {
-            bool firstRight = melodicMedians[0] >= melodicMedians[1];
-            HandAssignment h0 = firstRight ? HandAssignment.Right : HandAssignment.Left;
-            HandAssignment h1 = firstRight ? HandAssignment.Left : HandAssignment.Right;
-            int t0 = melodicIndices[0], t1 = melodicIndices[1];
-            if (!resolved.IsEmpty)
-            {
-                resolved[t0] = h0;
-                resolved[t1] = h1;
-            }
-            trackHands[t0] = h0;
-            trackHands[t1] = h1;
-        }
-        else
-        {
-            for (int i = 0; i < melodicIndices.Length; i++)
-            {
-                int t = melodicIndices[i];
-                HandAssignment h = melodicMedians[i] >= DefaultSplitPoint ? HandAssignment.Right : HandAssignment.Left;
-                if (!resolved.IsEmpty)
-                {
-                    resolved[t] = h;
-                }
-                trackHands[t] = h;
+                ArrayPool<int>.Shared.Return(rentedCounts, clearArray: false);
+                ArrayPool<int>.Shared.Return(rentedMelSlots!, clearArray: false);
+                ArrayPool<double>.Shared.Return(rentedMedians!, clearArray: false);
+                ArrayPool<HandAssignment>.Shared.Return(rentedResolved!, clearArray: false);
             }
         }
-    }
-
-    private static double ComputeMedianFromHistogram(ReadOnlySpan<int> histogram, int totalCount)
-    {
-        int pos1 = (totalCount + 1) >> 1;
-        int pos2 = (totalCount & 1) == 1 ? pos1 : pos1 + 1;
-        int p1 = -1, p2 = 0, running = 0;
-        for (int p = 0; p < 128; p++)
-        {
-            running += histogram[p];
-            if (p1 < 0 && running >= pos1)
-            {
-                p1 = p;
-            }
-            if (running >= pos2)
-            {
-                p2 = p;
-                break;
-            }
-        }
-
-        return p1 < 0 ? 0.0 : (p1 + p2) * 0.5;
-    }
-
-    private static Dictionary<int, HandAssignment> ComputeAssignmentsFallback(
-        ReadOnlySpan<SongTrack> tracks,
-        ReadOnlySpan<SongNote> notes,
-        HandAssignment[] noteHandsDestination,
-        IReadOnlyDictionary<int, HandAssignment>? trackHandOverrides,
-        int clampedSplitPoint,
-        out bool usesPitchSplit)
-    {
-        var trackPitches = new Dictionary<int, List<int>>(tracks.Length);
-        for (int i = 0; i < tracks.Length; i++)
-        {
-            trackPitches[tracks[i].TrackIndex] = [];
-        }
-        for (int i = 0; i < notes.Length; i++)
-        {
-            SongNote note = notes[i];
-            if (note.Channel == DrumChannelZeroBased)
-            {
-                continue;
-            }
-            if (!trackPitches.TryGetValue(note.TrackIndex, out List<int>? list))
-            {
-                list = [];
-                trackPitches[note.TrackIndex] = list;
-            }
-            list.Add(note.NoteNumber);
-        }
-
-        var melodicIndices = new List<int>(trackPitches.Count);
-        var melodicMedians = new List<double>(trackPitches.Count);
-        var trackHands = new Dictionary<int, HandAssignment>(trackPitches.Count);
-
-        foreach (KeyValuePair<int, List<int>> kvp in trackPitches.OrderBy(static k => k.Key))
-        {
-            if (kvp.Value.Count == 0)
-            {
-                trackHands[kvp.Key] = HandAssignment.Ignored;
-                continue;
-            }
-            kvp.Value.Sort();
-            int mid = kvp.Value.Count / 2;
-            double median = (kvp.Value.Count & 1) == 1 ? kvp.Value[mid] : (kvp.Value[mid - 1] + kvp.Value[mid]) * 0.5;
-            melodicIndices.Add(kvp.Key);
-            melodicMedians.Add(median);
-        }
-
-        AssignMelodicTrackHands(melodicIndices.ToArray(), melodicMedians.ToArray(), Span<HandAssignment>.Empty, trackHands);
-
-        bool singleMelodicTrack = melodicIndices.Count == 1;
-        bool singleTrackOverridden = false;
-        if (trackHandOverrides is not null)
-        {
-            foreach (KeyValuePair<int, HandAssignment> kvp in trackHandOverrides)
-            {
-                if (!Enum.IsDefined(kvp.Value) || !trackHands.ContainsKey(kvp.Key))
-                {
-                    continue;
-                }
-                trackHands[kvp.Key] = kvp.Value;
-                if (singleMelodicTrack && kvp.Key == melodicIndices[0])
-                {
-                    singleTrackOverridden = true;
-                }
-            }
-        }
-
-        usesPitchSplit = singleMelodicTrack && !singleTrackOverridden;
-        for (int i = 0; i < notes.Length; i++)
-        {
-            SongNote note = notes[i];
-            if (note.Channel == DrumChannelZeroBased)
-            {
-                noteHandsDestination[i] = HandAssignment.Ignored;
-            }
-            else if (trackHandOverrides is not null && trackHandOverrides.TryGetValue(note.TrackIndex, out HandAssignment explicitHand) && Enum.IsDefined(explicitHand))
-            {
-                noteHandsDestination[i] = explicitHand;
-            }
-            else if (singleMelodicTrack)
-            {
-                noteHandsDestination[i] = note.NoteNumber >= clampedSplitPoint ? HandAssignment.Right : HandAssignment.Left;
-            }
-            else
-            {
-                noteHandsDestination[i] = trackHands.TryGetValue(note.TrackIndex, out HandAssignment assigned) ? assigned : HandAssignment.Ignored;
-            }
-        }
-
-        return trackHands;
-    }
-
-    /// <summary>Determines whether a note with <paramref name="noteHand"/> is actively practiced under <paramref name="practiceHand"/>.</summary>
-    public static bool IsHandActive(HandAssignment noteHand, PracticeHand practiceHand)
-        => noteHand != HandAssignment.Ignored && practiceHand switch
-        {
-            PracticeHand.Both => true,
-            PracticeHand.Right => noteHand == HandAssignment.Right,
-            PracticeHand.Left => noteHand == HandAssignment.Left,
-            _ => false
-        };
-
-    /// <summary>Determines whether a note with <paramref name="noteHand"/> should be auto-played through MIDI output.</summary>
-    public static bool ShouldAutoPlay(HandAssignment noteHand, PracticeMode mode, PracticeHand practiceHand, bool autoPlayInactiveHand)
-    {
-        if (noteHand == HandAssignment.Ignored)
-        {
-            return false;
-        }
-        bool isActive = IsHandActive(noteHand, practiceHand);
-        return mode switch
-        {
-            PracticeMode.Listen => isActive || autoPlayInactiveHand,
-            PracticeMode.PlayAlong or PracticeMode.Wait => !isActive && autoPlayInactiveHand,
-            _ => false
-        };
     }
 }

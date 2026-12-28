@@ -8,70 +8,18 @@ namespace Stavefall.Core.Notation;
 /// <summary>Quantizes a <see cref="SongModel"/> into a grand-staff <see cref="QuantizedScore"/>.</summary>
 public static class SheetMusicQuantizer
 {
-    private static readonly int[] NaturalPitchClasses = [0, 2, 4, 5, 7, 9, 11];
-    private static readonly int[] SharpOrderLetters = [3, 0, 4, 1, 5, 2, 6];
-    private static readonly int[] FlatOrderLetters = [6, 2, 5, 1, 4, 0, 3];
-    private static readonly int[] NaturalLetterForPitchClass = [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6];
+    private const int MaxFallbackBarCount = 100_000, MaxSlotsPerMeasure = 256, FlatFingeringThreshold = 131_072;
+    private static readonly int[] NaturalPitchClasses = [0, 2, 4, 5, 7, 9, 11], SharpOrderLetters = [3, 0, 4, 1, 5, 2, 6], FlatOrderLetters = [6, 2, 5, 1, 4, 0, 3], NaturalLetterForPitchClass = [0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6];
     private static readonly sbyte[] KeyAltsLut = BuildKeyAltsLut();
-    private static readonly PitchSpelling[] SpellingLut = BuildSpellingLut();
-    private static readonly PitchSpelling[] MinorSpellingLut = BuildMinorSpellingLut();
+    private static readonly PitchSpelling[] SpellingLut = BuildSpellingLut(), MinorSpellingLut = BuildMinorSpellingLut();
 
     /// <summary>Quantizes <paramref name="song"/> using each note's <see cref="SongNote.DefaultHand"/>.</summary>
     public static QuantizedScore Quantize(SongModel song, QuantizationGrid grid = QuantizationGrid.Sixteenth, IReadOnlyDictionary<int, byte>? noteFingeringsOverride = null)
-    {
-        ArgumentNullException.ThrowIfNull(song);
-        ReadOnlySpan<SongNote> notes = song.NotesSpan;
-        if (notes.Length == 0)
-        {
-            return QuantizeFromSpan(song, ReadOnlySpan<HandAssignment>.Empty, grid, noteFingeringsOverride);
-        }
-
-        HandAssignment[] rented = ArrayPool<HandAssignment>.Shared.Rent(notes.Length);
-        try
-        {
-            for (int i = 0; i < notes.Length; i++)
-            {
-                rented[i] = notes[i].DefaultHand;
-            }
-            return QuantizeFromSpan(song, rented.AsSpan(0, notes.Length), grid, noteFingeringsOverride);
-        }
-        finally { ArrayPool<HandAssignment>.Shared.Return(rented, clearArray: false); }
-    }
+        => SongTimelineBuilder.WithDefaultHands(song, (grid, noteFingeringsOverride), static (s, h, st) => QuantizeFromSpan(s, h, st.grid, st.noteFingeringsOverride));
 
     /// <summary>Quantizes <paramref name="song"/> using an explicit per-note <paramref name="noteHands"/> list.</summary>
     public static QuantizedScore Quantize(SongModel song, IReadOnlyList<HandAssignment> noteHands, QuantizationGrid grid = QuantizationGrid.Sixteenth, IReadOnlyDictionary<int, byte>? noteFingeringsOverride = null)
-    {
-        ArgumentNullException.ThrowIfNull(song);
-        ArgumentNullException.ThrowIfNull(noteHands);
-        int expectedCount = song.NotesSpan.Length;
-        if (noteHands.Count != expectedCount)
-        {
-            throw new ArgumentException($"Expected {expectedCount} hand assignments to match song notes, got {noteHands.Count}.", nameof(noteHands));
-        }
-        if (noteHands is HandAssignment[] arr)
-        {
-            return QuantizeFromSpan(song, arr.AsSpan(), grid, noteFingeringsOverride);
-        }
-        if (noteHands is List<HandAssignment> list)
-        {
-            return QuantizeFromSpan(song, CollectionsMarshal.AsSpan(list), grid, noteFingeringsOverride);
-        }
-        if (expectedCount == 0)
-        {
-            return QuantizeFromSpan(song, ReadOnlySpan<HandAssignment>.Empty, grid, noteFingeringsOverride);
-        }
-
-        HandAssignment[] buffer = ArrayPool<HandAssignment>.Shared.Rent(expectedCount);
-        try
-        {
-            for (int i = 0; i < expectedCount; i++)
-            {
-                buffer[i] = noteHands[i];
-            }
-            return QuantizeFromSpan(song, buffer.AsSpan(0, expectedCount), grid, noteFingeringsOverride);
-        }
-        finally { ArrayPool<HandAssignment>.Shared.Return(buffer, clearArray: false); }
-    }
+        => SongTimelineBuilder.WithHandsList(song, noteHands, (grid, noteFingeringsOverride), static (s, h, st) => QuantizeFromSpan(s, h, st.grid, st.noteFingeringsOverride));
 
     /// <summary>Quantizes <paramref name="song"/> from a <see cref="ReadOnlySpan{T}"/> of hand assignments.</summary>
     public static QuantizedScore QuantizeFromSpan(SongModel song, ReadOnlySpan<HandAssignment> noteHands, QuantizationGrid grid = QuantizationGrid.Sixteenth, IReadOnlyDictionary<int, byte>? noteFingeringsOverride = null)
@@ -86,7 +34,6 @@ public static class SheetMusicQuantizer
         {
             throw new ArgumentException($"Expected {notes.Length} hand assignments to match song notes, got {noteHands.Length}.", nameof(noteHands));
         }
-
         ReadOnlySpan<BarMarker> bars = ResolveBars(song, out BarMarker[]? rentedBars);
         if (bars.Length == 0)
         {
@@ -94,28 +41,42 @@ public static class SheetMusicQuantizer
         }
 
         int measureCount = bars.Length;
-        int ppqn = Math.Max(1, song.Ppqn);
-        double ticksPerSlot = Math.Max(1.0, ppqn * 4.0 / (int)grid);
+        double baseTps = Math.Max(1.0, Math.Max(1, song.Ppqn) * 4.0 / (int)grid);
+        IReadOnlyDictionary<int, byte>? effFingerings = noteFingeringsOverride ?? song.NoteFingerings;
 
-        int[] slotsPerMeasure = ArrayPool<int>.Shared.Rent(measureCount);
-        int[] trebleCounts = ArrayPool<int>.Shared.Rent(measureCount);
-        int[] bassCounts = ArrayPool<int>.Shared.Rent(measureCount);
-        int[] trebleOffsets = ArrayPool<int>.Shared.Rent(measureCount);
-        int[] bassOffsets = ArrayPool<int>.Shared.Rent(measureCount);
-        TaggedPlacement[] tempPlacements = ArrayPool<TaggedPlacement>.Shared.Rent(Math.Max(1, notes.Length));
-        NotePlacement[]? sortedPlacements = null;
+        int[] intPool = ArrayPool<int>.Shared.Rent(measureCount * 5);
+        double[] mTps = ArrayPool<double>.Shared.Rent(measureCount);
+        TaggedPlacement[] temp = ArrayPool<TaggedPlacement>.Shared.Rent(Math.Max(1, notes.Length));
+        NotePlacement[]? sorted = null;
+        byte[]? flatFing = null;
         QuantizerScratch scratch = QuantizerScratch.Acquire(out bool scratchPooled);
-
         try
         {
-            trebleCounts.AsSpan(0, measureCount).Clear();
-            bassCounts.AsSpan(0, measureCount).Clear();
+            Span<int> slotsPerM = intPool.AsSpan(0, measureCount), trebleCnt = intPool.AsSpan(measureCount, measureCount), bassCnt = intPool.AsSpan(measureCount * 2, measureCount);
+            Span<int> trebleOff = intPool.AsSpan(measureCount * 3, measureCount), bassOff = intPool.AsSpan(measureCount * 4, measureCount);
+            trebleCnt.Clear();
+            bassCnt.Clear();
             scratch.TrebleTieCarry.Clear();
             scratch.BassTieCarry.Clear();
 
+            if (effFingerings is { Count: > 0 } && notes.Length > 0 && notes.Length <= FlatFingeringThreshold)
+            {
+                flatFing = ArrayPool<byte>.Shared.Rent(notes.Length);
+                flatFing.AsSpan(0, notes.Length).Clear();
+                foreach (KeyValuePair<int, byte> kvp in effFingerings)
+                {
+                    if ((uint)kvp.Key < (uint)notes.Length && kvp.Value is >= 1 and <= 5)
+                    {
+                        flatFing[kvp.Key] = kvp.Value;
+                    }
+                }
+            }
+
             for (int m = 0; m < measureCount; m++)
             {
-                slotsPerMeasure[m] = RoundClampedSlots(bars[m].LengthTicks / ticksPerSlot);
+                int raw = RoundClampedSlots(bars[m].LengthTicks / baseTps);
+                slotsPerM[m] = Math.Min(raw, MaxSlotsPerMeasure);
+                mTps[m] = raw > MaxSlotsPerMeasure ? Math.Max(baseTps, (double)bars[m].LengthTicks / MaxSlotsPerMeasure) : baseTps;
             }
 
             int measureCursor = 0, placedCount = 0;
@@ -126,118 +87,90 @@ public static class SheetMusicQuantizer
                 {
                     continue;
                 }
-
                 SongNote note = notes[i];
                 measureCursor = FindMeasureIndexForTick(bars, note.StartTick, measureCursor);
                 int targetM = measureCursor;
-                double rawStartSlot = Math.Round((note.StartTick - bars[targetM].StartTick) / ticksPerSlot, MidpointRounding.AwayFromZero);
-                int slot = rawStartSlot >= int.MaxValue ? int.MaxValue : rawStartSlot <= 0.0 ? 0 : (int)rawStartSlot;
-
-                if (slot >= slotsPerMeasure[targetM])
+                double tps = mTps[targetM], rawSlot = Math.Round((note.StartTick - bars[targetM].StartTick) / tps, MidpointRounding.AwayFromZero);
+                int slot = rawSlot >= int.MaxValue ? int.MaxValue : rawSlot <= 0.0 ? 0 : (int)rawSlot;
+                if (slot >= slotsPerM[targetM])
                 {
                     if (targetM + 1 < measureCount)
                     {
-                        targetM++;
-                        slot = 0;
+                        (targetM, slot, tps) = (targetM + 1, 0, mTps[targetM + 1]);
                     }
                     else
                     {
-                        slot = slotsPerMeasure[targetM] - 1;
+                        slot = slotsPerM[targetM] - 1;
                     }
                 }
-
-                int rawSlots = RoundClampedSlots(Math.Max(0L, note.DurationTicks) / ticksPerSlot);
-                var placement = new NotePlacement(i, Math.Clamp(note.NoteNumber, 0, 127), hand, slot, rawSlots, note.EndTick, false);
                 bool isBass = hand == HandAssignment.Left;
-                tempPlacements[placedCount++] = new TaggedPlacement(targetM, isBass, placement);
-                if (isBass)
-                {
-                    bassCounts[targetM]++;
-                }
-                else
-                {
-                    trebleCounts[targetM]++;
-                }
+                temp[placedCount++] = new TaggedPlacement(targetM, isBass, new NotePlacement(i, Math.Clamp(note.NoteNumber, 0, 127), hand, slot, RoundClampedSlots(Math.Max(0L, note.DurationTicks) / tps), note.EndTick, false));
+                (isBass ? ref bassCnt[targetM] : ref trebleCnt[targetM])++;
             }
 
-            int runningOffset = 0;
-            for (int m = 0; m < measureCount; m++)
+            for (int m = 0, runOff = 0; m < measureCount; m++)
             {
-                trebleOffsets[m] = runningOffset;
-                runningOffset += trebleCounts[m];
-                bassOffsets[m] = runningOffset;
-                runningOffset += bassCounts[m];
+                trebleOff[m] = runOff;
+                runOff += trebleCnt[m];
+                bassOff[m] = runOff;
+                runOff += bassCnt[m];
             }
-
-            sortedPlacements = ArrayPool<NotePlacement>.Shared.Rent(Math.Max(1, placedCount));
+            sorted = ArrayPool<NotePlacement>.Shared.Rent(Math.Max(1, placedCount));
             for (int i = 0; i < placedCount; i++)
             {
-                TaggedPlacement tp = tempPlacements[i];
-                ref int offsetRef = ref tp.IsBass ? ref bassOffsets[tp.MeasureIndex] : ref trebleOffsets[tp.MeasureIndex];
-                sortedPlacements[offsetRef++] = tp.Placement;
+                TaggedPlacement tp = temp[i];
+                sorted[(tp.IsBass ? ref bassOff[tp.MeasureIndex] : ref trebleOff[tp.MeasureIndex])++] = tp.Placement;
             }
-
             for (int m = 0; m < measureCount; m++)
             {
-                trebleOffsets[m] -= trebleCounts[m];
-                bassOffsets[m] -= bassCounts[m];
+                trebleOff[m] -= trebleCnt[m];
+                bassOff[m] -= bassCnt[m];
             }
 
             var measures = new QuantizedMeasure[measureCount];
-            int totalNoteheads = 0, prevNum = 0, prevDen = 0, keyCursor = 0;
+            int totalHeads = 0, prevNum = 0, prevDen = 0, keyCursor = 0;
             sbyte prevFifths = 0;
             ReadOnlySpan<KeySignatureChange> keySigs = song.KeySignaturesSpan;
+            ReadOnlySpan<byte> fingSpan = flatFing is not null ? flatFing.AsSpan(0, notes.Length) : ReadOnlySpan<byte>.Empty;
 
             for (int m = 0; m < measureCount; m++)
             {
                 BarMarker bar = bars[m];
-                int barSlots = slotsPerMeasure[m];
                 while (keyCursor + 1 < keySigs.Length && keySigs[keyCursor + 1].Tick <= bar.StartTick)
                 {
                     keyCursor++;
                 }
-
-                bool hasKey = keySigs.Length > 0 && keySigs[keyCursor].Tick <= bar.StartTick;
+                bool hasKey = keySigs.Length > 0 && keySigs[keyCursor].Tick <= bar.StartTick, keyIsMinor = hasKey && keySigs[keyCursor].IsMinor, hasNext = m + 1 < measureCount;
                 sbyte keyFifths = hasKey ? (sbyte)Math.Clamp((int)keySigs[keyCursor].Fifths, -7, 7) : (sbyte)0;
-                bool keyIsMinor = hasKey && keySigs[keyCursor].IsMinor;
-                bool showTimeSig = m == 0 || bar.Numerator != prevNum || bar.Denominator != prevDen;
-                bool showKeySig = (m == 0 && keyFifths != 0) || (m > 0 && keyFifths != prevFifths);
-                int beatSlots = ComputeBeatSlots(bar.Numerator, bar.Denominator, grid);
-                bool hasNext = m + 1 < measureCount;
+                int beatSlots = bar.Numerator >= 6 && bar.Numerator % 3 == 0 && bar.Denominator == 8 ? Math.Max(1, 3 * (int)grid / 8) : Math.Max(1, (int)grid / Math.Max(1, bar.Denominator));
+                double tps = mTps[m], nextTps = hasNext ? mTps[m + 1] : tps;
 
-                IReadOnlyDictionary<int, byte>? effectiveFingerings = noteFingeringsOverride ?? song.NoteFingerings;
-                (QuantizedChordEvent[] trebleEvents, QuantizedBeamGroup[] trebleBeams, int trebleHeads) = QuantizeStaff(
-                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Treble, keyFifths, keyIsMinor, effectiveFingerings,
-                    sortedPlacements, trebleOffsets[m], trebleCounts[m], scratch.TrebleTieCarry, hasNext, scratch);
-                (QuantizedChordEvent[] bassEvents, QuantizedBeamGroup[] bassBeams, int bassHeads) = QuantizeStaff(
-                    bar, barSlots, ticksPerSlot, beatSlots, grid, StaffKind.Bass, keyFifths, keyIsMinor, effectiveFingerings,
-                    sortedPlacements, bassOffsets[m], bassCounts[m], scratch.BassTieCarry, hasNext, scratch);
+                (QuantizedChordEvent[] trEv, QuantizedBeamGroup[] trBm, int trH) = QuantizeStaff(bar, slotsPerM[m], tps, nextTps, beatSlots, grid, StaffKind.Treble, keyFifths, keyIsMinor, effFingerings, fingSpan, sorted, trebleOff[m], trebleCnt[m], scratch.TrebleTieCarry, hasNext, scratch);
+                (QuantizedChordEvent[] bsEv, QuantizedBeamGroup[] bsBm, int bsH) = QuantizeStaff(bar, slotsPerM[m], tps, nextTps, beatSlots, grid, StaffKind.Bass, keyFifths, keyIsMinor, effFingerings, fingSpan, sorted, bassOff[m], bassCnt[m], scratch.BassTieCarry, hasNext, scratch);
 
-                totalNoteheads += trebleHeads + bassHeads;
+                totalHeads += trH + bsH;
                 measures[m] = new QuantizedMeasure(
                     bar.BarNumber, bar.StartTick, bar.LengthTicks, bar.StartTimeMs, bar.EndTimeMs,
-                    bar.Numerator, bar.Denominator, showTimeSig, keyFifths, m == 0 ? (sbyte)0 : prevFifths,
-                    keyIsMinor, showKeySig, barSlots, ticksPerSlot, trebleEvents, bassEvents, trebleBeams, bassBeams);
-
-                prevNum = bar.Numerator;
-                prevDen = bar.Denominator;
-                prevFifths = keyFifths;
+                    bar.Numerator, bar.Denominator, m == 0 || bar.Numerator != prevNum || bar.Denominator != prevDen,
+                    keyFifths, m == 0 ? (sbyte)0 : prevFifths, keyIsMinor, (m == 0 && keyFifths != 0) || (m > 0 && keyFifths != prevFifths),
+                    slotsPerM[m], tps, trEv, bsEv, trBm, bsBm);
+                (prevNum, prevDen, prevFifths) = (bar.Numerator, bar.Denominator, keyFifths);
             }
-
-            return new QuantizedScore(song.Id, song.Title, grid, song.DurationMs, measures, totalNoteheads);
+            return new QuantizedScore(song.Id, song.Title, grid, song.DurationMs, measures, totalHeads);
         }
         finally
         {
             QuantizerScratch.Release(scratch, scratchPooled);
-            ArrayPool<int>.Shared.Return(slotsPerMeasure, clearArray: false);
-            ArrayPool<int>.Shared.Return(trebleCounts, clearArray: false);
-            ArrayPool<int>.Shared.Return(bassCounts, clearArray: false);
-            ArrayPool<int>.Shared.Return(trebleOffsets, clearArray: false);
-            ArrayPool<int>.Shared.Return(bassOffsets, clearArray: false);
-            ArrayPool<TaggedPlacement>.Shared.Return(tempPlacements, clearArray: false);
-            if (sortedPlacements is not null)
+            ArrayPool<int>.Shared.Return(intPool, clearArray: false);
+            ArrayPool<double>.Shared.Return(mTps, clearArray: false);
+            ArrayPool<TaggedPlacement>.Shared.Return(temp, clearArray: false);
+            if (sorted is not null)
             {
-                ArrayPool<NotePlacement>.Shared.Return(sortedPlacements, clearArray: false);
+                ArrayPool<NotePlacement>.Shared.Return(sorted, clearArray: false);
+            }
+            if (flatFing is not null)
+            {
+                ArrayPool<byte>.Shared.Return(flatFing, clearArray: false);
             }
             if (rentedBars is not null)
             {
@@ -255,39 +188,165 @@ public static class SheetMusicQuantizer
         => ComputeStaffStepInternal(midiNoteNumber, staff, keyFifths, keyIsMinor, out letter, out alteration, out _);
 
     private static (QuantizedChordEvent[] Events, QuantizedBeamGroup[] Beams, int Heads) QuantizeStaff(
-        BarMarker bar, int barSlots, double ticksPerSlot, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths, bool keyIsMinor,
-        IReadOnlyDictionary<int, byte>? noteFingerings, NotePlacement[] sortedPlacements, int offset, int count, List<NotePlacement> tieCarry, bool hasNextMeasure, QuantizerScratch scratch)
+        BarMarker bar, int barSlots, double tps, double nextTps, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths, bool keyIsMinor,
+        IReadOnlyDictionary<int, byte>? noteFingerings, ReadOnlySpan<byte> flatFingerings, NotePlacement[] sorted, int offset, int count, List<NotePlacement> tieCarry, bool hasNext, QuantizerScratch scratch)
     {
-        scratch.CurrentBucket.Clear();
+        List<NotePlacement> bucket = scratch.CurrentBucket;
+        bucket.Clear();
         for (int k = 0; k < count; k++)
         {
-            scratch.CurrentBucket.Add(sortedPlacements[offset + k]);
+            bucket.Add(sorted[offset + k]);
         }
-        for (int k = 0; k < tieCarry.Count; k++)
-        {
-            scratch.CurrentBucket.Add(tieCarry[k]);
-        }
+        bucket.AddRange(tieCarry);
         tieCarry.Clear();
-        return BuildStaffEvents(bar, barSlots, ticksPerSlot, beatSlots, grid, staff, keyFifths, keyIsMinor, noteFingerings, scratch.CurrentBucket, hasNextMeasure ? tieCarry : null, scratch);
+        if (bucket.Count == 0)
+        {
+            return ([new QuantizedChordEvent(true, true, 0, barSlots, bar.StartTimeMs, bar.EndTimeMs, NoteDurationKind.Whole, false, false, false, StemDirection.Up, 0, 0, -1, Array.Empty<QuantizedNotehead>())], Array.Empty<QuantizedBeamGroup>(), 0);
+        }
+
+        CollectionsMarshal.AsSpan(bucket).Sort(NotePlacementComparer.Instance);
+        List<(int Slot, int StartIdx, int Count)> slotStarts = scratch.SlotStarts;
+        slotStarts.Clear();
+        for (int idx = 0; idx < bucket.Count;)
+        {
+            int slot = bucket[idx].StartSlot, start = idx;
+            while (idx < bucket.Count && bucket[idx].StartSlot == slot)
+            {
+                idx++;
+            }
+            slotStarts.Add((slot, start, idx - start));
+        }
+
+        ReadOnlySpan<sbyte> keyAlts = KeyAltsLut.AsSpan((Math.Clamp((int)keyFifths, -7, 7) + 7) * 7, 7);
+        scratch.ResetMeasureAlterations();
+        List<ChordEventDraft> drafts = scratch.EventDrafts;
+        drafts.Clear();
+        List<NotePlacement> distinct = scratch.DistinctNotes;
+        List<RawNoteheadDraft> rawHeads = scratch.RawHeads;
+        List<(int Slots, NoteDurationKind Kind, bool IsDotted)> segs = scratch.Segments;
+        List<NotePlacement>? nextBucket = hasNext ? tieCarry : null;
+        int noteheadTotal = 0, cursorSlot = 0;
+        long barEndTick = bar.StartTick + bar.LengthTicks;
+
+        for (int g = 0; g < slotStarts.Count; g++)
+        {
+            (int slot, int startIdx, int grpCount) = slotStarts[g];
+            if (slot > cursorSlot)
+            {
+                EmitRestSpan(drafts, bar, barSlots, beatSlots, grid, cursorSlot, slot);
+                cursorSlot = slot;
+            }
+            int nextSlot = g + 1 < slotStarts.Count ? slotStarts[g + 1].Slot : barSlots, maxAvail = Math.Max(1, nextSlot - slot), maxDesired = 1;
+            distinct.Clear();
+            for (int k = 0; k < grpCount; k++)
+            {
+                NotePlacement cand = bucket[startIdx + k];
+                maxDesired = Math.Max(maxDesired, cand.DesiredSlots);
+                if (distinct.Count > 0 && distinct[^1].MidiNoteNumber == cand.MidiNoteNumber)
+                {
+                    NotePlacement prev = distinct[^1];
+                    if ((!cand.IsTiedFromPrevious && prev.IsTiedFromPrevious) || (cand.IsTiedFromPrevious == prev.IsTiedFromPrevious && cand.EndTick > prev.EndTick))
+                    {
+                        distinct[^1] = cand;
+                    }
+                }
+                else
+                {
+                    distinct.Add(cand);
+                }
+            }
+
+            int chordSlots = Math.Min(maxDesired, maxAvail);
+            bool tiesAcrossBar = false;
+            rawHeads.Clear();
+            for (int k = 0; k < distinct.Count; k++)
+            {
+                NotePlacement p = distinct[k];
+                bool isTiedOut = nextBucket is not null && ((double)p.EndTick - barEndTick) >= tps * 0.5 && (nextSlot == barSlots || !HasLaterSamePitchInMeasure(bucket, slotStarts, g + 1, p.MidiNoteNumber));
+                if (isTiedOut)
+                {
+                    tiesAcrossBar = true;
+                    nextBucket!.Add(new NotePlacement(p.SongNoteIndex, p.MidiNoteNumber, p.Hand, 0, RoundClampedSlots(((double)p.EndTick - barEndTick) / nextTps), p.EndTick, true));
+                }
+                int step = ComputeStaffStepInternal(p.MidiNoteNumber, staff, keyFifths, keyIsMinor, out int letter, out int alt, out int octave), dIdx = octave * 7 + letter;
+                int activeAlt = scratch.TryGetMeasureAlteration(dIdx, out int prevAlt) ? prevAlt : keyAlts[letter];
+                AccidentalKind acc = AccidentalKind.None;
+                if (!p.IsTiedFromPrevious && activeAlt != alt)
+                {
+                    acc = alt == 1 ? AccidentalKind.Sharp : alt == -1 ? AccidentalKind.Flat : AccidentalKind.Natural;
+                    scratch.SetMeasureAlteration(dIdx, (sbyte)alt);
+                }
+                rawHeads.Add(new RawNoteheadDraft(p.SongNoteIndex, p.MidiNoteNumber, p.Hand, step, acc, p.IsTiedFromPrevious, isTiedOut));
+            }
+
+            CollectionsMarshal.AsSpan(rawHeads).Sort(RawNoteheadComparer.Instance);
+            DecomposeSlots(chordSlots, grid, segs);
+            bool multiSeg = segs.Count > 1, prevDisplaced = false, anyTiedIn = false;
+            var firstHeads = new QuantizedNotehead[rawHeads.Count];
+            for (int k = 0; k < rawHeads.Count; k++)
+            {
+                RawNoteheadDraft raw = rawHeads[k];
+                anyTiedIn |= raw.IsTiedIn;
+                bool displace = k > 0 && raw.StaffStep - firstHeads[k - 1].StaffStep <= 1 && !prevDisplaced;
+                prevDisplaced = displace;
+                byte? fing = raw.IsTiedIn ? null
+                    : !flatFingerings.IsEmpty ? ((uint)raw.SongNoteIndex < (uint)flatFingerings.Length && flatFingerings[raw.SongNoteIndex] != 0 ? flatFingerings[raw.SongNoteIndex] : null)
+                    : noteFingerings is not null && noteFingerings.TryGetValue(raw.SongNoteIndex, out byte rf) && rf is >= 1 and <= 5 ? rf : null;
+                firstHeads[k] = new QuantizedNotehead(raw.SongNoteIndex, raw.MidiNoteNumber, raw.Hand, raw.StaffStep, raw.Accidental, displace) { IsTiedFromPrevious = raw.IsTiedIn, IsTiedToNext = multiSeg || raw.IsTiedOut, Fingering = fing };
+            }
+
+            int minStep = firstHeads[0].StaffStep, maxStep = firstHeads[^1].StaffStep, segCursor = slot;
+            StemDirection stemDir = (minStep + maxStep) >= 8 ? StemDirection.Down : StemDirection.Up;
+            for (int s = 0; s < segs.Count; s++)
+            {
+                (int segSlots, NoteDurationKind durKind, bool isDotted) = segs[s];
+                bool firstSeg = s == 0, lastSeg = s == segs.Count - 1;
+                QuantizedNotehead[] segHeads = firstSeg ? firstHeads : new QuantizedNotehead[firstHeads.Length];
+                if (!firstSeg)
+                {
+                    for (int k = 0; k < firstHeads.Length; k++)
+                    {
+                        segHeads[k] = firstHeads[k] with
+                        {
+                            Accidental = AccidentalKind.None,
+                            IsTiedFromPrevious = true,
+                            IsTiedToNext = !lastSeg || rawHeads[k].IsTiedOut,
+                            Fingering = null
+                        };
+                    }
+                }
+                drafts.Add(new ChordEventDraft(false, false, segCursor, segSlots, SlotToMs(bar, barSlots, segCursor), SlotToMs(bar, barSlots, segCursor + segSlots), durKind, isDotted, !firstSeg || anyTiedIn, !lastSeg || tiesAcrossBar, stemDir, minStep, maxStep, -1, segHeads));
+                noteheadTotal += segHeads.Length;
+                segCursor += segSlots;
+            }
+            cursorSlot = slot + chordSlots;
+        }
+        if (cursorSlot < barSlots)
+        {
+            EmitRestSpan(drafts, bar, barSlots, beatSlots, grid, cursorSlot, barSlots);
+        }
+
+        List<QuantizedBeamGroup> beams = scratch.BeamsScratch;
+        beams.Clear();
+        Span<ChordEventDraft> draftSpan = CollectionsMarshal.AsSpan(drafts);
+        ComputeBeamGroups(draftSpan, beatSlots, beams);
+        var events = new QuantizedChordEvent[draftSpan.Length];
+        for (int i = 0; i < draftSpan.Length; i++)
+        {
+            ref readonly ChordEventDraft d = ref draftSpan[i];
+            events[i] = new QuantizedChordEvent(d.IsRest, d.IsWholeMeasureRest, d.StartSlot, d.SlotLength, d.StartTimeMs, d.EndTimeMs, d.DurationKind, d.IsDotted, d.IsTiedFromPrevious, d.IsTiedToNext, d.StemDirection, d.MinStaffStep, d.MaxStaffStep, d.BeamGroupId, d.Noteheads);
+        }
+        return (events, beams.Count == 0 ? Array.Empty<QuantizedBeamGroup>() : beams.ToArray(), noteheadTotal);
     }
 
-    private static int RoundClampedSlots(double value)
-    {
-        double rounded = Math.Round(value, MidpointRounding.AwayFromZero);
-        return rounded >= int.MaxValue ? int.MaxValue : Math.Max(1, (int)rounded);
-    }
+    private static int RoundClampedSlots(double value) => Math.Round(value, MidpointRounding.AwayFromZero) is double r && r >= int.MaxValue ? int.MaxValue : Math.Max(1, (int)r);
 
     private static int ComputeStaffStepInternal(int midiNoteNumber, StaffKind staff, sbyte keyFifths, bool keyIsMinor, out int letter, out int alteration, out int octave)
     {
-        int clampedPitch = Math.Clamp(midiNoteNumber, 0, 127);
-        int clampedFifths = Math.Clamp((int)keyFifths, -7, 7);
-        PitchSpelling[] table = keyIsMinor ? MinorSpellingLut : SpellingLut;
-        PitchSpelling spelling = table[(clampedFifths + 7) * 12 + (clampedPitch % 12)];
-        letter = spelling.Letter;
-        alteration = spelling.Alteration;
-        octave = (clampedPitch / 12) - 1 + spelling.OctaveDelta;
-        int diatonicIdx = octave * 7 + letter;
-        return staff == StaffKind.Treble ? diatonicIdx - 30 : diatonicIdx - 18;
+        int p = Math.Clamp(midiNoteNumber, 0, 127), f = Math.Clamp((int)keyFifths, -7, 7);
+        PitchSpelling sp = (keyIsMinor ? MinorSpellingLut : SpellingLut)[(f + 7) * 12 + (p % 12)];
+        (letter, alteration, octave) = (sp.Letter, sp.Alteration, (p / 12) - 1 + sp.OctaveDelta);
+        return (octave * 7 + letter) - (staff == StaffKind.Treble ? 30 : 18);
     }
 
     private static sbyte[] BuildKeyAltsLut()
@@ -295,15 +354,12 @@ public static class SheetMusicQuantizer
         var lut = new sbyte[15 * 7];
         for (int fifths = -7; fifths <= 7; fifths++)
         {
-            int row = (fifths + 7) * 7;
             int[] order = fifths >= 0 ? SharpOrderLetters : FlatOrderLetters;
-            sbyte alt = fifths >= 0 ? (sbyte)1 : (sbyte)-1;
             for (int i = 0; i < Math.Abs(fifths); i++)
             {
-                lut[row + order[i]] = alt;
+                lut[(fifths + 7) * 7 + order[i]] = fifths >= 0 ? (sbyte)1 : (sbyte)-1;
             }
         }
-
         return lut;
     }
 
@@ -315,30 +371,24 @@ public static class SheetMusicQuantizer
             int keyRow = (fifths + 7) * 7, outRow = (fifths + 7) * 12;
             for (int pc = 0; pc < 12; pc++)
             {
-                bool matchedKey = false;
+                bool matched = false;
                 for (int l = 0; l < 7; l++)
                 {
                     int alt = KeyAltsLut[keyRow + l], rawPc = NaturalPitchClasses[l] + alt;
                     if (((rawPc % 12) + 12) % 12 == pc)
                     {
                         lut[outRow + pc] = new PitchSpelling((sbyte)l, (sbyte)alt, rawPc >= 12 ? (sbyte)-1 : rawPc < 0 ? (sbyte)1 : (sbyte)0);
-                        matchedKey = true;
+                        matched = true;
                         break;
                     }
                 }
-
-                if (!matchedKey)
+                if (!matched)
                 {
-                    int naturalLetter = NaturalLetterForPitchClass[pc];
-                    lut[outRow + pc] = naturalLetter >= 0
-                        ? new PitchSpelling((sbyte)naturalLetter, 0, 0)
-                        : fifths >= 0
-                            ? new PitchSpelling((sbyte)NaturalLetterForPitchClass[(pc + 11) % 12], 1, 0)
-                            : new PitchSpelling((sbyte)NaturalLetterForPitchClass[(pc + 1) % 12], -1, 0);
+                    int nat = NaturalLetterForPitchClass[pc];
+                    lut[outRow + pc] = nat >= 0 ? new PitchSpelling((sbyte)nat, 0, 0) : fifths >= 0 ? new PitchSpelling((sbyte)NaturalLetterForPitchClass[(pc + 11) % 12], 1, 0) : new PitchSpelling((sbyte)NaturalLetterForPitchClass[(pc + 1) % 12], -1, 0);
                 }
             }
         }
-
         return lut;
     }
 
@@ -347,54 +397,37 @@ public static class SheetMusicQuantizer
         var lut = (PitchSpelling[])SpellingLut.Clone();
         for (int fifths = -7; fifths <= 7; fifths++)
         {
-            int keyRow = (fifths + 7) * 7, outRow = (fifths + 7) * 12;
-            int minorTonicLetter = (((fifths + 7) * 4 + 5) % 7 + 7) % 7;
-            for (int stepOffset = 5; stepOffset <= 6; stepOffset++)
+            int keyRow = (fifths + 7) * 7, outRow = (fifths + 7) * 12, tonic = (((fifths + 7) * 4 + 5) % 7 + 7) % 7;
+            for (int off = 5; off <= 6; off++)
             {
-                int letter = (minorTonicLetter + stepOffset) % 7;
-                int raisedAlt = KeyAltsLut[keyRow + letter] + 1;
-                if (raisedAlt <= 1)
+                int l = (tonic + off) % 7, raised = KeyAltsLut[keyRow + l] + 1;
+                if (raised <= 1)
                 {
-                    int rawPc = NaturalPitchClasses[letter] + raisedAlt;
-                    int pc = ((rawPc % 12) + 12) % 12;
-                    sbyte octDelta = rawPc >= 12 ? (sbyte)-1 : rawPc < 0 ? (sbyte)1 : (sbyte)0;
-                    lut[outRow + pc] = new PitchSpelling((sbyte)letter, (sbyte)raisedAlt, octDelta);
+                    int rawPc = NaturalPitchClasses[l] + raised;
+                    lut[outRow + (((rawPc % 12) + 12) % 12)] = new PitchSpelling((sbyte)l, (sbyte)raised, rawPc >= 12 ? (sbyte)-1 : rawPc < 0 ? (sbyte)1 : (sbyte)0);
                 }
             }
         }
-
         return lut;
     }
 
-    private const int MaxFallbackBarCount = 100_000;
-
     private static ReadOnlySpan<BarMarker> ResolveBars(SongModel song, out BarMarker[]? rentedBars)
     {
-        if (song.BarsSpan.Length > 0)
+        rentedBars = null;
+        if (song.BarsSpan.Length > 0 || song.NotesSpan.Length == 0)
         {
-            rentedBars = null;
             return song.BarsSpan;
         }
-        if (song.NotesSpan.Length == 0)
-        {
-            rentedBars = null;
-            return ReadOnlySpan<BarMarker>.Empty;
-        }
-
-        long barTicks = 4L * Math.Max(1, song.Ppqn);
-        long totalTicks = Math.Max(barTicks, song.TotalTicks);
-        long rawCount = (totalTicks / barTicks) + (totalTicks % barTicks > 0 ? 1L : 0L);
-        int count = (int)Math.Min(rawCount, MaxFallbackBarCount);
-        long cappedTotalTicks = Math.Min(totalTicks, (long)count * barTicks);
+        long barTicks = 4L * Math.Max(1, song.Ppqn), totalTicks = Math.Max(barTicks, song.TotalTicks);
+        int count = (int)Math.Min((totalTicks / barTicks) + (totalTicks % barTicks > 0 ? 1L : 0L), MaxFallbackBarCount);
+        long capped = Math.Min(totalTicks, (long)count * barTicks), tick = 0;
         rentedBars = ArrayPool<BarMarker>.Shared.Rent(count);
-        long tick = 0;
         for (int i = 0; i < count; i++)
         {
-            long len = Math.Min(barTicks, cappedTotalTicks - tick);
+            long len = Math.Min(barTicks, capped - tick);
             rentedBars[i] = new BarMarker(i + 1, tick, len, song.TickToTimeMs(tick), song.TickToTimeMs(tick + len), 4, 4);
             tick += len;
         }
-
         return rentedBars.AsSpan(0, count);
     }
 
@@ -412,263 +445,84 @@ public static class SheetMusicQuantizer
         return idx;
     }
 
-    private static int ComputeBeatSlots(int numerator, int denominator, QuantizationGrid grid)
-        => numerator >= 6 && numerator % 3 == 0 && denominator == 8
-            ? Math.Max(1, 3 * (int)grid / 8)
-            : Math.Max(1, (int)grid / Math.Max(1, denominator));
-
-    private static (QuantizedChordEvent[] Events, QuantizedBeamGroup[] Beams, int NoteheadCount) BuildStaffEvents(
-        BarMarker bar, int slotsPerMeasure, double ticksPerSlot, int beatSlots, QuantizationGrid grid, StaffKind staff, sbyte keyFifths, bool keyIsMinor,
-        IReadOnlyDictionary<int, byte>? noteFingerings, List<NotePlacement> bucket, List<NotePlacement>? nextMeasureBucket, QuantizerScratch scratch)
+    private static bool HasLaterSamePitchInMeasure(List<NotePlacement> bucket, List<(int Slot, int StartIdx, int Count)> slotStarts, int startGroup, int midiPitch)
     {
-        if (bucket.Count == 0)
+        for (int g = startGroup; g < slotStarts.Count; g++)
         {
-            var wholeRest = new QuantizedChordEvent(true, true, 0, slotsPerMeasure, bar.StartTimeMs, bar.EndTimeMs, NoteDurationKind.Whole, false, false, false, StemDirection.Up, 0, 0, -1, Array.Empty<QuantizedNotehead>());
-            return ([wholeRest], Array.Empty<QuantizedBeamGroup>(), 0);
-        }
-
-        CollectionsMarshal.AsSpan(bucket).Sort(NotePlacementComparer.Instance);
-        List<(int Slot, int StartIdx, int Count)> slotStarts = scratch.SlotStarts;
-        slotStarts.Clear();
-        int idx = 0;
-        while (idx < bucket.Count)
-        {
-            int slot = bucket[idx].StartSlot, start = idx;
-            while (idx < bucket.Count && bucket[idx].StartSlot == slot)
-            {
-                idx++;
-            }
-            slotStarts.Add((slot, start, idx - start));
-        }
-
-        ReadOnlySpan<sbyte> keyAlts = KeyAltsLut.AsSpan((Math.Clamp((int)keyFifths, -7, 7) + 7) * 7, 7);
-        scratch.ResetMeasureAlterations();
-        List<ChordEventDraft> eventDrafts = scratch.EventDrafts;
-        eventDrafts.Clear();
-        List<NotePlacement> distinctNotes = scratch.DistinctNotes;
-        List<RawNoteheadDraft> rawHeads = scratch.RawHeads;
-        List<(int Slots, NoteDurationKind Kind, bool IsDotted)> segments = scratch.Segments;
-
-        int noteheadTotal = 0, cursorSlot = 0;
-        long barEndTick = bar.StartTick + bar.LengthTicks;
-
-        for (int g = 0; g < slotStarts.Count; g++)
-        {
-            (int slot, int startIdx, int count) = slotStarts[g];
-            if (slot > cursorSlot)
-            {
-                EmitRestSpan(eventDrafts, bar, slotsPerMeasure, beatSlots, grid, cursorSlot, slot);
-                cursorSlot = slot;
-            }
-
-            int nextSlot = g + 1 < slotStarts.Count ? slotStarts[g + 1].Slot : slotsPerMeasure;
-            int maxAvailable = Math.Max(1, nextSlot - slot);
-            int maxDesired = 1;
-            distinctNotes.Clear();
-
+            (_, int startIdx, int count) = slotStarts[g];
             for (int k = 0; k < count; k++)
             {
-                NotePlacement candidate = bucket[startIdx + k];
-                if (candidate.DesiredSlots > maxDesired)
+                if (bucket[startIdx + k].MidiNoteNumber == midiPitch)
                 {
-                    maxDesired = candidate.DesiredSlots;
-                }
-                int dCount = distinctNotes.Count;
-                if (dCount > 0 && distinctNotes[dCount - 1].MidiNoteNumber == candidate.MidiNoteNumber)
-                {
-                    if (!candidate.IsTiedFromPrevious && distinctNotes[dCount - 1].IsTiedFromPrevious)
-                    {
-                        distinctNotes[dCount - 1] = candidate;
-                    }
-                }
-                else
-                {
-                    distinctNotes.Add(candidate);
+                    return true;
                 }
             }
-
-            int chordSlots = Math.Min(maxDesired, maxAvailable);
-            bool canCrossBarline = nextSlot == slotsPerMeasure && nextMeasureBucket is not null && maxDesired > maxAvailable;
-            bool tiesAcrossBarline = false;
-
-            rawHeads.Clear();
-            for (int k = 0; k < distinctNotes.Count; k++)
-            {
-                NotePlacement p = distinctNotes[k];
-                bool isTiedOut = canCrossBarline && ((double)p.EndTick - barEndTick) >= ticksPerSlot * 0.5;
-                if (isTiedOut)
-                {
-                    tiesAcrossBarline = true;
-                    nextMeasureBucket!.Add(new NotePlacement(p.SongNoteIndex, p.MidiNoteNumber, p.Hand, 0, RoundClampedSlots(((double)p.EndTick - barEndTick) / ticksPerSlot), p.EndTick, true));
-                }
-
-                int step = ComputeStaffStepInternal(p.MidiNoteNumber, staff, keyFifths, keyIsMinor, out int letter, out int alt, out int octave);
-                int diatonicIndex = octave * 7 + letter;
-                int activeAlt = scratch.TryGetMeasureAlteration(diatonicIndex, out int prevAlt) ? prevAlt : keyAlts[letter];
-                AccidentalKind accidental = AccidentalKind.None;
-                if (!p.IsTiedFromPrevious && activeAlt != alt)
-                {
-                    accidental = alt switch
-                    {
-                        1 => AccidentalKind.Sharp,
-                        -1 => AccidentalKind.Flat,
-                        _ => AccidentalKind.Natural
-                    };
-                    scratch.SetMeasureAlteration(diatonicIndex, (sbyte)alt);
-                }
-
-                rawHeads.Add(new RawNoteheadDraft(p.SongNoteIndex, p.MidiNoteNumber, p.Hand, step, accidental, p.IsTiedFromPrevious, isTiedOut));
-            }
-
-            CollectionsMarshal.AsSpan(rawHeads).Sort(RawNoteheadComparer.Instance);
-            DecomposeSlots(chordSlots, grid, segments);
-            bool multiSeg = segments.Count > 1;
-            var firstHeads = new QuantizedNotehead[rawHeads.Count];
-            bool prevDisplaced = false, anyTiedFromPrevious = false;
-            for (int k = 0; k < rawHeads.Count; k++)
-            {
-                RawNoteheadDraft raw = rawHeads[k];
-                anyTiedFromPrevious |= raw.IsTiedIn;
-                bool displace = k > 0 && raw.StaffStep - firstHeads[k - 1].StaffStep <= 1 && !prevDisplaced;
-                prevDisplaced = displace;
-                byte? fingering = null;
-                if (!raw.IsTiedIn && noteFingerings is not null && noteFingerings.TryGetValue(raw.SongNoteIndex, out byte rawFingering) && rawFingering is >= 1 and <= 5)
-                {
-                    fingering = rawFingering;
-                }
-                firstHeads[k] = new QuantizedNotehead(raw.SongNoteIndex, raw.MidiNoteNumber, raw.Hand, raw.StaffStep, raw.Accidental, displace)
-                {
-                    IsTiedFromPrevious = raw.IsTiedIn,
-                    IsTiedToNext = multiSeg || raw.IsTiedOut,
-                    Fingering = fingering
-                };
-            }
-
-            int minStep = firstHeads[0].StaffStep, maxStep = firstHeads[^1].StaffStep;
-            StemDirection stemDir = (minStep + maxStep) >= 8 ? StemDirection.Down : StemDirection.Up;
-            int segCursor = slot;
-            for (int s = 0; s < segments.Count; s++)
-            {
-                (int segSlots, NoteDurationKind durKind, bool isDotted) = segments[s];
-                bool isFirstSeg = s == 0, isLastSeg = s == segments.Count - 1;
-                QuantizedNotehead[] segHeads = firstHeads;
-                if (!isFirstSeg)
-                {
-                    segHeads = new QuantizedNotehead[firstHeads.Length];
-                    for (int k = 0; k < firstHeads.Length; k++)
-                    {
-                        segHeads[k] = firstHeads[k] with
-                        {
-                            Accidental = AccidentalKind.None,
-                            IsTiedFromPrevious = true,
-                            IsTiedToNext = !isLastSeg || rawHeads[k].IsTiedOut,
-                            Fingering = null
-                        };
-                    }
-                }
-
-                eventDrafts.Add(new ChordEventDraft(
-                    false, false, segCursor, segSlots, SlotToMs(bar, slotsPerMeasure, segCursor), SlotToMs(bar, slotsPerMeasure, segCursor + segSlots),
-                    durKind, isDotted, isFirstSeg ? anyTiedFromPrevious : true, isLastSeg ? tiesAcrossBarline : true,
-                    stemDir, minStep, maxStep, -1, segHeads));
-                noteheadTotal += segHeads.Length;
-                segCursor += segSlots;
-            }
-
-            cursorSlot = slot + chordSlots;
         }
-
-        if (cursorSlot < slotsPerMeasure)
-        {
-            EmitRestSpan(eventDrafts, bar, slotsPerMeasure, beatSlots, grid, cursorSlot, slotsPerMeasure);
-        }
-
-        List<QuantizedBeamGroup> beamsScratch = scratch.BeamsScratch;
-        beamsScratch.Clear();
-        Span<ChordEventDraft> draftSpan = CollectionsMarshal.AsSpan(eventDrafts);
-        ComputeBeamGroups(draftSpan, beatSlots, beamsScratch);
-
-        var events = new QuantizedChordEvent[draftSpan.Length];
-        for (int i = 0; i < draftSpan.Length; i++)
-        {
-            ref readonly ChordEventDraft d = ref draftSpan[i];
-            events[i] = new QuantizedChordEvent(d.IsRest, d.IsWholeMeasureRest, d.StartSlot, d.SlotLength, d.StartTimeMs, d.EndTimeMs, d.DurationKind, d.IsDotted, d.IsTiedFromPrevious, d.IsTiedToNext, d.StemDirection, d.MinStaffStep, d.MaxStaffStep, d.BeamGroupId, d.Noteheads);
-        }
-
-        return (events, beamsScratch.Count == 0 ? Array.Empty<QuantizedBeamGroup>() : beamsScratch.ToArray(), noteheadTotal);
+        return false;
     }
 
     private static void EmitRestSpan(List<ChordEventDraft> events, BarMarker bar, int slotsPerMeasure, int beatSlots, QuantizationGrid grid, int startSlot, int endSlot)
     {
-        int unitsPerSlot = 32 / (int)grid, cur = startSlot;
-        while (cur < endSlot)
+        int u = 32 / (int)grid;
+        for (int cur = startSlot; cur < endSlot;)
         {
             int rem = endSlot - cur, offsetInBeat = cur % beatSlots;
             int maxChunk = offsetInBeat != 0 ? Math.Min(rem, beatSlots - offsetInBeat) : cur % (beatSlots * 2) == 0 ? rem : Math.Min(rem, beatSlots);
-            (int chosenSlots, NoteDurationKind kind, bool isDotted) = PickLargestStandardChunk(maxChunk, unitsPerSlot);
-            events.Add(new ChordEventDraft(true, false, cur, chosenSlots, SlotToMs(bar, slotsPerMeasure, cur), SlotToMs(bar, slotsPerMeasure, cur + chosenSlots), kind, isDotted, false, false, StemDirection.Up, 0, 0, -1, Array.Empty<QuantizedNotehead>()));
-            cur += chosenSlots;
+            (int chosen, NoteDurationKind kind, bool dotted) = PickLargestStandardChunk(maxChunk, u);
+            events.Add(new ChordEventDraft(true, false, cur, chosen, SlotToMs(bar, slotsPerMeasure, cur), SlotToMs(bar, slotsPerMeasure, cur + chosen), kind, dotted, false, false, StemDirection.Up, 0, 0, -1, Array.Empty<QuantizedNotehead>()));
+            cur += chosen;
         }
     }
 
     private static void DecomposeSlots(int totalSlots, QuantizationGrid grid, List<(int Slots, NoteDurationKind Kind, bool IsDotted)> result)
     {
         result.Clear();
-        int unitsPerSlot = 32 / (int)grid, rem = Math.Max(1, totalSlots);
-        while (rem > 0)
+        for (int u = 32 / (int)grid, rem = Math.Max(1, totalSlots); rem > 0;)
         {
-            (int chosenSlots, NoteDurationKind kind, bool isDotted) = PickLargestStandardChunk(rem, unitsPerSlot);
-            result.Add((chosenSlots, kind, isDotted));
-            rem -= chosenSlots;
+            (int chosen, NoteDurationKind kind, bool dotted) = PickLargestStandardChunk(rem, u);
+            result.Add((chosen, kind, dotted));
+            rem -= chosen;
         }
     }
 
     private static (int Slots, NoteDurationKind Kind, bool IsDotted) PickLargestStandardChunk(int maxSlots, int unitsPerSlot)
     {
-        int safeUnits = Math.Max(1, unitsPerSlot);
-        int clamped = Math.Clamp(maxSlots, 1, 32 / safeUnits);
-        int topBit = 1 << (31 - BitOperations.LeadingZeroCount((uint)clamped));
-        int halfBit = topBit >> 1;
-        bool isDotted = halfBit > 0 && clamped >= topBit + halfBit && (topBit * safeUnits) < 32;
-        return (isDotted ? topBit + halfBit : topBit, (NoteDurationKind)(32 / (topBit * safeUnits)), isDotted);
+        int u = Math.Max(1, unitsPerSlot), clamped = Math.Clamp(maxSlots, 1, 32 / u), topBit = 1 << (31 - BitOperations.LeadingZeroCount((uint)clamped)), half = topBit >> 1;
+        bool dotted = half > 0 && clamped >= topBit + half && (topBit * u) < 32;
+        return (dotted ? topBit + half : topBit, (NoteDurationKind)(32 / (topBit * u)), dotted);
     }
 
     private static void ComputeBeamGroups(Span<ChordEventDraft> events, int beatSlots, List<QuantizedBeamGroup> beams)
     {
-        int groupId = 0, i = 0, safeBeatSlots = Math.Max(1, beatSlots);
-        while (i < events.Length)
+        int groupId = 0, safeBeat = Math.Max(1, beatSlots);
+        for (int i = 0; i < events.Length;)
         {
             if (!IsBeamable(in events[i]))
             {
                 i++;
                 continue;
             }
-            int beatIndex = events[i].StartSlot / safeBeatSlots, start = i, minStep = events[i].MinStaffStep, maxStep = events[i].MaxStaffStep, maxBeams = BeamCountForDuration(events[i].DurationKind), end = i + 1;
-            while (end < events.Length && IsBeamable(in events[end]) && events[end].StartSlot / safeBeatSlots == beatIndex)
+            int beat = events[i].StartSlot / safeBeat, start = i, minS = events[i].MinStaffStep, maxS = events[i].MaxStaffStep, maxB = BeamCount(events[i].DurationKind), end = i + 1;
+            while (end < events.Length && IsBeamable(in events[end]) && events[end].StartSlot / safeBeat == beat)
             {
-                minStep = Math.Min(minStep, events[end].MinStaffStep);
-                maxStep = Math.Max(maxStep, events[end].MaxStaffStep);
-                maxBeams = Math.Max(maxBeams, BeamCountForDuration(events[end].DurationKind));
+                (minS, maxS, maxB) = (Math.Min(minS, events[end].MinStaffStep), Math.Max(maxS, events[end].MaxStaffStep), Math.Max(maxB, BeamCount(events[end].DurationKind)));
                 end++;
             }
-
             if (end - start >= 2)
             {
-                StemDirection unifiedStem = (minStep + maxStep) >= 8 ? StemDirection.Down : StemDirection.Up;
+                StemDirection stem = (minS + maxS) >= 8 ? StemDirection.Down : StemDirection.Up;
                 for (int k = start; k < end; k++)
                 {
-                    events[k].BeamGroupId = groupId;
-                    events[k].StemDirection = unifiedStem;
+                    (events[k].BeamGroupId, events[k].StemDirection) = (groupId, stem);
                 }
-                beams.Add(new QuantizedBeamGroup(groupId++, maxBeams, unifiedStem, start, end - 1));
+                beams.Add(new QuantizedBeamGroup(groupId++, maxB, stem, start, end - 1));
             }
-
             i = end;
         }
     }
 
-    private static bool IsBeamable(in ChordEventDraft evt) => !evt.IsRest && evt.DurationKind is NoteDurationKind.Eighth or NoteDurationKind.Sixteenth or NoteDurationKind.ThirtySecond;
-    private static int BeamCountForDuration(NoteDurationKind kind) => kind switch { NoteDurationKind.Eighth => 1, NoteDurationKind.Sixteenth => 2, NoteDurationKind.ThirtySecond => 3, _ => 0 };
+    private static bool IsBeamable(in ChordEventDraft e) => !e.IsRest && e.DurationKind is NoteDurationKind.Eighth or NoteDurationKind.Sixteenth or NoteDurationKind.ThirtySecond;
+    private static int BeamCount(NoteDurationKind k) => k switch { NoteDurationKind.Eighth => 1, NoteDurationKind.Sixteenth => 2, NoteDurationKind.ThirtySecond => 3, _ => 0 };
     private static double SlotToMs(BarMarker bar, int slotsPerMeasure, int slot) => bar.StartTimeMs + (bar.EndTimeMs - bar.StartTimeMs) * Math.Clamp((double)slot / Math.Max(1, slotsPerMeasure), 0.0, 1.0);
 
     private readonly record struct PitchSpelling(sbyte Letter, sbyte Alteration, sbyte OctaveDelta);
@@ -676,10 +530,7 @@ public static class SheetMusicQuantizer
     private readonly record struct TaggedPlacement(int MeasureIndex, bool IsBass, NotePlacement Placement);
     private readonly record struct RawNoteheadDraft(int SongNoteIndex, int MidiNoteNumber, HandAssignment Hand, int StaffStep, AccidentalKind Accidental, bool IsTiedIn, bool IsTiedOut);
 
-    private struct ChordEventDraft(
-        bool isRest, bool isWholeMeasureRest, int startSlot, int slotLength, double startTimeMs, double endTimeMs,
-        NoteDurationKind durationKind, bool isDotted, bool isTiedFromPrevious, bool isTiedToNext,
-        StemDirection stemDirection, int minStaffStep, int maxStaffStep, int beamGroupId, QuantizedNotehead[] noteheads)
+    private struct ChordEventDraft(bool isRest, bool isWholeMeasureRest, int startSlot, int slotLength, double startTimeMs, double endTimeMs, NoteDurationKind durationKind, bool isDotted, bool isTiedFromPrevious, bool isTiedToNext, StemDirection stemDirection, int minStaffStep, int maxStaffStep, int beamGroupId, QuantizedNotehead[] noteheads)
     {
         public bool IsRest = isRest, IsWholeMeasureRest = isWholeMeasureRest, IsDotted = isDotted, IsTiedFromPrevious = isTiedFromPrevious, IsTiedToNext = isTiedToNext;
         public int StartSlot = startSlot, SlotLength = slotLength, MinStaffStep = minStaffStep, MaxStaffStep = maxStaffStep, BeamGroupId = beamGroupId;
@@ -703,97 +554,85 @@ public static class SheetMusicQuantizer
 
     private sealed class QuantizerScratch
     {
-        private const int AlterationTableSize = 80, DiatonicOffset = 8, MaxRetainedCapacity = 4096;
+        private const int TableSize = 80, Offset = 8, MaxCap = 4096;
         [ThreadStatic] private static QuantizerScratch? t_instance;
         private bool _inUse;
-        private readonly int[] _alteredStamp = new int[AlterationTableSize];
-        private readonly sbyte[] _alteredValues = new sbyte[AlterationTableSize];
-        private int _currentStamp = 1;
+        private readonly int[] _stamp = new int[TableSize];
+        private readonly sbyte[] _vals = new sbyte[TableSize];
+        private int _curStamp = 1;
 
-        public List<NotePlacement> CurrentBucket { get; } = new(64);
-        public List<NotePlacement> TrebleTieCarry { get; } = new(16);
-        public List<NotePlacement> BassTieCarry { get; } = new(16);
-        public List<(int Slot, int StartIdx, int Count)> SlotStarts { get; } = new(32);
-        public List<NotePlacement> DistinctNotes { get; } = new(16);
-        public List<RawNoteheadDraft> RawHeads { get; } = new(16);
-        public List<(int Slots, NoteDurationKind Kind, bool IsDotted)> Segments { get; } = new(4);
-        public List<ChordEventDraft> EventDrafts { get; } = new(32);
-        public List<QuantizedBeamGroup> BeamsScratch { get; } = new(16);
+        public readonly List<NotePlacement> CurrentBucket = new(64), TrebleTieCarry = new(16), BassTieCarry = new(16), DistinctNotes = new(16);
+        public readonly List<(int Slot, int StartIdx, int Count)> SlotStarts = new(32);
+        public readonly List<RawNoteheadDraft> RawHeads = new(16);
+        public readonly List<(int Slots, NoteDurationKind Kind, bool IsDotted)> Segments = new(4);
+        public readonly List<ChordEventDraft> EventDrafts = new(32);
+        public readonly List<QuantizedBeamGroup> BeamsScratch = new(16);
 
         public static QuantizerScratch Acquire(out bool isPooled)
         {
-            QuantizerScratch? existing = t_instance;
-            if (existing is not null && !existing._inUse)
+            if (t_instance is { _inUse: false } ex)
             {
-                existing._inUse = true;
-                isPooled = true;
-                return existing;
+                ex._inUse = isPooled = true;
+                return ex;
             }
-            if (existing is null)
+            if (t_instance is null)
             {
-                var created = new QuantizerScratch { _inUse = true };
-                t_instance = created;
+                t_instance = new QuantizerScratch { _inUse = true };
                 isPooled = true;
-                return created;
+                return t_instance;
             }
             isPooled = false;
             return new QuantizerScratch();
         }
 
-        public static void Release(QuantizerScratch scratch, bool isPooled)
+        public static void Release(QuantizerScratch s, bool isPooled)
         {
-            scratch.CurrentBucket.Clear();
-            scratch.TrebleTieCarry.Clear();
-            scratch.BassTieCarry.Clear();
-            scratch.SlotStarts.Clear();
-            scratch.DistinctNotes.Clear();
-            scratch.RawHeads.Clear();
-            scratch.Segments.Clear();
-            scratch.EventDrafts.Clear();
-            scratch.BeamsScratch.Clear();
-            if (!isPooled)
+            Trim(s.CurrentBucket, 64);
+            Trim(s.TrebleTieCarry, 16);
+            Trim(s.BassTieCarry, 16);
+            Trim(s.SlotStarts, 32);
+            Trim(s.DistinctNotes, 16);
+            Trim(s.RawHeads, 16);
+            Trim(s.Segments, 4);
+            Trim(s.EventDrafts, 32);
+            Trim(s.BeamsScratch, 16);
+            if (isPooled)
             {
-                return;
+                s._inUse = false;
             }
-            if (scratch.CurrentBucket.Capacity > MaxRetainedCapacity || scratch.EventDrafts.Capacity > MaxRetainedCapacity || scratch.SlotStarts.Capacity > MaxRetainedCapacity)
+            static void Trim<T>(List<T> list, int defCap)
             {
-                t_instance = null;
+                list.Clear();
+                if (list.Capacity > MaxCap)
+                {
+                    list.Capacity = defCap;
+                }
             }
-            scratch._inUse = false;
         }
 
         public void ResetMeasureAlterations()
         {
-            if (_currentStamp == int.MaxValue)
+            if (++_curStamp == int.MaxValue)
             {
-                Array.Clear(_alteredStamp);
-                _currentStamp = 1;
-            }
-            else
-            {
-                _currentStamp++;
+                Array.Clear(_stamp);
+                _curStamp = 1;
             }
         }
 
-        public bool TryGetMeasureAlteration(int diatonicIndex, out int alteration)
+        public bool TryGetMeasureAlteration(int dIdx, out int alt)
         {
-            int idx = diatonicIndex + DiatonicOffset;
-            if ((uint)idx < AlterationTableSize && _alteredStamp[idx] == _currentStamp)
-            {
-                alteration = _alteredValues[idx];
-                return true;
-            }
-            alteration = 0;
-            return false;
+            int slot = dIdx + Offset;
+            bool hit = (uint)slot < TableSize && _stamp[slot] == _curStamp;
+            alt = hit ? _vals[slot] : 0;
+            return hit;
         }
 
-        public void SetMeasureAlteration(int diatonicIndex, sbyte alteration)
+        public void SetMeasureAlteration(int dIdx, sbyte alt)
         {
-            int idx = diatonicIndex + DiatonicOffset;
-            if ((uint)idx < AlterationTableSize)
+            int slot = dIdx + Offset;
+            if ((uint)slot < TableSize)
             {
-                _alteredStamp[idx] = _currentStamp;
-                _alteredValues[idx] = alteration;
+                (_stamp[slot], _vals[slot]) = (_curStamp, alt);
             }
         }
     }

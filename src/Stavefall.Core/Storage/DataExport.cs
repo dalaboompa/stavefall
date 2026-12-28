@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -18,17 +19,13 @@ public static class DataExport
 
     /// <summary>The note placed in every backup that explains how to restore it.</summary>
     public const string RestoreNote =
-        "Stavefall backup\r\n" +
-        "================\r\n\r\n" +
+        "Stavefall backup\r\n================\r\n\r\n" +
         "This archive holds your Stavefall song library (Library), practice history (History) and settings (settings.json).\r\n\r\n" +
         "To restore it inside the app, open Settings > Data & About > Restore Backup and choose this archive.\r\n" +
         "To restore it manually, close Stavefall, then copy the contents of this archive into %LOCALAPPDATA%\\Stavefall,\r\n" +
         "replacing the files there. Start Stavefall again.\r\n";
 
-    /// <summary>
-    /// Validates a Stavefall backup archive and atomically restores settings, song library, and practice history
-    /// into <paramref name="dataRootDirectory"/>. Rejects unrelated archives, path traversal, and zip bombs (&gt; 250 MiB).
-    /// </summary>
+    /// <summary>Validates a Stavefall backup archive and atomically restores settings, song library, and practice history into <paramref name="dataRootDirectory"/>.</summary>
     public static RestoreResult RestoreDataBackup(string zipPath, string dataRootDirectory, bool overwriteExisting = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(zipPath);
@@ -41,16 +38,15 @@ public static class DataExport
         }
 
         string fullRoot = Path.GetFullPath(dataRootDirectory);
-        Directory.CreateDirectory(fullRoot);
         string stagingRoot = Path.Combine(fullRoot, $".restore-stage-{Guid.NewGuid():N}");
         Directory.CreateDirectory(stagingRoot);
 
+        byte[] copyBuffer = ArrayPool<byte>.Shared.Rent(81920);
         try
         {
-            bool hasSettings = false;
-            bool hasLibraryIndex = false;
-            bool hasHistoryRuns = false;
+            bool hasSettings = false, hasLibraryIndex = false, hasHistoryRuns = false;
             var stagedFiles = new List<(string RelativePath, string StagedPath)>();
+            var restoredLibraryRelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             using (var stream = new FileStream(fullZipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false))
@@ -59,11 +55,7 @@ public static class DataExport
                 {
                     throw new InvalidDataException($"Backup archive contains too many entries ({zip.Entries.Count}).");
                 }
-
-                long declaredTotalBytes = 0;
-                long actualTotalBytes = 0;
-                byte[] copyBuffer = new byte[81920];
-
+                long declaredTotal = 0, actualTotal = 0;
                 foreach (ZipArchiveEntry entry in zip.Entries)
                 {
                     string normalized = NormalizeAndValidateEntryPath(entry.FullName);
@@ -71,44 +63,35 @@ public static class DataExport
                     {
                         continue;
                     }
-
                     if (!IsAllowedBackupEntry(normalized))
                     {
                         throw new InvalidDataException($"Archive contains unexpected entry '{entry.FullName}' and is not a valid Stavefall backup.");
                     }
-
-                    if (entry.Length < 0 || entry.Length > MaxRestoreUncompressedBytes)
-                    {
-                        throw new InvalidDataException($"Backup entry '{entry.FullName}' exceeds the maximum allowed size.");
-                    }
-
-                    declaredTotalBytes += entry.Length;
-                    if (declaredTotalBytes > MaxRestoreUncompressedBytes)
+                    if (entry.Length < 0 || entry.Length > MaxRestoreUncompressedBytes || (declaredTotal += entry.Length) > MaxRestoreUncompressedBytes)
                     {
                         throw new InvalidDataException("Backup archive exceeds the maximum allowed uncompressed size (250 MiB).");
                     }
-
                     if (string.Equals(normalized, "README.txt", StringComparison.OrdinalIgnoreCase))
                     {
-                        // Drain bounded bytes to verify no zip bomb hides inside README.txt, without copying it into data root.
-                        using Stream readmeStream = entry.Open();
-                        DrainBounded(readmeStream, copyBuffer, ref actualTotalBytes);
+                        using Stream rs = entry.Open();
+                        CopyBounded(rs, null, copyBuffer, ref actualTotal);
                         continue;
                     }
 
+                    bool isCritical = false;
                     if (string.Equals(normalized, "settings.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        hasSettings = true;
+                        hasSettings = isCritical = true;
                         normalized = "settings.json";
                     }
                     else if (string.Equals(normalized, "Library/library.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        hasLibraryIndex = true;
+                        hasLibraryIndex = isCritical = true;
                         normalized = "Library/library.json";
                     }
                     else if (string.Equals(normalized, "History/runs.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        hasHistoryRuns = true;
+                        hasHistoryRuns = isCritical = true;
                         normalized = "History/runs.json";
                     }
                     else if (IsTemporaryOrCorruptName(Path.GetFileName(normalized)))
@@ -118,15 +101,21 @@ public static class DataExport
 
                     string stagedTarget = ResolveSafeChildPath(stagingRoot, normalized);
                     Directory.CreateDirectory(Path.GetDirectoryName(stagedTarget)!);
-
                     using (Stream entryStream = entry.Open())
-                    using (var fs = new FileStream(stagedTarget, FileMode.Create, FileAccess.Write, FileShare.None))
+                    using (var fs = new FileStream(stagedTarget, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 65536))
                     {
-                        CopyBounded(entryStream, fs, copyBuffer, ref actualTotalBytes);
-                        fs.Flush(flushToDisk: true);
+                        CopyBounded(entryStream, fs, copyBuffer, ref actualTotal);
+                        if (isCritical)
+                        {
+                            fs.Flush(flushToDisk: true);
+                        }
                     }
 
                     stagedFiles.Add((normalized, stagedTarget));
+                    if (normalized.StartsWith("Library/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        restoredLibraryRelPaths.Add(normalized["Library/".Length..]);
+                    }
                 }
             }
 
@@ -134,189 +123,218 @@ public static class DataExport
             {
                 throw new InvalidDataException("Backup archive does not contain any Stavefall settings, library, or practice history data.");
             }
-
-            int songsCount = 0;
-            int runsCount = 0;
-
-            if (hasSettings)
+            if (hasSettings && JsonSerializer.Deserialize(File.ReadAllText(ResolveSafeChildPath(stagingRoot, "settings.json")), StavefallJsonContext.Default.AppSettings) is null)
             {
-                string stagedSettings = ResolveSafeChildPath(stagingRoot, "settings.json");
-                string json = File.ReadAllText(stagedSettings);
-                AppSettings? parsed = JsonSerializer.Deserialize(json, StavefallJsonContext.Default.AppSettings);
-                if (parsed is null)
-                {
-                    throw new InvalidDataException("Backup contains an invalid settings.json payload.");
-                }
+                throw new InvalidDataException("Backup contains an invalid settings.json payload.");
             }
+            int songsCount = hasLibraryIndex
+                ? (JsonSerializer.Deserialize(File.ReadAllText(ResolveSafeChildPath(stagingRoot, "Library/library.json")), StavefallJsonContext.Default.ListLibraryEntry) ?? throw new InvalidDataException("Backup contains an invalid Library/library.json payload.")).Count
+                : 0;
+            int runsCount = hasHistoryRuns
+                ? (JsonSerializer.Deserialize(File.ReadAllText(ResolveSafeChildPath(stagingRoot, "History/runs.json")), StavefallJsonContext.Default.ListPracticeRunResult) ?? throw new InvalidDataException("Backup contains an invalid History/runs.json payload.")).Count
+                : 0;
 
-            if (hasLibraryIndex)
-            {
-                string stagedLib = ResolveSafeChildPath(stagingRoot, "Library/library.json");
-                string json = File.ReadAllText(stagedLib);
-                List<LibraryEntry>? parsed = JsonSerializer.Deserialize(json, StavefallJsonContext.Default.ListLibraryEntry);
-                if (parsed is null)
-                {
-                    throw new InvalidDataException("Backup contains an invalid Library/library.json payload.");
-                }
-                songsCount = parsed.Count;
-            }
-
-            if (hasHistoryRuns)
-            {
-                string stagedRuns = ResolveSafeChildPath(stagingRoot, "History/runs.json");
-                string json = File.ReadAllText(stagedRuns);
-                List<PracticeRunResult>? parsed = JsonSerializer.Deserialize(json, StavefallJsonContext.Default.ListPracticeRunResult);
-                if (parsed is null)
-                {
-                    throw new InvalidDataException("Backup contains an invalid History/runs.json payload.");
-                }
-                runsCount = parsed.Count;
-            }
-
-            bool settingsRestored = false;
-            int restoredSongs = 0;
-            int restoredRuns = 0;
-            int skippedExisting = 0;
-
-            // Restore non-index Library assets first so library.json never references missing song files.
+            int skipped = 0;
             foreach ((string rel, string staged) in stagedFiles)
             {
-                if (!rel.StartsWith("Library/", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(rel, "Library/library.json", StringComparison.OrdinalIgnoreCase))
+                if (rel.StartsWith("Library/", StringComparison.OrdinalIgnoreCase) && !string.Equals(rel, "Library/library.json", StringComparison.OrdinalIgnoreCase))
                 {
-                    continue;
+                    _ = MoveStagedFile(staged, ResolveSafeChildPath(fullRoot, rel), overwriteExisting, ref skipped);
                 }
+            }
 
+            bool CommitRoot(bool present, string rel)
+            {
+                if (!present)
+                {
+                    return false;
+                }
                 string dest = ResolveSafeChildPath(fullRoot, rel);
-                if (!overwriteExisting && File.Exists(dest))
+                if (!MoveStagedFile(ResolveSafeChildPath(stagingRoot, rel), dest, overwriteExisting, ref skipped))
                 {
-                    skippedExisting++;
-                    continue;
+                    return false;
                 }
-                ReplaceFromStagedAtomic(staged, dest);
+                StoragePathCoordinator.InvalidateIfPresent(dest);
+                return true;
             }
 
-            if (hasLibraryIndex)
+            bool libCommitted = CommitRoot(hasLibraryIndex, "Library/library.json");
+            if (libCommitted && overwriteExisting)
             {
-                string stagedLib = ResolveSafeChildPath(stagingRoot, "Library/library.json");
-                string destLib = ResolveSafeChildPath(fullRoot, "Library/library.json");
-                if (overwriteExisting || !File.Exists(destLib))
-                {
-                    ReplaceFromStagedAtomic(stagedLib, destLib);
-                    restoredSongs = songsCount;
-                }
-                else
-                {
-                    skippedExisting++;
-                }
+                CleanupOrphanLibraryAssets(ResolveSafeChildPath(fullRoot, "Library"), restoredLibraryRelPaths);
             }
+            bool runsCommitted = CommitRoot(hasHistoryRuns, "History/runs.json");
+            bool settingsRestored = CommitRoot(hasSettings, "settings.json");
 
-            if (hasHistoryRuns)
-            {
-                string stagedRuns = ResolveSafeChildPath(stagingRoot, "History/runs.json");
-                string destRuns = ResolveSafeChildPath(fullRoot, "History/runs.json");
-                if (overwriteExisting || !File.Exists(destRuns))
-                {
-                    ReplaceFromStagedAtomic(stagedRuns, destRuns);
-                    restoredRuns = runsCount;
-                }
-                else
-                {
-                    skippedExisting++;
-                }
-            }
-
-            if (hasSettings)
-            {
-                string stagedSettings = ResolveSafeChildPath(stagingRoot, "settings.json");
-                string destSettings = ResolveSafeChildPath(fullRoot, "settings.json");
-                if (overwriteExisting || !File.Exists(destSettings))
-                {
-                    ReplaceFromStagedAtomic(stagedSettings, destSettings);
-                    settingsRestored = true;
-                }
-                else
-                {
-                    skippedExisting++;
-                }
-            }
-
-            string? warning = skippedExisting > 0
-                ? string.Create(CultureInfo.InvariantCulture, $"Skipped {skippedExisting} existing file(s) because overwrite was disabled.")
-                : null;
-            return new RestoreResult(restoredSongs, restoredRuns, settingsRestored, warning);
+            string? warning = skipped > 0 ? string.Create(CultureInfo.InvariantCulture, $"Skipped {skipped} existing file(s) because overwrite was disabled.") : null;
+            return new RestoreResult(libCommitted ? songsCount : 0, runsCommitted ? runsCount : 0, settingsRestored, warning);
         }
         finally
         {
+            ArrayPool<byte>.Shared.Return(copyBuffer);
             TryDeleteDirectoryBestEffort(stagingRoot);
         }
     }
 
-    /// <summary>
-    /// Writes a zip backup of the settings file and the library and history folders to <paramref name="destination"/>.
-    /// Temporary files left by atomic writes and quarantined corrupt copies are skipped. Returns the number of data files written.
-    /// </summary>
+    /// <summary>Writes a zip backup of the settings file and the library and history folders to <paramref name="destination"/>.</summary>
     public static int WriteBackup(Stream destination, string settingsFilePath, string libraryDirectory, string historyDirectory)
     {
         ArgumentNullException.ThrowIfNull(destination);
         int count = 0;
-        using (var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true))
+        using var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+        if (File.Exists(settingsFilePath))
         {
-            if (File.Exists(settingsFilePath))
-            {
-                AddFile(zip, settingsFilePath, "settings.json");
-                count++;
-            }
-            count += AddDirectory(zip, libraryDirectory, "Library");
-            count += AddDirectory(zip, historyDirectory, "History");
-            using var note = new StreamWriter(zip.CreateEntry("README.txt", CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
-            note.Write(RestoreNote);
+            AddFile(zip, settingsFilePath, "settings.json");
+            count++;
         }
-
+        count += AddDirectory(zip, libraryDirectory, "Library") + AddDirectory(zip, historyDirectory, "History");
+        using var note = new StreamWriter(zip.CreateEntry("README.txt", CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
+        note.Write(RestoreNote);
         return count;
     }
 
-    /// <summary>
-    /// Writes <paramref name="runs"/> as CSV (RFC 4180, invariant culture, UTC times in ISO 8601), one row per run,
-    /// oldest first, so a spreadsheet opens it without import settings.
-    /// </summary>
+    /// <summary>Writes <paramref name="runs"/> as CSV (RFC 4180, invariant culture, UTC times in ISO 8601), one row per run, oldest first.</summary>
     public static void WriteHistoryCsv(TextWriter writer, IEnumerable<PracticeRunResult> runs)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(runs);
         writer.Write("Completed (UTC),Song,Mode,Hand,Section,Tempo %,Accuracy %,Notes,Perfect,Good,OK,Miss,Wrong,Max combo\r\n");
-        foreach (PracticeRunResult r in runs.OrderBy(static r => r.CompletedUtc))
+
+        var list = runs is ICollection<PracticeRunResult> col ? new List<(PracticeRunResult Run, int Order)>(col.Count) : [];
+        int order = 0;
+        foreach (PracticeRunResult r in runs)
         {
-            string section = r.IsLoop && r.LoopStartBar is int start && r.LoopEndBar is int end
-                ? string.Create(CultureInfo.InvariantCulture, $"Bars {start}-{end}") : "Full song";
-            writer.Write(string.Join(',',
-                r.CompletedUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
-                Quote(r.SongTitle),
-                r.Mode.ToString(),
-                r.Hand.ToString(),
-                section,
-                r.TempoPercent.ToString(CultureInfo.InvariantCulture),
-                r.AccuracyPercent.ToString("0.0", CultureInfo.InvariantCulture),
-                r.TotalExpectedNotes.ToString(CultureInfo.InvariantCulture),
-                r.PerfectCount.ToString(CultureInfo.InvariantCulture),
-                r.GoodCount.ToString(CultureInfo.InvariantCulture),
-                r.OkCount.ToString(CultureInfo.InvariantCulture),
-                r.MissCount.ToString(CultureInfo.InvariantCulture),
-                r.WrongNoteCount.ToString(CultureInfo.InvariantCulture),
-                r.MaxCombo.ToString(CultureInfo.InvariantCulture)));
-            writer.Write("\r\n");
+            list.Add((r, order++));
+        }
+        if (list.Count == 0)
+        {
+            return;
+        }
+        if (list.Count > 1)
+        {
+            list.Sort(static (a, b) => a.Run.CompletedUtc.CompareTo(b.Run.CompletedUtc) is int cmp && cmp != 0 ? cmp : a.Order.CompareTo(b.Order));
+        }
+
+        Span<char> row = stackalloc char[512];
+        for (int i = 0; i < list.Count; i++)
+        {
+            PracticeRunResult r = list[i].Run;
+            int pos = 0;
+            AppendSpan(r.CompletedUtc.ToUniversalTime(), "yyyy-MM-dd'T'HH:mm:ss'Z'", row, ref pos);
+            row[pos++] = ',';
+            AppendQuoted(writer, r.SongTitle, row, ref pos);
+            row[pos++] = ',';
+            AppendText(r.Mode.ToString(), row, ref pos);
+            row[pos++] = ',';
+            AppendText(r.Hand.ToString(), row, ref pos);
+            row[pos++] = ',';
+            if (r.IsLoop && r.LoopStartBar is int start && r.LoopEndBar is int end)
+            {
+                AppendText("Bars ", row, ref pos);
+                AppendSpan(start, default, row, ref pos);
+                row[pos++] = '-';
+                AppendSpan(end, default, row, ref pos);
+            }
+            else
+            {
+                AppendText("Full song", row, ref pos);
+            }
+            AppendComma(r.TempoPercent, default, row, ref pos);
+            AppendComma(r.AccuracyPercent, "0.0", row, ref pos);
+            AppendComma(r.TotalExpectedNotes, default, row, ref pos);
+            AppendComma(r.PerfectCount, default, row, ref pos);
+            AppendComma(r.GoodCount, default, row, ref pos);
+            AppendComma(r.OkCount, default, row, ref pos);
+            AppendComma(r.MissCount, default, row, ref pos);
+            AppendComma(r.WrongNoteCount, default, row, ref pos);
+            AppendComma(r.MaxCombo, default, row, ref pos);
+            row[pos++] = '\r';
+            row[pos++] = '\n';
+            writer.Write(row[..pos]);
         }
     }
 
-    // Quotes every title and neutralises leading formula characters, so a title such as "=HYPERLINK(...)" stays text in a spreadsheet.
-    private static string Quote(string? value)
+    private static void AppendComma<T>(T value, ReadOnlySpan<char> format, Span<char> buf, ref int pos) where T : ISpanFormattable
     {
-        string text = value ?? string.Empty;
-        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+        buf[pos++] = ',';
+        AppendSpan(value, format, buf, ref pos);
+    }
+    private static void AppendSpan<T>(T value, ReadOnlySpan<char> format, Span<char> buf, ref int pos) where T : ISpanFormattable
+    {
+        if (value.TryFormat(buf[pos..], out int w, format, CultureInfo.InvariantCulture))
         {
-            text = "'" + text;
+            pos += w;
         }
-        return "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+    }
+    private static void AppendText(ReadOnlySpan<char> text, Span<char> buf, ref int pos)
+    {
+        text.CopyTo(buf[pos..]);
+        pos += text.Length;
+    }
+
+    // Quotes every title and neutralizes leading formula characters (=, +, -, @, tab, CR, LF) so titles stay plain text in spreadsheets.
+    private static void AppendQuoted(TextWriter writer, string? value, Span<char> buf, ref int pos)
+    {
+        bool flushDirect = value is { Length: > 150 };
+        if (flushDirect)
+        {
+            writer.Write(buf[..pos]);
+            pos = 0;
+            writer.Write('"');
+        }
+        else
+        {
+            buf[pos++] = '"';
+        }
+        if (!string.IsNullOrEmpty(value))
+        {
+            if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' or '\n')
+            {
+                if (flushDirect)
+                {
+                    writer.Write('\'');
+                }
+                else
+                {
+                    buf[pos++] = '\'';
+                }
+            }
+            ReadOnlySpan<char> span = value.AsSpan();
+            int q;
+            while ((q = span.IndexOf('"')) >= 0)
+            {
+                if (flushDirect)
+                {
+                    writer.Write(span[..q]);
+                    writer.Write("\"\"");
+                }
+                else
+                {
+                    span[..q].CopyTo(buf[pos..]);
+                    pos += q;
+                    buf[pos++] = '"';
+                    buf[pos++] = '"';
+                }
+                span = span[(q + 1)..];
+            }
+            if (flushDirect)
+            {
+                writer.Write(span);
+            }
+            else
+            {
+                span.CopyTo(buf[pos..]);
+                pos += span.Length;
+            }
+        }
+        if (flushDirect)
+        {
+            writer.Write('"');
+        }
+        else
+        {
+            buf[pos++] = '"';
+        }
     }
 
     private static int AddDirectory(ZipArchive zip, string directory, string entryPrefix)
@@ -328,16 +346,12 @@ public static class DataExport
         int count = 0;
         foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            string name = Path.GetFileName(file);
-            if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || name.Contains(".corrupt.", StringComparison.OrdinalIgnoreCase) || name.StartsWith('.'))
+            if (!IsTemporaryOrCorruptName(Path.GetFileName(file)))
             {
-                continue;
+                AddFile(zip, file, entryPrefix + "/" + Path.GetRelativePath(directory, file).Replace('\\', '/'));
+                count++;
             }
-            string relative = Path.GetRelativePath(directory, file).Replace('\\', '/');
-            AddFile(zip, file, entryPrefix + "/" + relative);
-            count++;
         }
-
         return count;
     }
 
@@ -356,98 +370,103 @@ public static class DataExport
         {
             throw new InvalidDataException("Backup archive contains an empty or invalid entry path.");
         }
-
         string normalized = fullName.Replace('\\', '/');
         if (normalized.StartsWith('/') || normalized.Contains(':', StringComparison.Ordinal))
         {
             throw new InvalidDataException($"Backup archive contains an unsafe rooted entry path '{fullName}'.");
         }
-
         string[] segments = normalized.Split('/', StringSplitOptions.None);
         for (int i = 0; i < segments.Length; i++)
         {
-            string seg = segments[i];
-            if (seg == ".." || seg == ".")
+            if (segments[i] is ".." or "." || (segments[i].Length == 0 && i < segments.Length - 1))
             {
-                throw new InvalidDataException($"Backup archive contains an unsafe path traversal entry '{fullName}'.");
-            }
-            if (seg.Length == 0 && i < segments.Length - 1)
-            {
-                throw new InvalidDataException($"Backup archive contains a malformed entry path '{fullName}'.");
+                throw new InvalidDataException($"Backup archive contains an unsafe entry path '{fullName}'.");
             }
         }
-
         return normalized;
     }
 
     private static bool IsAllowedBackupEntry(string normalized)
-        => string.Equals(normalized, "settings.json", StringComparison.OrdinalIgnoreCase)
+    {
+        if (string.Equals(normalized, "settings.json", StringComparison.OrdinalIgnoreCase)
             || string.Equals(normalized, "README.txt", StringComparison.OrdinalIgnoreCase)
-            || normalized.StartsWith("Library/", StringComparison.OrdinalIgnoreCase)
-            || normalized.StartsWith("History/", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(normalized, "History/runs.json", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "Library/library.json", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        string fileName = Path.GetFileName(normalized);
+        if (normalized.StartsWith("Library/Fingerings/", StringComparison.OrdinalIgnoreCase))
+        {
+            return fileName.EndsWith(".fingerings.json", StringComparison.OrdinalIgnoreCase) || IsTemporaryOrCorruptName(fileName);
+        }
+        return normalized.StartsWith("Library/", StringComparison.OrdinalIgnoreCase) && (IsAllowedSongExtension(Path.GetExtension(fileName)) || IsTemporaryOrCorruptName(fileName));
+    }
+
+    private static bool IsAllowedSongExtension(string ext)
+        => ext.Equals(".mid", StringComparison.OrdinalIgnoreCase) || ext.Equals(".midi", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".musicxml", StringComparison.OrdinalIgnoreCase) || ext.Equals(".mxl", StringComparison.OrdinalIgnoreCase) || ext.Equals(".xml", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTemporaryOrCorruptName(string fileName)
-        => fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-            || fileName.Contains(".corrupt.", StringComparison.OrdinalIgnoreCase)
-            || fileName.StartsWith('.');
+        => fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || fileName.Contains(".corrupt.", StringComparison.OrdinalIgnoreCase) || fileName.StartsWith('.');
 
     private static string ResolveSafeChildPath(string rootDirectory, string relativeNormalizedPath)
     {
         string fullRoot = Path.GetFullPath(rootDirectory);
         string rootPrefix = fullRoot.EndsWith(Path.DirectorySeparatorChar) ? fullRoot : fullRoot + Path.DirectorySeparatorChar;
         string combined = Path.GetFullPath(Path.Combine(fullRoot, relativeNormalizedPath.Replace('/', Path.DirectorySeparatorChar)));
-        if (!combined.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException($"Backup entry '{relativeNormalizedPath}' escapes the target directory.");
-        }
-        return combined;
+        return combined.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) ? combined : throw new InvalidDataException($"Backup entry '{relativeNormalizedPath}' escapes the target directory.");
     }
 
-    private static void DrainBounded(Stream source, byte[] buffer, ref long totalBytes)
+    private static void CopyBounded(Stream source, Stream? destination, byte[] buffer, ref long totalBytes)
     {
         int read;
         while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
         {
-            totalBytes += read;
-            if (totalBytes > MaxRestoreUncompressedBytes)
+            if ((totalBytes += read) > MaxRestoreUncompressedBytes)
             {
                 throw new InvalidDataException("Backup archive exceeds the maximum allowed uncompressed size (250 MiB).");
             }
+            destination?.Write(buffer, 0, read);
         }
     }
 
-    private static void CopyBounded(Stream source, Stream destination, byte[] buffer, ref long totalBytes)
+    private static bool MoveStagedFile(string stagedPath, string destinationPath, bool overwriteExisting, ref int skippedExisting)
     {
-        int read;
-        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        if (!overwriteExisting && File.Exists(destinationPath))
         {
-            totalBytes += read;
-            if (totalBytes > MaxRestoreUncompressedBytes)
-            {
-                throw new InvalidDataException("Backup archive exceeds the maximum allowed uncompressed size (250 MiB).");
-            }
-            destination.Write(buffer, 0, read);
+            skippedExisting++;
+            return false;
         }
+        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+        AtomicFileHelper.ReplaceWithRetry(stagedPath, destinationPath);
+        return true;
     }
 
-    private static void ReplaceFromStagedAtomic(string stagedPath, string destinationPath)
+    private static void CleanupOrphanLibraryAssets(string libraryRoot, HashSet<string> restoredLibraryRelPaths)
     {
-        string destDir = Path.GetDirectoryName(destinationPath)!;
-        Directory.CreateDirectory(destDir);
-        string tempPath = Path.Combine(destDir, string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp"));
+        if (!Directory.Exists(libraryRoot))
+        {
+            return;
+        }
         try
         {
-            using (var src = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var dst = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            foreach (string file in Directory.EnumerateFiles(libraryRoot, "*", SearchOption.AllDirectories))
             {
-                src.CopyTo(dst);
-                dst.Flush(flushToDisk: true);
+                string rel = Path.GetRelativePath(libraryRoot, file).Replace('\\', '/');
+                if (string.Equals(rel, "library.json", StringComparison.OrdinalIgnoreCase) || restoredLibraryRelPaths.Contains(rel))
+                {
+                    continue;
+                }
+                string fileName = Path.GetFileName(file);
+                if (IsAllowedSongExtension(Path.GetExtension(fileName)) || fileName.EndsWith(".fingerings.json", StringComparison.OrdinalIgnoreCase))
+                {
+                    AtomicFileHelper.TryDeleteFileBestEffort(file);
+                }
             }
-            AtomicFileHelper.ReplaceWithRetry(tempPath, destinationPath);
         }
-        finally
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AtomicFileHelper.TryDeleteFileBestEffort(tempPath);
         }
     }
 
