@@ -181,7 +181,7 @@ Press **`F1`** or **`?`** anywhere inside Stavefall to open the shortcuts guide.
 
 ## Testing, Formal Verification, and Layout
 
-Stavefall v1.3.0 is backed by **1,236 automated tests** across unit, ViewModel, DSP, localization, layout, packaging, and live WinUI 3 end to end suites. It also includes a zero dependency property testing engine with **55 historical bug property tests**, **19 machine checked formal invariant proofs** (covering contrast math, pitch to staff bijections, MIDI normalization, synth stability, and posture memory safety), and **26 resolved counterexamples** documented in [docs/INVARIANTS_AND_PROOFS.md](docs/INVARIANTS_AND_PROOFS.md).
+Stavefall v1.3.1 is backed by **1,236 automated tests** across unit, ViewModel, DSP, localization, layout, packaging, and live WinUI 3 end to end suites. It also includes a zero dependency property testing engine with **55 historical bug property tests**, **19 machine checked formal invariant proofs** (covering contrast math, pitch to staff bijections, MIDI normalization, synth stability, and posture memory safety), and **26 resolved counterexamples** documented in [docs/INVARIANTS_AND_PROOFS.md](docs/INVARIANTS_AND_PROOFS.md).
 
 ```text
 Stavefall/
@@ -206,7 +206,7 @@ Stavefall/
 * **[Developer Guide](docs/DEVELOPER_GUIDE.md)**: Toolchain pinning, static quality gates, benchmark hooks, x64 and ARM64 packaging, branding pipeline, and adding new practice modes
 * **[Formal Invariants and Proofs](docs/INVARIANTS_AND_PROOFS.md)**: Property testing engine, 55 historical bug properties, 19 formal invariant proofs, and 26 resolved counterexamples
 * **[Release Checklist](docs/RELEASE_CHECKLIST.md)**: Partner Center, WACK certification, and GitHub Pages verification steps
-* **[Changelog](CHANGELOG.md)**: Complete version history including v1.3.0
+* **[Changelog](CHANGELOG.md)**: Complete version history including v1.3.1
 * **[Privacy Policy](https://dalaboompa.github.io/stavefall/privacy/)** and **[Help & Support](https://dalaboompa.github.io/stavefall/support/)**
 
 ## Contributing

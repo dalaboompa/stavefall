@@ -1,4 +1,4 @@
-# Microsoft Store listing: Stavefall 1.3.0
+# Microsoft Store listing: Stavefall 1.3.1
 
 Ready-to-paste plain text for Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Partner Center does not render Markdown, so all copy below is formatted cleanly as plain text within Microsoft Store character limits.
 
@@ -56,10 +56,11 @@ TRACK PROGRESS & KEEP EVERYTHING PRIVATE
 ## What's new in this version (up to 1,500 characters)
 
 ```text
-Stavefall 1.3.0 upgrades to Windows App SDK 2.7.2, delivers a major performance overhaul across Auto Fingering, audio, and score import, and resolves 26 subtle edge cases:
-• Windows App SDK 2.7.2: upgraded to the latest supported WinUI 3 platform for improved multi-monitor, DPI scaling, Mica backdrop, and ARM64 support—while keeping full Windows 10 (1809+) and Windows 11 compatibility.
-• Major performance overhaul: near-instant offline Auto Fingering using an exact Viterbi dynamic programming solver (up to 3,600x faster on complex scores), SIMD Built-in Piano audio synthesis (up to 34x faster with zero audio-thread allocations), streaming MusicXML import (14x–17x faster with 95% less memory), plus faster seeking, smoother Light-theme Sheet Music rendering, and quicker Library sorting.
-• Reliability & edge-case fixes: resolved 26 subtle edge cases across MusicXML ties and channels, Auto Fingering anchors, chord grading, Metronome timing, Restore Backup safety, audio clipping protection, Sheet Music note spelling, and layout—backed by 103 new property-based and formal-invariant tests.
+Stavefall 1.3.1 polishes Auto Fingering with clearer visual feedback, seamless Settings sync, and responsive layout improvements:
+• Reliable Auto Fingering re-runs: fixed an issue where re-running Auto Fingering with "Keep existing as anchors" could keep prior auto-generated fingerings locked; changing hand size, search depth, or hand scope now updates fingerings cleanly while still preserving original MusicXML anchors.
+• Instant visibility & live status: applying Auto Fingering now automatically enables Show Fingerings (1–5), repaints Sheet Music and Falling Notes right away while paused, shows an active status badge and setting pill on the Practice toolbar, and reports exactly how many notes changed.
+• Synced Settings & Default Hands to Finger: your last-applied Hand Size, Search Depth, and Hand Scope now stay in sync with Settings > Auto Fingering, which adds a new Default Hands to Finger option.
+• Layout, keyboard & RTL polish: improved responsive layouts across the Auto Fingering dialog and Settings cards at narrow window widths, fixed Space key handling on the Auto Fingering SplitButton, and refined Right-to-Left (RTL) menu alignment.
 ```
 
 ## Product features (up to 20, each up to 200 characters)

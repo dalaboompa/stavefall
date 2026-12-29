@@ -5,6 +5,20 @@ All notable changes to **Stavefall** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-28
+
+Auto Fingering UX, persistence, and responsive layout polish update for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
+
+### Added
+- **Practice Toolbar Active Indicators & Diff-Aware Feedback:** Added an `InfoBadge` and active setting pill (displaying applied hand size, search depth, and hand/bar scope, `MusicXML`, or hidden state) to the Practice toolbar **Auto Fingering** `SplitButton`, plus diff-aware `InfoBar` banners distinguishing initial application, updated note counts, and unchanged re-runs with `TwoWay` `IsOpen` binding and a single consolidated UIA announcement.
+- **Bidirectional Settings Sync & Default Hands to Finger:** Added a **Default Hands to Finger** (`Settings_DefaultHandScope`) card under **Settings → Auto Fingering**, and synced the last-applied Hand Size, Search Depth, and Hand Scope bidirectionally between Auto Fingering and **Settings**.
+- **8-Language Localization & Regression Coverage:** Added 33 new localized strings across all 8 languages (`en-US`, `zh-CN`, `ja-JP`, `ko-KR`, `es-ES`, `fr-FR`, `de-DE`, and `ar-SA` RTL) and expanded unit, ViewModel, persistence, and live WinUI 3 E2E tests (`AutoFingeringTests`, `AutoFingeringIntegrationAndPersistenceTests`, `AutoFingeringViewModelTests`, and `AutoFingeringE2ETests`).
+
+### Fixed
+- **Auto Fingering Re-Run `KeepAsAnchors` No-Op:** Fixed re-running Auto Fingering with **Keep existing as anchors** after an earlier Auto Fingering run so prior auto-generated fingerings no longer lock notes as anchors and prevent hand-size, depth, or hand-scope changes (preserving original MusicXML anchors while recomputing auto-generated fingerings cleanly).
+- **Immediate Visibility & Paused Canvas Repaint:** Applying Auto Fingering now automatically enables **Show Fingerings (1–5)** and immediately invalidates/repaints Sheet Music and Falling Notes canvases even while playback is paused.
+- **Responsive Layouts, Keyboard & RTL Polish:** Made `AutoFingeringDialog`, `SettingsView`, and `SettingsCard` layouts responsive across narrow and wide windows, fixed `SplitButton` `Space` key handling in `WinUiKeyMapper` so global transport shortcuts do not hijack focused `SplitButton`/`Expander` controls, and added an RTL `MenuFlyout` presenter style for Arabic (`ar-SA`).
+
 ## [1.3.0] - 2026-12-28
 
 Major **Windows App SDK 2.7.2** upgrade, **up to 3,609x hot-path performance** overhaul, **20.5% safe codebase consolidation**, and **formal invariant verification & property-testing** release for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
