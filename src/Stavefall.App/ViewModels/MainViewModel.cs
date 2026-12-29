@@ -10,6 +10,7 @@ using Stavefall.App.Localization;
 using Stavefall.App.Theming;
 using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Engine;
+using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Models;
 using Stavefall.Core.Practice;
@@ -143,7 +144,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             UseAsyncBackgroundWork = UseAsyncBackgroundWork
         };
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
-        Library.SetAutoFingeringDefaults(_settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth);
+        Library.SetAutoFingeringDefaults(_settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth, _settings.DefaultAutoFingeringHandScope);
         Practice = new PracticeViewModel(_engine, _settingsStore, _settings, RequestWake, ApplyAndPersistSettings, _libraryService, OnPracticeSongFingeringsChanged)
         {
             UseAsyncBackgroundWork = UseAsyncBackgroundWork
@@ -187,6 +188,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Library.PracticeRequested += OnLibraryPracticeRequested;
             Library.PreferencesUpdated += OnLibraryPreferencesUpdated;
             Library.SongFingeringsChanged += OnLibrarySongFingeringsChanged;
+            Library.AutoFingeringSettingsApplied += OnLibraryAutoFingeringSettingsApplied;
             Library.PropertyChanged += OnLibraryPropertyChanged;
         }
         else
@@ -202,6 +204,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Library.PracticeRequested -= OnLibraryPracticeRequested;
             Library.PreferencesUpdated -= OnLibraryPreferencesUpdated;
             Library.SongFingeringsChanged -= OnLibrarySongFingeringsChanged;
+            Library.AutoFingeringSettingsApplied -= OnLibraryAutoFingeringSettingsApplied;
             Library.PropertyChanged -= OnLibraryPropertyChanged;
         }
     }
@@ -496,6 +499,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusNoticeMessage = string.Empty;
     }
 
+    partial void OnHasStatusNoticeChanged(bool value)
+    {
+        if (!value)
+        {
+            StatusNoticeMessage = string.Empty;
+        }
+    }
+
     /// <summary>Advances <see cref="PracticeEngine"/> to <paramref name="nowTicks"/> and syncs HUD observables.</summary>
     public void StepFrame(long nowTicks)
     {
@@ -619,7 +630,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return true;
             case KeyboardShortcutAction.CalibrationTap:
                 return false;
-            case KeyboardShortcutAction.AutoFingering when (IsPracticeActive && Practice.HasLoadedSong) || (IsLibraryActive && Library.HasSelectedSong):
+            case KeyboardShortcutAction.AutoFingering when (IsPracticeActive && Practice.CanRunAutoFingering) || (IsLibraryActive && Library.HasSelectedSong):
                 AutoFingeringDialogRequested?.Invoke();
                 return true;
             case KeyboardShortcutAction.AutoFingering:
@@ -1287,7 +1298,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LocalizationService.Instance.ApplyLanguage(_settings.LanguageTag);
         Practice.ApplyExternalSettings(_settings);
         Library.SetDefaultSplitPoint(_settings.SplitPoint);
-        Library.SetAutoFingeringDefaults(_settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth);
+        Library.SetAutoFingeringDefaults(_settings.DefaultHandSize, _settings.DefaultAutoFingeringDepth, _settings.DefaultAutoFingeringHandScope);
         Library.ApplyExternalSortOrder(_settings.LibrarySortOrder);
         _suppressThemeSync = true;
         try
@@ -1385,6 +1396,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private void OnLibrarySongFingeringsChanged(string entryId) => Practice.RefreshFingeringsFromLibrary(entryId);
+    private void OnLibraryAutoFingeringSettingsApplied(HandSize handSize, int depth, AutoFingeringHandScope handScope)
+        => ApplyAndPersistSettings(s => s with
+        {
+            DefaultHandSize = handSize,
+            DefaultAutoFingeringDepth = depth,
+            DefaultAutoFingeringHandScope = handScope,
+            ShowFingerings = true
+        });
     private void OnPracticeSongFingeringsChanged(string entryId) => Library.RefreshSongEntry(entryId);
 
     private void RequestWake()

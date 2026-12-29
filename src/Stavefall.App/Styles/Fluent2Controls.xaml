@@ -76,14 +76,15 @@
 
   <Style x:Key="FluentSectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
     <Setter Property="Margin" Value="0,12,0,4" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
   </Style>
 
   <Style x:Key="FluentTouchButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="Auto" />
     <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
-    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Padding" Value="12,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -91,9 +92,9 @@
   <Style x:Key="FluentAccentTouchButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="Auto" />
     <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
-    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="Padding" Value="14,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -101,7 +102,7 @@
   <Style x:Key="FluentSubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource FluentTouchButtonStyle}">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Padding" Value="10,4" />
   </Style>
 
   <Style x:Key="FluentIconButtonStyle" TargetType="Button" BasedOn="{StaticResource FluentSubtleButtonStyle}">
@@ -113,16 +114,16 @@
   <Style x:Key="FluentToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="Auto" />
     <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
-    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Padding" Value="12,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style x:Key="FluentComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="Auto" />
     <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -130,14 +131,14 @@
 
   <Style x:Key="FluentNumberBoxStyle" TargetType="NumberBox">
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="Auto" />
     <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style x:Key="FluentTextBoxStyle" TargetType="TextBox">
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="Auto" />
     <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />

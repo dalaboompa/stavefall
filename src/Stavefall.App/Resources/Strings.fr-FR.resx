@@ -1009,6 +1009,105 @@
   <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
     <value>Profondeur d'anticipation par défaut du doigté automatique</value>
   </data>
+  <data name="Settings_DefaultHandScope" xml:space="preserve">
+    <value>Mains à doigter par défaut</value>
+  </data>
+  <data name="Settings_DefaultHandScopeDesc" xml:space="preserve">
+    <value>Sélectionne la ou les mains qui reçoivent des doigtés générés par défaut. Se met automatiquement à jour selon le dernier réglage appliqué.</value>
+  </data>
+  <data name="Settings_DefaultHandScopeAutomationName" xml:space="preserve">
+    <value>Mains par défaut pour lesquelles générer les doigtés</value>
+  </data>
+  <data name="AutoFingering_DepthAutoShort" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="AutoFingering_DepthShortFormat" xml:space="preserve">
+    <value>Prof. {0}</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortBoth" xml:space="preserve">
+    <value>2 mains</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortRight" xml:space="preserve">
+    <value>MD</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortLeft" xml:space="preserve">
+    <value>MG</value>
+  </data>
+  <data name="AutoFingering_BarRangeShortFormat" xml:space="preserve">
+    <value>Mesures {0}–{1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryFormat" xml:space="preserve">
+    <value>Main {0} · {1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryScopedFormat" xml:space="preserve">
+    <value>Main {0} · {1} · {2}</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusAutoFormat" xml:space="preserve">
+    <value>Actuellement appliqué : Auto ({0})</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusOriginal" xml:space="preserve">
+    <value>Actuellement appliqué : D'origine (MusicXML)</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusNone" xml:space="preserve">
+    <value>Actuellement appliqué : Aucun</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeOriginal" xml:space="preserve">
+    <value>MusicXML</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeHiddenFormat" xml:space="preserve">
+    <value>{0} (Masqué)</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
+    <value>Appliquer rapidement le doigté automatique ({0}) · Ctrl+Shift+F pour les options</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
+    <value>Appliqué : {0}. Cliquez pour réappliquer les réglages enregistrés ({1}) ou appuyez sur Ctrl+Shift+F pour les options.</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
+    <value>Doigté automatique, appliqué : {0}. Activez pour réappliquer les réglages enregistrés ({1}).</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationDefaultFormat" xml:space="preserve">
+    <value>Doigté automatique. Activez pour appliquer les réglages enregistrés ({0}).</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleApplied" xml:space="preserve">
+    <value>Doigté automatique appliqué</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUpdated" xml:space="preserve">
+    <value>Doigté automatique mis à jour</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUnchanged" xml:space="preserve">
+    <value>Doigté automatique inchangé</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleCleared" xml:space="preserve">
+    <value>Doigtés effacés</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleRestored" xml:space="preserve">
+    <value>Doigtés d'origine restaurés</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUndone" xml:space="preserve">
+    <value>Modification de doigté annulée</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleError" xml:space="preserve">
+    <value>Impossible d'appliquer le doigté automatique</value>
+  </data>
+  <data name="Practice_FingeringAppliedFormat" xml:space="preserve">
+    <value>Doigtés appliqués à {0} notes ({1}).</value>
+  </data>
+  <data name="Practice_FingeringAppliedAnchoredFormat" xml:space="preserve">
+    <value>Doigtés appliqués à {0} notes ({1} repères ; {2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffFormat" xml:space="preserve">
+    <value>{0} sur {1} notes mises à jour ({2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffAnchoredFormat" xml:space="preserve">
+    <value>{0} sur {1} notes mises à jour ({2} repères ; {3}).</value>
+  </data>
+  <data name="Practice_FingeringUnchangedFormat" xml:space="preserve">
+    <value>Toutes les {0} notes correspondent déjà à ce réglage ({1}).</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoDetailedFormat" xml:space="preserve">
+    <value>Auto ({0})</value>
+  </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>Ouvrir les options de doigté automatique pour le morceau actuel</value>
   </data>

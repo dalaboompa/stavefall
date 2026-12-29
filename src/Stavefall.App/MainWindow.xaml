@@ -112,7 +112,7 @@
             <StackPanel Grid.Row="0" Spacing="4">
               <InfoBar Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiInputBusyTitle, Mode=OneWay}" Message="{Binding PortBusyMessage}" Visibility="{Binding IsPortBusy, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding IsPortBusy, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" IsClosable="False" />
               <InfoBar Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiOutputNoticeTitle, Mode=OneWay}" Message="{Binding OutputWarningText}" Visibility="{Binding HasOutputWarning, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasOutputWarning, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" IsClosable="False" />
-              <InfoBar x:Name="StatusNoticeInfoBar" Margin="16,12,16,0" Severity="Informational" Title="{x:Bind loc:LocalizationService.Instance.NoticeTitle, Mode=OneWay}" Message="{Binding StatusNoticeMessage}" Visibility="{Binding HasStatusNotice, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasStatusNotice, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnStatusNoticeCloseClick" />
+              <InfoBar x:Name="StatusNoticeInfoBar" Margin="16,12,16,0" Severity="Informational" Title="{x:Bind loc:LocalizationService.Instance.NoticeTitle, Mode=OneWay}" Message="{Binding StatusNoticeMessage}" Visibility="{Binding HasStatusNotice, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasStatusNotice, Mode=TwoWay}" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnStatusNoticeCloseClick" />
             </StackPanel>
 
             <Grid Grid.Row="1">

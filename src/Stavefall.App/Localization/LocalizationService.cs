@@ -573,4 +573,10 @@ public sealed partial class LocalizationService : ObservableObject
     public string SettingsDefaultFingeringDepthDesc => Lookup("Settings_DefaultFingeringDepthDesc");
     /// <summary>Gets the localized Settings Default Search Depth automation name.</summary>
     public string SettingsDefaultFingeringDepthAutomationName => Lookup("Settings_DefaultFingeringDepthAutomationName");
+    /// <summary>Gets the localized Settings Default Hands to Finger label.</summary>
+    public string SettingsDefaultHandScope => Lookup("Settings_DefaultHandScope");
+    /// <summary>Gets the localized Settings Default Hands to Finger description.</summary>
+    public string SettingsDefaultHandScopeDesc => Lookup("Settings_DefaultHandScopeDesc");
+    /// <summary>Gets the localized Settings Default Hands to Finger automation name.</summary>
+    public string SettingsDefaultHandScopeAutomationName => Lookup("Settings_DefaultHandScopeAutomationName");
 }

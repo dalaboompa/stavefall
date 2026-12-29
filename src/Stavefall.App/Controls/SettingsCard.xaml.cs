@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
-using Stavefall.App.Views;
 
 namespace Stavefall.App.Controls;
 
@@ -20,7 +19,9 @@ public sealed partial class SettingsCard : UserControl
     /// <summary>Identifies the <see cref="AccentCaption"/> dependency property.</summary>
     public static readonly DependencyProperty AccentCaptionProperty = DependencyProperty.Register(nameof(AccentCaption), typeof(string), typeof(SettingsCard), new PropertyMetadata(string.Empty, OnAccentCaptionChanged));
     /// <summary>Identifies the <see cref="ActionContent"/> dependency property.</summary>
-    public static readonly DependencyProperty ActionContentProperty = DependencyProperty.Register(nameof(ActionContent), typeof(object), typeof(SettingsCard), new PropertyMetadata(null));
+    public static readonly DependencyProperty ActionContentProperty = DependencyProperty.Register(nameof(ActionContent), typeof(object), typeof(SettingsCard), new PropertyMetadata(null, OnActionContentChanged));
+
+    private bool _isCompact;
 
     /// <summary>Initializes a new instance of <see cref="SettingsCard"/>.</summary>
     public SettingsCard() => InitializeComponent();
@@ -60,9 +61,35 @@ public sealed partial class SettingsCard : UserControl
 
     internal void SetCompact(bool compact)
     {
-        if (IsResponsive)
+        _isCompact = compact;
+        if (!IsResponsive)
         {
-            ViewLayoutHelpers.ApplyResponsiveCard(ActionCol, ActionHost, compact);
+            return;
+        }
+        ActionCol.Width = compact ? new GridLength(0) : GridLength.Auto;
+        Grid.SetRow(ActionHost, compact ? 1 : 0);
+        Grid.SetColumn(ActionHost, compact ? 1 : 2);
+        ActionHost.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        SyncActionContentAlignment();
+    }
+
+    private void SyncActionContentAlignment()
+    {
+        if (!IsResponsive || ActionContent is not FrameworkElement element)
+        {
+            return;
+        }
+        bool canStretch = double.IsNaN(element.Width) && double.IsPositiveInfinity(element.MaxWidth);
+        element.HorizontalAlignment = _isCompact
+            ? (canStretch ? HorizontalAlignment.Stretch : HorizontalAlignment.Left)
+            : HorizontalAlignment.Right;
+    }
+
+    private static void OnActionContentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is SettingsCard card)
+        {
+            card.SyncActionContentAlignment();
         }
     }
 

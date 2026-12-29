@@ -1009,6 +1009,105 @@
   <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
     <value>自动指法的默认前瞻深度</value>
   </data>
+  <data name="Settings_DefaultHandScope" xml:space="preserve">
+    <value>默认生成指法的手部</value>
+  </data>
+  <data name="Settings_DefaultHandScopeDesc" xml:space="preserve">
+    <value>选择默认生成指法的手部，并自动更新为您上次应用的设置。</value>
+  </data>
+  <data name="Settings_DefaultHandScopeAutomationName" xml:space="preserve">
+    <value>默认需要生成指法的手部</value>
+  </data>
+  <data name="AutoFingering_DepthAutoShort" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="AutoFingering_DepthShortFormat" xml:space="preserve">
+    <value>深度 {0}</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortBoth" xml:space="preserve">
+    <value>双手</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortRight" xml:space="preserve">
+    <value>右手</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortLeft" xml:space="preserve">
+    <value>左手</value>
+  </data>
+  <data name="AutoFingering_BarRangeShortFormat" xml:space="preserve">
+    <value>第 {0}–{1} 小节</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryFormat" xml:space="preserve">
+    <value>手掌 {0} · {1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryScopedFormat" xml:space="preserve">
+    <value>手掌 {0} · {1} · {2}</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusAutoFormat" xml:space="preserve">
+    <value>当前应用：自动（{0}）</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusOriginal" xml:space="preserve">
+    <value>当前应用：原始 (MusicXML)</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusNone" xml:space="preserve">
+    <value>当前应用：无</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeOriginal" xml:space="preserve">
+    <value>MusicXML</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeHiddenFormat" xml:space="preserve">
+    <value>{0}（已隐藏）</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
+    <value>快速应用自动指法（{0}）· 按 Ctrl+Shift+F 打开选项</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
+    <value>已应用：{0}。点击重新应用已保存的设置（{1}），或按 Ctrl+Shift+F 打开选项。</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
+    <value>自动指法，已应用 {0}。激活以重新应用已保存的设置（{1}）。</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationDefaultFormat" xml:space="preserve">
+    <value>自动指法。激活以应用已保存的设置（{0}）。</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleApplied" xml:space="preserve">
+    <value>已应用自动指法</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUpdated" xml:space="preserve">
+    <value>已更新自动指法</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUnchanged" xml:space="preserve">
+    <value>自动指法未更改</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleCleared" xml:space="preserve">
+    <value>已清除指法</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleRestored" xml:space="preserve">
+    <value>已恢复原始指法</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUndone" xml:space="preserve">
+    <value>已撤销指法更改</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleError" xml:space="preserve">
+    <value>无法应用自动指法</value>
+  </data>
+  <data name="Practice_FingeringAppliedFormat" xml:space="preserve">
+    <value>已为 {0} 个音符应用指法（{1}）。</value>
+  </data>
+  <data name="Practice_FingeringAppliedAnchoredFormat" xml:space="preserve">
+    <value>已为 {0} 个音符应用指法（{1} 个锚点；{2}）。</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffFormat" xml:space="preserve">
+    <value>已更新 {1} 个音符中的 {0} 个（{2}）。</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffAnchoredFormat" xml:space="preserve">
+    <value>已更新 {1} 个音符中的 {0} 个（{2} 个锚点；{3}）。</value>
+  </data>
+  <data name="Practice_FingeringUnchangedFormat" xml:space="preserve">
+    <value>全部 {0} 个音符均已符合当前设置（{1}）。</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoDetailedFormat" xml:space="preserve">
+    <value>自动（{0}）</value>
+  </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>打开当前曲目的自动指法选项</value>
   </data>

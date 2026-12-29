@@ -201,6 +201,7 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.True(defaults.ShowFingerings);
         Assert.Equal(HandSize.M, defaults.DefaultHandSize);
         Assert.Equal(0, defaults.DefaultAutoFingeringDepth);
+        Assert.Equal(AutoFingeringHandScope.BothHands, defaults.DefaultAutoFingeringHandScope);
         Assert.False(defaults.HasSeenAutoFingeringTip);
 
         AppSettings saved = store.Save(new AppSettings
@@ -208,6 +209,7 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
             ShowFingerings = false,
             DefaultHandSize = HandSize.XL,
             DefaultAutoFingeringDepth = 7,
+            DefaultAutoFingeringHandScope = AutoFingeringHandScope.RightOnly,
             HasSeenAutoFingeringTip = true
         });
         AppSettings reloaded = new SettingsStore(settingsDir).Load();
@@ -215,6 +217,7 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.False(reloaded.ShowFingerings);
         Assert.Equal(HandSize.XL, reloaded.DefaultHandSize);
         Assert.Equal(7, reloaded.DefaultAutoFingeringDepth);
+        Assert.Equal(AutoFingeringHandScope.RightOnly, reloaded.DefaultAutoFingeringHandScope);
         Assert.True(reloaded.HasSeenAutoFingeringTip);
 
         // Partial legacy JSON preserves new defaults.
@@ -223,22 +226,27 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.True(fromPartial.ShowFingerings);
         Assert.Equal(HandSize.M, fromPartial.DefaultHandSize);
         Assert.Equal(0, fromPartial.DefaultAutoFingeringDepth);
+        Assert.Equal(AutoFingeringHandScope.BothHands, fromPartial.DefaultAutoFingeringHandScope);
         Assert.False(fromPartial.HasSeenAutoFingeringTip);
 
-        // Normalize clamps invalid hand size and depth.
+        // Normalize clamps invalid hand size, depth, and hand scope.
         AppSettings normalized = (new AppSettings
         {
             DefaultHandSize = (HandSize)99,
-            DefaultAutoFingeringDepth = 3
+            DefaultAutoFingeringDepth = 3,
+            DefaultAutoFingeringHandScope = (AutoFingeringHandScope)99
         }).Normalize();
         Assert.Equal(HandSize.M, normalized.DefaultHandSize);
         Assert.Equal(5, normalized.DefaultAutoFingeringDepth);
+        Assert.Equal(AutoFingeringHandScope.BothHands, normalized.DefaultAutoFingeringHandScope);
         Assert.Equal(0, (new AppSettings { DefaultAutoFingeringDepth = -2 }).Normalize().DefaultAutoFingeringDepth);
         Assert.Equal(9, (new AppSettings { DefaultAutoFingeringDepth = 99 }).Normalize().DefaultAutoFingeringDepth);
 
         // Undefined enum integer throws JsonException consistently with existing enum converters.
         Assert.Throws<JsonException>(() =>
             JsonSerializer.Deserialize("""{"defaultHandSize":999}""", StavefallJsonContext.Default.AppSettings));
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize("""{"defaultAutoFingeringHandScope":999}""", StavefallJsonContext.Default.AppSettings));
     }
 
     [Fact]
@@ -258,9 +266,9 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
 
         Assert.Null(service.LoadSongFingerings(entryId));
 
-        // Save with valid + invalid entries (invalid entries filtered out).
+        // Save with valid + invalid entries (invalid entries filtered out) and explicit hand scope.
         var input = new Dictionary<int, byte> { [0] = 1, [1] = 3, [-1] = 2, [2] = 9 };
-        Assert.True(await service.SaveSongFingeringsAsync(entryId, input, HandSize.S, depth: 6));
+        Assert.True(await service.SaveSongFingeringsAsync(entryId, input, HandSize.S, depth: 6, handScope: AutoFingeringHandScope.LeftOnly));
 
         string sidecarPath = service.GetSongFingeringsFilePath(entryId);
         Assert.True(File.Exists(sidecarPath));
@@ -271,6 +279,7 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.Equal(HandSize.S, entry.AutoFingeringHandSize);
         Assert.Equal(6, entry.AutoFingeringDepth);
         Assert.Equal(2, entry.AutoFingeringNoteCount);
+        Assert.Equal(AutoFingeringHandScope.LeftOnly, entry.AutoFingeringHandScope);
 
         IReadOnlyDictionary<int, byte>? loaded = await service.LoadSongFingeringsAsync(entryId);
         Assert.NotNull(loaded);
@@ -298,6 +307,7 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.Equal(HandSize.S, restoredEntry.AutoFingeringHandSize);
         Assert.Equal(6, restoredEntry.AutoFingeringDepth);
         Assert.Equal(2, restoredEntry.AutoFingeringNoteCount);
+        Assert.Equal(AutoFingeringHandScope.LeftOnly, restoredEntry.AutoFingeringHandScope);
 
         IReadOnlyDictionary<int, byte>? restoredFingerings = restoredLib.LoadSongFingerings(entryId);
         Assert.NotNull(restoredFingerings);
@@ -321,6 +331,7 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.Null(clearedEntry.AutoFingeringHandSize);
         Assert.Null(clearedEntry.AutoFingeringDepth);
         Assert.Null(clearedEntry.AutoFingeringNoteCount);
+        Assert.Null(clearedEntry.AutoFingeringHandScope);
 
         // Re-save, then Remove(entryId) automatically deletes the sidecar file too.
         Assert.True(service.SaveSongFingerings(entryId, new Dictionary<int, byte> { [0] = 4 }, HandSize.M, 5));
@@ -332,6 +343,120 @@ public sealed class AutoFingeringIntegrationAndPersistenceTests : IDisposable
         Assert.Throws<ArgumentException>(() => service.GetSongFingeringsFilePath("../escape"));
         Assert.Null(service.LoadSongFingerings("../escape"));
         Assert.False(service.SaveSongFingerings("../escape", new Dictionary<int, byte> { [0] = 1 }, HandSize.M, 0));
+    }
+
+    [Fact]
+    public void LegacyV130SettingsAndLibraryJson_WithoutHandScope_AndV1DictSidecar_LoadMigrateAndRejectInvalidScope()
+    {
+        string dataRoot = Path.Combine(_scratchRoot, "legacy_v130");
+        string libDir = Path.Combine(dataRoot, "Library");
+        string histDir = Path.Combine(dataRoot, "History");
+        Directory.CreateDirectory(libDir);
+        Directory.CreateDirectory(histDir);
+
+        // 1. v1.3.0 settings.json with Auto Fingering fields but NO defaultAutoFingeringHandScope property.
+        var settingsStore = new SettingsStore(dataRoot);
+        const string legacySettingsJson = """
+            {
+              "theme": "Dark",
+              "showFingerings": false,
+              "defaultHandSize": "L",
+              "defaultAutoFingeringDepth": 7,
+              "hasSeenAutoFingeringTip": true
+            }
+            """;
+        File.WriteAllText(settingsStore.SettingsFilePath, legacySettingsJson, Encoding.UTF8);
+
+        AppSettings loadedSettings = settingsStore.Load();
+        Assert.Equal("Dark", loadedSettings.Theme);
+        Assert.False(loadedSettings.ShowFingerings);
+        Assert.Equal(HandSize.L, loadedSettings.DefaultHandSize);
+        Assert.Equal(7, loadedSettings.DefaultAutoFingeringDepth);
+        Assert.True(loadedSettings.HasSeenAutoFingeringTip);
+        Assert.Equal(AutoFingeringHandScope.BothHands, loadedSettings.DefaultAutoFingeringHandScope);
+
+        // 2. v1.3.0 library.json with autoFingering metadata but NO autoFingeringHandScope + v1 dict-format sidecar JSON.
+        const string entryId = "legacyentry01";
+        string midiFile = CreateSampleMidi(Path.Combine(libDir, "legacy_song.mid"));
+        Assert.True(File.Exists(midiFile));
+        const string legacyLibraryJson = """
+            [
+              {
+                "id": "legacyentry01",
+                "title": "Legacy Song",
+                "fileName": "legacy_song.mid",
+                "durationMs": 1000.0,
+                "trackCount": 1,
+                "noteCount": 2,
+                "importedUtc": "2026-01-01T00:00:00Z",
+                "hasAutoFingerings": true,
+                "autoFingeringHandSize": "L",
+                "autoFingeringDepth": 7,
+                "autoFingeringNoteCount": 2
+              }
+            ]
+            """;
+        File.WriteAllText(Path.Combine(libDir, "library.json"), legacyLibraryJson, Encoding.UTF8);
+
+        string fingeringsDir = Path.Combine(libDir, "Fingerings");
+        Directory.CreateDirectory(fingeringsDir);
+        File.WriteAllText(Path.Combine(fingeringsDir, $"{entryId}.fingerings.json"), """{"0":1,"1":3}""", Encoding.UTF8);
+
+        var libService = new LibraryService(libDir);
+        LibraryEntry? legacyEntry = libService.GetById(entryId);
+        Assert.NotNull(legacyEntry);
+        Assert.True(legacyEntry!.HasAutoFingerings);
+        Assert.Equal(HandSize.L, legacyEntry.AutoFingeringHandSize);
+        Assert.Equal(7, legacyEntry.AutoFingeringDepth);
+        Assert.Equal(2, legacyEntry.AutoFingeringNoteCount);
+        Assert.Null(legacyEntry.AutoFingeringHandScope);
+
+        IReadOnlyDictionary<int, byte>? v1Sidecar = libService.LoadSongFingerings(entryId);
+        Assert.NotNull(v1Sidecar);
+        Assert.Equal(2, v1Sidecar!.Count);
+        Assert.Equal((byte)1, v1Sidecar[0]);
+        Assert.Equal((byte)3, v1Sidecar[1]);
+
+        // DataExport backup/restore round-trips legacy library.json + v1 sidecar cleanly.
+        string zipPath = Path.Combine(_scratchRoot, "legacy_backup.zip");
+        using (FileStream fs = File.Create(zipPath))
+        {
+            Assert.True(DataExport.WriteBackup(fs, settingsStore.SettingsFilePath, libDir, histDir) >= 3);
+        }
+        string restoredRoot = Path.Combine(_scratchRoot, "legacy_restored");
+        RestoreResult restore = DataExport.RestoreDataBackup(zipPath, restoredRoot);
+        Assert.Equal(1, restore.SongsRestored);
+        Assert.True(restore.SettingsRestored);
+        var restoredLib = new LibraryService(Path.Combine(restoredRoot, "Library"));
+        LibraryEntry? restoredEntry = restoredLib.GetById(entryId);
+        Assert.NotNull(restoredEntry);
+        Assert.Null(restoredEntry!.AutoFingeringHandScope);
+        Assert.Equal((byte)3, restoredLib.LoadSongFingerings(entryId)![1]);
+
+        // 3. Invalid autoFingeringHandScope value in library.json is safely filtered/rejected without crashing.
+        string badLibDir = Path.Combine(_scratchRoot, "bad_scope_lib");
+        Directory.CreateDirectory(badLibDir);
+        const string invalidScopeLibraryJson = """
+            [
+              {
+                "id": "badscope01",
+                "title": "Bad Scope Song",
+                "fileName": "bad.mid",
+                "durationMs": 1000.0,
+                "trackCount": 1,
+                "noteCount": 2,
+                "importedUtc": "2026-01-01T00:00:00Z",
+                "hasAutoFingerings": true,
+                "autoFingeringHandSize": "M",
+                "autoFingeringDepth": 5,
+                "autoFingeringNoteCount": 2,
+                "autoFingeringHandScope": 999
+              }
+            ]
+            """;
+        File.WriteAllText(Path.Combine(badLibDir, "library.json"), invalidScopeLibraryJson, Encoding.UTF8);
+        var badLib = new LibraryService(badLibDir);
+        Assert.Empty(badLib.GetAll());
     }
 
     private static string CreateSampleMidi(string fullPath)

@@ -62,6 +62,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TextSizeOptions = BuildTextSizeOptions(UiPlatformServices.ThemeService.SystemTextScaleFactor);
         HandSizeOptions = AutoFingeringOptionLists.BuildHandSizeOptions();
         FingeringDepthOptions = AutoFingeringOptionLists.BuildDepthOptions();
+        FingeringHandScopeOptions = AutoFingeringOptionLists.BuildHandScopeOptions();
         SyncFromSettings(initialSettings);
         SyncFromDevices();
     }
@@ -126,6 +127,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
     /// <summary>Gets the available Auto Fingering default search-depth choices (<c>Auto</c>, <c>5..9</c>).</summary>
     public IReadOnlyList<FingeringDepthOption> FingeringDepthOptions
+    {
+        get;
+        private set;
+    }
+    /// <summary>Gets the available Auto Fingering default hand-scope choices (Both, Right Only, Left Only).</summary>
+    public IReadOnlyList<HandScopeOption> FingeringHandScopeOptions
     {
         get;
         private set;
@@ -209,6 +216,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _defaultHandSizeSpanText = AutoFingeringOptionLists.FormatHandSizeSpan(DefaultSettings.DefaultHandSize);
     /// <summary>Gets or sets the default Auto Fingering search depth option.</summary>
     [ObservableProperty] private FingeringDepthOption? _selectedDefaultFingeringDepth;
+    /// <summary>Gets or sets the default Auto Fingering hand scope option.</summary>
+    [ObservableProperty] private HandScopeOption? _selectedDefaultFingeringHandScope;
     /// <summary>Gets or sets the default single-track pitch split point (MIDI 0–127).</summary>
     [ObservableProperty] private int _defaultSplitPoint = DefaultSettings.SplitPoint;
     /// <summary>Gets the formatted default split point note label.</summary>
@@ -252,6 +261,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedDefaultHandSize = AutoFingeringOptionLists.FindHandSizeOption(HandSizeOptions, n.DefaultHandSize);
             DefaultHandSizeSpanText = AutoFingeringOptionLists.FormatHandSizeSpan(n.DefaultHandSize);
             SelectedDefaultFingeringDepth = AutoFingeringOptionLists.FindDepthOption(FingeringDepthOptions, n.DefaultAutoFingeringDepth);
+            SelectedDefaultFingeringHandScope = AutoFingeringOptionLists.FindHandScopeOption(FingeringHandScopeOptions, n.DefaultAutoFingeringHandScope);
             DefaultSplitPoint = n.SplitPoint;
             DefaultSplitPointLabel = ViewModelHelpers.FormatSplitPointLabel(n.SplitPoint);
             RightHandColor = RightHandPreviewHex = n.RightHandColor;
@@ -274,6 +284,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         PlayModeStartReadiness readiness = SelectedPlayModeStartReadiness;
         HandSize handSize = SelectedDefaultHandSize?.Size ?? DefaultSettings.DefaultHandSize;
         int depth = SelectedDefaultFingeringDepth?.Depth ?? DefaultSettings.DefaultAutoFingeringDepth;
+        AutoFingeringHandScope handScope = SelectedDefaultFingeringHandScope?.Scope ?? DefaultSettings.DefaultAutoFingeringHandScope;
         WithSuppressedSync(() =>
         {
             ThemeOptions = ["System", "Light", "Dark"];
@@ -281,22 +292,26 @@ public sealed partial class SettingsViewModel : ObservableObject
             PlayModeStartReadinessOptions = [PlayModeStartReadiness.Countdown, PlayModeStartReadiness.WaitForFirstKey];
             HandSizeOptions = AutoFingeringOptionLists.BuildHandSizeOptions();
             FingeringDepthOptions = AutoFingeringOptionLists.BuildDepthOptions();
+            FingeringHandScopeOptions = AutoFingeringOptionLists.BuildHandScopeOptions();
             OnPropertyChanged(nameof(ThemeOptions));
             OnPropertyChanged(nameof(OutputModes));
             OnPropertyChanged(nameof(PlayModeStartReadinessOptions));
             OnPropertyChanged(nameof(HandSizeOptions));
             OnPropertyChanged(nameof(FingeringDepthOptions));
+            OnPropertyChanged(nameof(FingeringHandScopeOptions));
             SelectedTheme = theme;
             SelectedOutputMode = outputMode;
             SelectedPlayModeStartReadiness = readiness;
             SelectedDefaultHandSize = AutoFingeringOptionLists.FindHandSizeOption(HandSizeOptions, handSize);
             DefaultHandSizeSpanText = AutoFingeringOptionLists.FormatHandSizeSpan(handSize);
             SelectedDefaultFingeringDepth = AutoFingeringOptionLists.FindDepthOption(FingeringDepthOptions, depth);
+            SelectedDefaultFingeringHandScope = AutoFingeringOptionLists.FindHandScopeOption(FingeringHandScopeOptions, handScope);
             OnPropertyChanged(nameof(SelectedTheme));
             OnPropertyChanged(nameof(SelectedOutputMode));
             OnPropertyChanged(nameof(SelectedPlayModeStartReadiness));
             OnPropertyChanged(nameof(SelectedDefaultHandSize));
             OnPropertyChanged(nameof(SelectedDefaultFingeringDepth));
+            OnPropertyChanged(nameof(SelectedDefaultFingeringHandScope));
         });
 
         RefreshSystemTextScaleLabel(UiPlatformServices.ThemeService.SystemTextScaleFactor);
@@ -430,6 +445,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnShowNoteNamesChanged(bool value) => PersistIfActive(s => s with { ShowNoteNames = value });
     partial void OnShowFingeringsChanged(bool value) => PersistIfActive(s => s with { ShowFingerings = value });
     partial void OnSelectedDefaultFingeringDepthChanged(FingeringDepthOption? value) => PersistIfActive(s => value is null ? s : s with { DefaultAutoFingeringDepth = value.Depth });
+    partial void OnSelectedDefaultFingeringHandScopeChanged(HandScopeOption? value) => PersistIfActive(s => value is null ? s : s with { DefaultAutoFingeringHandScope = value.Scope });
 
     partial void OnSelectedDefaultHandSizeChanged(HandSizeOption? value)
     {

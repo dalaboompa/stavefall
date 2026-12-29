@@ -1009,6 +1009,105 @@
   <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
     <value>Default auto fingering lookahead depth</value>
   </data>
+  <data name="Settings_DefaultHandScope" xml:space="preserve">
+    <value>Default Hands to Finger</value>
+  </data>
+  <data name="Settings_DefaultHandScopeDesc" xml:space="preserve">
+    <value>Selects which hand or hands receive generated fingerings by default. Updates automatically to the last setting you applied.</value>
+  </data>
+  <data name="Settings_DefaultHandScopeAutomationName" xml:space="preserve">
+    <value>Default hands to generate fingerings for</value>
+  </data>
+  <data name="AutoFingering_DepthAutoShort" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="AutoFingering_DepthShortFormat" xml:space="preserve">
+    <value>Depth {0}</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortBoth" xml:space="preserve">
+    <value>Both</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortRight" xml:space="preserve">
+    <value>RH</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortLeft" xml:space="preserve">
+    <value>LH</value>
+  </data>
+  <data name="AutoFingering_BarRangeShortFormat" xml:space="preserve">
+    <value>Bars {0}–{1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryFormat" xml:space="preserve">
+    <value>Hand {0} · {1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryScopedFormat" xml:space="preserve">
+    <value>Hand {0} · {1} · {2}</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusAutoFormat" xml:space="preserve">
+    <value>Currently applied: Auto ({0})</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusOriginal" xml:space="preserve">
+    <value>Currently applied: Original (MusicXML)</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusNone" xml:space="preserve">
+    <value>Currently applied: None</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeOriginal" xml:space="preserve">
+    <value>MusicXML</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeHiddenFormat" xml:space="preserve">
+    <value>{0} (Hidden)</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
+    <value>Quick-apply Auto Fingering ({0}) · Ctrl+Shift+F for options</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
+    <value>Applied: {0}. Click to re-apply saved settings ({1}) or press Ctrl+Shift+F for options.</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
+    <value>Auto Fingering, applied {0}. Activate to re-apply saved settings ({1}).</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationDefaultFormat" xml:space="preserve">
+    <value>Auto Fingering. Activate to apply saved settings ({0}).</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleApplied" xml:space="preserve">
+    <value>Auto Fingering applied</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUpdated" xml:space="preserve">
+    <value>Auto Fingering updated</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUnchanged" xml:space="preserve">
+    <value>Auto Fingering unchanged</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleCleared" xml:space="preserve">
+    <value>Fingerings cleared</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleRestored" xml:space="preserve">
+    <value>Original fingerings restored</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUndone" xml:space="preserve">
+    <value>Fingering change undone</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleError" xml:space="preserve">
+    <value>Auto Fingering could not be applied</value>
+  </data>
+  <data name="Practice_FingeringAppliedFormat" xml:space="preserve">
+    <value>Applied fingerings to {0} notes ({1}).</value>
+  </data>
+  <data name="Practice_FingeringAppliedAnchoredFormat" xml:space="preserve">
+    <value>Applied fingerings to {0} notes ({1} anchored; {2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffFormat" xml:space="preserve">
+    <value>Updated {0} of {1} notes ({2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffAnchoredFormat" xml:space="preserve">
+    <value>Updated {0} of {1} notes ({2} anchored; {3}).</value>
+  </data>
+  <data name="Practice_FingeringUnchangedFormat" xml:space="preserve">
+    <value>All {0} notes already match this setting ({1}).</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoDetailedFormat" xml:space="preserve">
+    <value>Auto ({0})</value>
+  </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>Open Auto Fingering options for the current song</value>
   </data>

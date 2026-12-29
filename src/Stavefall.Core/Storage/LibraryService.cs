@@ -158,17 +158,21 @@ public sealed class LibraryService
         => TryGetSongFingeringsFilePath(entryId, out _) ? _coordinator.EnqueueAsync<IReadOnlyDictionary<int, byte>?>(() => LoadSongFingeringsCore(entryId), cancellationToken) : Task.FromResult<IReadOnlyDictionary<int, byte>?>(null);
 
     /// <summary>Atomically persists per-note fingerings for <paramref name="entryId"/> in a sidecar JSON file and updates summary metadata in <c>library.json</c>.</summary>
-    public bool SaveSongFingerings(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth)
+    public bool SaveSongFingerings(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth, AutoFingeringHandScope? handScope = null)
     {
         ArgumentNullException.ThrowIfNull(fingerings);
-        return TryGetSongFingeringsFilePath(entryId, out _) && _coordinator.ExecuteSync(() => SaveSongFingeringsCore(entryId, fingerings, handSize, depth));
+        return TryGetSongFingeringsFilePath(entryId, out _) && _coordinator.ExecuteSync(() => SaveSongFingeringsCore(entryId, fingerings, handSize, depth, handScope));
     }
 
     /// <summary>Asynchronously persists per-note fingerings for <paramref name="entryId"/> in a sidecar JSON file and updates summary metadata in <c>library.json</c>.</summary>
     public Task<bool> SaveSongFingeringsAsync(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth, CancellationToken cancellationToken = default)
+        => SaveSongFingeringsAsync(entryId, fingerings, handSize, depth, handScope: null, cancellationToken);
+
+    /// <summary>Asynchronously persists per-note fingerings and hand-scope metadata for <paramref name="entryId"/> in a sidecar JSON file and updates summary metadata in <c>library.json</c>.</summary>
+    public Task<bool> SaveSongFingeringsAsync(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth, AutoFingeringHandScope? handScope, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(fingerings);
-        return TryGetSongFingeringsFilePath(entryId, out _) ? _coordinator.EnqueueAsync(() => SaveSongFingeringsCore(entryId, fingerings, handSize, depth), cancellationToken) : Task.FromResult(false);
+        return TryGetSongFingeringsFilePath(entryId, out _) ? _coordinator.EnqueueAsync(() => SaveSongFingeringsCore(entryId, fingerings, handSize, depth, handScope), cancellationToken) : Task.FromResult(false);
     }
 
     /// <summary>Removes persisted auto-generated fingerings for <paramref name="entryId"/> and clears summary metadata in <c>library.json</c>.</summary>
@@ -358,7 +362,7 @@ public sealed class LibraryService
         }
     }
 
-    private bool SaveSongFingeringsCore(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth)
+    private bool SaveSongFingeringsCore(string entryId, IReadOnlyDictionary<int, byte> fingerings, HandSize handSize, int depth, AutoFingeringHandScope? handScope)
     {
         if (!TryGetSongFingeringsFilePath(entryId, out string? sidecarPath) || !TryLoadIndex(out LibraryIndexState state) || !state.IndexById.TryGetValue(entryId, out int idx))
         {
@@ -404,7 +408,8 @@ public sealed class LibraryService
             HasAutoFingerings = true,
             AutoFingeringHandSize = Enum.IsDefined(handSize) ? handSize : HandSize.M,
             AutoFingeringDepth = AutoFingeringOptions.NormalizeDepth(depth),
-            AutoFingeringNoteCount = validCount
+            AutoFingeringNoteCount = validCount,
+            AutoFingeringHandScope = handScope.HasValue && Enum.IsDefined(handScope.Value) ? handScope.Value : AutoFingeringHandScope.BothHands
         };
         if (TrySaveAndCache(working, $"Updating auto-fingering metadata for library entry '{entryId}' failed.", out _))
         {
@@ -432,7 +437,7 @@ public sealed class LibraryService
     private bool ClearSongFingeringsCore(string entryId)
     {
         if (!TryGetSongFingeringsFilePath(entryId, out string? sidecarPath)
-            || !MutateEntryCore(entryId, static e => e with { HasAutoFingerings = false, AutoFingeringHandSize = null, AutoFingeringDepth = null, AutoFingeringNoteCount = null }, $"Clearing auto-fingering metadata for library entry '{entryId}' failed."))
+            || !MutateEntryCore(entryId, static e => e with { HasAutoFingerings = false, AutoFingeringHandSize = null, AutoFingeringDepth = null, AutoFingeringNoteCount = null, AutoFingeringHandScope = null }, $"Clearing auto-fingering metadata for library entry '{entryId}' failed."))
         {
             return false;
         }
@@ -642,6 +647,7 @@ public sealed class LibraryService
             && (!entry.AutoFingeringHandSize.HasValue || Enum.IsDefined(entry.AutoFingeringHandSize.Value))
             && (!entry.AutoFingeringDepth.HasValue || entry.AutoFingeringDepth.Value == 0 || entry.AutoFingeringDepth.Value is >= AutoFingeringOptions.MinManualDepth and <= AutoFingeringOptions.MaxManualDepth)
             && (!entry.AutoFingeringNoteCount.HasValue || entry.AutoFingeringNoteCount.Value >= 0)
+            && (!entry.AutoFingeringHandScope.HasValue || Enum.IsDefined(entry.AutoFingeringHandScope.Value))
             && (entry.TrackHandOverrides is null || entry.TrackHandOverrides.All(static kvp => kvp.Key >= 0 && Enum.IsDefined(kvp.Value)))
             && Path.GetFileName(entry.FileName) is { Length: > 0 } safe && safe is not ("." or "..") && !string.IsNullOrWhiteSpace(safe);
 

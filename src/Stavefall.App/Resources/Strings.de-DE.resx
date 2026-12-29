@@ -1009,6 +1009,105 @@
   <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
     <value>Standard-Vorausschautiefe für Auto-Fingersatz</value>
   </data>
+  <data name="Settings_DefaultHandScope" xml:space="preserve">
+    <value>Standard-Hände für Fingersatz</value>
+  </data>
+  <data name="Settings_DefaultHandScopeDesc" xml:space="preserve">
+    <value>Legt fest, für welche Hand oder Hände standardmäßig Fingersätze erzeugt werden. Aktualisiert sich automatisch auf die zuletzt angewendete Einstellung.</value>
+  </data>
+  <data name="Settings_DefaultHandScopeAutomationName" xml:space="preserve">
+    <value>Standard-Hände, für die Fingersätze erzeugt werden</value>
+  </data>
+  <data name="AutoFingering_DepthAutoShort" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="AutoFingering_DepthShortFormat" xml:space="preserve">
+    <value>Tiefe {0}</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortBoth" xml:space="preserve">
+    <value>Beide</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortRight" xml:space="preserve">
+    <value>RH</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortLeft" xml:space="preserve">
+    <value>LH</value>
+  </data>
+  <data name="AutoFingering_BarRangeShortFormat" xml:space="preserve">
+    <value>Takte {0}–{1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryFormat" xml:space="preserve">
+    <value>Hand {0} · {1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryScopedFormat" xml:space="preserve">
+    <value>Hand {0} · {1} · {2}</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusAutoFormat" xml:space="preserve">
+    <value>Derzeit angewendet: Auto ({0})</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusOriginal" xml:space="preserve">
+    <value>Derzeit angewendet: Original (MusicXML)</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusNone" xml:space="preserve">
+    <value>Derzeit angewendet: Keine</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeOriginal" xml:space="preserve">
+    <value>MusicXML</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeHiddenFormat" xml:space="preserve">
+    <value>{0} (Ausgeblendet)</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
+    <value>Auto-Fingersatz schnell anwenden ({0}) · Ctrl+Shift+F für Optionen</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
+    <value>Angewendet: {0}. Klicken Sie, um gespeicherte Einstellungen ({1}) erneut anzuwenden, oder drücken Sie Ctrl+Shift+F für Optionen.</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
+    <value>Auto-Fingersatz, angewendet: {0}. Aktivieren, um gespeicherte Einstellungen ({1}) erneut anzuwenden.</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationDefaultFormat" xml:space="preserve">
+    <value>Auto-Fingersatz. Aktivieren, um gespeicherte Einstellungen ({0}) anzuwenden.</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleApplied" xml:space="preserve">
+    <value>Auto-Fingersatz angewendet</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUpdated" xml:space="preserve">
+    <value>Auto-Fingersatz aktualisiert</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUnchanged" xml:space="preserve">
+    <value>Auto-Fingersatz unverändert</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleCleared" xml:space="preserve">
+    <value>Fingersätze gelöscht</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleRestored" xml:space="preserve">
+    <value>Ursprüngliche Fingersätze wiederhergestellt</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUndone" xml:space="preserve">
+    <value>Fingersatzänderung rückgängig gemacht</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleError" xml:space="preserve">
+    <value>Auto-Fingersatz konnte nicht angewendet werden</value>
+  </data>
+  <data name="Practice_FingeringAppliedFormat" xml:space="preserve">
+    <value>Fingersätze auf {0} Noten angewendet ({1}).</value>
+  </data>
+  <data name="Practice_FingeringAppliedAnchoredFormat" xml:space="preserve">
+    <value>Fingersätze auf {0} Noten angewendet ({1} verankert; {2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffFormat" xml:space="preserve">
+    <value>{0} von {1} Noten aktualisiert ({2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffAnchoredFormat" xml:space="preserve">
+    <value>{0} von {1} Noten aktualisiert ({2} verankert; {3}).</value>
+  </data>
+  <data name="Practice_FingeringUnchangedFormat" xml:space="preserve">
+    <value>Alle {0} Noten entsprechen bereits dieser Einstellung ({1}).</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoDetailedFormat" xml:space="preserve">
+    <value>Auto ({0})</value>
+  </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>Auto-Fingersatz-Optionen für das aktuelle Stück öffnen</value>
   </data>

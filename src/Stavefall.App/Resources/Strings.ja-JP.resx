@@ -1009,6 +1009,105 @@
   <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
     <value>自動運指の既定の先読み深度</value>
   </data>
+  <data name="Settings_DefaultHandScope" xml:space="preserve">
+    <value>既定の運指を付ける手</value>
+  </data>
+  <data name="Settings_DefaultHandScopeDesc" xml:space="preserve">
+    <value>既定で運指を生成する手を選択します。最後に適用した設定に自動で更新されます。</value>
+  </data>
+  <data name="Settings_DefaultHandScopeAutomationName" xml:space="preserve">
+    <value>運指を生成する既定の手の範囲</value>
+  </data>
+  <data name="AutoFingering_DepthAutoShort" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="AutoFingering_DepthShortFormat" xml:space="preserve">
+    <value>深度 {0}</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortBoth" xml:space="preserve">
+    <value>両手</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortRight" xml:space="preserve">
+    <value>右手</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortLeft" xml:space="preserve">
+    <value>左手</value>
+  </data>
+  <data name="AutoFingering_BarRangeShortFormat" xml:space="preserve">
+    <value>第 {0}–{1} 小節</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryFormat" xml:space="preserve">
+    <value>サイズ {0} · {1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryScopedFormat" xml:space="preserve">
+    <value>サイズ {0} · {1} · {2}</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusAutoFormat" xml:space="preserve">
+    <value>現在の適用状態: 自動 ({0})</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusOriginal" xml:space="preserve">
+    <value>現在の適用状態: オリジナル (MusicXML)</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusNone" xml:space="preserve">
+    <value>現在の適用状態: なし</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeOriginal" xml:space="preserve">
+    <value>MusicXML</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeHiddenFormat" xml:space="preserve">
+    <value>{0} (非表示)</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
+    <value>自動運指をクイック適用 ({0}) · Ctrl+Shift+F でオプションを表示</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
+    <value>適用中: {0}。クリックして保存済み設定 ({1}) を再適用するか、Ctrl+Shift+F でオプションを開きます。</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
+    <value>自動運指、適用中: {0}。実行して保存済み設定 ({1}) を再適用します。</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationDefaultFormat" xml:space="preserve">
+    <value>自動運指。実行して保存済み設定 ({0}) を適用します。</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleApplied" xml:space="preserve">
+    <value>自動運指を適用しました</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUpdated" xml:space="preserve">
+    <value>自動運指を更新しました</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUnchanged" xml:space="preserve">
+    <value>自動運指に変更はありません</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleCleared" xml:space="preserve">
+    <value>運指をクリアしました</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleRestored" xml:space="preserve">
+    <value>元の運指を復元しました</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUndone" xml:space="preserve">
+    <value>運指の変更を元に戻しました</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleError" xml:space="preserve">
+    <value>自動運指を適用できませんでした</value>
+  </data>
+  <data name="Practice_FingeringAppliedFormat" xml:space="preserve">
+    <value>{0} 個の音符に運指を適用しました（{1}）。</value>
+  </data>
+  <data name="Practice_FingeringAppliedAnchoredFormat" xml:space="preserve">
+    <value>{0} 個の音符に運指を適用しました（アンカー {1} 個、{2}）。</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffFormat" xml:space="preserve">
+    <value>{1} 個の音符中 {0} 個を更新しました（{2}）。</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffAnchoredFormat" xml:space="preserve">
+    <value>{1} 個の音符中 {0} 個を更新しました（アンカー {2} 個、{3}）。</value>
+  </data>
+  <data name="Practice_FingeringUnchangedFormat" xml:space="preserve">
+    <value>全 {0} 個の音符はすでにこの設定と一致しています（{1}）。</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoDetailedFormat" xml:space="preserve">
+    <value>自動 ({0})</value>
+  </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>現在の曲の自動運指オプションを開く</value>
   </data>

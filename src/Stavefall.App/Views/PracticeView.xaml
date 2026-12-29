@@ -6,11 +6,17 @@
     xmlns:controls="using:Stavefall.App.Controls"
     xmlns:loc="using:Stavefall.App.Localization">
 
+    <UserControl.Resources>
+        <Style x:Key="RtlMenuFlyoutPresenterStyle" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+            <Setter Property="FlowDirection" Value="RightToLeft" />
+        </Style>
+    </UserControl.Resources>
+
     <Grid RowSpacing="10" Padding="18,12,18,14">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Spacing="10">
-            <InfoBar x:Name="FingeringInfoBar" Severity="Success" Visibility="{Binding HasFingeringInfoBar, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasFingeringInfoBar, Mode=OneWay}" Message="{Binding FingeringInfoBarMessage}" IsClosable="True" AutomationProperties.AutomationId="PracticeFingeringInfoBar" AutomationProperties.LiveSetting="Polite" CloseButtonClick="OnFingeringInfoBarCloseClick">
+            <InfoBar x:Name="FingeringInfoBar" Severity="Success" Title="{Binding FingeringInfoBarTitle}" Visibility="{Binding HasFingeringInfoBar, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasFingeringInfoBar, Mode=TwoWay}" Message="{Binding FingeringInfoBarMessage}" IsClosable="True" AutomationProperties.AutomationId="PracticeFingeringInfoBar" CloseButtonClick="OnFingeringInfoBarCloseClick">
                 <InfoBar.ActionButton>
                     <Button x:Name="PracticeUndoFingeringButton" Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" Visibility="{Binding CanUndoFingering, Converter={StaticResource BoolToVisibility}}" Command="{Binding UndoFingeringChangeCommand}" AutomationProperties.AutomationId="PracticeUndoFingeringButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
                 </InfoBar.ActionButton>
@@ -102,16 +108,17 @@
                             </StackPanel>
                         </ToggleButton>
 
-                        <SplitButton x:Name="AutoFingeringSplitButton" MinHeight="36" Height="Auto" VerticalAlignment="Center" CornerRadius="{StaticResource FluentControlRadius}" IsEnabled="{Binding HasLoadedSong}" Click="OnAutoFingeringQuickClick" AutomationProperties.AutomationId="AutoFingeringSplitButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringAutomationName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringToolTip, Mode=OneWay}">
+                        <SplitButton x:Name="AutoFingeringSplitButton" MinHeight="36" Height="Auto" VerticalAlignment="Center" CornerRadius="{StaticResource FluentControlRadius}" IsEnabled="{Binding CanRunAutoFingering}" Click="OnAutoFingeringQuickClick" AutomationProperties.AutomationId="AutoFingeringSplitButton" AutomationProperties.Name="{Binding AutoFingeringAutomationName}" ToolTipService.ToolTip="{Binding AutoFingeringToolTip}">
                             <SplitButton.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="F" Modifiers="Control,Shift" Invoked="OnAutoFingeringAcceleratorInvoked" />
                             </SplitButton.KeyboardAccelerators>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xE815;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingering, Mode=OneWay}" VerticalAlignment="Center" />
+                                <InfoBadge x:Name="AutoFingeringActiveBadge" Style="{ThemeResource AttentionDotInfoBadgeStyle}" Visibility="{Binding HasActiveFingerings, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                             </StackPanel>
                             <SplitButton.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyout x:Name="AutoFingeringMenuFlyout" Placement="BottomEdgeAlignedRight" Opening="OnAutoFingeringFlyoutOpening">
                                     <MenuFlyoutItem x:Name="ConfigureAutoFingeringMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringConfigure, Mode=OneWay}" KeyboardAcceleratorTextOverride="Ctrl+Shift+F" Click="OnConfigureAutoFingeringClick" AutomationProperties.AutomationId="ConfigureAutoFingeringMenuItem">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" AutomationProperties.AccessibilityView="Raw" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
@@ -126,6 +133,10 @@
                                 </MenuFlyout>
                             </SplitButton.Flyout>
                         </SplitButton>
+
+                        <Border x:Name="AutoFingeringStatusPill" Style="{StaticResource FluentAccentTagBorderStyle}" Visibility="{Binding HasActiveFingeringBadge, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" ToolTipService.ToolTip="{Binding AutoFingeringToolTip}" AutomationProperties.AutomationId="PracticeAutoFingeringStatusPill">
+                            <TextBlock x:Name="AutoFingeringStatusText" Text="{Binding ActiveFingeringBadgeText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentAccentBrush}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AutomationId="PracticeAutoFingeringStatusText" />
+                        </Border>
 
                         <ProgressRing x:Name="PracticeBusyRing" Width="18" Height="18" VerticalAlignment="Center" IsActive="{Binding IsBusyIndicatorVisible}" Visibility="{Binding IsBusyIndicatorVisible, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="PracticeBusyRing" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringProgressPreparing, Mode=OneWay}" />
                     </controls:WrapPanel>
@@ -186,6 +197,6 @@
             </Grid>
         </Border>
 
-        <TeachingTip x:Name="AutoFingeringTeachingTip" Target="{x:Bind AutoFingeringSplitButton}" IsOpen="{Binding IsAutoFingeringTipOpen, Mode=TwoWay}" IsLightDismissEnabled="True" PreferredPlacement="Bottom" Title="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipTitle, Mode=OneWay}" Subtitle="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipSubtitle, Mode=OneWay}" ActionButtonContent="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipAction, Mode=OneWay}" ActionButtonClick="OnAutoFingeringTipActionClick" Closed="OnAutoFingeringTipClosed" AutomationProperties.AutomationId="AutoFingeringTeachingTip" />
+        <TeachingTip x:Name="AutoFingeringTeachingTip" Target="{x:Bind AutoFingeringSplitButton}" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}" IsOpen="{Binding IsAutoFingeringTipOpen, Mode=TwoWay}" IsLightDismissEnabled="True" PreferredPlacement="Bottom" Title="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipTitle, Mode=OneWay}" Subtitle="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipSubtitle, Mode=OneWay}" ActionButtonContent="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipAction, Mode=OneWay}" ActionButtonClick="OnAutoFingeringTipActionClick" Closed="OnAutoFingeringTipClosed" AutomationProperties.AutomationId="AutoFingeringTeachingTip" />
     </Grid>
 </UserControl>

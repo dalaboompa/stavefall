@@ -699,6 +699,40 @@ public sealed class AutoFingeringTests
         }
     }
 
+    [Fact]
+    public void AutoFingeringResult_PopulatesAppliedOptionsMetadata_AndCountsChangedNotesAccurately()
+    {
+        SongModel song = BuildScaleSong([60, 62, 64, 65, 67, 69, 71, 72], HandAssignment.Right, stepTicks: 480);
+        AutoFingeringResult result = PianoPlayerAutoFingerer.Generate(
+            song,
+            new AutoFingeringOptions
+            {
+                HandSize = HandSize.L,
+                Depth = 7,
+                HandScope = AutoFingeringHandScope.RightOnly,
+                ExistingPolicy = ExistingFingeringPolicy.ReplaceAll,
+                StartBar = 1,
+                EndBar = 2
+            });
+
+        Assert.Equal(HandSize.L, result.HandSize);
+        Assert.Equal(7, result.Depth);
+        Assert.Equal(AutoFingeringHandScope.RightOnly, result.HandScope);
+        Assert.Equal(ExistingFingeringPolicy.ReplaceAll, result.ExistingPolicy);
+        Assert.Equal(1, result.StartBar);
+        Assert.Equal(2, result.EndBar);
+
+        var before = new Dictionary<int, byte> { [0] = 1, [1] = 2, [2] = 3, [3] = 4 };
+        var same = new Dictionary<int, byte> { [0] = 1, [1] = 2, [2] = 3, [3] = 4 };
+        var modified = new Dictionary<int, byte> { [0] = 1, [1] = 3, [2] = 3, [4] = 5 };
+
+        Assert.Equal(0, AutoFingeringResult.CountChangedNotes(before, same));
+        Assert.Equal(4, AutoFingeringResult.CountChangedNotes(null, before));
+        Assert.Equal(4, AutoFingeringResult.CountChangedNotes(before, null));
+        // Note 1 changed (2->3), Note 3 removed, Note 4 added => 3 changes.
+        Assert.Equal(3, AutoFingeringResult.CountChangedNotes(before, modified));
+    }
+
     private static byte[] ExtractFingeringArray(AutoFingeringResult result, int count)
     {
         var arr = new byte[count];

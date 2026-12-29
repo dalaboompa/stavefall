@@ -151,4 +151,51 @@ public readonly record struct AutoFingeringProgress(HandAssignment CurrentHand, 
 }
 
 /// <summary>Immutable result returned by <see cref="PianoPlayerAutoFingerer"/>.</summary>
-public sealed record AutoFingeringResult(IReadOnlyDictionary<int, byte> Fingerings, int AnnotatedNoteCount, int AnchoredNoteCount, int RightHandCount, int LeftHandCount, HandSize HandSize, int Depth);
+public sealed record AutoFingeringResult(
+    IReadOnlyDictionary<int, byte> Fingerings,
+    int AnnotatedNoteCount,
+    int AnchoredNoteCount,
+    int RightHandCount,
+    int LeftHandCount,
+    HandSize HandSize,
+    int Depth,
+    AutoFingeringHandScope HandScope = AutoFingeringHandScope.BothHands,
+    ExistingFingeringPolicy ExistingPolicy = ExistingFingeringPolicy.KeepAsAnchors,
+    int? StartBar = null,
+    int? EndBar = null)
+{
+    /// <summary>Counts notes whose valid fingering (<c>1..5</c>) was added, removed, or changed between <paramref name="before"/> and <paramref name="after"/>.</summary>
+    public static int CountChangedNotes(IReadOnlyDictionary<int, byte>? before, IReadOnlyDictionary<int, byte>? after)
+    {
+        int changed = 0;
+        if (after is { Count: > 0 })
+        {
+            foreach (KeyValuePair<int, byte> kvp in after)
+            {
+                if (kvp.Key < 0 || kvp.Value is < 1 or > 5)
+                {
+                    continue;
+                }
+                if (before is null || !before.TryGetValue(kvp.Key, out byte prev) || prev != kvp.Value)
+                {
+                    changed++;
+                }
+            }
+        }
+        if (before is { Count: > 0 })
+        {
+            foreach (KeyValuePair<int, byte> kvp in before)
+            {
+                if (kvp.Key < 0 || kvp.Value is < 1 or > 5)
+                {
+                    continue;
+                }
+                if (after is null || !after.TryGetValue(kvp.Key, out byte next) || next is < 1 or > 5)
+                {
+                    changed++;
+                }
+            }
+        }
+        return changed;
+    }
+}

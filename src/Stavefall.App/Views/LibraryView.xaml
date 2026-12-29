@@ -32,7 +32,7 @@
             </StackPanel>
         </Grid>
 
-        <InfoBar x:Name="LibraryInfoBar" Grid.Row="1" Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasBanner, Mode=OneWay}" Message="{Binding BannerMessage}" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnInfoBarCloseClick">
+        <InfoBar x:Name="LibraryInfoBar" Grid.Row="1" Title="{Binding BannerTitle}" Visibility="{Binding HasBanner, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasBanner, Mode=TwoWay}" Message="{Binding BannerMessage}" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnInfoBarCloseClick">
             <InfoBar.ActionButton>
                 <Button x:Name="LibraryUndoFingeringButton" Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" Visibility="{Binding CanUndoBannerAction, Converter={StaticResource BoolToVisibility}}" Command="{Binding UndoLastFingeringChangeCommand}" AutomationProperties.AutomationId="LibraryUndoFingeringButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
             </InfoBar.ActionButton>

@@ -333,7 +333,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        if (_viewModel.IsPracticeActive && _viewModel.Practice.HasLoadedSong)
+        if (_viewModel.IsPracticeActive && _viewModel.Practice.CanRunAutoFingering)
         {
             _ = PracticeViewControl.OpenAutoFingeringDialogAsync();
         }

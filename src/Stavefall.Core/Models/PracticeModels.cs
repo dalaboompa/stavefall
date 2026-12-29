@@ -107,7 +107,8 @@ public sealed record LibraryEntry(
     string Id, string Title, string FileName, double DurationMs, int TrackCount, int NoteCount, DateTime ImportedUtc,
     DateTime? LastPracticedUtc = null, double? BestScore = null,
     IReadOnlyDictionary<int, HandAssignment>? TrackHandOverrides = null, int? SplitPoint = null,
-    bool HasAutoFingerings = false, HandSize? AutoFingeringHandSize = null, int? AutoFingeringDepth = null, int? AutoFingeringNoteCount = null);
+    bool HasAutoFingerings = false, HandSize? AutoFingeringHandSize = null, int? AutoFingeringDepth = null, int? AutoFingeringNoteCount = null,
+    AutoFingeringHandScope? AutoFingeringHandScope = null);
 
 /// <summary>Represents the number of mistakes recorded in a single musical bar.</summary>
 public sealed record BarMistake(int BarNumber, int MistakeCount);

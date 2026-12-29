@@ -29,7 +29,18 @@ public static class PianoPlayerAutoFingerer
         IReadOnlyDictionary<int, byte>? existing = normalized.ExistingFingerings ?? song.NoteFingerings;
         if (notes.Length == 0)
         {
-            return new AutoFingeringResult(new Dictionary<int, byte>(0), 0, 0, 0, 0, normalized.HandSize, normalized.Depth);
+            return new AutoFingeringResult(
+                new Dictionary<int, byte>(0),
+                0,
+                0,
+                0,
+                0,
+                normalized.HandSize,
+                normalized.Depth,
+                normalized.HandScope,
+                normalized.ExistingPolicy,
+                normalized.StartBar,
+                normalized.EndBar);
         }
 
         bool runRight = normalized.HandScope is AutoFingeringHandScope.BothHands or AutoFingeringHandScope.RightOnly;
@@ -123,7 +134,18 @@ public static class PianoPlayerAutoFingerer
         {
             ApplyHandOutputs(leftOutputs, leftBuild.DuplicateMappings, noteBarNumbers, normalized, outputFingerings, ref leftCount, ref anchoredCount);
         }
-        return new AutoFingeringResult(outputFingerings, rightCount + leftCount, anchoredCount, rightCount, leftCount, normalized.HandSize, normalized.Depth);
+        return new AutoFingeringResult(
+            outputFingerings,
+            rightCount + leftCount,
+            anchoredCount,
+            rightCount,
+            leftCount,
+            normalized.HandSize,
+            normalized.Depth,
+            normalized.HandScope,
+            normalized.ExistingPolicy,
+            normalized.StartBar,
+            normalized.EndBar);
     }
 
     private static PianoPlayerNoteOutput[] RunHandOptimizer(HandAssignment hand, AutoFingeringOptions o, PianoPlayerNoteInput[] notes, Action<int, int, int>? cb, CancellationToken ct)

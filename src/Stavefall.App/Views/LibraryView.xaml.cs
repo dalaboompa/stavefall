@@ -17,7 +17,7 @@ public sealed partial class LibraryView : UserControl
 {
     private const double StackBreakpointPx = 860.0;
     private LibraryViewModel? _boundVm;
-    private bool _isStackedLayout, _languageSubscribed;
+    private bool _isStackedLayout, _languageSubscribed, _isBannerOpen;
 
     /// <summary>Initializes a new instance of <see cref="LibraryView"/>.</summary>
     public LibraryView()
@@ -47,6 +47,7 @@ public sealed partial class LibraryView : UserControl
             _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
         }
         _boundVm = args.NewValue as LibraryViewModel;
+        _isBannerOpen = _boundVm?.HasBanner == true;
         if (_boundVm is not null)
         {
             _boundVm.PropertyChanged += OnViewModelPropertyChanged;
@@ -66,15 +67,37 @@ public sealed partial class LibraryView : UserControl
             _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
             _boundVm = null;
         }
+        _isBannerOpen = false;
     }
 
     private void OnLocalizationLanguageChanged() => ViewLayoutHelpers.RefreshComboBoxItemTemplate(LibrarySortComboBox);
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_boundVm is not null && e.PropertyName is nameof(LibraryViewModel.IsBannerError) or nameof(LibraryViewModel.IsBannerWarning) or nameof(LibraryViewModel.HasBanner))
+        if (_boundVm is null)
+        {
+            return;
+        }
+        if (e.PropertyName is nameof(LibraryViewModel.IsBannerError) or nameof(LibraryViewModel.IsBannerWarning) or nameof(LibraryViewModel.HasBanner))
         {
             SyncInfoBarSeverity(_boundVm);
+            if (e.PropertyName == nameof(LibraryViewModel.HasBanner) && !_boundVm.HasBanner)
+            {
+                _isBannerOpen = false;
+            }
+        }
+        if (e.PropertyName == nameof(LibraryViewModel.BannerNotificationVersion) && _boundVm.HasBanner)
+        {
+            bool wasAlreadyOpen = _isBannerOpen;
+            _isBannerOpen = true;
+            InfoBarSeverity severity = _boundVm.IsBannerError ? InfoBarSeverity.Error : _boundVm.IsBannerWarning ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+            ViewLayoutHelpers.AnnounceInfoBarUpdate(
+                LibraryInfoBar,
+                severity,
+                _boundVm.BannerTitle,
+                _boundVm.BannerMessage,
+                "StavefallLibraryNotice",
+                wasAlreadyOpen);
         }
     }
 
@@ -160,7 +183,7 @@ public sealed partial class LibraryView : UserControl
             return;
         }
         var dialog = new AutoFingeringDialog(dialogVm);
-        if (await UiDialogGate.Shared.ShowAsync(dialog, this) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        if (await UiDialogGate.Shared.ShowAsync(dialog, this, LibraryGenerateFingeringsButton) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
         {
             await vm.ApplyAutoFingeringResultAsync(dialogVm.SongId, generated);
         }

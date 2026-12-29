@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -32,6 +33,35 @@ internal static class ViewLayoutHelpers
         bar.Message = message;
         bar.Visibility = Visibility.Visible;
         bar.IsOpen = true;
+    }
+
+    internal static void AnnounceInfoBarUpdate(
+        InfoBar bar,
+        InfoBarSeverity severity,
+        string? title,
+        string? message,
+        string activityId,
+        bool wasAlreadyOpen)
+    {
+        bar.Severity = severity;
+        if (!wasAlreadyOpen)
+        {
+            return;
+        }
+
+        string announcement = string.IsNullOrWhiteSpace(title)
+            ? (message ?? string.Empty)
+            : string.IsNullOrWhiteSpace(message)
+                ? title
+                : $"{title}. {message}";
+        if (!string.IsNullOrWhiteSpace(announcement) && FrameworkElementAutomationPeer.CreatePeerForElement(bar) is { } peer)
+        {
+            peer.RaiseNotificationEvent(
+                AutomationNotificationKind.ActionCompleted,
+                AutomationNotificationProcessing.ImportantMostRecent,
+                announcement,
+                activityId);
+        }
     }
 
     internal static void HandleSongDragOver(DragEventArgs e, string caption)

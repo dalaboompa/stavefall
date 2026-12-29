@@ -68,7 +68,7 @@ public static class WinUiKeyMapper
     /// activation must not be hijacked by global shortcuts (WCAG 2.1.1).
     /// </summary>
     public static bool IsInteractiveControlFocused(object? focusedElement) =>
-        HasAncestor(focusedElement, static cur => cur is CheckBox or ToggleButton or ToggleSwitch or RadioButton or Button or Slider or ComboBox or NavigationViewItem);
+        HasAncestor(focusedElement, static cur => cur is ButtonBase or ToggleSwitch or Slider or ComboBox or NavigationViewItem or SplitButton or Expander);
 
     private static bool HasAncestor(object? focusedElement, Func<DependencyObject, bool> predicate)
     {

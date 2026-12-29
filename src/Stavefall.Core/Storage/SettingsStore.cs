@@ -39,6 +39,8 @@ public sealed record AppSettings
     public const HandSize DefaultAutoFingeringHandSize = HandSize.M;
     /// <summary>Default lookahead search depth used by Auto Fingering (<c>0</c> = automatic).</summary>
     public const int DefaultAutoFingeringDepthSetting = AutoFingeringOptions.DefaultDepth;
+    /// <summary>Default hand scope used by Auto Fingering (<see cref="AutoFingeringHandScope.BothHands"/>).</summary>
+    public const AutoFingeringHandScope DefaultAutoFingeringHandScopeSetting = AutoFingeringHandScope.BothHands;
 
     private readonly string _theme = DefaultTheme, _rightHandColor = DefaultRightHandColor, _leftHandColor = DefaultLeftHandColor;
 
@@ -59,14 +61,15 @@ public sealed record AppSettings
         PlayModeStartReadiness playModeStartReadiness = DefaultPlayModeStartReadiness,
         int playModeCountdownSeconds = DefaultPlayModeCountdownSeconds, LibrarySortOrder librarySortOrder = DefaultLibrarySortOrder,
         bool showFingerings = true, HandSize defaultHandSize = DefaultAutoFingeringHandSize,
-        int defaultAutoFingeringDepth = DefaultAutoFingeringDepthSetting, bool hasSeenAutoFingeringTip = false)
+        int defaultAutoFingeringDepth = DefaultAutoFingeringDepthSetting, bool hasSeenAutoFingeringTip = false,
+        AutoFingeringHandScope defaultAutoFingeringHandScope = DefaultAutoFingeringHandScopeSetting)
     {
         (LastInputDeviceName, LastOutputDeviceName, OutputMode, LatencyOffsetMs) = (lastInputDeviceName, lastOutputDeviceName, outputMode, latencyOffsetMs);
         (PerfectMs, GoodMs, OkMs, SplitPoint, Theme, FallSpeed, ShowNoteNames) = (perfectMs, goodMs, okMs, splitPoint, theme ?? DefaultTheme, fallSpeed, showNoteNames);
         (RightHandColor, LeftHandColor, QuantizationGrid, ViewMode, PracticeMode) = (rightHandColor ?? DefaultRightHandColor, leftHandColor ?? DefaultLeftHandColor, quantizationGrid, viewMode, practiceMode);
         (ShowAllPracticeControls, TextScalePercent, StarterSongsOffered, MidiThruEnabled, LanguageTag) = (showAllPracticeControls, textScalePercent, starterSongsOffered, midiThruEnabled, languageTag);
         (PlayModeStartReadiness, PlayModeCountdownSeconds, LibrarySortOrder, ShowFingerings) = (playModeStartReadiness, playModeCountdownSeconds, librarySortOrder, showFingerings);
-        (DefaultHandSize, DefaultAutoFingeringDepth, HasSeenAutoFingeringTip) = (defaultHandSize, defaultAutoFingeringDepth, hasSeenAutoFingeringTip);
+        (DefaultHandSize, DefaultAutoFingeringDepth, HasSeenAutoFingeringTip, DefaultAutoFingeringHandScope) = (defaultHandSize, defaultAutoFingeringDepth, hasSeenAutoFingeringTip, defaultAutoFingeringHandScope);
     }
 
     /// <summary>Gets the name of the last selected MIDI input device.</summary>
@@ -160,6 +163,9 @@ public sealed record AppSettings
     public HandSize DefaultHandSize { get; init; } = DefaultAutoFingeringHandSize;
     /// <summary>Gets the default Auto Fingering search depth (<c>0</c> = automatic, or <c>5..9</c>).</summary>
     public int DefaultAutoFingeringDepth { get; init; } = DefaultAutoFingeringDepthSetting;
+    /// <summary>Gets the default Auto Fingering hand scope.</summary>
+    [JsonConverter(typeof(StrictEnumJsonConverter<AutoFingeringHandScope>))]
+    public AutoFingeringHandScope DefaultAutoFingeringHandScope { get; init; } = DefaultAutoFingeringHandScopeSetting;
     /// <summary>Gets a value indicating whether the one-time Auto Fingering discovery tip has already been shown.</summary>
     public bool HasSeenAutoFingeringTip
     {
@@ -196,7 +202,8 @@ public sealed record AppSettings
             PlayModeCountdownSeconds = Math.Clamp(PlayModeCountdownSeconds, MinPlayModeCountdownSeconds, MaxPlayModeCountdownSeconds),
             LibrarySortOrder = Enum.IsDefined(LibrarySortOrder) ? LibrarySortOrder : DefaultLibrarySortOrder,
             DefaultHandSize = Enum.IsDefined(DefaultHandSize) ? DefaultHandSize : DefaultAutoFingeringHandSize,
-            DefaultAutoFingeringDepth = AutoFingeringOptions.NormalizeDepth(DefaultAutoFingeringDepth)
+            DefaultAutoFingeringDepth = AutoFingeringOptions.NormalizeDepth(DefaultAutoFingeringDepth),
+            DefaultAutoFingeringHandScope = Enum.IsDefined(DefaultAutoFingeringHandScope) ? DefaultAutoFingeringHandScope : DefaultAutoFingeringHandScopeSetting
         };
     }
 

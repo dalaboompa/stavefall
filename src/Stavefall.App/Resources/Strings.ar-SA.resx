@@ -1009,6 +1009,105 @@
   <data name="Settings_DefaultFingeringDepthAutomationName" xml:space="preserve">
     <value>عمق الاستباق الافتراضي لترقيم الأصابع التلقائي</value>
   </data>
+  <data name="Settings_DefaultHandScope" xml:space="preserve">
+    <value>اليدان الافتراضيتان للترقيم</value>
+  </data>
+  <data name="Settings_DefaultHandScopeDesc" xml:space="preserve">
+    <value>يحدد اليد أو اليدين اللتين تحصلان على ترقيم الأصابع المنشأ افتراضياً. يتم تحديثه تلقائياً إلى آخر إعداد طبّقته.</value>
+  </data>
+  <data name="Settings_DefaultHandScopeAutomationName" xml:space="preserve">
+    <value>اليدان الافتراضيتان لإنشاء ترقيم الأصابع لهما</value>
+  </data>
+  <data name="AutoFingering_DepthAutoShort" xml:space="preserve">
+    <value>تلقائي</value>
+  </data>
+  <data name="AutoFingering_DepthShortFormat" xml:space="preserve">
+    <value>عمق {0}</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortBoth" xml:space="preserve">
+    <value>اليدان</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortRight" xml:space="preserve">
+    <value>اليمنى</value>
+  </data>
+  <data name="AutoFingering_HandScopeShortLeft" xml:space="preserve">
+    <value>اليسرى</value>
+  </data>
+  <data name="AutoFingering_BarRangeShortFormat" xml:space="preserve">
+    <value>الموازير {0}–{1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryFormat" xml:space="preserve">
+    <value>اليد {0} · {1}</value>
+  </data>
+  <data name="AutoFingering_AppliedSummaryScopedFormat" xml:space="preserve">
+    <value>اليد {0} · {1} · {2}</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusAutoFormat" xml:space="preserve">
+    <value>المطبّق حالياً: تلقائي ({0})</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusOriginal" xml:space="preserve">
+    <value>المطبّق حالياً: أصلي (MusicXML)</value>
+  </data>
+  <data name="AutoFingering_CurrentStatusNone" xml:space="preserve">
+    <value>المطبّق حالياً: لا يوجد</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeOriginal" xml:space="preserve">
+    <value>MusicXML</value>
+  </data>
+  <data name="Practice_AutoFingeringBadgeHiddenFormat" xml:space="preserve">
+    <value>{0} (مخفي)</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
+    <value>تطبيق سريع لترقيم الأصابع التلقائي ({0}) · Ctrl+Shift+F للخيارات</value>
+  </data>
+  <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
+    <value>المطبّق: {0}. انقر لإعادة تطبيق الإعدادات المحفوظة ({1}) أو اضغط Ctrl+Shift+F للخيارات.</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
+    <value>ترقيم الأصابع التلقائي، المطبّق: {0}. فعّل لإعادة تطبيق الإعدادات المحفوظة ({1}).</value>
+  </data>
+  <data name="Practice_AutoFingeringAutomationDefaultFormat" xml:space="preserve">
+    <value>ترقيم الأصابع التلقائي. فعّل لتطبيق الإعدادات المحفوظة ({0}).</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleApplied" xml:space="preserve">
+    <value>تم تطبيق ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUpdated" xml:space="preserve">
+    <value>تم تحديث ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUnchanged" xml:space="preserve">
+    <value>لم يتغير ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleCleared" xml:space="preserve">
+    <value>تم مسح ترقيم الأصابع</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleRestored" xml:space="preserve">
+    <value>تمت استعادة ترقيم الأصابع الأصلي</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleUndone" xml:space="preserve">
+    <value>تم التراجع عن تغيير ترقيم الأصابع</value>
+  </data>
+  <data name="Practice_FingeringInfoTitleError" xml:space="preserve">
+    <value>تعذّر تطبيق ترقيم الأصابع التلقائي</value>
+  </data>
+  <data name="Practice_FingeringAppliedFormat" xml:space="preserve">
+    <value>تم تطبيق ترقيم الأصابع على {0} نغمة ({1}).</value>
+  </data>
+  <data name="Practice_FingeringAppliedAnchoredFormat" xml:space="preserve">
+    <value>تم تطبيق ترقيم الأصابع على {0} نغمة ({1} نقطة ارتكاز؛ {2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffFormat" xml:space="preserve">
+    <value>تم تحديث {0} من أصل {1} نغمة ({2}).</value>
+  </data>
+  <data name="Practice_FingeringUpdatedDiffAnchoredFormat" xml:space="preserve">
+    <value>تم تحديث {0} من أصل {1} نغمة ({2} نقطة ارتكاز؛ {3}).</value>
+  </data>
+  <data name="Practice_FingeringUnchangedFormat" xml:space="preserve">
+    <value>جميع النغمات ({0}) تطابق هذا الإعداد بالفعل ({1}).</value>
+  </data>
+  <data name="Library_FingeringsStatusAutoDetailedFormat" xml:space="preserve">
+    <value>تلقائي ({0})</value>
+  </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>فتح خيارات ترقيم الأصابع التلقائي للمقطوعة الحالية</value>
   </data>

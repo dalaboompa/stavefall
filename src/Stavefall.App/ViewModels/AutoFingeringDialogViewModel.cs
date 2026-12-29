@@ -21,6 +21,13 @@ public sealed record FingeringDepthOption(int Depth, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>Display option representing a selectable Auto Fingering hand scope (<see cref="AutoFingeringHandScope"/>).</summary>
+public sealed record HandScopeOption(AutoFingeringHandScope Scope, string Label)
+{
+    /// <inheritdoc />
+    public override string ToString() => Label;
+}
+
 /// <summary>Shared localized option builders for Auto Fingering hand-size and search-depth selectors.</summary>
 public static class AutoFingeringOptionLists
 {
@@ -75,6 +82,85 @@ public static class AutoFingeringOptionLists
         return options.FirstOrDefault(o => o.Size == target) ?? options.FirstOrDefault(static o => o.Size == HandSize.M) ?? options[0];
     }
 
+    /// <summary>Builds the ordered list of localized <see cref="HandScopeOption"/> choices (Both, Right, Left).</summary>
+    public static IReadOnlyList<HandScopeOption> BuildHandScopeOptions() =>
+    [
+        new HandScopeOption(AutoFingeringHandScope.BothHands, LocalizationService.GetString("AutoFingering_HandsBoth")),
+        new HandScopeOption(AutoFingeringHandScope.RightOnly, LocalizationService.GetString("AutoFingering_HandsRightOnly")),
+        new HandScopeOption(AutoFingeringHandScope.LeftOnly, LocalizationService.GetString("AutoFingering_HandsLeftOnly"))
+    ];
+
+    /// <summary>Finds the matching <see cref="HandScopeOption"/> in <paramref name="options"/>, falling back to <see cref="AutoFingeringHandScope.BothHands"/>.</summary>
+    public static HandScopeOption FindHandScopeOption(IReadOnlyList<HandScopeOption> options, AutoFingeringHandScope target)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.FirstOrDefault(o => o.Scope == target) ?? options[0];
+    }
+
+    /// <summary>Formats a compact localized search-depth label (e.g. <c>"Auto"</c> or <c>"Depth 7"</c>).</summary>
+    public static string FormatDepthShort(int depth)
+    {
+        int normalized = AutoFingeringOptions.NormalizeDepth(depth);
+        return normalized == AutoFingeringOptions.DefaultDepth
+            ? LocalizationService.GetString("AutoFingering_DepthAutoShort")
+            : LocalizationService.Format("AutoFingering_DepthShortFormat", normalized.ToString(CultureInfo.CurrentCulture));
+    }
+
+    /// <summary>Formats a compact localized hand-scope label (<c>"Both"</c>, <c>"RH"</c>, or <c>"LH"</c>).</summary>
+    public static string FormatHandScopeShort(AutoFingeringHandScope scope) => LocalizationService.GetString(scope switch
+    {
+        AutoFingeringHandScope.RightOnly => "AutoFingering_HandScopeShortRight",
+        AutoFingeringHandScope.LeftOnly => "AutoFingering_HandScopeShortLeft",
+        _ => "AutoFingering_HandScopeShortBoth"
+    });
+
+    /// <summary>Formats a compact localized summary of applied Auto Fingering settings (hand size, depth, optional scope and bar range).</summary>
+    public static string FormatAppliedSummary(HandSize handSize, int depth, AutoFingeringHandScope handScope = AutoFingeringHandScope.BothHands, int? startBar = null, int? endBar = null)
+    {
+        string depthText = FormatDepthShort(depth);
+        string core = handScope == AutoFingeringHandScope.BothHands
+            ? LocalizationService.Format("AutoFingering_AppliedSummaryFormat", handSize, depthText)
+            : LocalizationService.Format("AutoFingering_AppliedSummaryScopedFormat", handSize, depthText, FormatHandScopeShort(handScope));
+        if (startBar.HasValue && endBar.HasValue)
+        {
+            string range = LocalizationService.Format(
+                "AutoFingering_BarRangeShortFormat",
+                startBar.Value.ToString(CultureInfo.CurrentCulture),
+                endBar.Value.ToString(CultureInfo.CurrentCulture));
+            return $"{core} · {range}";
+        }
+        return core;
+    }
+
+    /// <summary>Formats the localized InfoBar title and message describing an applied Auto Fingering run and how many notes changed.</summary>
+    public static string FormatAppliedInfoMessage(AutoFingeringResult result, int changedNoteCount, bool hadPriorFingerings, out string title)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        string summary = FormatAppliedSummary(result.HandSize, result.Depth, result.HandScope, result.StartBar, result.EndBar);
+        string totalText = result.AnnotatedNoteCount.ToString(CultureInfo.CurrentCulture);
+        string anchoredText = result.AnchoredNoteCount.ToString(CultureInfo.CurrentCulture);
+        string changedText = changedNoteCount.ToString(CultureInfo.CurrentCulture);
+
+        if (!hadPriorFingerings)
+        {
+            title = LocalizationService.GetString("Practice_FingeringInfoTitleApplied");
+            return result.AnchoredNoteCount > 0
+                ? LocalizationService.Format("Practice_FingeringAppliedAnchoredFormat", totalText, anchoredText, summary)
+                : LocalizationService.Format("Practice_FingeringAppliedFormat", totalText, summary);
+        }
+
+        if (changedNoteCount > 0)
+        {
+            title = LocalizationService.GetString("Practice_FingeringInfoTitleUpdated");
+            return result.AnchoredNoteCount > 0
+                ? LocalizationService.Format("Practice_FingeringUpdatedDiffAnchoredFormat", changedText, totalText, anchoredText, summary)
+                : LocalizationService.Format("Practice_FingeringUpdatedDiffFormat", changedText, totalText, summary);
+        }
+
+        title = LocalizationService.GetString("Practice_FingeringInfoTitleUnchanged");
+        return LocalizationService.Format("Practice_FingeringUnchangedFormat", totalText, summary);
+    }
+
     /// <summary>Finds the matching <see cref="FingeringDepthOption"/> in <paramref name="options"/>, falling back to Auto (<c>0</c>).</summary>
     public static FingeringDepthOption FindDepthOption(IReadOnlyList<FingeringDepthOption> options, int depth)
     {
@@ -96,7 +182,17 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
     private AutoFingeringProgress _latestProgress;
 
     /// <summary>Initializes a new instance of <see cref="AutoFingeringDialogViewModel"/>.</summary>
-    public AutoFingeringDialogViewModel(SongModel song, HandAssignment[] handAssignments, IReadOnlyDictionary<int, byte>? currentFingerings, HandSize defaultHandSize = HandSize.M, int defaultDepth = AutoFingeringOptions.DefaultDepth, int? initialLoopStartBar = null, int? initialLoopEndBar = null)
+    public AutoFingeringDialogViewModel(
+        SongModel song,
+        HandAssignment[] handAssignments,
+        IReadOnlyDictionary<int, byte>? currentFingerings,
+        HandSize defaultHandSize = HandSize.M,
+        int defaultDepth = AutoFingeringOptions.DefaultDepth,
+        int? initialLoopStartBar = null,
+        int? initialLoopEndBar = null,
+        AutoFingeringHandScope defaultHandScope = AutoFingeringHandScope.BothHands,
+        bool existingAreAutoGenerated = false,
+        string? currentAppliedSummary = null)
     {
         _song = song ?? throw new ArgumentNullException(nameof(song));
         _handAssignments = handAssignments ?? throw new ArgumentNullException(nameof(handAssignments));
@@ -107,14 +203,25 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
         _currentFingerings = currentFingerings;
         MaxBarNumber = Math.Max(1, _song.Bars.Count);
         HasExistingFingerings = currentFingerings is { Count: > 0 };
+        CurrentAppliedSummary = currentAppliedSummary ?? string.Empty;
+        HasCurrentAppliedSummary = !string.IsNullOrWhiteSpace(CurrentAppliedSummary);
         HandSizeOptions = AutoFingeringOptionLists.BuildHandSizeOptions();
         DepthOptions = AutoFingeringOptionLists.BuildDepthOptions();
         _selectedHandSize = AutoFingeringOptionLists.FindHandSizeOption(HandSizeOptions, defaultHandSize);
         _handSizeSpanText = AutoFingeringOptionLists.FormatHandSizeSpan(_selectedHandSize.Size);
         _selectedDepth = AutoFingeringOptionLists.FindDepthOption(DepthOptions, defaultDepth);
+        _selectedHandScopeIndex = defaultHandScope switch
+        {
+            AutoFingeringHandScope.RightOnly => 1,
+            AutoFingeringHandScope.LeftOnly => 2,
+            _ => 0
+        };
+        _selectedExistingPolicyIndex = HasExistingFingerings && existingAreAutoGenerated ? 1 : 0;
         int clampedStart = initialLoopStartBar.HasValue ? Math.Clamp(initialLoopStartBar.Value, 1, MaxBarNumber) : 1;
         _startBar = clampedStart;
         _endBar = initialLoopEndBar.HasValue ? Math.Clamp(initialLoopEndBar.Value, clampedStart, MaxBarNumber) : MaxBarNumber;
+        _isAdvancedExpanded = AutoFingeringOptions.NormalizeDepth(defaultDepth) != AutoFingeringOptions.DefaultDepth
+            || (initialLoopStartBar.HasValue && initialLoopEndBar.HasValue);
     }
 
     /// <summary>Gets the target song identifier.</summary>
@@ -130,6 +237,16 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
     public double MaxBarNumberDouble => MaxBarNumber;
     /// <summary>Gets a value indicating whether the song currently has active fingerings that can be anchored or replaced.</summary>
     public bool HasExistingFingerings
+    {
+        get;
+    }
+    /// <summary>Gets a value indicating whether a current-fingering status summary should be displayed at the top of the dialog.</summary>
+    public bool HasCurrentAppliedSummary
+    {
+        get;
+    }
+    /// <summary>Gets the localized summary of the fingerings currently applied to this song.</summary>
+    public string CurrentAppliedSummary
     {
         get;
     }
@@ -173,6 +290,8 @@ public sealed partial class AutoFingeringDialogViewModel : ObservableObject
     [ObservableProperty] private double _startBar;
     /// <summary>Gets or sets the 1-based inclusive end bar bound.</summary>
     [ObservableProperty] private double _endBar;
+    /// <summary>Gets or sets a value indicating whether the Advanced Options expander is open.</summary>
+    [ObservableProperty] private bool _isAdvancedExpanded;
     /// <summary>Gets a value indicating whether Auto Fingering generation is currently running.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInputsEnabled))] private bool _isRunning;
     /// <summary>Gets the determinate progress percentage (<c>0..100</c>).</summary>

@@ -21,7 +21,8 @@ public sealed partial class SettingsView : UserControl
 {
     private const double CompactCardBreakpointPx = 680.0;
     private WinUiInputPaneController? _inputPaneController;
-    private bool _noticesLoaded, _isCompactCards, _languageSubscribed;
+    private bool _noticesLoaded, _languageSubscribed;
+    private bool? _isCompactCards;
 
     /// <summary>Initializes a new instance of <see cref="SettingsView"/>.</summary>
     public SettingsView()
@@ -80,12 +81,17 @@ public sealed partial class SettingsView : UserControl
 
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        bool compact = e.NewSize.Width > 1.0 && e.NewSize.Width < CompactCardBreakpointPx;
+        if (e.NewSize.Width <= 1.0)
+        {
+            return;
+        }
+        bool compact = e.NewSize.Width < CompactCardBreakpointPx;
         if (compact == _isCompactCards)
         {
             return;
         }
         _isCompactCards = compact;
+        UpdateAutoFingeringComboBoxSizing(compact);
         foreach (UIElement child in SettingsCardsPanel.Children)
         {
             if (child is SettingsCard card)
@@ -94,6 +100,18 @@ public sealed partial class SettingsView : UserControl
             }
         }
         ApplyResponsiveCard(PlayModeReadinessCtrlCol, PlayModeReadinessActionsPanel, compact);
+    }
+
+    private void UpdateAutoFingeringComboBoxSizing(bool compact)
+    {
+        double minWidth = compact ? 0.0 : 200.0;
+        double maxWidth = compact ? double.PositiveInfinity : 260.0;
+        SettingsDefaultHandSizeComboBox.MinWidth = minWidth;
+        SettingsDefaultHandSizeComboBox.MaxWidth = maxWidth;
+        SettingsDefaultFingeringDepthComboBox.MinWidth = minWidth;
+        SettingsDefaultFingeringDepthComboBox.MaxWidth = maxWidth;
+        SettingsDefaultHandScopeComboBox.MinWidth = minWidth;
+        SettingsDefaultHandScopeComboBox.MaxWidth = maxWidth;
     }
 
     private static void ApplyResponsiveCard(ColumnDefinition ctrlCol, FrameworkElement control, bool compact) =>
@@ -149,7 +167,7 @@ public sealed partial class SettingsView : UserControl
                 CloseButtonText = LocalizationService.GetString("Settings_RestoreConfirmCancel"),
                 DefaultButton = ContentDialogButton.Close
             };
-            if (await UiDialogGate.Shared.ShowAsync(confirm, this) != ContentDialogResult.Primary)
+            if (await UiDialogGate.Shared.ShowAsync(confirm, this, RestoreBackupButton) != ContentDialogResult.Primary)
             {
                 return;
             }

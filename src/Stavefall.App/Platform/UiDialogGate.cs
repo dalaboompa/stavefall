@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Stavefall.App.Localization;
 
 namespace Stavefall.App.Platform;
@@ -16,7 +17,7 @@ internal sealed class UiDialogGate
     public bool IsDialogOpen => Volatile.Read(ref _isOpen) != 0;
 
     /// <summary>Shows <paramref name="dialog"/> on <paramref name="owner"/> if no other guarded dialog is currently open.</summary>
-    public Task<ContentDialogResult?> ShowAsync(ContentDialog dialog, FrameworkElement owner)
+    public Task<ContentDialogResult?> ShowAsync(ContentDialog dialog, FrameworkElement owner, Control? fallbackFocusTarget = null)
     {
         ArgumentNullException.ThrowIfNull(dialog);
         ArgumentNullException.ThrowIfNull(owner);
@@ -24,10 +25,25 @@ internal sealed class UiDialogGate
             ? Task.FromResult<ContentDialogResult?>(null)
             : RunExclusiveAsync(async () =>
             {
+                object? previousFocus = FocusManager.GetFocusedElement(owner.XamlRoot);
                 dialog.XamlRoot = owner.XamlRoot;
-                dialog.RequestedTheme = owner.ActualTheme;
+                dialog.RequestedTheme = owner.XamlRoot.Content is FrameworkElement root ? root.RequestedTheme : owner.RequestedTheme;
                 dialog.FlowDirection = LocalizationService.Instance.CurrentFlowDirection;
-                return await dialog.ShowAsync();
+                try
+                {
+                    return await dialog.ShowAsync();
+                }
+                finally
+                {
+                    if (previousFocus is Control { IsLoaded: true, IsEnabled: true } target)
+                    {
+                        _ = target.Focus(FocusState.Programmatic);
+                    }
+                    else if (fallbackFocusTarget is { IsLoaded: true, IsEnabled: true })
+                    {
+                        _ = fallbackFocusTarget.Focus(FocusState.Programmatic);
+                    }
+                }
             });
     }
 

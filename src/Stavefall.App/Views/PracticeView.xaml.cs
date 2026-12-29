@@ -18,7 +18,7 @@ public sealed partial class PracticeView : UserControl
     private const double MinSplitFraction = 0.25, MaxSplitFraction = 0.72, WrappedToolbarBreakpointPx = 1040.0;
     private PracticeViewModel? _boundVm;
     private double _splitFraction = 0.48;
-    private bool _isDraggingSplit, _languageSubscribed;
+    private bool _isDraggingSplit, _languageSubscribed, _isFingeringInfoBarOpen;
 
     /// <summary>Initializes a new instance of <see cref="PracticeView"/>.</summary>
     public PracticeView()
@@ -87,6 +87,7 @@ public sealed partial class PracticeView : UserControl
         NotesControl.SetEngine(_boundVm.Engine);
         SheetControl.SetEngine(_boundVm.Engine);
         SyncVisualSettings(_boundVm);
+        _isFingeringInfoBarOpen = _boundVm.HasFingeringInfoBar;
         SyncFingeringInfoBarSeverity(_boundVm);
         SyncViewModeLayout(_boundVm.SelectedViewMode.Mode);
         NotesControl.SetEffectiveNoteFingerings(_boundVm.Engine.EffectiveNoteFingerings);
@@ -100,6 +101,7 @@ public sealed partial class PracticeView : UserControl
             _languageSubscribed = true;
             LocalizationService.Instance.LanguageChanged += OnLocalizationLanguageChanged;
         }
+        SyncAutoFingeringFlyoutFlowDirection();
     }
 
     private void OnViewUnloaded(object sender, RoutedEventArgs e)
@@ -117,6 +119,21 @@ public sealed partial class PracticeView : UserControl
     {
         ViewLayoutHelpers.RefreshComboBoxItemTemplate(ModeComboBox);
         ViewLayoutHelpers.RefreshComboBoxItemTemplate(HandComboBox);
+        SyncAutoFingeringFlyoutFlowDirection();
+    }
+
+    private void OnAutoFingeringFlyoutOpening(object? sender, object e) => SyncAutoFingeringFlyoutFlowDirection();
+
+    private void SyncAutoFingeringFlyoutFlowDirection()
+    {
+        FlowDirection flow = LocalizationService.Instance.CurrentFlowDirection;
+        AutoFingeringMenuFlyout.MenuFlyoutPresenterStyle = flow == FlowDirection.RightToLeft && Resources.TryGetValue("RtlMenuFlyoutPresenterStyle", out object? resource) && resource is Style rtlStyle
+            ? rtlStyle
+            : null;
+        foreach (MenuFlyoutItemBase item in AutoFingeringMenuFlyout.Items)
+        {
+            item.FlowDirection = flow;
+        }
     }
 
     private void DetachViewModel()
@@ -132,6 +149,7 @@ public sealed partial class PracticeView : UserControl
         _boundVm.EffectiveFingeringsChanged -= OnEffectiveFingeringsChanged;
         _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
         _boundVm = null;
+        _isFingeringInfoBarOpen = false;
     }
 
     private void OnVisualSettingsChanged()
@@ -170,9 +188,30 @@ public sealed partial class PracticeView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_boundVm is not null && e.PropertyName is nameof(PracticeViewModel.IsFingeringInfoBarError) or nameof(PracticeViewModel.HasFingeringInfoBar))
+        if (_boundVm is null)
+        {
+            return;
+        }
+        if (e.PropertyName is nameof(PracticeViewModel.IsFingeringInfoBarError) or nameof(PracticeViewModel.HasFingeringInfoBar))
         {
             SyncFingeringInfoBarSeverity(_boundVm);
+            if (e.PropertyName == nameof(PracticeViewModel.HasFingeringInfoBar) && !_boundVm.HasFingeringInfoBar)
+            {
+                _isFingeringInfoBarOpen = false;
+            }
+        }
+        if (e.PropertyName == nameof(PracticeViewModel.FingeringNotificationVersion) && _boundVm.HasFingeringInfoBar)
+        {
+            bool wasAlreadyOpen = _isFingeringInfoBarOpen;
+            _isFingeringInfoBarOpen = true;
+            InfoBarSeverity severity = _boundVm.IsFingeringInfoBarError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
+            ViewLayoutHelpers.AnnounceInfoBarUpdate(
+                FingeringInfoBar,
+                severity,
+                _boundVm.FingeringInfoBarTitle,
+                _boundVm.FingeringInfoBarMessage,
+                "StavefallAutoFingering",
+                wasAlreadyOpen);
         }
     }
 
@@ -181,7 +220,7 @@ public sealed partial class PracticeView : UserControl
 
     internal async Task OpenAutoFingeringDialogAsync()
     {
-        if (ViewModel is not { HasLoadedSong: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
+        if (ViewModel is not { CanRunAutoFingering: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
         {
             return;
         }
@@ -194,7 +233,7 @@ public sealed partial class PracticeView : UserControl
             return;
         }
         var dialog = new AutoFingeringDialog(dialogVm);
-        if (await UiDialogGate.Shared.ShowAsync(dialog, this) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        if (await UiDialogGate.Shared.ShowAsync(dialog, this, AutoFingeringSplitButton) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
         {
             await vm.ApplyAutoFingeringResultAsync(generated);
         }
@@ -202,7 +241,7 @@ public sealed partial class PracticeView : UserControl
 
     private void OnAutoFingeringQuickClick(SplitButton sender, SplitButtonClickEventArgs args)
     {
-        if (ViewModel is { HasLoadedSong: true } vm)
+        if (ViewModel is { CanRunAutoFingering: true } vm)
         {
             _ = vm.QuickAutoFingeringAsync();
         }
@@ -226,7 +265,11 @@ public sealed partial class PracticeView : UserControl
         _ = OpenAutoFingeringDialogAsync();
     }
     private void OnAutoFingeringTipClosed(TeachingTip sender, TeachingTipClosedEventArgs args) => ViewModel?.DismissAutoFingeringTip();
-    private void OnScoreChanged(QuantizedScore? score) => SheetControl.NotifyScoreChanged(score);
+    private void OnScoreChanged(QuantizedScore? score)
+    {
+        SheetControl.NotifyScoreChanged(score);
+        InvalidateCanvases();
+    }
     private void OnViewModeChanged(PracticeViewMode mode) => SyncViewModeLayout(mode);
 
     private void SyncViewModeLayout(PracticeViewMode mode)
@@ -315,6 +358,10 @@ public sealed partial class PracticeView : UserControl
     {
         bool wrapped = e.NewSize.Width > 1.0 && e.NewSize.Width < WrappedToolbarBreakpointPx;
         TransportDivider1.Visibility = TransportDivider2.Visibility = wrapped ? Visibility.Collapsed : Visibility.Visible;
-        OptionsDrawerScrollViewer.MaxHeight = wrapped || (e.NewSize.Height > 1.0 && e.NewSize.Height < 700.0) ? 88.0 : double.PositiveInfinity;
+        OptionsDrawerScrollViewer.MaxHeight = e.NewSize.Height > 1.0 && e.NewSize.Height < 640.0
+            ? 116.0
+            : e.NewSize.Height > 1.0 && e.NewSize.Height < 780.0
+                ? 160.0
+                : double.PositiveInfinity;
     }
 }
