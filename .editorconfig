@@ -23,7 +23,7 @@ indent_style = tab
 end_of_line = crlf
 
 # XML-based project, props, targets, manifest, XAML and resource files.
-[*.{csproj,props,targets,config,nuspec,resx,manifest,xml,axaml,xaml}]
+[*.{csproj,props,targets,config,nuspec,resx,manifest,xml,xaml}]
 indent_size = 2
 
 # JSON / YAML
@@ -39,7 +39,7 @@ trim_trailing_whitespace = false
 indent_size = 4
 
 # Binary / generated content: leave untouched.
-[*.{mid,midi,otf,ttf,png,jpg,ico,zip,dll,exe}]
+[*.{mid,midi,mxl,otf,ttf,png,jpg,ico,zip,msix,msixbundle,pri,dll,exe}]
 charset = unset
 end_of_line = unset
 insert_final_newline = unset
@@ -203,9 +203,16 @@ dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
 
-# CA2007: ConfigureAwait. Not applicable to a desktop UI application where
-# continuations must resume on the Avalonia UI thread.
+# CA2007: ConfigureAwait. Disabled globally for WinUI 3 UI-thread continuations
+# and test/benchmark harnesses; Core/Midi library projects track ConfigureAwait(false)
+# as an advisory suggestion so library code remains context-free without breaking builds.
 dotnet_diagnostic.CA2007.severity = none
+
+[src/Stavefall.Core/**.cs]
+dotnet_diagnostic.CA2007.severity = suggestion
+
+[src/Stavefall.Midi/**.cs]
+dotnet_diagnostic.CA2007.severity = suggestion
 
 # ---------------------------------------------------------------------------
 # Test projects

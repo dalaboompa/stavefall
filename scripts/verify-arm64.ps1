@@ -33,23 +33,52 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $cleanupDirs = New-Object System.Collections.Generic.List[string]
 
+function Get-RequiredSdkVersion {
+    param([string]$RepoRoot)
+
+    $globalJsonPath = Join-Path $RepoRoot "global.json"
+    if (-not (Test-Path $globalJsonPath)) {
+        return [version]"10.0.100"
+    }
+
+    $globalJson = Get-Content -Raw -Path $globalJsonPath | ConvertFrom-Json
+    return [version]$globalJson.sdk.version
+}
+
 function Resolve-DotNetForSmokeBuild {
+    $required = Get-RequiredSdkVersion -RepoRoot $repoRoot
     $candidates = @()
     $pathDotnet = Get-Command dotnet -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($pathDotnet) { $candidates += $pathDotnet.Source }
     if (-not [string]::IsNullOrWhiteSpace($env:DOTNET_ROOT)) { $candidates += (Join-Path $env:DOTNET_ROOT "dotnet.exe") }
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { $candidates += (Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe") }
     if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) { $candidates += (Join-Path $env:ProgramFiles "dotnet\dotnet.exe") }
+    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { $candidates += (Join-Path $env:USERPROFILE ".dotnet\dotnet.exe") }
 
     foreach ($candidate in ($candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique)) {
         $sdks = & $candidate --list-sdks 2>$null
-        if ($LASTEXITCODE -eq 0 -and (@($sdks) | Where-Object { $_ -match '^10\.' })) {
-            $env:DOTNET_ROOT = Split-Path -Parent $candidate
+        if ($LASTEXITCODE -ne 0) { continue }
+
+        $compatible = @()
+        foreach ($line in @($sdks)) {
+            if ($line -match '^(\d+)\.(\d+)\.(\d+)') {
+                $v = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
+                if ($v.Major -eq $required.Major -and $v.Minor -eq $required.Minor -and $v.Build -ge $required.Build) {
+                    $compatible += $v
+                }
+            }
+        }
+
+        if ($compatible.Count -gt 0) {
+            $dotnetDir = Split-Path -Parent $candidate
+            $env:DOTNET_ROOT = $dotnetDir
+            $env:DOTNET_MULTILEVEL_LOOKUP = "0"
+            $env:PATH = "$dotnetDir;$env:PATH"
             return $candidate
         }
     }
 
-    throw "A .NET 10 SDK is required to publish the ARM64 smoke build (checked PATH, DOTNET_ROOT, %LOCALAPPDATA%\Microsoft\dotnet, Program Files). Install it from https://dotnet.microsoft.com/download/dotnet/10.0 or pass -ExePath."
+    throw "A .NET SDK compatible with global.json ($required) is required to publish the ARM64 smoke build (checked PATH, DOTNET_ROOT, %LOCALAPPDATA%\Microsoft\dotnet, Program Files, %USERPROFILE%\.dotnet). Install it from https://dotnet.microsoft.com/download/dotnet/10.0 or pass -ExePath."
 }
 
 function Publish-Arm64SmokeBuild {

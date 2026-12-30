@@ -238,7 +238,7 @@ public sealed class Workflow_R1MultiResolutionAndDpiTests
         XDocument libraryXaml = HeadlessUiProbe.LoadAppXaml(Path.Combine("Views", "LibraryView.xaml"));
         XElement? trackName = libraryXaml.Descendants()
             .FirstOrDefault(e => e.Name.LocalName == "TextBlock" &&
-                                 string.Equals(e.Attribute("Text")?.Value, "{Binding TrackName}", StringComparison.Ordinal));
+                                 (e.Attribute("Text")?.Value.StartsWith("{x:Bind TrackName", StringComparison.Ordinal) ?? false));
         Assert.NotNull(trackName);
         Assert.Equal("CharacterEllipsis", trackName!.Attribute("TextTrimming")?.Value);
     }
@@ -258,7 +258,7 @@ public sealed class Workflow_R1MultiResolutionAndDpiTests
 
         bool hasPcPianoSection = scrollViewer.Descendants()
             .Any(e => e.Name.LocalName == "TextBlock" &&
-                      (e.Attribute("Text")?.Value.Contains("PC Keyboard Piano", StringComparison.Ordinal) ?? false));
+                      (e.Attribute("Text")?.Value.Contains("HelpSectionPcPiano", StringComparison.Ordinal) ?? false));
         Assert.True(hasPcPianoSection, "ShortcutsHelpOverlay must document PC Keyboard Piano section.");
     }
 

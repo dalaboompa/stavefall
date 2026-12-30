@@ -146,8 +146,11 @@ public sealed class MidiReliabilityRegressionTests : IDisposable
         IntPtr h1 = (IntPtr)0x1111;
         winMmInput.SetSimulatedOpenStateForTest(h1, new MidiDeviceInfo(0, "FP-10", true));
 
-        // Simulate MIM_ERROR followed immediately by MIM_CLOSE before ThreadPool drains.
-        winMmInput.SimulateNativeCallbackForTest(h1, WinMmInterop.MIM_ERROR, UIntPtr.Zero, UIntPtr.Zero);
+        // Simulate sustained MIM_ERROR burst (reaching threshold) followed immediately by MIM_CLOSE before ThreadPool drains.
+        for (int i = 0; i < WinMmMidiInput.ConsecutiveErrorThreshold; i++)
+        {
+            winMmInput.SimulateNativeCallbackForTest(h1, WinMmInterop.MIM_ERROR, UIntPtr.Zero, UIntPtr.Zero);
+        }
         winMmInput.SimulateNativeCallbackForTest(h1, WinMmInterop.MIM_CLOSE, UIntPtr.Zero, UIntPtr.Zero);
 
         Task done = await Task.WhenAny(firstTerminalTcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));

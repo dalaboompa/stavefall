@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Stavefall.Core.Diagnostics;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -12,6 +13,7 @@ internal sealed class Win32WindowSubclass : IDisposable
 {
     internal const uint WmSysColorChange = 0x0015, WmSettingChange = 0x001A, WmGetMinMaxInfo = 0x0024, WmDeviceChange = 0x0219, WmThemeChanged = 0x031A;
     internal const nuint DbtDevnodesChanged = 0x0007, DbtDeviceArrival = 0x8000, DbtDeviceRemoveComplete = 0x8004;
+    private const string LogCategory = "Win32WindowSubclass";
     private const nuint SubclassId = 0x53544631; // "STF1"
     private const int DefaultMinWidthDips = 600, DefaultMinHeightDips = 520, DefaultWidthDips = 1280, DefaultHeightDips = 672;
 
@@ -36,6 +38,15 @@ internal sealed class Win32WindowSubclass : IDisposable
 
     internal IntPtr Hwnd => _hwnd;
     internal static double GetWindowScale(Window window) => GetDpiScale(WindowNative.GetWindowHandle(window));
+
+    /// <summary>Returns <see langword="true"/> when a <c>WM_SETTINGCHANGE</c> area string relates to theme, contrast, or accessibility text scaling.</summary>
+    internal static bool IsThemeOrAccessibilitySettingChange(string? settingArea) =>
+        string.IsNullOrEmpty(settingArea)
+        || settingArea.Equals("ImmersiveColorSet", StringComparison.OrdinalIgnoreCase)
+        || settingArea.Equals("HighContrast", StringComparison.OrdinalIgnoreCase)
+        || settingArea.Equals("VisualEffects", StringComparison.OrdinalIgnoreCase)
+        || settingArea.Equals("Accessibility", StringComparison.OrdinalIgnoreCase)
+        || settingArea.Contains("Accessibility", StringComparison.OrdinalIgnoreCase);
 
     internal static void ConfigureInitialWindowBounds(Window window)
     {
@@ -62,19 +73,38 @@ internal sealed class Win32WindowSubclass : IDisposable
 
     private nint SubclassProc(IntPtr hWnd, uint uMsg, nuint wParam, nint lParam, nuint uIdSubclass, nuint dwRefData)
     {
-        if (uMsg == WmGetMinMaxInfo && lParam != 0)
+        try
         {
-            double scale = GetDpiScale(hWnd);
-            MinMaxInfo info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
-            info.PtMinTrackSize.X = Math.Max(info.PtMinTrackSize.X, (int)Math.Ceiling(DefaultMinWidthDips * scale));
-            info.PtMinTrackSize.Y = Math.Max(info.PtMinTrackSize.Y, (int)Math.Ceiling(DefaultMinHeightDips * scale));
-            Marshal.StructureToPtr(info, lParam, fDeleteOld: false);
-            return 0;
+            if (uMsg == WmGetMinMaxInfo && lParam != 0)
+            {
+                double scale = GetDpiScale(hWnd);
+                MinMaxInfo info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+                info.PtMinTrackSize.X = Math.Max(info.PtMinTrackSize.X, (int)Math.Ceiling(DefaultMinWidthDips * scale));
+                info.PtMinTrackSize.Y = Math.Max(info.PtMinTrackSize.Y, (int)Math.Ceiling(DefaultMinHeightDips * scale));
+                Marshal.StructureToPtr(info, lParam, fDeleteOld: false);
+                return 0;
+            }
+            if (uMsg == WmDeviceChange && wParam is DbtDevnodesChanged or DbtDeviceArrival or DbtDeviceRemoveComplete)
+            {
+                _onMidiDeviceChanged();
+            }
+            else if (uMsg is WmSysColorChange or WmThemeChanged)
+            {
+                _onSystemThemeChanged?.Invoke();
+            }
+            else if (uMsg == WmSettingChange && _onSystemThemeChanged is not null)
+            {
+                string? area = lParam != 0 ? Marshal.PtrToStringUni(lParam) : null;
+                if (IsThemeOrAccessibilitySettingChange(area))
+                {
+                    _onSystemThemeChanged();
+                }
+            }
         }
-        if (uMsg == WmDeviceChange && wParam is DbtDevnodesChanged or DbtDeviceArrival or DbtDeviceRemoveComplete)
-            _onMidiDeviceChanged();
-        else if (uMsg is WmSysColorChange or WmSettingChange or WmThemeChanged)
-            _onSystemThemeChanged?.Invoke();
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Warn(LogCategory, $"Ignoring managed exception inside Win32 SubclassProc (msg=0x{uMsg:X4}).", ex);
+        }
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
 
@@ -90,16 +120,30 @@ internal sealed class Win32WindowSubclass : IDisposable
         }
     }
 
-    [DllImport("comctl32.dll", ExactSpelling = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetWindowSubclass(IntPtr hWnd, SubclassProcDelegate pfnSubclass, nuint uIdSubclass, nuint dwRefData);
-    [DllImport("comctl32.dll", ExactSpelling = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool RemoveWindowSubclass(IntPtr hWnd, SubclassProcDelegate pfnSubclass, nuint uIdSubclass);
-    [DllImport("comctl32.dll", ExactSpelling = true)] private static extern nint DefSubclassProc(IntPtr hWnd, uint uMsg, nuint wParam, nint lParam);
-    [DllImport("user32.dll", ExactSpelling = true)] private static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("comctl32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowSubclass(IntPtr hWnd, SubclassProcDelegate pfnSubclass, nuint uIdSubclass, nuint dwRefData);
+
+    [DllImport("comctl32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RemoveWindowSubclass(IntPtr hWnd, SubclassProcDelegate pfnSubclass, nuint uIdSubclass);
+
+    [DllImport("comctl32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint DefSubclassProc(IntPtr hWnd, uint uMsg, nuint wParam, nint lParam);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Win32Point
     {
         public int X, Y;
     }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct MinMaxInfo
     {

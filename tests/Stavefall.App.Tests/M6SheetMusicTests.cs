@@ -14,6 +14,7 @@ using Xunit;
 
 namespace Stavefall.Core.Tests;
 
+[Collection("WinMmSerialHardware")]
 public sealed class M6SheetMusicTests : IDisposable
 {
     private static readonly int[] RequiredSmuflCodepoints =

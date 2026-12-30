@@ -59,9 +59,9 @@ Stavefall is a quiet, focused piano practice studio made natively for Windows wi
 * **Practice modes that match your pace:** **Wait** mode pauses at each note or chord until you play the right keys together. **Play Along** keeps steady time, waits for your first key by default (or gives you a 0 to 10 second countdown), and automatically rewinds to the last note or chord when you pause in the middle of a song. **Listen** lets you hear the piece at any speed before playing.
 * **Focused drills for tricky bars:** Practice **Both**, **Right**, or **Left** hand on its own (with optional auto play for the other hand), slow down or speed up anywhere from 25% to 150%, hold `Shift` and drag across the top timeline to loop any section, ramp speed gradually with **Speed Trainer**, and jump straight to your toughest measure with **Loop this bar** right after a run finishes.
 * **48 starter pieces plus your own scores:** Begin immediately with 48 graded public domain pieces (12 each across Beginner, Elementary, Intermediate, and Advanced), or bring in your own Standard MIDI (`.mid`, `.midi`) and MusicXML (`.musicxml`, `.mxl`, `.xml`) files via **Import Song**, drag and drop, or File Explorer. Search instantly across titles and filenames, and sort your library in 8 saved orders.
-* **Plug and play audio and MIDI:** Stavefall automatically detects standard USB MIDI and Bluetooth LE MIDI pianos through Windows MIDI Services (`WinRT`) and `WinMM`, reconnects cleanly if a cable is replugged, and handles sustain pedal (`CC64`) input. Out of the box, its built in SIMD piano synthesizer runs over WASAPI with zero audio thread allocations, and **PC Piano** activates automatically whenever no hardware keyboard is connected.
-* **Local progress tracking and portable backups:** Follow your accuracy trend, personal bests, completed runs, and mistake hotspots in **Progress**. Export your history to `.csv`, or back up and restore your entire library, history, and settings with a single `.zip` file.
-* **Made for Windows and accessibility:** Styled with Fluent 2 Light, Dark, and Windows High Contrast themes, adjustable text scaling, color plus shape grading cues, full screen reader UI Automation (`AutomationPeer`) support across all four Skia canvases, and 8 native languages.
+* **Plug and play audio and MIDI:** Stavefall automatically detects standard USB MIDI and Bluetooth LE MIDI pianos through WinRT MIDI 1.0 (`Windows.Devices.Midi`) and `WinMM`, reconnects cleanly if a cable is replugged, and handles sustain pedal (`CC64`) input. Out of the box, its built in SIMD piano synthesizer runs over WASAPI with standby auto recovery when speakers reconnect, independent piano and metronome volume controls, zero audio thread allocations, and **PC Piano** activating automatically whenever no hardware keyboard is connected.
+* **Local progress tracking and portable backups:** Follow your accuracy trend, personal bests, completed runs, mode and section filters, and clickable mistake hotspots in **Progress**. Export your history to `.csv`, or back up and restore your entire library, history, and settings with a single `.zip` file.
+* **Made for Windows and accessibility:** Styled with Fluent 2 Light, Dark, and Windows High Contrast themes, confirmation dialogs for destructive actions, color plus shape grading cues, full localized screen reader UI Automation (`AutomationPeer`) support across all four Skia canvases, and complete 8 language localization including Arabic right to left layout.
 
 ## Screenshots
 
@@ -132,7 +132,7 @@ cd stavefall
 .\build.ps1
 ```
 
-`build.ps1` finds your `.NET 10 SDK`, restores locked NuGet packages (`packages.lock.json`), checks native assets for both x64 and ARM64, verifies code formatting, builds with strict Roslyn analyzers (`TreatWarningsAsErrors=true`), runs all **1,236 tests**, and builds clean self contained release zips under `dist\`.
+`build.ps1` finds your `.NET 10 SDK`, restores locked NuGet packages (`packages.lock.json`), checks native assets for both x64 and ARM64, verifies code formatting, builds with strict Roslyn analyzers (`TreatWarningsAsErrors=true`), runs the full automated test suite, and builds clean self contained release zips under `dist\`.
 
 Handy commands for day to day development:
 
@@ -160,10 +160,10 @@ python scripts/verify-branding-assets.py
 
 Press **`F1`** or **`?`** anywhere inside Stavefall to open the shortcuts guide. The full shortcut list lives in the [User Guide](docs/USER_GUIDE.md).
 
-* **`Space`**: Play or pause (also taps the beat during Latency Calibration)
+* **`Space`**: Play or pause (also taps the beat with `Enter` during Latency Calibration)
 * **`Ctrl+R`** (or **`R`**): Restart the current song or active loop (use `Ctrl+R` when PC Piano is active)
 * **`[`** and **`]`**: Set the loop start or end bar at your current position
-* **`Plus`** and **`Minus`**: Nudge tempo up or down by 5% (between 25% and 150%)
+* **`Plus`**, **`Equals`**, and **`Minus`**: Nudge tempo up or down by 5% (between 25% and 150%)
 * **`Ctrl+W`** (or **`W`**): Switch between **Wait** and **Play Along**
 * **`Ctrl+H`** (or **`H`**): Cycle active hand (`Both`, `Right`, `Left`)
 * **`Ctrl+Shift+F`**: Open the **Auto Fingering** dialog
@@ -181,7 +181,7 @@ Press **`F1`** or **`?`** anywhere inside Stavefall to open the shortcuts guide.
 
 ## Testing, Formal Verification, and Layout
 
-Stavefall v1.3.1 is backed by **1,236 automated tests** across unit, ViewModel, DSP, localization, layout, packaging, and live WinUI 3 end to end suites. It also includes a zero dependency property testing engine with **55 historical bug property tests**, **19 machine checked formal invariant proofs** (covering contrast math, pitch to staff bijections, MIDI normalization, synth stability, and posture memory safety), and **26 resolved counterexamples** documented in [docs/INVARIANTS_AND_PROOFS.md](docs/INVARIANTS_AND_PROOFS.md).
+Stavefall is backed by over **1,240 automated tests** across unit, ViewModel, DSP, localization, layout, packaging, and live WinUI 3 end to end suites. It also includes a zero dependency property testing engine with **55 historical bug property tests**, **19 machine checked formal invariant proofs** (covering contrast math, pitch to staff bijections, MIDI normalization, synth stability, and posture memory safety), and **26 resolved counterexamples** documented in [docs/INVARIANTS_AND_PROOFS.md](docs/INVARIANTS_AND_PROOFS.md).
 
 ```text
 Stavefall/
@@ -206,7 +206,7 @@ Stavefall/
 * **[Developer Guide](docs/DEVELOPER_GUIDE.md)**: Toolchain pinning, static quality gates, benchmark hooks, x64 and ARM64 packaging, branding pipeline, and adding new practice modes
 * **[Formal Invariants and Proofs](docs/INVARIANTS_AND_PROOFS.md)**: Property testing engine, 55 historical bug properties, 19 formal invariant proofs, and 26 resolved counterexamples
 * **[Release Checklist](docs/RELEASE_CHECKLIST.md)**: Partner Center, WACK certification, and GitHub Pages verification steps
-* **[Changelog](CHANGELOG.md)**: Complete version history including v1.3.1
+* **[Changelog](CHANGELOG.md)**: Complete version history including v1.4.0
 * **[Privacy Policy](https://dalaboompa.github.io/stavefall/privacy/)** and **[Help & Support](https://dalaboompa.github.io/stavefall/support/)**
 
 ## Contributing

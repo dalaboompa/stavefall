@@ -12,167 +12,169 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid RowSpacing="10" Padding="18,12,18,14">
+    <Grid RowSpacing="8" Padding="16,12,16,12">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Spacing="10">
-            <InfoBar x:Name="FingeringInfoBar" Severity="Success" Title="{Binding FingeringInfoBarTitle}" Visibility="{Binding HasFingeringInfoBar, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasFingeringInfoBar, Mode=TwoWay}" Message="{Binding FingeringInfoBarMessage}" IsClosable="True" AutomationProperties.AutomationId="PracticeFingeringInfoBar" CloseButtonClick="OnFingeringInfoBarCloseClick">
+        <StackPanel Grid.Row="0" Spacing="8">
+            <InfoBar x:Name="FingeringInfoBar" Severity="Success" Title="{Binding FingeringInfoBarTitle}" Visibility="{Binding HasFingeringInfoBar, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasFingeringInfoBar, Mode=TwoWay}" Message="{Binding FingeringInfoBarMessage}" IsClosable="True" AutomationProperties.AutomationId="PracticeFingeringInfoBar" AutomationProperties.LiveSetting="Polite" CloseButtonClick="OnFingeringInfoBarCloseClick">
                 <InfoBar.ActionButton>
-                    <Button x:Name="PracticeUndoFingeringButton" Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" Visibility="{Binding CanUndoFingering, Converter={StaticResource BoolToVisibility}}" Command="{Binding UndoFingeringChangeCommand}" AutomationProperties.AutomationId="PracticeUndoFingeringButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay}" />
+                    <Button x:Name="PracticeUndoFingeringButton" Content="{x:Bind loc:LocalizationService.Instance.PracticeUndo, Mode=OneWay, FallbackValue=''}" Visibility="{Binding CanUndoFingering, Converter={StaticResource BoolToVisibility}}" Command="{Binding UndoFingeringChangeCommand}" AutomationProperties.AutomationId="PracticeUndoFingeringButton" />
                 </InfoBar.ActionButton>
             </InfoBar>
 
-            <Border Style="{StaticResource FluentCardBorderStyle}" Padding="14,10">
-                <StackPanel Spacing="10">
-                    <Grid ColumnSpacing="14">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <Grid Grid.Column="0" ColumnSpacing="10" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="{Binding SongTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Border Style="{StaticResource FluentCardBorderStyle}" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <Grid x:Name="PracticeHeaderGrid" ColumnSpacing="12" RowSpacing="6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition x:Name="PracticeHeaderRightCol" Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <controls:WrapPanel Grid.Row="0" Grid.Column="0" HorizontalSpacing="8" VerticalSpacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SongTitle}" Style="{StaticResource FluentBodyLargeStrongTextStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+                            <Button x:Name="PracticeEmptyOpenLibraryButton" Style="{StaticResource FluentAccentTouchButtonStyle}" Visibility="{Binding HasLoadedSong, Converter={StaticResource InverseBoolToVisibility}}" Command="{Binding GoToLibraryCommand}" Content="{x:Bind loc:LocalizationService.Instance.PracticeEmptyCta, Mode=OneWay, FallbackValue=''}" AutomationProperties.AutomationId="PracticeEmptyOpenLibraryButton" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Border Style="{StaticResource FluentDividerVerticalStyle}" Height="14" />
-                                <TextBlock Text="{Binding TimeReadout}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="·" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding BarReadout}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TimeReadout}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="·" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding BarReadout}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
                             </StackPanel>
-                        </Grid>
+                        </controls:WrapPanel>
 
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                            <StackPanel Visibility="{Binding IsGradedMode, Converter={StaticResource BoolToVisibility}}" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeCombo, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding ComboText}" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" VerticalAlignment="Center" />
+                        <controls:WrapPanel x:Name="PracticeHeaderMetricsPanel" Grid.Row="0" Grid.Column="1" HorizontalSpacing="12" VerticalSpacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <StackPanel Visibility="{Binding IsGradedMode, Converter={StaticResource BoolToVisibility}}" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeCombo, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ComboText}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Visibility="{Binding IsGradedMode, Converter={StaticResource BoolToVisibility}}" Style="{StaticResource FluentDividerVerticalStyle}" Height="14" />
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Visibility="{Binding IsGradedMode, Converter={StaticResource BoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.PracticeAccuracy, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding AccuracyText}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Visibility="{Binding IsGradedMode, Converter={StaticResource BoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.PracticeAccuracy, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding AccuracyText}" Style="{StaticResource FluentBodyStrongTextStyle}" VerticalAlignment="Center" />
                             </StackPanel>
-                            <Border x:Name="ReadinessStatusPill" Visibility="{Binding IsReadinessActive, Converter={StaticResource BoolToVisibility}}" Background="{ThemeResource FluentWarningFillBrush}" BorderBrush="{ThemeResource FluentWarningBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource FluentBadgeRadius}" Padding="8,2" VerticalAlignment="Center">
-                                <TextBlock x:Name="ReadinessStatusText" Text="{Binding ReadinessBannerText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentWarningTextBrush}" AutomationProperties.AutomationId="ReadinessStatusText" AutomationProperties.LiveSetting="Polite" />
+                            <Border x:Name="ReadinessStatusPill" Visibility="{Binding IsReadinessActive, Converter={StaticResource BoolToVisibility}}" Background="{ThemeResource FluentWarningFillBrush}" BorderBrush="{ThemeResource FluentWarningBorderBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="8,4" VerticalAlignment="Center">
+                                <TextBlock x:Name="ReadinessStatusText" Text="{Binding ReadinessBannerText}" Style="{StaticResource FluentCaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentWarningTextBrush}" AutomationProperties.AutomationId="ReadinessStatusText" AutomationProperties.LiveSetting="Polite" />
                             </Border>
-                            <Border Visibility="{Binding IsSustainPressed, Converter={StaticResource BoolToVisibility}}" Background="{ThemeResource FluentWarningFillBrush}" BorderBrush="{ThemeResource FluentWarningBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource FluentBadgeRadius}" Padding="8,2" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeSustain, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentWarningTextBrush}" />
+                            <Border Visibility="{Binding IsSustainPressed, Converter={StaticResource BoolToVisibility}}" Background="{ThemeResource FluentWarningFillBrush}" BorderBrush="{ThemeResource FluentWarningBorderBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="8,4" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeSustain, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentWarningTextBrush}" />
                             </Border>
-                            <Border Width="4" Height="14" CornerRadius="2" VerticalAlignment="Center" Background="{ThemeResource FluentAccentBrush}" Visibility="{Binding IsMetronomeBeatActive, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="Metronome beat pulse" />
-                        </StackPanel>
+                            <Border Width="4" Height="14" CornerRadius="{ThemeResource ControlCornerRadius}" VerticalAlignment="Center" Background="{ThemeResource FluentAccentBrush}" Visibility="{Binding IsMetronomeBeatActive, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMetronomeBeatPulse, Mode=OneWay, FallbackValue=''}" />
+                        </controls:WrapPanel>
                     </Grid>
 
-                    <Border FlowDirection="LeftToRight" CornerRadius="{StaticResource FluentControlRadius}" BorderBrush="{ThemeResource FluentCardStrokeBrush}" BorderThickness="1" Height="44">
-                        <controls:TopTimelineControl x:Name="TimelineControl" AutomationProperties.AutomationId="PracticeTimelineControl" AutomationProperties.Name="Song overview timeline. Click or drag to seek, Shift-drag or press and hold to set a bar loop." />
+                    <Border FlowDirection="LeftToRight" CornerRadius="{ThemeResource ControlCornerRadius}" BorderBrush="{ThemeResource FluentCardStrokeBrush}" BorderThickness="1" Height="44">
+                        <controls:TopTimelineControl x:Name="TimelineControl" AutomationProperties.AutomationId="PracticeTimelineControl" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.CanvasTimelineName, Mode=OneWay, FallbackValue=''}" />
                     </Border>
 
-                    <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                        <Button x:Name="PlayPauseButton" Style="{StaticResource FluentAccentTouchButtonStyle}" MinWidth="96" AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="Play or pause song" IsEnabled="{Binding HasLoadedSong}" Command="{Binding TogglePlayPauseCommand}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE768;" FontSize="12" Visibility="{Binding IsPlaying, Converter={StaticResource InverseBoolToVisibility}}" />
-                                <FontIcon Glyph="&#xE769;" FontSize="12" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}}" />
+                    <controls:WrapPanel HorizontalSpacing="6" VerticalSpacing="8">
+                        <Button x:Name="PlayPauseButton" Style="{StaticResource FluentAccentTouchButtonStyle}" MinWidth="80" Padding="10,4" AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPlayPauseSong, Mode=OneWay, FallbackValue=''}" IsEnabled="{Binding HasLoadedSong}" Command="{Binding TogglePlayPauseCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE768;" FontSize="12" Visibility="{Binding IsPlaying, Converter={StaticResource InverseBoolToVisibility}}" AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE769;" FontSize="12" Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock Text="{Binding PlayPauseLabel}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="RestartButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RestartButton" AutomationProperties.Name="Restart song" IsEnabled="{Binding HasLoadedSong}" Command="{Binding RestartCommand}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE72C;" FontSize="12" />
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeRestart, Mode=OneWay}" VerticalAlignment="Center" />
+                        <Button x:Name="RestartButton" Style="{StaticResource FluentTouchButtonStyle}" Padding="9,4" AutomationProperties.AutomationId="RestartButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeRestart, Mode=OneWay, FallbackValue=''}" IsEnabled="{Binding HasLoadedSong}" Command="{Binding RestartCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE72C;" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeRestart, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="StopButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="StopButton" AutomationProperties.Name="Stop playback" IsEnabled="{Binding HasLoadedSong}" Command="{Binding StopCommand}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE71A;" FontSize="11" />
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeStop, Mode=OneWay}" VerticalAlignment="Center" />
+                        <Button x:Name="StopButton" Style="{StaticResource FluentTouchButtonStyle}" Padding="9,4" AutomationProperties.AutomationId="StopButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeStop, Mode=OneWay, FallbackValue=''}" IsEnabled="{Binding HasLoadedSong}" Command="{Binding StopCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE71A;" FontSize="11" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeStop, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
                         <Border x:Name="TransportDivider1" Style="{StaticResource FluentDividerVerticalStyle}" />
 
-                        <ComboBox x:Name="ModeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="124" ItemsSource="{Binding AvailableModes}" SelectedItem="{Binding SelectedMode, Mode=TwoWay}" AutomationProperties.AutomationId="ModeComboBox" AutomationProperties.Name="Practice mode" ToolTipService.ToolTip="Practice grading mode">
+                        <ComboBox x:Name="ModeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="96" ItemsSource="{Binding AvailableModes}" SelectedItem="{Binding SelectedMode, Mode=TwoWay}" AutomationProperties.AutomationId="ModeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPracticeMode, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipPracticeMode, Mode=OneWay, FallbackValue=''}">
                             <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource PracticeModeDisplay}}" /></DataTemplate></ComboBox.ItemTemplate>
                         </ComboBox>
-                        <ComboBox x:Name="HandComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="92" ItemsSource="{Binding AvailableHands}" SelectedItem="{Binding SelectedHand, Mode=TwoWay}" AutomationProperties.AutomationId="HandComboBox" AutomationProperties.Name="Practice hand" ToolTipService.ToolTip="Active hand to practice">
+                        <ComboBox x:Name="HandComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="76" ItemsSource="{Binding AvailableHands}" SelectedItem="{Binding SelectedHand, Mode=TwoWay}" AutomationProperties.AutomationId="HandComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPracticeHand, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipPracticeHand, Mode=OneWay, FallbackValue=''}">
                             <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource PracticeHandDisplay}}" /></DataTemplate></ComboBox.ItemTemplate>
                         </ComboBox>
-                        <ComboBox x:Name="ViewModeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="132" ItemsSource="{Binding AvailableViewModes}" SelectedItem="{Binding SelectedViewMode, Mode=TwoWay}" AutomationProperties.AutomationId="ViewModeComboBox" AutomationProperties.Name="Visualization view mode" ToolTipService.ToolTip="Falling Notes, Sheet Music, or Split View" />
+                        <ComboBox x:Name="ViewModeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="118" ItemsSource="{Binding AvailableViewModes}" SelectedItem="{Binding SelectedViewMode, Mode=TwoWay}" AutomationProperties.AutomationId="ViewModeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yViewMode, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipViewMode, Mode=OneWay, FallbackValue=''}" />
 
                         <Border x:Name="TransportDivider2" Style="{StaticResource FluentDividerVerticalStyle}" />
 
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Button Style="{StaticResource FluentTouchButtonStyle}" MinWidth="46" Padding="8,0" AutomationProperties.AutomationId="TempoDownButton" AutomationProperties.Name="Decrease tempo by 5 percent" Content="-5%" Command="{Binding TempoDownCommand}" />
-                            <Slider x:Name="TempoSlider" Width="104" Minimum="25" Maximum="150" StepFrequency="5" VerticalAlignment="Center" Value="{Binding TempoPercent, Mode=TwoWay, Converter={StaticResource IntToDouble}}" AutomationProperties.AutomationId="TempoSlider" AutomationProperties.Name="Tempo percentage" />
-                            <TextBlock Text="{Binding TempoText}" Style="{StaticResource BodyStrongTextBlockStyle}" MinWidth="42" TextAlignment="Center" VerticalAlignment="Center" />
-                            <Button Style="{StaticResource FluentTouchButtonStyle}" MinWidth="46" Padding="8,0" AutomationProperties.AutomationId="TempoUpButton" AutomationProperties.Name="Increase tempo by 5 percent" Content="+5%" Command="{Binding TempoUpCommand}" />
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Button Style="{StaticResource FluentTouchButtonStyle}" MinWidth="38" Padding="6,0" AutomationProperties.AutomationId="TempoDownButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yTempoDecrease, Mode=OneWay, FallbackValue=''}" Content="-5%" Command="{Binding TempoDownCommand}" />
+                            <Slider x:Name="TempoSlider" Width="76" Minimum="25" Maximum="150" StepFrequency="5" VerticalAlignment="Center" Value="{Binding TempoPercent, Mode=TwoWay, Converter={StaticResource IntToDouble}}" AutomationProperties.AutomationId="TempoSlider" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yTempoSlider, Mode=OneWay, FallbackValue=''}" />
+                            <TextBlock Text="{Binding TempoText}" Style="{StaticResource FluentBodyStrongTextStyle}" MinWidth="36" TextAlignment="Center" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource FluentTouchButtonStyle}" MinWidth="38" Padding="6,0" AutomationProperties.AutomationId="TempoUpButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yTempoIncrease, Mode=OneWay, FallbackValue=''}" Content="+5%" Command="{Binding TempoUpCommand}" />
                         </StackPanel>
 
-                        <ToggleButton x:Name="MoreOptionsToggle" Style="{StaticResource FluentToggleButtonStyle}" IsChecked="{Binding ShowAllPracticeControls, Mode=TwoWay}" AutomationProperties.AutomationId="MoreOptionsToggle" AutomationProperties.Name="Show more practice options">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ToggleButton x:Name="MoreOptionsToggle" Style="{StaticResource FluentToggleButtonStyle}" Padding="9,4" IsChecked="{Binding ShowAllPracticeControls, Mode=TwoWay}" AutomationProperties.AutomationId="MoreOptionsToggle" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMoreOptionsToggle, Mode=OneWay, FallbackValue=''}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
                                 <FontIcon Glyph="&#xE9E9;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeOptions, Mode=OneWay}" VerticalAlignment="Center" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeOptions, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
 
-                        <SplitButton x:Name="AutoFingeringSplitButton" MinHeight="36" Height="Auto" VerticalAlignment="Center" CornerRadius="{StaticResource FluentControlRadius}" IsEnabled="{Binding CanRunAutoFingering}" Click="OnAutoFingeringQuickClick" AutomationProperties.AutomationId="AutoFingeringSplitButton" AutomationProperties.Name="{Binding AutoFingeringAutomationName}" ToolTipService.ToolTip="{Binding AutoFingeringToolTip}">
-                            <SplitButton.KeyboardAccelerators>
-                                <KeyboardAccelerator Key="F" Modifiers="Control,Shift" Invoked="OnAutoFingeringAcceleratorInvoked" />
-                            </SplitButton.KeyboardAccelerators>
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <SplitButton x:Name="AutoFingeringSplitButton" MinHeight="36" Height="Auto" VerticalAlignment="Center" CornerRadius="{ThemeResource ControlCornerRadius}" IsEnabled="{Binding CanRunAutoFingering}" Click="OnAutoFingeringQuickClick" AutomationProperties.AutomationId="AutoFingeringSplitButton" AutomationProperties.Name="{Binding AutoFingeringAutomationName}" ToolTipService.ToolTip="{Binding AutoFingeringToolTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xE815;" FontSize="13" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingering, Mode=OneWay}" VerticalAlignment="Center" />
-                                <InfoBadge x:Name="AutoFingeringActiveBadge" Style="{ThemeResource AttentionDotInfoBadgeStyle}" Visibility="{Binding HasActiveFingerings, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingering, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" />
+                                <InfoBadge x:Name="AutoFingeringActiveBadge" Style="{StaticResource AttentionDotInfoBadgeStyle}" Visibility="{Binding HasActiveFingerings, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                             </StackPanel>
                             <SplitButton.Flyout>
                                 <MenuFlyout x:Name="AutoFingeringMenuFlyout" Placement="BottomEdgeAlignedRight" Opening="OnAutoFingeringFlyoutOpening">
-                                    <MenuFlyoutItem x:Name="ConfigureAutoFingeringMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringConfigure, Mode=OneWay}" KeyboardAcceleratorTextOverride="Ctrl+Shift+F" Click="OnConfigureAutoFingeringClick" AutomationProperties.AutomationId="ConfigureAutoFingeringMenuItem">
+                                    <MenuFlyoutItem x:Name="ConfigureAutoFingeringMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeAutoFingeringConfigure, Mode=OneWay, FallbackValue=''}" KeyboardAcceleratorTextOverride="{x:Bind loc:LocalizationService.Instance.HelpKeyAutoFingering, Mode=OneWay, FallbackValue=''}" Click="OnConfigureAutoFingeringClick" AutomationProperties.AutomationId="ConfigureAutoFingeringMenuItem">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" AutomationProperties.AccessibilityView="Raw" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
-                                    <ToggleMenuFlyoutItem x:Name="ShowFingeringsMenuToggle" Text="{x:Bind loc:LocalizationService.Instance.PracticeShowFingerings, Mode=OneWay}" IsChecked="{Binding ShowFingerings, Mode=TwoWay}" AutomationProperties.AutomationId="ShowFingeringsMenuToggle" />
+                                    <ToggleMenuFlyoutItem x:Name="ShowFingeringsMenuToggle" Text="{x:Bind loc:LocalizationService.Instance.PracticeShowFingerings, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding ShowFingerings, Mode=TwoWay}" AutomationProperties.AutomationId="ShowFingeringsMenuToggle" />
                                     <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem x:Name="ClearFingeringsMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeClearFingerings, Mode=OneWay}" IsEnabled="{Binding HasActiveFingerings}" Command="{Binding ClearFingeringsCommand}" AutomationProperties.AutomationId="ClearFingeringsMenuItem">
+                                    <MenuFlyoutItem x:Name="ClearFingeringsMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeClearFingerings, Mode=OneWay, FallbackValue=''}" IsEnabled="{Binding HasActiveFingerings}" Command="{Binding ClearFingeringsCommand}" AutomationProperties.AutomationId="ClearFingeringsMenuItem">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" AutomationProperties.AccessibilityView="Raw" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
-                                    <MenuFlyoutItem x:Name="RestoreMusicXmlFingeringsMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeRestoreMusicXmlFingerings, Mode=OneWay}" IsEnabled="{Binding CanRestoreOriginalFingerings}" Command="{Binding RestoreOriginalMusicXmlFingeringsCommand}" AutomationProperties.AutomationId="RestoreMusicXmlFingeringsMenuItem">
+                                    <MenuFlyoutItem x:Name="RestoreMusicXmlFingeringsMenuItem" Text="{x:Bind loc:LocalizationService.Instance.PracticeRestoreMusicXmlFingerings, Mode=OneWay, FallbackValue=''}" IsEnabled="{Binding CanRestoreOriginalFingerings}" Command="{Binding RestoreOriginalMusicXmlFingeringsCommand}" AutomationProperties.AutomationId="RestoreMusicXmlFingeringsMenuItem">
                                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE777;" AutomationProperties.AccessibilityView="Raw" /></MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
                                 </MenuFlyout>
                             </SplitButton.Flyout>
                         </SplitButton>
 
-                        <Border x:Name="AutoFingeringStatusPill" Style="{StaticResource FluentAccentTagBorderStyle}" Visibility="{Binding HasActiveFingeringBadge, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" ToolTipService.ToolTip="{Binding AutoFingeringToolTip}" AutomationProperties.AutomationId="PracticeAutoFingeringStatusPill">
-                            <TextBlock x:Name="AutoFingeringStatusText" Text="{Binding ActiveFingeringBadgeText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" Foreground="{ThemeResource FluentAccentBrush}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AutomationId="PracticeAutoFingeringStatusText" />
-                        </Border>
-
-                        <ProgressRing x:Name="PracticeBusyRing" Width="18" Height="18" VerticalAlignment="Center" IsActive="{Binding IsBusyIndicatorVisible}" Visibility="{Binding IsBusyIndicatorVisible, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="PracticeBusyRing" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringProgressPreparing, Mode=OneWay}" />
+                        <ProgressRing x:Name="PracticeBusyRing" Width="18" Height="18" VerticalAlignment="Center" IsActive="{Binding IsBusyIndicatorVisible}" Visibility="{Binding IsBusyIndicatorVisible, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AutomationId="PracticeBusyRing" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringProgressPreparing, Mode=OneWay, FallbackValue=''}" />
                     </controls:WrapPanel>
 
                     <StackPanel Visibility="{Binding ShowAllPracticeControls, Converter={StaticResource BoolToVisibility}}" Spacing="8">
                         <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
                         <ScrollViewer x:Name="OptionsDrawerScrollViewer" VerticalScrollBarVisibility="Auto">
-                            <controls:WrapPanel HorizontalSpacing="12" VerticalSpacing="8">
+                            <controls:WrapPanel HorizontalSpacing="10" VerticalSpacing="8" Margin="0,0,12,0">
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeLoop, Mode=OneWay}" IsChecked="{Binding IsLoopEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="LoopToggleCheckBox" AutomationProperties.Name="Enable section bar loop" />
-                                    <NumberBox x:Name="LoopStartNumberBox" Style="{StaticResource FluentNumberBoxStyle}" Width="104" Minimum="1" Maximum="{Binding MaxBarNumber, Converter={StaticResource DecimalToDouble}}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding LoopStartBar, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="LoopStartNumberBox" AutomationProperties.Name="Loop start bar" ToolTipService.ToolTip="Loop start bar" />
-                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeLoopTo, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                                    <NumberBox x:Name="LoopEndNumberBox" Style="{StaticResource FluentNumberBoxStyle}" Width="104" Minimum="1" Maximum="{Binding MaxBarNumber, Converter={StaticResource DecimalToDouble}}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding LoopEndBar, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="LoopEndNumberBox" AutomationProperties.Name="Loop end bar" ToolTipService.ToolTip="Loop end bar" />
-                                    <Button Style="{StaticResource FluentSubtleButtonStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeClear, Mode=OneWay}" AutomationProperties.AutomationId="ClearLoopButton" AutomationProperties.Name="Clear section loop" Command="{Binding ClearLoopCommand}" />
+                                    <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeLoop, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding IsLoopEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="LoopToggleCheckBox" />
+                                    <NumberBox x:Name="LoopStartNumberBox" Style="{StaticResource FluentNumberBoxStyle}" MinWidth="104" Minimum="1" Maximum="{Binding MaxBarNumber, Converter={StaticResource DecimalToDouble}}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding LoopStartBar, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="LoopStartNumberBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yLoopStartBar, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipLoopStartBar, Mode=OneWay, FallbackValue=''}" />
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <CheckBox x:Name="SpeedTrainerCheckBox" Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeSpeedTrainer, Mode=OneWay}" IsChecked="{Binding IsSpeedTrainerEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="SpeedTrainerCheckBox" AutomationProperties.Name="Enable automatic speed trainer" />
-                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeSpeedTrainerStart, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                    <NumberBox x:Name="SpeedTrainerStartNumberBox" Style="{StaticResource FluentNumberBoxStyle}" Width="100" Minimum="25" Maximum="100" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding SpeedTrainerStartTempo, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="SpeedTrainerStartNumberBox" AutomationProperties.Name="Speed trainer starting tempo percent" ToolTipService.ToolTip="Speed Trainer starting tempo (%)" />
-                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeSpeedTrainerGoal, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                    <NumberBox x:Name="SpeedTrainerThresholdNumberBox" Style="{StaticResource FluentNumberBoxStyle}" Width="100" Minimum="1" Maximum="100" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding SpeedTrainerThreshold, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="SpeedTrainerThresholdNumberBox" AutomationProperties.Name="Speed trainer clean pass accuracy threshold percent" ToolTipService.ToolTip="Clean pass accuracy goal (%)" />
-                                    <TextBlock Text="{Binding SpeedTrainerStatusText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeLoopTo, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" VerticalAlignment="Center" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                                    <NumberBox x:Name="LoopEndNumberBox" Style="{StaticResource FluentNumberBoxStyle}" MinWidth="104" Minimum="1" Maximum="{Binding MaxBarNumber, Converter={StaticResource DecimalToDouble}}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding LoopEndBar, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="LoopEndNumberBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yLoopEndBar, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipLoopEndBar, Mode=OneWay, FallbackValue=''}" />
+                                    <Button Style="{StaticResource FluentSubtleButtonStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeClear, Mode=OneWay, FallbackValue=''}" AutomationProperties.AutomationId="ClearLoopButton" Command="{Binding ClearLoopCommand}" />
                                 </StackPanel>
 
-                                <ComboBox x:Name="QuantizationComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="84" ItemsSource="{Binding AvailableQuantizations}" SelectedItem="{Binding SelectedQuantization, Mode=TwoWay}" AutomationProperties.AutomationId="QuantizationComboBox" AutomationProperties.Name="Sheet music quantization grid" ToolTipService.ToolTip="Sheet music quantization grid" />
-                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeCountIn, Mode=OneWay}" IsChecked="{Binding CountInEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="CountInCheckBox" AutomationProperties.Name="Enable one bar count-in" />
-                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeMetronome, Mode=OneWay}" IsChecked="{Binding MetronomeEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="MetronomeCheckBox" AutomationProperties.Name="Enable metronome click and visual beat pulse" />
-                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeAutoPlayOtherHand, Mode=OneWay}" IsChecked="{Binding AutoPlayInactiveHand, Mode=TwoWay}" AutomationProperties.AutomationId="AutoPlayInactiveHandCheckBox" AutomationProperties.Name="Auto-play inactive hand notes" />
-                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeNoteNames, Mode=OneWay}" IsChecked="{Binding ShowNoteNames, Mode=TwoWay}" AutomationProperties.AutomationId="ShowNoteNamesCheckBox" AutomationProperties.Name="Show pitch note names on keys and falling blocks" />
-                                <CheckBox x:Name="ShowFingeringsCheckBox" Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeShowFingeringsShort, Mode=OneWay}" IsChecked="{Binding ShowFingerings, Mode=TwoWay}" AutomationProperties.AutomationId="ShowFingeringsCheckBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeShowFingeringsAutomationName, Mode=OneWay}" />
+                                <CheckBox x:Name="SpeedTrainerCheckBox" Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeSpeedTrainer, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding IsSpeedTrainerEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="SpeedTrainerCheckBox" />
 
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PracticeFallSpeed, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                    <Slider x:Name="FallSpeedSlider" Width="96" Minimum="0.25" Maximum="4.0" StepFrequency="0.05" VerticalAlignment="Center" Value="{Binding FallSpeed, Mode=TwoWay}" AutomationProperties.AutomationId="FallSpeedSlider" AutomationProperties.Name="Falling note speed zoom" />
-                                    <TextBlock Text="{Binding FallSpeedText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" MinWidth="38" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="SpeedTrainerStartLabel" Text="{x:Bind loc:LocalizationService.Instance.PracticeSpeedTrainerStart, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <NumberBox x:Name="SpeedTrainerStartNumberBox" Style="{StaticResource FluentNumberBoxStyle}" MinWidth="104" Minimum="25" Maximum="100" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding SpeedTrainerStartTempo, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="SpeedTrainerStartNumberBox" AutomationProperties.LabeledBy="{x:Bind SpeedTrainerStartLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11ySpeedTrainerStart, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipSpeedTrainerStart, Mode=OneWay, FallbackValue=''}" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock x:Name="SpeedTrainerGoalLabel" Text="{x:Bind loc:LocalizationService.Instance.PracticeSpeedTrainerGoal, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <NumberBox x:Name="SpeedTrainerThresholdNumberBox" Style="{StaticResource FluentNumberBoxStyle}" MinWidth="104" Minimum="1" Maximum="100" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding SpeedTrainerThreshold, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="SpeedTrainerThresholdNumberBox" AutomationProperties.LabeledBy="{x:Bind SpeedTrainerGoalLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11ySpeedTrainerGoal, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipSpeedTrainerGoal, Mode=OneWay, FallbackValue=''}" />
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding SpeedTrainerStatusText}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+
+                                <ComboBox x:Name="QuantizationComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="84" ItemsSource="{Binding AvailableQuantizations}" SelectedItem="{Binding SelectedQuantization, Mode=TwoWay}" AutomationProperties.AutomationId="QuantizationComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yQuantizationGrid, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipQuantizationGrid, Mode=OneWay, FallbackValue=''}" />
+                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeCountIn, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding CountInEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="CountInCheckBox" />
+                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeMetronome, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding MetronomeEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="MetronomeCheckBox" />
+                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeAutoPlayOtherHand, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding AutoPlayInactiveHand, Mode=TwoWay}" AutomationProperties.AutomationId="AutoPlayInactiveHandCheckBox" />
+                                <CheckBox Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeNoteNames, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding ShowNoteNames, Mode=TwoWay}" AutomationProperties.AutomationId="ShowNoteNamesCheckBox" />
+                                <CheckBox x:Name="ShowFingeringsCheckBox" Style="{StaticResource FluentCheckBoxStyle}" Content="{x:Bind loc:LocalizationService.Instance.PracticeShowFingeringsShort, Mode=OneWay, FallbackValue=''}" IsChecked="{Binding ShowFingerings, Mode=TwoWay}" AutomationProperties.AutomationId="ShowFingeringsCheckBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.PracticeShowFingeringsAutomationName, Mode=OneWay, FallbackValue=''}" />
+
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock x:Name="FallSpeedLabel" Text="{x:Bind loc:LocalizationService.Instance.PracticeFallSpeed, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <Slider x:Name="FallSpeedSlider" Width="96" Minimum="0.25" Maximum="4.0" StepFrequency="0.05" VerticalAlignment="Center" Value="{Binding FallSpeed, Mode=TwoWay}" AutomationProperties.AutomationId="FallSpeedSlider" AutomationProperties.LabeledBy="{x:Bind FallSpeedLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yFallSpeedSlider, Mode=OneWay, FallbackValue=''}" />
+                                    <TextBlock Text="{Binding FallSpeedText}" Style="{StaticResource FluentCaptionTextStyle}" FontWeight="SemiBold" MinWidth="40" VerticalAlignment="Center" />
                                 </StackPanel>
                             </controls:WrapPanel>
                         </ScrollViewer>
@@ -181,7 +183,7 @@
             </Border>
         </StackPanel>
 
-        <Border Grid.Row="1" FlowDirection="LeftToRight" Style="{StaticResource FluentCardBorderStyle}" Padding="2">
+        <Border Grid.Row="1" FlowDirection="LeftToRight" Style="{StaticResource FluentCardBorderStyle}" Padding="4">
             <Grid x:Name="PracticeCanvasStage">
                 <Grid.RowDefinitions>
                     <RowDefinition x:Name="SheetRowDef" Height="0" />
@@ -189,14 +191,16 @@
                     <RowDefinition x:Name="NotesRowDef" Height="*" />
                 </Grid.RowDefinitions>
 
-                <controls:SheetMusicControl x:Name="SheetControl" Grid.Row="0" Visibility="Collapsed" AutomationProperties.AutomationId="SheetMusicCanvas" AutomationProperties.Name="Grand staff sheet music notation canvas" />
-                <Border x:Name="SplitViewDivider" Grid.Row="1" Visibility="Collapsed" Background="{ThemeResource FluentCardSecondaryBrush}" BorderBrush="{ThemeResource FluentDividerBrush}" BorderThickness="0,1,0,1" PointerPressed="OnSplitDividerPointerPressed" PointerMoved="OnSplitDividerPointerMoved" PointerReleased="OnSplitDividerPointerReleased" PointerCaptureLost="OnSplitDividerPointerCaptureLost" ToolTipService.ToolTip="Drag to resize sheet music and falling notes panes">
-                    <Border Width="44" Height="3" CornerRadius="2" Background="{ThemeResource FluentTextSecondaryBrush}" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <controls:FallingNotesControl x:Name="NotesControl" Grid.Row="2" AutomationProperties.AutomationId="FallingNotesCanvas" AutomationProperties.Name="Falling notes and interactive 88-key piano keyboard" />
+                <controls:SheetMusicControl x:Name="SheetControl" Grid.Row="0" Visibility="Collapsed" AutomationProperties.AutomationId="SheetMusicCanvas" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.CanvasSheetMusicName, Mode=OneWay, FallbackValue=''}" />
+                <ContentControl x:Name="SplitViewDivider" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="True" UseSystemFocusVisuals="True" AutomationProperties.AutomationId="SplitViewDivider" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11ySplitViewDivider, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipSplitViewDivider, Mode=OneWay, FallbackValue=''}" PointerPressed="OnSplitDividerPointerPressed" PointerMoved="OnSplitDividerPointerMoved" PointerReleased="OnSplitDividerPointerReleased" PointerCaptureLost="OnSplitDividerPointerCaptureLost" KeyDown="OnSplitDividerKeyDown">
+                    <Border Background="{ThemeResource FluentCardSecondaryBrush}" BorderBrush="{ThemeResource FluentDividerBrush}" BorderThickness="0,1,0,1">
+                        <Border Width="44" Height="4" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource FluentCardStrokeBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ContentControl>
+                <controls:FallingNotesControl x:Name="NotesControl" Grid.Row="2" AutomationProperties.AutomationId="FallingNotesCanvas" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.CanvasFallingNotesName, Mode=OneWay, FallbackValue=''}" />
             </Grid>
         </Border>
 
-        <TeachingTip x:Name="AutoFingeringTeachingTip" Target="{x:Bind AutoFingeringSplitButton}" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}" IsOpen="{Binding IsAutoFingeringTipOpen, Mode=TwoWay}" IsLightDismissEnabled="True" PreferredPlacement="Bottom" Title="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipTitle, Mode=OneWay}" Subtitle="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipSubtitle, Mode=OneWay}" ActionButtonContent="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipAction, Mode=OneWay}" ActionButtonClick="OnAutoFingeringTipActionClick" Closed="OnAutoFingeringTipClosed" AutomationProperties.AutomationId="AutoFingeringTeachingTip" />
+        <TeachingTip x:Name="AutoFingeringTeachingTip" Target="{x:Bind AutoFingeringSplitButton, Mode=OneTime}" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay, FallbackValue=LeftToRight}" IsOpen="{Binding IsAutoFingeringTipOpen, Mode=TwoWay}" IsLightDismissEnabled="True" PreferredPlacement="Bottom" Title="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipTitle, Mode=OneWay, FallbackValue=''}" Subtitle="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipSubtitle, Mode=OneWay, FallbackValue=''}" ActionButtonContent="{x:Bind loc:LocalizationService.Instance.PracticeFingeringTipAction, Mode=OneWay, FallbackValue=''}" ActionButtonClick="OnAutoFingeringTipActionClick" Closed="OnAutoFingeringTipClosed" AutomationProperties.AutomationId="AutoFingeringTeachingTip" />
     </Grid>
 </UserControl>

@@ -4,7 +4,7 @@ description: Offline piano practice for Windows
 exclude:
   - STORE_LISTING.md
   - STORE_LISTING_LOCALIZED.md
-  - WINUI3_FLUENT2_MIGRATION_PLAN.md
+  - INVARIANTS_AND_PROOFS.md
   - ARCHITECTURE.md
   - DEVELOPER_GUIDE.md
   - RELEASE_CHECKLIST.md

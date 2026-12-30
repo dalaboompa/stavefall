@@ -116,7 +116,13 @@ public sealed class AreaEUiAndNotationBoundaryTests
             QuantizedScore score = SheetMusicQuantizer.Quantize(song, grid);
             Assert.Equal(grid, score.Grid);
             Assert.Equal(2, score.Measures.Count);
-            Assert.Equal((int)grid, score.Measures[0].SlotsPerMeasure);
+            int expectedBar1Slots = grid == QuantizationGrid.Quarter ? (int)grid : (int)grid * 3;
+            Assert.Equal(expectedBar1Slots, score.Measures[0].SlotsPerMeasure);
+            Assert.Equal((int)grid, score.Measures[1].SlotsPerMeasure);
+            if (grid != QuantizationGrid.Quarter)
+            {
+                Assert.Equal(3, score.Measures[0].TrebleEvents.Count(e => !e.IsRest && e.TupletActual == 3 && e.TupletNormal == 2));
+            }
 
             foreach (QuantizedMeasure measure in score.Measures)
             {

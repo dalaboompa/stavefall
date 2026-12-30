@@ -109,9 +109,6 @@
   <data name="PcPianoOctaveFormat" xml:space="preserve">
     <value>电脑键盘音域：C{0}–E{1}（PgUp/PgDn，\ = 延音）</value>
   </data>
-  <data name="NoMidiInput" xml:space="preserve">
-    <value>无 MIDI 输入</value>
-  </data>
   <data name="NoMidiInputDetected" xml:space="preserve">
     <value>未检测到 MIDI 输入设备</value>
   </data>
@@ -176,7 +173,7 @@
     <value>曲库为空</value>
   </data>
   <data name="Library_EmptySubtitle" xml:space="preserve">
-    <value>将 .mid、.midi、.musicxml 或 .mxl 文件拖放到此窗口任意位置，或导入文件开始练习。</value>
+    <value>将 .mid、.midi、.musicxml、.mxl 或 .xml 文件拖放到此窗口任意位置，或导入文件开始练习。</value>
   </data>
   <data name="Library_EmptyImportButton" xml:space="preserve">
     <value>导入曲目文件</value>
@@ -922,12 +919,6 @@
   <data name="Practice_Undo" xml:space="preserve">
     <value>撤销</value>
   </data>
-  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
-    <value>已为 {0} 个音符生成指法（手掌大小 {1}）。</value>
-  </data>
-  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
-    <value>已为 {0} 个音符生成指法（{1} 个锚点，手掌大小 {2}）。</value>
-  </data>
   <data name="Practice_FingeringCleared" xml:space="preserve">
     <value>已清除此曲目的指法。</value>
   </data>
@@ -966,12 +957,6 @@
   </data>
   <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
     <value>原始 (MusicXML)</value>
-  </data>
-  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
-    <value>自动（手掌 {0}）</value>
-  </data>
-  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
-    <value>已为 {0} 个音符生成指法（手掌大小 {1}）。</value>
   </data>
   <data name="Library_FingeringsCleared" xml:space="preserve">
     <value>已清除此曲目的自动指法。</value>
@@ -1110,5 +1095,800 @@
   </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>打开当前曲目的自动指法选项</value>
+  </data>
+  <data name="Help_SectionPractice" xml:space="preserve">
+    <value>练习播放与控制</value>
+  </data>
+  <data name="Help_SectionNavigation" xml:space="preserve">
+    <value>导航与对话框</value>
+  </data>
+  <data name="Help_SectionPcPiano" xml:space="preserve">
+    <value>电脑键盘钢琴（启用时）</value>
+  </data>
+  <data name="Help_PcPianoLayoutNote" xml:space="preserve">
+    <value>按物理键位映射，因此 AZERTY、QWERTZ 和 QWERTY 键盘均保持相同的两个八度琴键布局：</value>
+  </data>
+  <data name="Help_SectionGestures" xml:space="preserve">
+    <value>触控、手写笔与鼠标手势</value>
+  </data>
+  <data name="Help_KeySpace" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="Help_ShortcutPlayPause" xml:space="preserve">
+    <value>播放 / 暂停乐曲（延迟校准期间也用于跟拍点击）</value>
+  </data>
+  <data name="Help_KeyRestart" xml:space="preserve">
+    <value>Ctrl+R / R</value>
+  </data>
+  <data name="Help_ShortcutRestart" xml:space="preserve">
+    <value>从曲首或循环起始小节重新开始（开启电脑键盘钢琴时按 Ctrl+R）</value>
+  </data>
+  <data name="Help_KeyLoop" xml:space="preserve">
+    <value>[ / ]</value>
+  </data>
+  <data name="Help_ShortcutLoop" xml:space="preserve">
+    <value>在当前小节设置分段循环起点 (A) / 终点 (B)</value>
+  </data>
+  <data name="Help_ShortcutLoopClear" xml:space="preserve">
+    <value>清除当前分段循环</value>
+  </data>
+  <data name="Help_KeyTempo" xml:space="preserve">
+    <value>- / + / =</value>
+  </data>
+  <data name="Help_ShortcutTempo" xml:space="preserve">
+    <value>以 5% 步进降低 / 提高速度（25%–150%）</value>
+  </data>
+  <data name="Help_KeyToggleWait" xml:space="preserve">
+    <value>Ctrl+W / W</value>
+  </data>
+  <data name="Help_ShortcutToggleWait" xml:space="preserve">
+    <value>在等待模式与跟弹模式之间切换（开启电脑键盘钢琴时按 Ctrl+W）</value>
+  </data>
+  <data name="Help_KeyCycleHand" xml:space="preserve">
+    <value>Ctrl+H / H</value>
+  </data>
+  <data name="Help_ShortcutCycleHand" xml:space="preserve">
+    <value>循环切换练习手部（双手 → 右手 → 左手）</value>
+  </data>
+  <data name="Help_KeyAutoFingering" xml:space="preserve">
+    <value>Ctrl+Shift+F</value>
+  </data>
+  <data name="Help_ShortcutShowFingerings" xml:space="preserve">
+    <value>在五线谱与瀑布流音符上显示或隐藏 1–5 指法</value>
+  </data>
+  <data name="Help_KeyZoom" xml:space="preserve">
+    <value>Ctrl++ / Ctrl+-</value>
+  </data>
+  <data name="Help_ShortcutZoom" xml:space="preserve">
+    <value>放大 / 缩小五线谱（或双指缩放 / Ctrl+滚轮）</value>
+  </data>
+  <data name="Help_KeyNavigate" xml:space="preserve">
+    <value>Ctrl+1..4</value>
+  </data>
+  <data name="Help_ShortcutNavigate" xml:space="preserve">
+    <value>在曲库、练习、进度与设置之间切换</value>
+  </data>
+  <data name="Help_KeyHelp" xml:space="preserve">
+    <value>F1 / ?</value>
+  </data>
+  <data name="Help_ShortcutHelp" xml:space="preserve">
+    <value>打开或关闭此快捷键说明</value>
+  </data>
+  <data name="Help_KeyEscape" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="Help_ShortcutEscape" xml:space="preserve">
+    <value>关闭当前对话框或清除曲库搜索</value>
+  </data>
+  <data name="Help_KeyModalScroll" xml:space="preserve">
+    <value>PgUp / PgDn / Home / End</value>
+  </data>
+  <data name="Help_ShortcutModalScroll" xml:space="preserve">
+    <value>滚动当前对话框或浮层（也支持上 / 下方向键）</value>
+  </data>
+  <data name="Help_KeyCalibrationTap" xml:space="preserve">
+    <value>Space / Enter</value>
+  </data>
+  <data name="Help_ShortcutCalibrationTap" xml:space="preserve">
+    <value>在延迟校准期间跟随节拍点击</value>
+  </data>
+  <data name="Help_PcPianoLowerKeys" xml:space="preserve">
+    <value>Z X C V B N M , . /</value>
+  </data>
+  <data name="Help_PcPianoLowerDesc" xml:space="preserve">
+    <value>低八度白键（S D G H J L ; 为黑键）</value>
+  </data>
+  <data name="Help_PcPianoUpperKeys" xml:space="preserve">
+    <value>Q W E R T Y U I O P</value>
+  </data>
+  <data name="Help_PcPianoUpperDesc" xml:space="preserve">
+    <value>高八度白键（2 3 5 6 7 9 0 为黑键）</value>
+  </data>
+  <data name="Help_PcPianoOctaveKeys" xml:space="preserve">
+    <value>PageUp / PageDown</value>
+  </data>
+  <data name="Help_PcPianoOctaveDesc" xml:space="preserve">
+    <value>将电脑键盘钢琴音域升高 / 降低一个八度</value>
+  </data>
+  <data name="Help_PcPianoSustainKeys" xml:space="preserve">
+    <value>\ / # / 右 Shift</value>
+  </data>
+  <data name="Help_PcPianoSustainDesc" xml:space="preserve">
+    <value>按住虚拟延音踏板（CC 64）</value>
+  </data>
+  <data name="Help_GestureTimeline" xml:space="preserve">
+    <value>• 时间轴：点击或拖动跳转进度；按住 Shift 拖动、右键拖动或触控/手写笔长按（0.4 秒）设置小节循环。</value>
+  </data>
+  <data name="Help_GestureSheetMusic" xml:space="preserve">
+    <value>• 五线谱：拖动或按住 Shift 滚动滚轮平移；双指缩放或按住 Ctrl 滚动滚轮缩放。</value>
+  </data>
+  <data name="Help_GestureKeyboard" xml:space="preserve">
+    <value>• 钢琴键盘：支持多点触控、手写笔或鼠标点击与滑奏实时发声。</value>
+  </data>
+  <data name="Calibration_ReadyPhase" xml:space="preserve">
+    <value>准备开始校准</value>
+  </data>
+  <data name="Calibration_IntroBeatSummaryFormat" xml:space="preserve">
+    <value>{0} 拍预备拍 + {1} 拍目标拍</value>
+  </data>
+  <data name="Calibration_IntroInstructionsFormat" xml:space="preserve">
+    <value>点击“开始校准”，先聆听 {0} 拍预备拍，再跟随接下来的 {1} 拍目标拍点击。</value>
+  </data>
+  <data name="Calibration_ActiveInstructions" xml:space="preserve">
+    <value>请跟随节拍敲击任意钢琴键、空格键、回车键或“点击”按钮。</value>
+  </data>
+  <data name="Calibration_StartButton" xml:space="preserve">
+    <value>开始校准</value>
+  </data>
+  <data name="Calibration_RestartButton" xml:space="preserve">
+    <value>重新开始</value>
+  </data>
+  <data name="Calibration_TryAgainButton" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Calibration_LeadInPhase" xml:space="preserve">
+    <value>预备拍 — 请先聆听节拍</value>
+  </data>
+  <data name="Calibration_LeadInBeatFormat" xml:space="preserve">
+    <value>预备拍 {0} / {1}</value>
+  </data>
+  <data name="Calibration_ListeningPhase" xml:space="preserve">
+    <value>请跟随每一拍点击！</value>
+  </data>
+  <data name="Calibration_TargetBeatFormat" xml:space="preserve">
+    <value>目标拍 {0} / {1}</value>
+  </data>
+  <data name="Calibration_MatchedTapsFormat" xml:space="preserve">
+    <value>有效点击：{0} / {1}（至少 {2} 次）</value>
+  </data>
+  <data name="Calibration_CompletePhase" xml:space="preserve">
+    <value>校准完成</value>
+  </data>
+  <data name="Calibration_FailedPhase" xml:space="preserve">
+    <value>需要重新校准</value>
+  </data>
+  <data name="Calibration_OffsetMsFormat" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="Calibration_SuccessWithOutliersFormat" xml:space="preserve">
+    <value>已保留 {0} / {1} 次点击（过滤 {2} 个离群值）。点击“保存并应用”即可启用此补偿。</value>
+  </data>
+  <data name="Calibration_SuccessConsistentFormat" xml:space="preserve">
+    <value>已保留 {0} 次稳定点击。点击“保存并应用”即可启用此补偿。</value>
+  </data>
+  <data name="Calibration_ErrorNotStarted" xml:space="preserve">
+    <value>尚未开始校准。</value>
+  </data>
+  <data name="Calibration_ErrorNotEnoughTapsFormat" xml:space="preserve">
+    <value>记录的点击次数不足（已记录 {0} 次，至少需要 {1} 次）。</value>
+  </data>
+  <data name="Calibration_ErrorInconsistentTapsFormat" xml:space="preserve">
+    <value>点击间隔波动过大（稳定点击 {0} 次，至少需要 {1} 次）。</value>
+  </data>
+  <data name="Calibration_ErrorGeneric" xml:space="preserve">
+    <value>未记录到足够稳定的节拍点击。</value>
+  </data>
+  <data name="Dialog_RemoveSong_Title" xml:space="preserve">
+    <value>从曲库移除此乐曲？</value>
+  </data>
+  <data name="Dialog_RemoveSong_BodyFormat" xml:space="preserve">
+    <value>确定要永久移除“{0}”及其导入文件、左右手配置和已保存的自动指法吗？练习历史记录将被保留。</value>
+  </data>
+  <data name="Dialog_RemoveSong_Primary" xml:space="preserve">
+    <value>移除乐曲</value>
+  </data>
+  <data name="Dialog_RemoveSong_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Title" xml:space="preserve">
+    <value>将所有设置恢复为默认值？</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Body" xml:space="preserve">
+    <value>此操作将重置 MIDI 与音频选择、已校准的延迟补偿、判定窗口、手部颜色、主题、语言和自动指法默认值。您的曲库和练习历史不会被删除。</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Primary" xml:space="preserve">
+    <value>恢复默认设置</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Canvas_WaitingForChord" xml:space="preserve">
+    <value>等待按下和弦</value>
+  </data>
+  <data name="Canvas_WaitingForChordRemainingFormat" xml:space="preserve">
+    <value>等待按下和弦，还剩 {0} 个音符。</value>
+  </data>
+  <data name="Canvas_Sustain" xml:space="preserve">
+    <value>延音</value>
+  </data>
+  <data name="Canvas_SustainActive" xml:space="preserve">
+    <value>延音开启 (CC64)</value>
+  </data>
+  <data name="Canvas_SustainOff" xml:space="preserve">
+    <value>延音关</value>
+  </data>
+  <data name="Canvas_WrongNoteFormat" xml:space="preserve">
+    <value>误触：{0}</value>
+  </data>
+  <data name="Canvas_CountIn" xml:space="preserve">
+    <value>预备拍</value>
+  </data>
+  <data name="Canvas_CountInFormat" xml:space="preserve">
+    <value>预备拍：{0} / {1}</value>
+  </data>
+  <data name="Canvas_CountInAnnouncementFormat" xml:space="preserve">
+    <value>预备拍第 {0} 拍，共 {1} 拍。</value>
+  </data>
+  <data name="Canvas_NoSongFallingNotes" xml:space="preserve">
+    <value>请从曲库选择一首乐曲开始练习</value>
+  </data>
+  <data name="Canvas_NoSongSheetMusic" xml:space="preserve">
+    <value>请从曲库选择一首乐曲以查看五线谱</value>
+  </data>
+  <data name="Canvas_NoPracticeRuns" xml:space="preserve">
+    <value>尚无练习记录。</value>
+  </data>
+  <data name="Canvas_FallingNotesName" xml:space="preserve">
+    <value>瀑布流钢琴卷帘与 88 键键盘</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyName" xml:space="preserve">
+    <value>88 键交互式钢琴键盘</value>
+  </data>
+  <data name="Canvas_SheetMusicName" xml:space="preserve">
+    <value>大谱表五线谱画布</value>
+  </data>
+  <data name="Canvas_TimelineName" xml:space="preserve">
+    <value>乐曲总览时间轴</value>
+  </data>
+  <data name="Canvas_AccuracyChartName" xml:space="preserve">
+    <value>准确率趋势图</value>
+  </data>
+  <data name="Canvas_NoSongLoadedSuffix" xml:space="preserve">
+    <value>{0} — 未加载乐曲</value>
+  </data>
+  <data name="Canvas_NoScoreLoadedSuffix" xml:space="preserve">
+    <value>{0} — 未加载乐谱</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyNoSongSuffix" xml:space="preserve">
+    <value>{0} — 仅键盘，未加载乐曲</value>
+  </data>
+  <data name="Canvas_FallingNotesStateFormat" xml:space="preserve">
+    <value>{0} — {1}，{2}，{3}，第 {4} 小节，速度 {5}%</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyTag" xml:space="preserve">
+    <value>仅键盘</value>
+  </data>
+  <data name="Canvas_SheetMusicStateFormat" xml:space="preserve">
+    <value>{0} — {1}，{2}，{3}/{4} 拍，第 {5} / {6} 小节，{7}，{8}</value>
+  </data>
+  <data name="Canvas_TimelineStateFormat" xml:space="preserve">
+    <value>{0} — {1} / {2}，第 {3} / {4} 小节，速度 {5}%</value>
+  </data>
+  <data name="Canvas_TimelineLoopSuffixFormat" xml:space="preserve">
+    <value>，循环第 {0} 至 {1} 小节</value>
+  </data>
+  <data name="Canvas_AccuracyChartEmptyFormat" xml:space="preserve">
+    <value>{0} — 尚无已评分的练习记录</value>
+  </data>
+  <data name="Canvas_AccuracyChartSummaryFormat" xml:space="preserve">
+    <value>{0} — {1}，最近 {2}%，平均 {3}%，最佳 {4}%</value>
+  </data>
+  <data name="Canvas_AccuracyChartLatestRunFormat" xml:space="preserve">
+    <value>最近记录的练习：{0}。</value>
+  </data>
+  <data name="Canvas_HelpFallingNotes" xml:space="preserve">
+    <value>点击或滑动琴键即可演奏音符。</value>
+  </data>
+  <data name="Canvas_HelpFallingNotesSustain" xml:space="preserve">
+    <value>延音踏板已踩下。点击或滑动琴键即可演奏音符。</value>
+  </data>
+  <data name="Canvas_HelpSheetMusic" xml:space="preserve">
+    <value>拖动或按住 Shift 滚轮平移；双指缩放或按住 Ctrl 滚轮缩放。</value>
+  </data>
+  <data name="Canvas_HelpTimeline" xml:space="preserve">
+    <value>点击或拖动跳转；按住 Shift 拖动、右键拖动或长按以设置小节循环。</value>
+  </data>
+  <data name="Canvas_HelpTimelineEmpty" xml:space="preserve">
+    <value>加载一首乐曲即可在时间轴上跳转或循环小节。</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChart" xml:space="preserve">
+    <value>按时间顺序显示每次练习的准确率百分比。</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChartEmpty" xml:space="preserve">
+    <value>完成一次评分练习即可生成准确率趋势图。</value>
+  </data>
+  <data name="Canvas_KeyMajor" xml:space="preserve">
+    <value>大调</value>
+  </data>
+  <data name="Canvas_KeyMinor" xml:space="preserve">
+    <value>小调</value>
+  </data>
+  <data name="Canvas_KeySharpsFormat" xml:space="preserve">
+    <value>{0} 个升号</value>
+  </data>
+  <data name="Canvas_KeyFlatsFormat" xml:space="preserve">
+    <value>{0} 个降号</value>
+  </data>
+  <data name="Canvas_HandBoth" xml:space="preserve">
+    <value>双手</value>
+  </data>
+  <data name="Canvas_HandRight" xml:space="preserve">
+    <value>右手</value>
+  </data>
+  <data name="Canvas_HandLeft" xml:space="preserve">
+    <value>左手</value>
+  </data>
+  <data name="Progress_Hotspots_Header" xml:space="preserve">
+    <value>错音热点小节</value>
+  </data>
+  <data name="Progress_Hotspots_Subtitle" xml:space="preserve">
+    <value>当前筛选记录中漏弹或误触最多的小节。</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeFormat" xml:space="preserve">
+    <value>第 {0} 小节：{1} 次失误</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeSingleFormat" xml:space="preserve">
+    <value>第 {0} 小节：1 次失误</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBar" xml:space="preserve">
+    <value>练习此小节</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBarTooltipFormat" xml:space="preserve">
+    <value>在练习页面循环第 {0} 小节</value>
+  </data>
+  <data name="Progress_Hotspots_Empty" xml:space="preserve">
+    <value>当前筛选条件下尚无错音热点记录。</value>
+  </data>
+  <data name="Progress_Filter_AllModes" xml:space="preserve">
+    <value>全部模式</value>
+  </data>
+  <data name="Progress_Filter_PlayAlong" xml:space="preserve">
+    <value>跟弹</value>
+  </data>
+  <data name="Progress_Filter_WaitMode" xml:space="preserve">
+    <value>等待模式</value>
+  </data>
+  <data name="Progress_Filter_FullSong" xml:space="preserve">
+    <value>完整乐曲</value>
+  </data>
+  <data name="Progress_Filter_AllScopes" xml:space="preserve">
+    <value>全部范围</value>
+  </data>
+  <data name="Progress_Filter_LoopOnly" xml:space="preserve">
+    <value>仅分段循环</value>
+  </data>
+  <data name="Progress_Filter_ModeAutomationName" xml:space="preserve">
+    <value>按练习模式筛选进度</value>
+  </data>
+  <data name="Progress_Filter_ScopeAutomationName" xml:space="preserve">
+    <value>按曲段范围筛选进度</value>
+  </data>
+  <data name="Audio_FallbackNotice" xml:space="preserve">
+    <value>由于当前音频设备更改或不可用，音频输出已切换至回退模式。</value>
+  </data>
+  <data name="Audio_StandbyNotice" xml:space="preserve">
+    <value>未检测到活动的 Windows 音频输出设备。重新连接扬声器或耳机后，内置钢琴将自动恢复发声。</value>
+  </data>
+  <data name="Storage_RecoveryNotice" xml:space="preserve">
+    <value>Stavefall 检测到损坏的数据文件，已将其隔离备份并安全恢复。</value>
+  </data>
+  <data name="Storage_SaveErrorNotice" xml:space="preserve">
+    <value>无法将设置保存到磁盘。更改在本次会话中仍然有效，请检查文件夹权限或磁盘空间。</value>
+  </data>
+  <data name="Crash_UnexpectedNotice" xml:space="preserve">
+    <value>Stavefall 于 {0} 意外关闭。您的曲库、设置和练习历史均已安全保存。如再次发生，请反馈并附上“设置 &gt; 数据与关于 &gt; 打开日志”中最新的崩溃日志文件。</value>
+  </data>
+  <data name="Midi_NotConnectedOption" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="Midi_NoInputStatus" xml:space="preserve">
+    <value>未连接 MIDI 钢琴。</value>
+  </data>
+  <data name="Midi_ScanFailedFormat" xml:space="preserve">
+    <value>扫描 MIDI 设备失败（{0}）。请点击“重试”重新扫描。</value>
+  </data>
+  <data name="Midi_BackendCaptionFormat" xml:space="preserve">
+    <value>{0} · MIDI 后端：{1}</value>
+  </data>
+  <data name="Practice_EmptyCta" xml:space="preserve">
+    <value>打开曲库</value>
+  </data>
+  <data name="Progress_EmptyCta" xml:space="preserve">
+    <value>开始练习</value>
+  </data>
+  <data name="Settings_PianoVolume" xml:space="preserve">
+    <value>内置钢琴音量</value>
+  </data>
+  <data name="Settings_MetronomeVolume" xml:space="preserve">
+    <value>节拍器音量</value>
+  </data>
+  <data name="Settings_PianoVolumeDesc" xml:space="preserve">
+    <value>调整内置钢琴合成器的播放音量。</value>
+  </data>
+  <data name="Settings_MetronomeVolumeDesc" xml:space="preserve">
+    <value>调整节拍器与预备拍提示音的音量。</value>
+  </data>
+  <data name="Settings_VolumeDescription" xml:space="preserve">
+    <value>调整内置钢琴合成器与节拍器提示音的播放音量。</value>
+  </data>
+  <data name="Settings_SystemDefaultLanguage" xml:space="preserve">
+    <value>跟随系统默认</value>
+  </data>
+  <data name="Settings_EaseOfAccessLink" xml:space="preserve">
+    <value>打开 Windows 文本大小设置</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Color_Blue" xml:space="preserve">
+    <value>蓝色</value>
+  </data>
+  <data name="Color_Sky" xml:space="preserve">
+    <value>天蓝</value>
+  </data>
+  <data name="Color_Violet" xml:space="preserve">
+    <value>紫罗兰</value>
+  </data>
+  <data name="Color_Rose" xml:space="preserve">
+    <value>玫红</value>
+  </data>
+  <data name="Color_Green" xml:space="preserve">
+    <value>绿色</value>
+  </data>
+  <data name="Color_Teal" xml:space="preserve">
+    <value>青绿</value>
+  </data>
+  <data name="Color_Orange" xml:space="preserve">
+    <value>橙色</value>
+  </data>
+  <data name="Color_Crimson" xml:space="preserve">
+    <value>深红</value>
+  </data>
+  <data name="Library_DragDropCaption" xml:space="preserve">
+    <value>导入 MIDI 或 MusicXML 到曲库</value>
+  </data>
+  <data name="Library_ImportPickerCommit" xml:space="preserve">
+    <value>导入</value>
+  </data>
+  <data name="Library_ImportErrorPickerFormat" xml:space="preserve">
+    <value>无法打开乐曲文件选择器：{0}</value>
+  </data>
+  <data name="Library_ImportErrorDropFormat" xml:space="preserve">
+    <value>无法导入拖放的文件：{0}</value>
+  </data>
+  <data name="Library_ImportErrorSelected" xml:space="preserve">
+    <value>无法导入所选的乐曲文件。</value>
+  </data>
+  <data name="Library_ImportErrorFileNotFoundFormat" xml:space="preserve">
+    <value>无法打开文件“{0}”：未找到该文件。</value>
+  </data>
+  <data name="Library_ImportSuccessOne" xml:space="preserve">
+    <value>已导入 1 首乐曲到曲库。</value>
+  </data>
+  <data name="Library_ImportSuccessManyFormat" xml:space="preserve">
+    <value>已导入 {0} 首乐曲到曲库。</value>
+  </data>
+  <data name="Progress_HistoryLoadFailedFormat" xml:space="preserve">
+    <value>无法加载练习记录（{0}）。请点击“刷新”重试。</value>
+  </data>
+  <data name="Main_HistoryUpdateFailedFormat" xml:space="preserve">
+    <value>本次练习结束后无法更新练习记录（{0}）。</value>
+  </data>
+  <data name="Library_LoadErrorSelected" xml:space="preserve">
+    <value>无法加载所选的乐曲文件。</value>
+  </data>
+  <data name="Library_TrackDefaultNameFormat" xml:space="preserve">
+    <value>音轨 {0}</value>
+  </data>
+  <data name="Library_LoadingStatus" xml:space="preserve">
+    <value>正在加载曲库...</value>
+  </data>
+  <data name="Progress_LoadingStatus" xml:space="preserve">
+    <value>正在加载练习历史...</value>
+  </data>
+  <data name="Progress_ExportCsvFileType" xml:space="preserve">
+    <value>CSV 文件</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessSingleFormat" xml:space="preserve">
+    <value>已导出 1 条练习记录到 {0}。</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessFormat" xml:space="preserve">
+    <value>已导出 {0} 条练习记录到 {1}。</value>
+  </data>
+  <data name="Progress_ExportCsvErrorFormat" xml:space="preserve">
+    <value>无法导出练习历史 CSV：{0}</value>
+  </data>
+  <data name="Settings_BackupZipFileType" xml:space="preserve">
+    <value>ZIP 压缩包</value>
+  </data>
+  <data name="Settings_BackupSuccessFormat" xml:space="preserve">
+    <value>已保存备份（共 {0} 个文件）至 {1}。</value>
+  </data>
+  <data name="Settings_BackupErrorFormat" xml:space="preserve">
+    <value>无法导出备份压缩包：{0}</value>
+  </data>
+  <data name="Settings_RestoreErrorFormat" xml:space="preserve">
+    <value>无法恢复备份压缩包：{0}</value>
+  </data>
+  <data name="Settings_LogsNotCreated" xml:space="preserve">
+    <value>尚未创建诊断日志文件夹。</value>
+  </data>
+  <data name="Settings_LogsOpenErrorFormat" xml:space="preserve">
+    <value>无法打开日志文件夹：{0}</value>
+  </data>
+  <data name="Settings_LinkOpenErrorFormat" xml:space="preserve">
+    <value>无法打开链接：{0}</value>
+  </data>
+  <data name="Tooltip_SelectMidiInput" xml:space="preserve">
+    <value>选择 MIDI 输入键盘</value>
+  </data>
+  <data name="Tooltip_SelectAudioOutput" xml:space="preserve">
+    <value>选择播放音频输出方式</value>
+  </data>
+  <data name="Tooltip_PcPiano" xml:space="preserve">
+    <value>使用电脑键盘弹奏钢琴音符</value>
+  </data>
+  <data name="Tooltip_NavLibrary" xml:space="preserve">
+    <value>乐曲库</value>
+  </data>
+  <data name="Tooltip_NavPractice" xml:space="preserve">
+    <value>练习室</value>
+  </data>
+  <data name="Tooltip_NavProgress" xml:space="preserve">
+    <value>练习进度</value>
+  </data>
+  <data name="Tooltip_NavHelp" xml:space="preserve">
+    <value>快捷键与手势说明 (F1)</value>
+  </data>
+  <data name="Tooltip_NavSettings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Tooltip_RemoveSong" xml:space="preserve">
+    <value>从曲库移除所选乐曲</value>
+  </data>
+  <data name="Tooltip_PracticeSong" xml:space="preserve">
+    <value>练习这首乐曲</value>
+  </data>
+  <data name="Tooltip_PracticeMode" xml:space="preserve">
+    <value>练习评分模式</value>
+  </data>
+  <data name="Tooltip_PracticeHand" xml:space="preserve">
+    <value>要练习的目标手部</value>
+  </data>
+  <data name="Tooltip_ViewMode" xml:space="preserve">
+    <value>瀑布流音符、五线谱或分屏视图</value>
+  </data>
+  <data name="Tooltip_LoopStartBar" xml:space="preserve">
+    <value>循环起始小节</value>
+  </data>
+  <data name="Tooltip_LoopEndBar" xml:space="preserve">
+    <value>循环结束小节</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerStart" xml:space="preserve">
+    <value>提速训练起始速度（%）</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerGoal" xml:space="preserve">
+    <value>达标通过准确率目标（%）</value>
+  </data>
+  <data name="Tooltip_QuantizationGrid" xml:space="preserve">
+    <value>五线谱节拍量化网格</value>
+  </data>
+  <data name="Tooltip_SplitViewDivider" xml:space="preserve">
+    <value>拖动以调整五线谱与瀑布流面板高度</value>
+  </data>
+  <data name="A11y_InputStatusButton" xml:space="preserve">
+    <value>MIDI 与电脑键盘钢琴设置</value>
+  </data>
+  <data name="A11y_MidiInputDevice" xml:space="preserve">
+    <value>MIDI 输入设备</value>
+  </data>
+  <data name="A11y_PlaybackOutputMode" xml:space="preserve">
+    <value>MIDI 播放输出模式</value>
+  </data>
+  <data name="A11y_MidiOutputPort" xml:space="preserve">
+    <value>MIDI 输出端口</value>
+  </data>
+  <data name="A11y_MidiThruToggle" xml:space="preserve">
+    <value>MIDI 直通音频监听</value>
+  </data>
+  <data name="A11y_PcPianoToggle" xml:space="preserve">
+    <value>开关电脑键盘钢琴</value>
+  </data>
+  <data name="A11y_SongLibraryList" xml:space="preserve">
+    <value>乐曲库列表</value>
+  </data>
+  <data name="A11y_SongPitchSplit" xml:space="preserve">
+    <value>乐曲音高分界点</value>
+  </data>
+  <data name="A11y_TrackHandAssignment" xml:space="preserve">
+    <value>音轨手部分配</value>
+  </data>
+  <data name="A11y_MetronomeBeatPulse" xml:space="preserve">
+    <value>节拍器视觉节拍指示</value>
+  </data>
+  <data name="A11y_PlayPauseSong" xml:space="preserve">
+    <value>播放或暂停乐曲</value>
+  </data>
+  <data name="A11y_PracticeMode" xml:space="preserve">
+    <value>练习模式</value>
+  </data>
+  <data name="A11y_PracticeHand" xml:space="preserve">
+    <value>练习手部</value>
+  </data>
+  <data name="A11y_ViewMode" xml:space="preserve">
+    <value>显示视图模式</value>
+  </data>
+  <data name="A11y_TempoDecrease" xml:space="preserve">
+    <value>降低速度 5%</value>
+  </data>
+  <data name="A11y_TempoSlider" xml:space="preserve">
+    <value>速度百分比</value>
+  </data>
+  <data name="A11y_TempoIncrease" xml:space="preserve">
+    <value>提高速度 5%</value>
+  </data>
+  <data name="A11y_MoreOptionsToggle" xml:space="preserve">
+    <value>显示更多练习选项</value>
+  </data>
+  <data name="A11y_LoopStartBar" xml:space="preserve">
+    <value>循环起始小节</value>
+  </data>
+  <data name="A11y_LoopEndBar" xml:space="preserve">
+    <value>循环结束小节</value>
+  </data>
+  <data name="A11y_SpeedTrainerStart" xml:space="preserve">
+    <value>提速训练起始速度百分比</value>
+  </data>
+  <data name="A11y_SpeedTrainerGoal" xml:space="preserve">
+    <value>提速训练达标准确率阈值百分比</value>
+  </data>
+  <data name="A11y_QuantizationGrid" xml:space="preserve">
+    <value>五线谱量化网格</value>
+  </data>
+  <data name="A11y_FallSpeedSlider" xml:space="preserve">
+    <value>瀑布流下落速度缩放</value>
+  </data>
+  <data name="A11y_SplitViewDivider" xml:space="preserve">
+    <value>调整五线谱与瀑布流面板大小</value>
+  </data>
+  <data name="A11y_ProgressSongFilter" xml:space="preserve">
+    <value>按乐曲筛选进度</value>
+  </data>
+  <data name="A11y_LatencyOffsetMs" xml:space="preserve">
+    <value>延迟补偿毫秒数</value>
+  </data>
+  <data name="A11y_PerfectWindowMs" xml:space="preserve">
+    <value>完美判定窗口毫秒数</value>
+  </data>
+  <data name="A11y_GoodWindowMs" xml:space="preserve">
+    <value>良好判定窗口毫秒数</value>
+  </data>
+  <data name="A11y_OkWindowMs" xml:space="preserve">
+    <value>不错判定窗口毫秒数</value>
+  </data>
+  <data name="A11y_PlayModeStartReadiness" xml:space="preserve">
+    <value>跟弹开始准备方式</value>
+  </data>
+  <data name="A11y_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>跟弹准备倒计时秒数</value>
+  </data>
+  <data name="A11y_AppTheme" xml:space="preserve">
+    <value>应用主题</value>
+  </data>
+  <data name="A11y_InterfaceTextSize" xml:space="preserve">
+    <value>界面文字大小</value>
+  </data>
+  <data name="A11y_DisplayLanguage" xml:space="preserve">
+    <value>显示语言</value>
+  </data>
+  <data name="A11y_DefaultFallSpeed" xml:space="preserve">
+    <value>默认瀑布流下落速度</value>
+  </data>
+  <data name="A11y_ShowNoteNamesToggle" xml:space="preserve">
+    <value>在琴键和瀑布流音符上显示音名</value>
+  </data>
+  <data name="A11y_DefaultSplitPoint" xml:space="preserve">
+    <value>默认单轨音高分界点</value>
+  </data>
+  <data name="A11y_RightHandHexColor" xml:space="preserve">
+    <value>右手十六进制颜色值</value>
+  </data>
+  <data name="A11y_LeftHandHexColor" xml:space="preserve">
+    <value>左手十六进制颜色值</value>
+  </data>
+  <data name="A11y_PianoVolumeSlider" xml:space="preserve">
+    <value>内置钢琴音量百分比</value>
+  </data>
+  <data name="A11y_MetronomeVolumeSlider" xml:space="preserve">
+    <value>节拍器音量百分比</value>
+  </data>
+  <data name="A11y_CalibrationTempo" xml:space="preserve">
+    <value>校准速度（每分钟拍数）</value>
+  </data>
+  <data name="A11y_CalibrationBeatProgress" xml:space="preserve">
+    <value>节拍进度</value>
+  </data>
+  <data name="A11y_ThirdPartyNotices" xml:space="preserve">
+    <value>第三方声明与开源许可证</value>
+  </data>
+  <data name="Count_Notes_One" xml:space="preserve">
+    <value>1 个音符</value>
+  </data>
+  <data name="Count_Notes_Two" xml:space="preserve">
+    <value>2 个音符</value>
+  </data>
+  <data name="Count_Notes_Few" xml:space="preserve">
+    <value>{0} 个音符</value>
+  </data>
+  <data name="Count_Notes_Many" xml:space="preserve">
+    <value>{0} 个音符</value>
+  </data>
+  <data name="Count_Tracks_One" xml:space="preserve">
+    <value>1 音轨</value>
+  </data>
+  <data name="Count_Tracks_Two" xml:space="preserve">
+    <value>2 音轨</value>
+  </data>
+  <data name="Count_Tracks_Few" xml:space="preserve">
+    <value>{0} 音轨</value>
+  </data>
+  <data name="Count_Tracks_Many" xml:space="preserve">
+    <value>{0} 音轨</value>
+  </data>
+  <data name="Count_Mistakes_One" xml:space="preserve">
+    <value>1 次失误</value>
+  </data>
+  <data name="Count_Mistakes_Two" xml:space="preserve">
+    <value>2 次失误</value>
+  </data>
+  <data name="Count_Mistakes_Few" xml:space="preserve">
+    <value>{0} 次失误</value>
+  </data>
+  <data name="Count_Mistakes_Many" xml:space="preserve">
+    <value>{0} 次失误</value>
+  </data>
+  <data name="Count_Songs_One" xml:space="preserve">
+    <value>1 首乐曲</value>
+  </data>
+  <data name="Count_Songs_Two" xml:space="preserve">
+    <value>2 首乐曲</value>
+  </data>
+  <data name="Count_Songs_Few" xml:space="preserve">
+    <value>{0} 首乐曲</value>
+  </data>
+  <data name="Count_Songs_Many" xml:space="preserve">
+    <value>{0} 首乐曲</value>
+  </data>
+  <data name="Count_Runs_One" xml:space="preserve">
+    <value>1 次练习</value>
+  </data>
+  <data name="Count_Runs_Two" xml:space="preserve">
+    <value>2 次练习</value>
+  </data>
+  <data name="Count_Runs_Few" xml:space="preserve">
+    <value>{0} 次练习</value>
+  </data>
+  <data name="Count_Runs_Many" xml:space="preserve">
+    <value>{0} 次练习</value>
   </data>
 </root>

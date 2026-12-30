@@ -109,9 +109,6 @@
   <data name="PcPianoOctaveFormat" xml:space="preserve">
     <value>PC 피아노 옥타브: C{0}–E{1} (PgUp/PgDn, \ = 서스테인)</value>
   </data>
-  <data name="NoMidiInput" xml:space="preserve">
-    <value>MIDI 입력 없음</value>
-  </data>
   <data name="NoMidiInputDetected" xml:space="preserve">
     <value>MIDI 입력 장치가 감지되지 않았습니다</value>
   </data>
@@ -176,7 +173,7 @@
     <value>라이브러리가 비어 있습니다</value>
   </data>
   <data name="Library_EmptySubtitle" xml:space="preserve">
-    <value>.mid, .midi, .musicxml 또는 .mxl 파일을 이 창에 끌어다 놓거나 파일을 가져와 연습을 시작하세요.</value>
+    <value>.mid, .midi, .musicxml, .mxl 또는 .xml 파일을 이 창에 끌어다 놓거나 파일을 가져와 연습을 시작하세요.</value>
   </data>
   <data name="Library_EmptyImportButton" xml:space="preserve">
     <value>곡 파일 가져오기</value>
@@ -922,12 +919,6 @@
   <data name="Practice_Undo" xml:space="preserve">
     <value>실행 취소</value>
   </data>
-  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
-    <value>{0}개 음표의 운지법을 생성했습니다 (손 크기 {1}).</value>
-  </data>
-  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
-    <value>{0}개 음표의 운지법을 생성했습니다 ({1}개 기준점, 손 크기 {2}).</value>
-  </data>
   <data name="Practice_FingeringCleared" xml:space="preserve">
     <value>이 곡의 운지법을 지웠습니다.</value>
   </data>
@@ -966,12 +957,6 @@
   </data>
   <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
     <value>원본 (MusicXML)</value>
-  </data>
-  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
-    <value>자동 (손 {0})</value>
-  </data>
-  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
-    <value>{0}개 음표의 운지법을 생성했습니다 (손 크기 {1}).</value>
   </data>
   <data name="Library_FingeringsCleared" xml:space="preserve">
     <value>이 곡의 자동 운지법을 지웠습니다.</value>
@@ -1110,5 +1095,800 @@
   </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>현재 곡의 자동 운지법 옵션 열기</value>
+  </data>
+  <data name="Help_SectionPractice" xml:space="preserve">
+    <value>연습 재생 및 제어</value>
+  </data>
+  <data name="Help_SectionNavigation" xml:space="preserve">
+    <value>탐색 및 대화 상자</value>
+  </data>
+  <data name="Help_SectionPcPiano" xml:space="preserve">
+    <value>PC 키보드 피아노(활성화 시)</value>
+  </data>
+  <data name="Help_PcPianoLayoutNote" xml:space="preserve">
+    <value>물리적 키 위치를 사용하므로 AZERTY, QWERTZ, QWERTY 배열 모두 동일한 2옥타브 건반 배치를 유지합니다:</value>
+  </data>
+  <data name="Help_SectionGestures" xml:space="preserve">
+    <value>터치, 펜 및 마우스 제스처</value>
+  </data>
+  <data name="Help_KeySpace" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="Help_ShortcutPlayPause" xml:space="preserve">
+    <value>곡 재생 / 일시 정지(지연 보정 중 박자 탭 포함)</value>
+  </data>
+  <data name="Help_KeyRestart" xml:space="preserve">
+    <value>Ctrl+R / R</value>
+  </data>
+  <data name="Help_ShortcutRestart" xml:space="preserve">
+    <value>처음 또는 반복 시작 마디부터 다시 시작(PC 피아노 사용 시 Ctrl+R)</value>
+  </data>
+  <data name="Help_KeyLoop" xml:space="preserve">
+    <value>[ / ]</value>
+  </data>
+  <data name="Help_ShortcutLoop" xml:space="preserve">
+    <value>현재 마디에서 구간 반복 시작(A) / 끝(B) 설정</value>
+  </data>
+  <data name="Help_ShortcutLoopClear" xml:space="preserve">
+    <value>활성 구간 반복 지우기</value>
+  </data>
+  <data name="Help_KeyTempo" xml:space="preserve">
+    <value>- / + / =</value>
+  </data>
+  <data name="Help_ShortcutTempo" xml:space="preserve">
+    <value>템포 5% 감소 / 증가 (25%–150%)</value>
+  </data>
+  <data name="Help_KeyToggleWait" xml:space="preserve">
+    <value>Ctrl+W / W</value>
+  </data>
+  <data name="Help_ShortcutToggleWait" xml:space="preserve">
+    <value>대기 모드와 따라 치기 전환(PC 피아노 사용 시 Ctrl+W)</value>
+  </data>
+  <data name="Help_KeyCycleHand" xml:space="preserve">
+    <value>Ctrl+H / H</value>
+  </data>
+  <data name="Help_ShortcutCycleHand" xml:space="preserve">
+    <value>연습 손 순환(양손 → 오른손 → 왼손)</value>
+  </data>
+  <data name="Help_KeyAutoFingering" xml:space="preserve">
+    <value>Ctrl+Shift+F</value>
+  </data>
+  <data name="Help_ShortcutShowFingerings" xml:space="preserve">
+    <value>악보 및 폴링 노트에서 1–5 손가락 번호 표시 전환</value>
+  </data>
+  <data name="Help_KeyZoom" xml:space="preserve">
+    <value>Ctrl++ / Ctrl+-</value>
+  </data>
+  <data name="Help_ShortcutZoom" xml:space="preserve">
+    <value>악보 확대 / 축소(핀치 또는 Ctrl+휠 지원)</value>
+  </data>
+  <data name="Help_KeyNavigate" xml:space="preserve">
+    <value>Ctrl+1..4</value>
+  </data>
+  <data name="Help_ShortcutNavigate" xml:space="preserve">
+    <value>라이브러리, 연습, 진행 상황, 설정 간 전환</value>
+  </data>
+  <data name="Help_KeyHelp" xml:space="preserve">
+    <value>F1 / ?</value>
+  </data>
+  <data name="Help_ShortcutHelp" xml:space="preserve">
+    <value>이 단축키 도움말 열기 / 닫기</value>
+  </data>
+  <data name="Help_KeyEscape" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="Help_ShortcutEscape" xml:space="preserve">
+    <value>활성 대화 상자 닫기 또는 라이브러리 검색 지우기</value>
+  </data>
+  <data name="Help_KeyModalScroll" xml:space="preserve">
+    <value>PgUp / PgDn / Home / End</value>
+  </data>
+  <data name="Help_ShortcutModalScroll" xml:space="preserve">
+    <value>활성 대화 상자 스크롤(위/아래 화살표 키 포함)</value>
+  </data>
+  <data name="Help_KeyCalibrationTap" xml:space="preserve">
+    <value>Space / Enter</value>
+  </data>
+  <data name="Help_ShortcutCalibrationTap" xml:space="preserve">
+    <value>지연 보정 중 박자에 맞춰 탭</value>
+  </data>
+  <data name="Help_PcPianoLowerKeys" xml:space="preserve">
+    <value>Z X C V B N M , . /</value>
+  </data>
+  <data name="Help_PcPianoLowerDesc" xml:space="preserve">
+    <value>아래 옥타브 흰건반(검은건반: S D G H J L ;)</value>
+  </data>
+  <data name="Help_PcPianoUpperKeys" xml:space="preserve">
+    <value>Q W E R T Y U I O P</value>
+  </data>
+  <data name="Help_PcPianoUpperDesc" xml:space="preserve">
+    <value>위 옥타브 흰건반(검은건반: 2 3 5 6 7 9 0)</value>
+  </data>
+  <data name="Help_PcPianoOctaveKeys" xml:space="preserve">
+    <value>PageUp / PageDown</value>
+  </data>
+  <data name="Help_PcPianoOctaveDesc" xml:space="preserve">
+    <value>PC 피아노 음역을 한 옥타브 올리기 / 내리기</value>
+  </data>
+  <data name="Help_PcPianoSustainKeys" xml:space="preserve">
+    <value>\ / # / 오른쪽 Shift</value>
+  </data>
+  <data name="Help_PcPianoSustainDesc" xml:space="preserve">
+    <value>가상 서스테인 페달 누르기(CC 64)</value>
+  </data>
+  <data name="Help_GestureTimeline" xml:space="preserve">
+    <value>• 타임라인: 클릭 또는 드래그하여 탐색, Shift+드래그, 오른쪽 드래그 또는 터치/펜 길게 누르기(0.4초)로 마디 반복 설정.</value>
+  </data>
+  <data name="Help_GestureSheetMusic" xml:space="preserve">
+    <value>• 악보: 드래그 또는 Shift+휠로 이동, 핀치 또는 Ctrl+휠로 확대/축소.</value>
+  </data>
+  <data name="Help_GestureKeyboard" xml:space="preserve">
+    <value>• 피아노 건반: 멀티터치, 펜 또는 마우스 클릭/글리산도로 실시간 연주가 가능합니다.</value>
+  </data>
+  <data name="Calibration_ReadyPhase" xml:space="preserve">
+    <value>보정 준비 완료</value>
+  </data>
+  <data name="Calibration_IntroBeatSummaryFormat" xml:space="preserve">
+    <value>예비 박자 {0}박 + 목표 박자 {1}박</value>
+  </data>
+  <data name="Calibration_IntroInstructionsFormat" xml:space="preserve">
+    <value>보정 시작을 누른 뒤 예비 {0}박을 듣고 이어지는 목표 {1}박에 맞춰 탭하세요.</value>
+  </data>
+  <data name="Calibration_ActiveInstructions" xml:space="preserve">
+    <value>박자에 맞춰 피아노 건반, 스페이스바, Enter 키 또는 탭 버튼을 누르세요.</value>
+  </data>
+  <data name="Calibration_StartButton" xml:space="preserve">
+    <value>보정 시작</value>
+  </data>
+  <data name="Calibration_RestartButton" xml:space="preserve">
+    <value>다시 시작</value>
+  </data>
+  <data name="Calibration_TryAgainButton" xml:space="preserve">
+    <value>다시 시도</value>
+  </data>
+  <data name="Calibration_LeadInPhase" xml:space="preserve">
+    <value>예비 박자 — 템포를 들어 보세요</value>
+  </data>
+  <data name="Calibration_LeadInBeatFormat" xml:space="preserve">
+    <value>예비 박자 {0} / {1}</value>
+  </data>
+  <data name="Calibration_ListeningPhase" xml:space="preserve">
+    <value>모든 박자에 맞춰 탭하세요!</value>
+  </data>
+  <data name="Calibration_TargetBeatFormat" xml:space="preserve">
+    <value>목표 박자 {0} / {1}</value>
+  </data>
+  <data name="Calibration_MatchedTapsFormat" xml:space="preserve">
+    <value>일치한 탭: {0} / {1}(최소 {2}회)</value>
+  </data>
+  <data name="Calibration_CompletePhase" xml:space="preserve">
+    <value>보정 완료</value>
+  </data>
+  <data name="Calibration_FailedPhase" xml:space="preserve">
+    <value>보정을 다시 시도해 주세요</value>
+  </data>
+  <data name="Calibration_OffsetMsFormat" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="Calibration_SuccessWithOutliersFormat" xml:space="preserve">
+    <value>{1}회 중 {0}회 탭을 사용했습니다(이상치 {2}개 제외). 저장 및 적용을 눌러 이 오프셋을 사용하세요.</value>
+  </data>
+  <data name="Calibration_SuccessConsistentFormat" xml:space="preserve">
+    <value>일관된 {0}회의 탭을 사용했습니다. 저장 및 적용을 눌러 이 오프셋을 사용하세요.</value>
+  </data>
+  <data name="Calibration_ErrorNotStarted" xml:space="preserve">
+    <value>보정이 시작되지 않았습니다.</value>
+  </data>
+  <data name="Calibration_ErrorNotEnoughTapsFormat" xml:space="preserve">
+    <value>기록된 탭 수가 부족합니다({0} / 최소 {1}회 필요).</value>
+  </data>
+  <data name="Calibration_ErrorInconsistentTapsFormat" xml:space="preserve">
+    <value>기록된 탭 간격이 너무 불규칙합니다(일관된 탭 {0}회, 최소 {1}회 필요).</value>
+  </data>
+  <data name="Calibration_ErrorGeneric" xml:space="preserve">
+    <value>충분한 일관된 탭이 기록되지 않았습니다.</value>
+  </data>
+  <data name="Dialog_RemoveSong_Title" xml:space="preserve">
+    <value>라이브러리에서 곡을 삭제하시겠습니까?</value>
+  </data>
+  <data name="Dialog_RemoveSong_BodyFormat" xml:space="preserve">
+    <value>"{0}" 곡과 가져온 파일, 손 설정 및 저장된 자동 운지법을 영구적으로 삭제하시겠습니까? 연습 기록은 유지됩니다.</value>
+  </data>
+  <data name="Dialog_RemoveSong_Primary" xml:space="preserve">
+    <value>곡 삭제</value>
+  </data>
+  <data name="Dialog_RemoveSong_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Title" xml:space="preserve">
+    <value>모든 설정을 기본값으로 재설정하시겠습니까?</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Body" xml:space="preserve">
+    <value>MIDI 및 오디오 선택, 보정된 지연 오프셋, 판정 범위, 손 색상, 테마, 언어 및 자동 운지법 기본값이 초기화됩니다. 곡 라이브러리와 연습 기록은 삭제되지 않습니다.</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Primary" xml:space="preserve">
+    <value>기본값으로 재설정</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="Canvas_WaitingForChord" xml:space="preserve">
+    <value>화음 입력 대기 중</value>
+  </data>
+  <data name="Canvas_WaitingForChordRemainingFormat" xml:space="preserve">
+    <value>화음 입력 대기 중, 남은 음표 {0}개.</value>
+  </data>
+  <data name="Canvas_Sustain" xml:space="preserve">
+    <value>서스테인</value>
+  </data>
+  <data name="Canvas_SustainActive" xml:space="preserve">
+    <value>서스테인 ON (CC64)</value>
+  </data>
+  <data name="Canvas_SustainOff" xml:space="preserve">
+    <value>서스테인 OFF</value>
+  </data>
+  <data name="Canvas_WrongNoteFormat" xml:space="preserve">
+    <value>오타: {0}</value>
+  </data>
+  <data name="Canvas_CountIn" xml:space="preserve">
+    <value>카운트인</value>
+  </data>
+  <data name="Canvas_CountInFormat" xml:space="preserve">
+    <value>카운트인: {0} / {1}</value>
+  </data>
+  <data name="Canvas_CountInAnnouncementFormat" xml:space="preserve">
+    <value>카운트인 {1}박 중 {0}박.</value>
+  </data>
+  <data name="Canvas_NoSongFallingNotes" xml:space="preserve">
+    <value>라이브러리에서 곡을 선택해 연습을 시작하세요</value>
+  </data>
+  <data name="Canvas_NoSongSheetMusic" xml:space="preserve">
+    <value>라이브러리에서 곡을 선택해 악보를 확인하세요</value>
+  </data>
+  <data name="Canvas_NoPracticeRuns" xml:space="preserve">
+    <value>아직 연습 기록이 없습니다.</value>
+  </data>
+  <data name="Canvas_FallingNotesName" xml:space="preserve">
+    <value>폴링 노트 피아노 롤</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyName" xml:space="preserve">
+    <value>88건반 인터랙티브 피아노 키보드</value>
+  </data>
+  <data name="Canvas_SheetMusicName" xml:space="preserve">
+    <value>큰보표 악보 캔버스</value>
+  </data>
+  <data name="Canvas_TimelineName" xml:space="preserve">
+    <value>곡 타임라인</value>
+  </data>
+  <data name="Canvas_AccuracyChartName" xml:space="preserve">
+    <value>정확도 추이 차트</value>
+  </data>
+  <data name="Canvas_NoSongLoadedSuffix" xml:space="preserve">
+    <value>{0} — 불러온 곡 없음</value>
+  </data>
+  <data name="Canvas_NoScoreLoadedSuffix" xml:space="preserve">
+    <value>{0} — 불러온 악보 없음</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyNoSongSuffix" xml:space="preserve">
+    <value>{0} — 건반 전용, 불러온 곡 없음</value>
+  </data>
+  <data name="Canvas_FallingNotesStateFormat" xml:space="preserve">
+    <value>{0} — {1}, {2}, {3}, {4}마디, 템포 {5}%</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyTag" xml:space="preserve">
+    <value>건반 전용</value>
+  </data>
+  <data name="Canvas_SheetMusicStateFormat" xml:space="preserve">
+    <value>{0} — {1}, {2}, {3}/{4}박자, {6}마디 중 {5}마디, {7}, {8}</value>
+  </data>
+  <data name="Canvas_TimelineStateFormat" xml:space="preserve">
+    <value>{0} — {2} 중 {1}, {4}마디 중 {3}마디, 템포 {5}%</value>
+  </data>
+  <data name="Canvas_TimelineLoopSuffixFormat" xml:space="preserve">
+    <value>, {0}~{1}마디 반복</value>
+  </data>
+  <data name="Canvas_AccuracyChartEmptyFormat" xml:space="preserve">
+    <value>{0} — 아직 채점된 연습 기록이 없습니다</value>
+  </data>
+  <data name="Canvas_AccuracyChartSummaryFormat" xml:space="preserve">
+    <value>{0} — {1}, 최근 {2}%, 평균 {3}%, 최고 {4}%</value>
+  </data>
+  <data name="Canvas_AccuracyChartLatestRunFormat" xml:space="preserve">
+    <value>최근 기록된 연습: {0}.</value>
+  </data>
+  <data name="Canvas_HelpFallingNotes" xml:space="preserve">
+    <value>피아노 건반을 탭하거나 드래그하여 연주하세요.</value>
+  </data>
+  <data name="Canvas_HelpFallingNotesSustain" xml:space="preserve">
+    <value>서스테인 페달 활성화됨. 피아노 건반을 탭하거나 드래그하여 연주하세요.</value>
+  </data>
+  <data name="Canvas_HelpSheetMusic" xml:space="preserve">
+    <value>드래그 또는 Shift+휠로 이동, 핀치 또는 Ctrl+휠로 확대/축소.</value>
+  </data>
+  <data name="Canvas_HelpTimeline" xml:space="preserve">
+    <value>클릭 또는 드래그하여 탐색, Shift+드래그, 오른쪽 드래그 또는 길게 눌러 마디 반복 설정.</value>
+  </data>
+  <data name="Canvas_HelpTimelineEmpty" xml:space="preserve">
+    <value>곡을 불러오면 타임라인에서 탐색하거나 마디 반복을 설정할 수 있습니다.</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChart" xml:space="preserve">
+    <value>시간순 연습 정확도 백분율을 표시합니다.</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChartEmpty" xml:space="preserve">
+    <value>채점 연습 세션을 완료하면 정확도 추이 차트가 표시됩니다.</value>
+  </data>
+  <data name="Canvas_KeyMajor" xml:space="preserve">
+    <value>장조</value>
+  </data>
+  <data name="Canvas_KeyMinor" xml:space="preserve">
+    <value>단조</value>
+  </data>
+  <data name="Canvas_KeySharpsFormat" xml:space="preserve">
+    <value>올림표 {0}개</value>
+  </data>
+  <data name="Canvas_KeyFlatsFormat" xml:space="preserve">
+    <value>내림표 {0}개</value>
+  </data>
+  <data name="Canvas_HandBoth" xml:space="preserve">
+    <value>양손</value>
+  </data>
+  <data name="Canvas_HandRight" xml:space="preserve">
+    <value>오른손</value>
+  </data>
+  <data name="Canvas_HandLeft" xml:space="preserve">
+    <value>왼손</value>
+  </data>
+  <data name="Progress_Hotspots_Header" xml:space="preserve">
+    <value>실수 집중 마디</value>
+  </data>
+  <data name="Progress_Hotspots_Subtitle" xml:space="preserve">
+    <value>선택한 조건의 연습에서 놓치거나 틀린 음이 가장 많은 마디입니다.</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeFormat" xml:space="preserve">
+    <value>{0}마디: 실수 {1}회</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeSingleFormat" xml:space="preserve">
+    <value>{0}마디: 실수 1회</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBar" xml:space="preserve">
+    <value>이 마디 연습</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBarTooltipFormat" xml:space="preserve">
+    <value>{0}마디 반복으로 연습 열기</value>
+  </data>
+  <data name="Progress_Hotspots_Empty" xml:space="preserve">
+    <value>현재 필터에 해당하는 실수 집중 마디가 없습니다.</value>
+  </data>
+  <data name="Progress_Filter_AllModes" xml:space="preserve">
+    <value>모든 모드</value>
+  </data>
+  <data name="Progress_Filter_PlayAlong" xml:space="preserve">
+    <value>따라 치기</value>
+  </data>
+  <data name="Progress_Filter_WaitMode" xml:space="preserve">
+    <value>대기 모드</value>
+  </data>
+  <data name="Progress_Filter_FullSong" xml:space="preserve">
+    <value>전체 곡</value>
+  </data>
+  <data name="Progress_Filter_AllScopes" xml:space="preserve">
+    <value>모든 구간</value>
+  </data>
+  <data name="Progress_Filter_LoopOnly" xml:space="preserve">
+    <value>구간 반복만</value>
+  </data>
+  <data name="Progress_Filter_ModeAutomationName" xml:space="preserve">
+    <value>연습 모드별 진행 상황 필터</value>
+  </data>
+  <data name="Progress_Filter_ScopeAutomationName" xml:space="preserve">
+    <value>곡 구간 범위별 진행 상황 필터</value>
+  </data>
+  <data name="Audio_FallbackNotice" xml:space="preserve">
+    <value>활성 오디오 장치가 변경되거나 사용할 수 없어 오디오 출력이 대체 모드로 전환되었습니다.</value>
+  </data>
+  <data name="Audio_StandbyNotice" xml:space="preserve">
+    <value>활성 Windows 오디오 출력 장치가 감지되지 않았습니다. 스피커나 헤드폰이 다시 연결되면 내장 피아노가 자동으로 재개됩니다.</value>
+  </data>
+  <data name="Storage_RecoveryNotice" xml:space="preserve">
+    <value>손상된 데이터 파일을 감지하여 백업 사본을 격리하고 안전하게 복구했습니다.</value>
+  </data>
+  <data name="Storage_SaveErrorNotice" xml:space="preserve">
+    <value>설정을 디스크에 저장할 수 없습니다. 변경 사항은 이번 세션에서 유지됩니다. 폴더 권한이나 디스크 공간을 확인하세요.</value>
+  </data>
+  <data name="Crash_UnexpectedNotice" xml:space="preserve">
+    <value>Stavefall이 {0}에 예기치 않게 종료되었습니다. 라이브러리, 설정 및 연습 기록은 저장되었습니다. 문제가 반복되면 설정 &gt; 데이터 및 정보 &gt; 로그 열기에서 최신 충돌 파일을 첨부해 보고해 주세요.</value>
+  </data>
+  <data name="Midi_NotConnectedOption" xml:space="preserve">
+    <value>연결 안 됨</value>
+  </data>
+  <data name="Midi_NoInputStatus" xml:space="preserve">
+    <value>연결된 MIDI 피아노가 없습니다.</value>
+  </data>
+  <data name="Midi_ScanFailedFormat" xml:space="preserve">
+    <value>MIDI 장치 검색에 실패했습니다({0}). 다시 시도를 눌러 재검색하세요.</value>
+  </data>
+  <data name="Midi_BackendCaptionFormat" xml:space="preserve">
+    <value>{0} · MIDI 백엔드: {1}</value>
+  </data>
+  <data name="Practice_EmptyCta" xml:space="preserve">
+    <value>라이브러리 열기</value>
+  </data>
+  <data name="Progress_EmptyCta" xml:space="preserve">
+    <value>연습 시작하기</value>
+  </data>
+  <data name="Settings_PianoVolume" xml:space="preserve">
+    <value>내장 피아노 음량</value>
+  </data>
+  <data name="Settings_MetronomeVolume" xml:space="preserve">
+    <value>메트로놈 음량</value>
+  </data>
+  <data name="Settings_PianoVolumeDesc" xml:space="preserve">
+    <value>내장 피아노 신시사이저의 재생 음량을 조절합니다.</value>
+  </data>
+  <data name="Settings_MetronomeVolumeDesc" xml:space="preserve">
+    <value>메트로놈 클릭과 카운트인 박자의 음량을 조절합니다.</value>
+  </data>
+  <data name="Settings_VolumeDescription" xml:space="preserve">
+    <value>내장 피아노 신시사이저와 메트로놈 클릭의 재생 음량을 조절합니다.</value>
+  </data>
+  <data name="Settings_SystemDefaultLanguage" xml:space="preserve">
+    <value>시스템 기본값</value>
+  </data>
+  <data name="Settings_EaseOfAccessLink" xml:space="preserve">
+    <value>Windows 텍스트 크기 설정 열기</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="Color_Blue" xml:space="preserve">
+    <value>파랑</value>
+  </data>
+  <data name="Color_Sky" xml:space="preserve">
+    <value>하늘</value>
+  </data>
+  <data name="Color_Violet" xml:space="preserve">
+    <value>보라</value>
+  </data>
+  <data name="Color_Rose" xml:space="preserve">
+    <value>로즈</value>
+  </data>
+  <data name="Color_Green" xml:space="preserve">
+    <value>초록</value>
+  </data>
+  <data name="Color_Teal" xml:space="preserve">
+    <value>청록</value>
+  </data>
+  <data name="Color_Orange" xml:space="preserve">
+    <value>주황</value>
+  </data>
+  <data name="Color_Crimson" xml:space="preserve">
+    <value>진홍</value>
+  </data>
+  <data name="Library_DragDropCaption" xml:space="preserve">
+    <value>MIDI 또는 MusicXML을 라이브러리로 가져오기</value>
+  </data>
+  <data name="Library_ImportPickerCommit" xml:space="preserve">
+    <value>가져오기</value>
+  </data>
+  <data name="Library_ImportErrorPickerFormat" xml:space="preserve">
+    <value>곡 파일 선택기를 열 수 없습니다: {0}</value>
+  </data>
+  <data name="Library_ImportErrorDropFormat" xml:space="preserve">
+    <value>끌어다 놓은 파일을 가져올 수 없습니다: {0}</value>
+  </data>
+  <data name="Library_ImportErrorSelected" xml:space="preserve">
+    <value>선택한 곡 파일을 가져올 수 없습니다.</value>
+  </data>
+  <data name="Library_ImportErrorFileNotFoundFormat" xml:space="preserve">
+    <value>'{0}' 파일을 열 수 없습니다: 파일을 찾을 수 없습니다.</value>
+  </data>
+  <data name="Library_ImportSuccessOne" xml:space="preserve">
+    <value>라이브러리에 1곡을 가져왔습니다.</value>
+  </data>
+  <data name="Library_ImportSuccessManyFormat" xml:space="preserve">
+    <value>라이브러리에 {0}곡을 가져왔습니다.</value>
+  </data>
+  <data name="Progress_HistoryLoadFailedFormat" xml:space="preserve">
+    <value>연습 기록을 불러올 수 없습니다({0}). 새로 고침으로 다시 시도하세요.</value>
+  </data>
+  <data name="Main_HistoryUpdateFailedFormat" xml:space="preserve">
+    <value>연습 완료 후 기록을 업데이트할 수 없습니다({0}).</value>
+  </data>
+  <data name="Library_LoadErrorSelected" xml:space="preserve">
+    <value>선택한 곡 파일을 불러올 수 없습니다.</value>
+  </data>
+  <data name="Library_TrackDefaultNameFormat" xml:space="preserve">
+    <value>트랙 {0}</value>
+  </data>
+  <data name="Library_LoadingStatus" xml:space="preserve">
+    <value>곡을 불러오는 중...</value>
+  </data>
+  <data name="Progress_LoadingStatus" xml:space="preserve">
+    <value>연습 기록을 불러오는 중...</value>
+  </data>
+  <data name="Progress_ExportCsvFileType" xml:space="preserve">
+    <value>CSV 파일</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessSingleFormat" xml:space="preserve">
+    <value>연습 기록 1건을 {0}에 내보냈습니다.</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessFormat" xml:space="preserve">
+    <value>연습 기록 {0}건을 {1}에 내보냈습니다.</value>
+  </data>
+  <data name="Progress_ExportCsvErrorFormat" xml:space="preserve">
+    <value>연습 기록 CSV를 내보낼 수 없습니다: {0}</value>
+  </data>
+  <data name="Settings_BackupZipFileType" xml:space="preserve">
+    <value>ZIP 압축 파일</value>
+  </data>
+  <data name="Settings_BackupSuccessFormat" xml:space="preserve">
+    <value>백업({0}개 파일)을 {1}에 저장했습니다.</value>
+  </data>
+  <data name="Settings_BackupErrorFormat" xml:space="preserve">
+    <value>백업 파일을 내보낼 수 없습니다: {0}</value>
+  </data>
+  <data name="Settings_RestoreErrorFormat" xml:space="preserve">
+    <value>백업 파일을 복원할 수 없습니다: {0}</value>
+  </data>
+  <data name="Settings_LogsNotCreated" xml:space="preserve">
+    <value>진단 로그 폴더가 아직 생성되지 않았습니다.</value>
+  </data>
+  <data name="Settings_LogsOpenErrorFormat" xml:space="preserve">
+    <value>로그 폴더를 열 수 없습니다: {0}</value>
+  </data>
+  <data name="Settings_LinkOpenErrorFormat" xml:space="preserve">
+    <value>링크를 열 수 없습니다: {0}</value>
+  </data>
+  <data name="Tooltip_SelectMidiInput" xml:space="preserve">
+    <value>MIDI 입력 키보드 선택</value>
+  </data>
+  <data name="Tooltip_SelectAudioOutput" xml:space="preserve">
+    <value>MIDI 재생 오디오 출력 선택</value>
+  </data>
+  <data name="Tooltip_PcPiano" xml:space="preserve">
+    <value>PC 키보드로 피아노 음표 연주</value>
+  </data>
+  <data name="Tooltip_NavLibrary" xml:space="preserve">
+    <value>곡 라이브러리</value>
+  </data>
+  <data name="Tooltip_NavPractice" xml:space="preserve">
+    <value>연습 스튜디오</value>
+  </data>
+  <data name="Tooltip_NavProgress" xml:space="preserve">
+    <value>연습 진행 상황</value>
+  </data>
+  <data name="Tooltip_NavHelp" xml:space="preserve">
+    <value>키보드 단축키 및 제스처 (F1)</value>
+  </data>
+  <data name="Tooltip_NavSettings" xml:space="preserve">
+    <value>설정</value>
+  </data>
+  <data name="Tooltip_RemoveSong" xml:space="preserve">
+    <value>선택한 곡을 라이브러리에서 삭제</value>
+  </data>
+  <data name="Tooltip_PracticeSong" xml:space="preserve">
+    <value>이 곡 연습하기</value>
+  </data>
+  <data name="Tooltip_PracticeMode" xml:space="preserve">
+    <value>연습 채점 모드</value>
+  </data>
+  <data name="Tooltip_PracticeHand" xml:space="preserve">
+    <value>연습할 손 선택</value>
+  </data>
+  <data name="Tooltip_ViewMode" xml:space="preserve">
+    <value>폴링 노트, 악보 또는 분할 보기</value>
+  </data>
+  <data name="Tooltip_LoopStartBar" xml:space="preserve">
+    <value>반복 시작 마디</value>
+  </data>
+  <data name="Tooltip_LoopEndBar" xml:space="preserve">
+    <value>반복 끝 마디</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerStart" xml:space="preserve">
+    <value>속도 트레이너 시작 템포(%)</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerGoal" xml:space="preserve">
+    <value>통과 기준 정확도 목표(%)</value>
+  </data>
+  <data name="Tooltip_QuantizationGrid" xml:space="preserve">
+    <value>악보 퀀타이즈 그리드</value>
+  </data>
+  <data name="Tooltip_SplitViewDivider" xml:space="preserve">
+    <value>드래그하여 악보와 폴링 노트 영역 크기 조절</value>
+  </data>
+  <data name="A11y_InputStatusButton" xml:space="preserve">
+    <value>MIDI 및 키보드 피아노 설정</value>
+  </data>
+  <data name="A11y_MidiInputDevice" xml:space="preserve">
+    <value>MIDI 입력 장치</value>
+  </data>
+  <data name="A11y_PlaybackOutputMode" xml:space="preserve">
+    <value>MIDI 재생 출력 모드</value>
+  </data>
+  <data name="A11y_MidiOutputPort" xml:space="preserve">
+    <value>MIDI 출력 포트</value>
+  </data>
+  <data name="A11y_MidiThruToggle" xml:space="preserve">
+    <value>MIDI 스루 오디오 모니터링</value>
+  </data>
+  <data name="A11y_PcPianoToggle" xml:space="preserve">
+    <value>컴퓨터 키보드 피아노 전환</value>
+  </data>
+  <data name="A11y_SongLibraryList" xml:space="preserve">
+    <value>곡 라이브러리 목록</value>
+  </data>
+  <data name="A11y_SongPitchSplit" xml:space="preserve">
+    <value>곡 음높이 분할 지점</value>
+  </data>
+  <data name="A11y_TrackHandAssignment" xml:space="preserve">
+    <value>트랙 손 지정</value>
+  </data>
+  <data name="A11y_MetronomeBeatPulse" xml:space="preserve">
+    <value>메트로놈 박자 표시등</value>
+  </data>
+  <data name="A11y_PlayPauseSong" xml:space="preserve">
+    <value>곡 재생 또는 일시 정지</value>
+  </data>
+  <data name="A11y_PracticeMode" xml:space="preserve">
+    <value>연습 모드</value>
+  </data>
+  <data name="A11y_PracticeHand" xml:space="preserve">
+    <value>연습 손</value>
+  </data>
+  <data name="A11y_ViewMode" xml:space="preserve">
+    <value>시각화 보기 모드</value>
+  </data>
+  <data name="A11y_TempoDecrease" xml:space="preserve">
+    <value>템포 5% 감소</value>
+  </data>
+  <data name="A11y_TempoSlider" xml:space="preserve">
+    <value>템포 백분율</value>
+  </data>
+  <data name="A11y_TempoIncrease" xml:space="preserve">
+    <value>템포 5% 증가</value>
+  </data>
+  <data name="A11y_MoreOptionsToggle" xml:space="preserve">
+    <value>추가 연습 옵션 표시</value>
+  </data>
+  <data name="A11y_LoopStartBar" xml:space="preserve">
+    <value>반복 시작 마디</value>
+  </data>
+  <data name="A11y_LoopEndBar" xml:space="preserve">
+    <value>반복 끝 마디</value>
+  </data>
+  <data name="A11y_SpeedTrainerStart" xml:space="preserve">
+    <value>속도 트레이너 시작 템포 백분율</value>
+  </data>
+  <data name="A11y_SpeedTrainerGoal" xml:space="preserve">
+    <value>속도 트레이너 통과 기준 정확도 백분율</value>
+  </data>
+  <data name="A11y_QuantizationGrid" xml:space="preserve">
+    <value>악보 퀀타이즈 그리드</value>
+  </data>
+  <data name="A11y_FallSpeedSlider" xml:space="preserve">
+    <value>폴링 노트 낙하 속도 배율</value>
+  </data>
+  <data name="A11y_SplitViewDivider" xml:space="preserve">
+    <value>악보 및 폴링 노트 영역 크기 조절</value>
+  </data>
+  <data name="A11y_ProgressSongFilter" xml:space="preserve">
+    <value>곡별 진행 상황 필터</value>
+  </data>
+  <data name="A11y_LatencyOffsetMs" xml:space="preserve">
+    <value>지연 오프셋(밀리초)</value>
+  </data>
+  <data name="A11y_PerfectWindowMs" xml:space="preserve">
+    <value>Perfect 판정 범위(밀리초)</value>
+  </data>
+  <data name="A11y_GoodWindowMs" xml:space="preserve">
+    <value>Good 판정 범위(밀리초)</value>
+  </data>
+  <data name="A11y_OkWindowMs" xml:space="preserve">
+    <value>OK 판정 범위(밀리초)</value>
+  </data>
+  <data name="A11y_PlayModeStartReadiness" xml:space="preserve">
+    <value>따라 치기 시작 준비</value>
+  </data>
+  <data name="A11y_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>따라 치기 준비 카운트다운 초</value>
+  </data>
+  <data name="A11y_AppTheme" xml:space="preserve">
+    <value>앱 테마</value>
+  </data>
+  <data name="A11y_InterfaceTextSize" xml:space="preserve">
+    <value>인터페이스 텍스트 크기</value>
+  </data>
+  <data name="A11y_DisplayLanguage" xml:space="preserve">
+    <value>표시 언어</value>
+  </data>
+  <data name="A11y_DefaultFallSpeed" xml:space="preserve">
+    <value>기본 폴링 노트 속도</value>
+  </data>
+  <data name="A11y_ShowNoteNamesToggle" xml:space="preserve">
+    <value>건반 및 폴링 노트에 음표 이름 표시</value>
+  </data>
+  <data name="A11y_DefaultSplitPoint" xml:space="preserve">
+    <value>기본 단일 트랙 음높이 분할 지점</value>
+  </data>
+  <data name="A11y_RightHandHexColor" xml:space="preserve">
+    <value>오른손 16진수 색상</value>
+  </data>
+  <data name="A11y_LeftHandHexColor" xml:space="preserve">
+    <value>왼손 16진수 색상</value>
+  </data>
+  <data name="A11y_PianoVolumeSlider" xml:space="preserve">
+    <value>내장 피아노 음량 백분율</value>
+  </data>
+  <data name="A11y_MetronomeVolumeSlider" xml:space="preserve">
+    <value>메트로놈 음량 백분율</value>
+  </data>
+  <data name="A11y_CalibrationTempo" xml:space="preserve">
+    <value>보정 템포(분당 박자 수)</value>
+  </data>
+  <data name="A11y_CalibrationBeatProgress" xml:space="preserve">
+    <value>박자 진행률</value>
+  </data>
+  <data name="A11y_ThirdPartyNotices" xml:space="preserve">
+    <value>타사 고지 및 오픈 소스 라이선스</value>
+  </data>
+  <data name="Count_Notes_One" xml:space="preserve">
+    <value>1음</value>
+  </data>
+  <data name="Count_Notes_Two" xml:space="preserve">
+    <value>2음</value>
+  </data>
+  <data name="Count_Notes_Few" xml:space="preserve">
+    <value>{0}음</value>
+  </data>
+  <data name="Count_Notes_Many" xml:space="preserve">
+    <value>{0}음</value>
+  </data>
+  <data name="Count_Tracks_One" xml:space="preserve">
+    <value>1트랙</value>
+  </data>
+  <data name="Count_Tracks_Two" xml:space="preserve">
+    <value>2트랙</value>
+  </data>
+  <data name="Count_Tracks_Few" xml:space="preserve">
+    <value>{0}트랙</value>
+  </data>
+  <data name="Count_Tracks_Many" xml:space="preserve">
+    <value>{0}트랙</value>
+  </data>
+  <data name="Count_Mistakes_One" xml:space="preserve">
+    <value>실수 1회</value>
+  </data>
+  <data name="Count_Mistakes_Two" xml:space="preserve">
+    <value>실수 2회</value>
+  </data>
+  <data name="Count_Mistakes_Few" xml:space="preserve">
+    <value>실수 {0}회</value>
+  </data>
+  <data name="Count_Mistakes_Many" xml:space="preserve">
+    <value>실수 {0}회</value>
+  </data>
+  <data name="Count_Songs_One" xml:space="preserve">
+    <value>1곡</value>
+  </data>
+  <data name="Count_Songs_Two" xml:space="preserve">
+    <value>2곡</value>
+  </data>
+  <data name="Count_Songs_Few" xml:space="preserve">
+    <value>{0}곡</value>
+  </data>
+  <data name="Count_Songs_Many" xml:space="preserve">
+    <value>{0}곡</value>
+  </data>
+  <data name="Count_Runs_One" xml:space="preserve">
+    <value>1회 연습</value>
+  </data>
+  <data name="Count_Runs_Two" xml:space="preserve">
+    <value>2회 연습</value>
+  </data>
+  <data name="Count_Runs_Few" xml:space="preserve">
+    <value>{0}회 연습</value>
+  </data>
+  <data name="Count_Runs_Many" xml:space="preserve">
+    <value>{0}회 연습</value>
   </data>
 </root>

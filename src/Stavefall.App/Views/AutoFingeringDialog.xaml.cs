@@ -23,6 +23,7 @@ public sealed partial class AutoFingeringDialog : ContentDialog
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         InitializeComponent();
         Opened += OnDialogOpened;
+        Closed += OnDialogClosed;
     }
 
     /// <summary>Gets the strongly-typed view model driving this dialog.</summary>
@@ -44,6 +45,19 @@ public sealed partial class AutoFingeringDialog : ContentDialog
         UpdateScrollPadding();
     }
 
+    private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        CancelRunningGeneration();
+        Opened -= OnDialogOpened;
+        Closed -= OnDialogClosed;
+        PrimaryButtonClick -= OnPrimaryButtonClick;
+        CloseButtonClick -= OnCloseButtonClick;
+        Closing -= OnDialogClosing;
+        DialogScrollViewer.SizeChanged -= OnDialogScrollViewerSizeChanged;
+        DialogContentPanel.SizeChanged -= OnContentPanelSizeChanged;
+        Bindings.StopTracking();
+    }
+
     private void OnDialogScrollViewerSizeChanged(object sender, SizeChangedEventArgs e) => UpdateScrollPadding();
 
     private void OnContentPanelSizeChanged(object sender, SizeChangedEventArgs e)
@@ -58,7 +72,7 @@ public sealed partial class AutoFingeringDialog : ContentDialog
         if (needsClearance != _hasScrollClearancePadding)
         {
             _hasScrollClearancePadding = needsClearance;
-            DialogContentPanel.Padding = needsClearance ? new Thickness(0, 2, 12, 0) : new Thickness(0, 2, 0, 0);
+            DialogContentPanel.Padding = needsClearance ? new Thickness(0, 4, 12, 0) : new Thickness(0, 4, 0, 0);
         }
     }
 
@@ -77,7 +91,7 @@ public sealed partial class AutoFingeringDialog : ContentDialog
         if (stackBarRange != _isBarRangeStacked)
         {
             _isBarRangeStacked = stackBarRange;
-            BarRangeGrid.ColumnSpacing = stackBarRange ? 0.0 : 10.0;
+            BarRangeGrid.ColumnSpacing = stackBarRange ? 0.0 : 12.0;
             RangeToCol.Width = stackBarRange ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
             Grid.SetRow(RangeToPanel, stackBarRange ? 1 : 0);
             Grid.SetColumn(RangeToPanel, stackBarRange ? 0 : 1);

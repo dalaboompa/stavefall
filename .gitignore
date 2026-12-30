@@ -1,4 +1,4 @@
-# Stavefall .gitignore (.NET 10 / Avalonia / Windows)
+# Stavefall .gitignore (.NET 10 / WinUI 3 / Windows App SDK)
 
 # ---------------------------------------------------------------------------
 # Build outputs
@@ -96,3 +96,31 @@ $RECYCLE.BIN/
 
 # Third-party MIDI files kept only for local verification (never commit; not redistributable)
 /local-fixtures/
+
+# ---------------------------------------------------------------------------
+# Code-signing certificates & keys (NEVER commit)
+# ---------------------------------------------------------------------------
+*.pfx
+*.p12
+*.cer
+*.snk
+devcert.pfx
+
+# ---------------------------------------------------------------------------
+# WinApp CLI local cache & standalone MSIX / APPX package outputs
+# ---------------------------------------------------------------------------
+.winapp/
+*.msix
+*.msixbundle
+*.msixupload
+*.appx*
+
+# ---------------------------------------------------------------------------
+# Python bytecode cache (build / branding / Store helper scripts)
+# ---------------------------------------------------------------------------
+scripts/__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Project-local AI agent skills downloaded from upstream (not committed)
+.agents/

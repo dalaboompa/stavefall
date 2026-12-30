@@ -59,6 +59,9 @@ public abstract class WinMmMidiEndpointBase : IMidiDeviceIndexUpdatable
 /// <summary>Windows Multimedia (<c>winmm.dll</c>) implementation of <see cref="IMidiInput"/>.</summary>
 public sealed class WinMmMidiInput : WinMmMidiEndpointBase, IMidiInput
 {
+    /// <summary>Number of consecutive <c>MIM_ERROR</c> callbacks without valid data before tearing down the port.</summary>
+    public const int ConsecutiveErrorThreshold = 16;
+
     private const string LogCategory = "WinMmMidiInput";
     private const double CallbackDrainTimeoutMs = 250.0;
     private static readonly WaitCallback AsyncDisconnectCallback = static state => ((WinMmMidiInput)state!).HandleAsyncDeviceDisconnect();
@@ -67,7 +70,7 @@ public sealed class WinMmMidiInput : WinMmMidiEndpointBase, IMidiInput
     private readonly WinMmInterop.MidiInProc _callback;
     private readonly ConcurrentQueue<(IntPtr Handle, long Epoch, bool IsError)> _pendingDisconnects = new();
     private IntPtr _handle, _activeCallbackHandle;
-    private int _acceptingMessages, _inFlightCallbacks, _nativeOpenHandleBalance;
+    private int _acceptingMessages, _inFlightCallbacks, _nativeOpenHandleBalance, _consecutiveMimErrors;
     private long _callbackEpoch, _stateVersion;
 
     /// <summary>Initializes a new instance of <see cref="WinMmMidiInput"/>.</summary>
@@ -137,6 +140,7 @@ public sealed class WinMmMidiInput : WinMmMidiEndpointBase, IMidiInput
             _stateVersion++;
             Volatile.Write(ref _activeCallbackHandle, fakeHandle);
             Interlocked.Increment(ref _callbackEpoch);
+            Volatile.Write(ref _consecutiveMimErrors, 0);
             Volatile.Write(ref _acceptingMessages, 1);
         }
     }
@@ -187,6 +191,7 @@ public sealed class WinMmMidiInput : WinMmMidiEndpointBase, IMidiInput
                 _handle = handle;
                 Volatile.Write(ref _activeCallbackHandle, handle);
                 Interlocked.Increment(ref _callbackEpoch);
+                Volatile.Write(ref _consecutiveMimErrors, 0);
                 Volatile.Write(ref _acceptingMessages, 1);
             }
         }
@@ -229,19 +234,40 @@ public sealed class WinMmMidiInput : WinMmMidiEndpointBase, IMidiInput
         Interlocked.Increment(ref _inFlightCallbacks);
         try
         {
-            if (wMsg is WinMmInterop.MIM_CLOSE or WinMmInterop.MIM_ERROR)
+            if (wMsg == WinMmInterop.MIM_CLOSE)
             {
                 IntPtr active = Volatile.Read(ref _activeCallbackHandle);
                 if (active != IntPtr.Zero && hMidiIn == active && Volatile.Read(ref _callbackEpoch) == epoch
                     && Interlocked.CompareExchange(ref _acceptingMessages, 0, 1) == 1)
                 {
-                    _pendingDisconnects.Enqueue((hMidiIn, epoch, wMsg == WinMmInterop.MIM_ERROR));
+                    _pendingDisconnects.Enqueue((hMidiIn, epoch, false));
                     ThreadPool.UnsafeQueueUserWorkItem(AsyncDisconnectCallback, this);
+                }
+                return;
+            }
+            if (wMsg == WinMmInterop.MIM_ERROR)
+            {
+                IntPtr active = Volatile.Read(ref _activeCallbackHandle);
+                if (active != IntPtr.Zero && hMidiIn == active && Volatile.Read(ref _callbackEpoch) == epoch
+                    && Volatile.Read(ref _acceptingMessages) != 0)
+                {
+                    int consecutive = Interlocked.Increment(ref _consecutiveMimErrors);
+                    if (consecutive == 1)
+                        AppLog.Warn(LogCategory, "Transient WinMM MIM_ERROR received; keeping MIDI input open unless errors persist.");
+                    if (consecutive >= ConsecutiveErrorThreshold
+                        && Interlocked.CompareExchange(ref _acceptingMessages, 0, 1) == 1)
+                    {
+                        _pendingDisconnects.Enqueue((hMidiIn, epoch, true));
+                        ThreadPool.UnsafeQueueUserWorkItem(AsyncDisconnectCallback, this);
+                    }
                 }
                 return;
             }
             if (wMsg != WinMmInterop.MIM_DATA)
                 return;
+
+            if (Volatile.Read(ref _consecutiveMimErrors) != 0)
+                Volatile.Write(ref _consecutiveMimErrors, 0);
 
             long timestampTicks = _clock.NowTicks;
             if (Volatile.Read(ref _acceptingMessages) != 0 && Volatile.Read(ref _callbackEpoch) == epoch
@@ -324,6 +350,7 @@ public sealed class WinMmMidiInput : WinMmMidiEndpointBase, IMidiInput
     {
         Volatile.Write(ref _acceptingMessages, 0);
         Volatile.Write(ref _activeCallbackHandle, IntPtr.Zero);
+        Volatile.Write(ref _consecutiveMimErrors, 0);
         Interlocked.Increment(ref _callbackEpoch);
     }
 

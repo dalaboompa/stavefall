@@ -47,9 +47,14 @@ public sealed class BoolNegationConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, string language) => value is bool b ? !b : false;
 }
 
-/// <summary>Converts a <c>#RRGGBB</c>/<c>#AARRGGBB</c> string or packed <c>uint</c> ARGB value to a WinUI <see cref="SolidColorBrush"/>.</summary>
+/// <summary>Converts a <c>#RRGGBB</c>/<c>#AARRGGBB</c> string or packed <c>uint</c> ARGB value to a cached WinUI <see cref="SolidColorBrush"/>.</summary>
 public sealed class ArgbToBrushConverter : IValueConverter
 {
+    private const int MaxCacheEntries = 256;
+
+    [ThreadStatic]
+    private static Dictionary<uint, SolidColorBrush>? s_brushCache;
+
     /// <inheritdoc />
     public object Convert(object value, Type targetType, object parameter, string language)
     {
@@ -59,11 +64,24 @@ public sealed class ArgbToBrushConverter : IValueConverter
             string hex => HexColorParser.ParseOrDefault(hex),
             _ => 0xFF2563EBu
         };
-        return new SolidColorBrush(Color.FromArgb(
+
+        Dictionary<uint, SolidColorBrush> cache = s_brushCache ??= new Dictionary<uint, SolidColorBrush>(16);
+        if (cache.TryGetValue(argb, out SolidColorBrush? cached))
+        {
+            return cached;
+        }
+        if (cache.Count >= MaxCacheEntries)
+        {
+            cache.Clear();
+        }
+
+        var brush = new SolidColorBrush(Color.FromArgb(
             (byte)((argb >> 24) & 0xFF),
             (byte)((argb >> 16) & 0xFF),
             (byte)((argb >> 8) & 0xFF),
             (byte)(argb & 0xFF)));
+        cache[argb] = brush;
+        return brush;
     }
 
     /// <inheritdoc />
@@ -114,25 +132,48 @@ public sealed class PracticeModeDisplayConverter : IValueConverter
 /// <summary>Converts nullable <see cref="decimal"/> ViewModel properties to and from WinUI <c>NumberBox.Value</c> (<see cref="double"/>).</summary>
 public sealed class DecimalToDoubleConverter : IValueConverter
 {
+    private const double MaxSafeDecimalDouble = 79_228_162_514_264_337_593_543_950_335.0;
+
     /// <inheritdoc />
     public object Convert(object value, Type targetType, object parameter, string language) =>
         value is decimal d ? (double)d : double.NaN;
 
     /// <inheritdoc />
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        value is double d && double.IsFinite(d) ? (decimal?)Math.Round(d, 4) : null!;
+        value is double d && double.IsFinite(d) && Math.Abs(d) <= MaxSafeDecimalDouble
+            ? (decimal?)Math.Round(d, 4)
+            : null!;
 }
 
-/// <summary>Converts <see cref="int"/> ViewModel properties to and from WinUI <c>Slider.Value</c> (<see cref="double"/>).</summary>
+/// <summary>Converts <see cref="int"/> (or <see cref="double"/>) ViewModel properties to and from WinUI <c>Slider.Value</c> (<see cref="double"/>).</summary>
 public sealed class IntToDoubleConverter : IValueConverter
 {
     /// <inheritdoc />
     public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is int i ? (double)i : 0.0;
+        value switch
+        {
+            int i => (double)i,
+            double d when double.IsFinite(d) => d,
+            _ => 0.0
+        };
 
     /// <inheritdoc />
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        value is double d && double.IsFinite(d) ? (int)Math.Round(d) : 0;
+    public object ConvertBack(object value, Type targetType, object parameter, string language)
+    {
+        if (value is not double d || !double.IsFinite(d))
+        {
+            if (targetType == typeof(double))
+            {
+                return 0.0;
+            }
+            return 0;
+        }
+        if (targetType == typeof(double))
+        {
+            return d;
+        }
+        return (int)Math.Round(d);
+    }
 }
 
 /// <summary>Converts non-empty strings to <see cref="Visibility.Visible"/> and blank strings to <see cref="Visibility.Collapsed"/>.</summary>

@@ -84,7 +84,8 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(saved, reloaded);
 
         AppSettings reset = store.Reset();
-        Assert.Equal(new AppSettings(), reset);
+        Assert.Equal(new AppSettings { StarterSongsOffered = true }, reset);
+        Assert.True(reset.StarterSongsOffered);
         Assert.Equal(PracticeMode.Wait, reset.PracticeMode);
         Assert.False(reset.ShowAllPracticeControls);
         Assert.Equal(0, reset.TextScalePercent);

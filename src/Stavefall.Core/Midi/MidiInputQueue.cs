@@ -42,7 +42,7 @@ public sealed class MidiInputQueue
     /// <summary>Gets a monotonically increasing sequence number incremented whenever <see cref="Clear"/> resets the queue.</summary>
     public long ResetSequence => ReadLocked(static q => q._resetSequence);
 
-    /// <summary>Normalizes and enqueues a MIDI input event, updating sustain state if CC 64 is received.</summary>
+    /// <summary>Normalizes and enqueues a MIDI input event, coalescing redundant CC 64 updates and protecting Note Off events on overflow.</summary>
     public void Enqueue(MidiInputEvent midiEvent)
     {
         MidiInputEvent normalized = midiEvent.Normalize();
@@ -51,12 +51,29 @@ public sealed class MidiInputQueue
             if (normalized.IsSustain)
             {
                 (_isSustainPressed, _sustainPedalValue) = (normalized.IsSustainPressed, normalized.ControllerValue);
+
+                // Coalesce consecutive same-zone CC 64 updates on the same channel so continuous half-pedal
+                // streams never flood the ring buffer, while preserving press/release edge transitions.
+                if (_count > 0)
+                {
+                    int tailIdx = (_head + _count - 1) % _buffer.Length;
+                    MidiInputEvent tail = _buffer[tailIdx];
+                    if (tail.IsSustain && tail.Channel == normalized.Channel
+                        && (tail.ControllerValue == normalized.ControllerValue
+                            || GetSustainZone(tail.ControllerValue) == GetSustainZone(normalized.ControllerValue)))
+                    {
+                        _buffer[tailIdx] = normalized;
+                        return;
+                    }
+                }
             }
+
             if (_count == _maxCapacity)
             {
-                _head = (_head + 1) % _buffer.Length;
-                _count--;
-                _droppedCount++;
+                if (!TryEvictOneForOverflowLocked(normalized))
+                {
+                    return;
+                }
             }
             else if (_count == _buffer.Length)
             {
@@ -138,6 +155,85 @@ public sealed class MidiInputQueue
             }
             _resetSequence++;
         }
+    }
+
+    private static int GetSustainZone(int controllerValue) => controllerValue <= 0 ? 0 : controllerValue < 64 ? 1 : 2;
+
+    private bool TryEvictOneForOverflowLocked(MidiInputEvent incoming)
+    {
+        int len = _buffer.Length;
+        bool incomingIsCcOrSustain = incoming.IsSustain || incoming.Kind == MidiEventKind.ControlChange;
+
+        // Prefer evicting an older Sustain/ControlChange entry before ever evicting a NoteOff (or NoteOn when incoming is CC/Sustain).
+        if (incomingIsCcOrSustain || _buffer[_head].IsNoteOff)
+        {
+            int victimOffset = -1;
+            for (int offset = 0; offset < _count; offset++)
+            {
+                MidiInputEvent candidate = _buffer[(_head + offset) % len];
+                if (candidate.IsSustain || candidate.Kind == MidiEventKind.ControlChange)
+                {
+                    victimOffset = offset;
+                    break;
+                }
+            }
+
+            if (victimOffset >= 0)
+            {
+                RemoveAtOffsetLocked(victimOffset);
+                _droppedCount++;
+                return true;
+            }
+
+            // No CC/Sustain entries exist to evict. Never evict a NoteOff for an incoming Sustain/CC;
+            // Sustain state fields were already updated above so current pedal depth remains accurate.
+            if (incomingIsCcOrSustain)
+            {
+                for (int offset = 0; offset < _count; offset++)
+                {
+                    if (!_buffer[(_head + offset) % len].IsNoteOff)
+                    {
+                        RemoveAtOffsetLocked(offset);
+                        _droppedCount++;
+                        return true;
+                    }
+                }
+                _droppedCount++;
+                return false;
+            }
+
+            // Incoming is a note and head is a NoteOff: evict oldest non-NoteOff note if one exists.
+            for (int offset = 1; offset < _count; offset++)
+            {
+                if (!_buffer[(_head + offset) % len].IsNoteOff)
+                {
+                    RemoveAtOffsetLocked(offset);
+                    _droppedCount++;
+                    return true;
+                }
+            }
+        }
+
+        _head = (_head + 1) % len;
+        _count--;
+        _droppedCount++;
+        return true;
+    }
+
+    private void RemoveAtOffsetLocked(int offset)
+    {
+        int len = _buffer.Length;
+        if (offset == 0)
+        {
+            _head = (_head + 1) % len;
+            _count--;
+            return;
+        }
+        for (int i = offset; i < _count - 1; i++)
+        {
+            _buffer[(_head + i) % len] = _buffer[(_head + i + 1) % len];
+        }
+        _count--;
     }
 
     private T ReadLocked<T>(Func<MidiInputQueue, T> getter)

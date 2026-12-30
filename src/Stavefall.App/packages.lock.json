@@ -8,6 +8,12 @@
         "resolved": "8.4.2",
         "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
       },
+      "Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer": {
+        "type": "Direct",
+        "requested": "[0.9.0, )",
+        "resolved": "0.9.0",
+        "contentHash": "iUgWaQu7wyLPxxCWDA4m5MkTRvXWpz1L54TB9MtqT4JM7VI+f3AZWqAtJrs6/8yz2yanzSOR4jOLGyG72Nmvwg=="
+      },
       "Microsoft.WindowsAppSDK": {
         "type": "Direct",
         "requested": "[2.7.2, )",
@@ -180,7 +186,7 @@
       "stavefall.midi": {
         "type": "Project",
         "dependencies": {
-          "Stavefall.Core": "[1.3.1, )"
+          "Stavefall.Core": "[1.4.0, )"
         }
       }
     },

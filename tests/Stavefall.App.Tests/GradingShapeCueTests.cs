@@ -12,6 +12,7 @@ namespace Stavefall.Core.Tests;
 /// colour state on the keyboard and the falling blocks also carries a shape: a ring for a key to play, a dot
 /// for a held chord key, a cross for a wrong key and a cross on a missed block.
 /// </summary>
+[Collection("WinMmSerialHardware")]
 public sealed class GradingShapeCueTests
 {
     private const int Width = 1280, Height = 360;

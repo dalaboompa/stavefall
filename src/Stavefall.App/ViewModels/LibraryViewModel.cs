@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stavefall.App.Localization;
+using Stavefall.Core.Diagnostics;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Fingering;
 using Stavefall.Core.Midi;
@@ -137,6 +138,7 @@ public sealed partial class LibrarySongItemViewModel : ObservableObject
 public sealed partial class TrackHandItemViewModel : ObservableObject
 {
     private readonly Action _onChanged;
+    private readonly bool _usesDefaultTrackName;
     private bool _suppressNotify;
 
     /// <summary>Initializes a new instance of <see cref="TrackHandItemViewModel"/>.</summary>
@@ -145,10 +147,15 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(track);
         _onChanged = onChanged ?? throw new ArgumentNullException(nameof(onChanged));
         TrackIndex = track.TrackIndex;
-        TrackName = string.IsNullOrWhiteSpace(track.Name) ? $"Track {track.TrackIndex + 1}" : track.Name;
+        _usesDefaultTrackName = string.IsNullOrWhiteSpace(track.Name);
+        TrackName = _usesDefaultTrackName
+            ? LocalizationService.Format("Library_TrackDefaultNameFormat", (track.TrackIndex + 1).ToString(CultureInfo.CurrentCulture))
+            : track.Name;
         NoteCount = track.NoteCount;
         PitchRangeText = track.NoteCount > 0 ? $"{ViewModelHelpers.FormatNoteName(track.MinPitch)}–{ViewModelHelpers.FormatNoteName(track.MaxPitch)}" : "—";
-        _selectedHand = initialHand;
+        _suppressNotify = true;
+        SelectedHand = initialHand;
+        _suppressNotify = false;
     }
 
     /// <summary>Gets the zero-based MIDI track index.</summary>
@@ -160,6 +167,7 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
     public string TrackName
     {
         get;
+        private set;
     }
     /// <summary>Gets the number of playable notes in this track.</summary>
     public int NoteCount
@@ -177,11 +185,34 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
     public IReadOnlyList<HandAssignment> AvailableHands { get; private set; } = [HandAssignment.Right, HandAssignment.Left, HandAssignment.Ignored];
 
     /// <summary>Gets or sets the user-selected hand assignment for this track.</summary>
-    [ObservableProperty] private HandAssignment _selectedHand;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedHandItem))]
+    public partial HandAssignment SelectedHand
+    {
+        get; set;
+    }
+
+    /// <summary>Gets or sets the boxed hand assignment for null-safe WinUI <c>ComboBox.SelectedItem</c> two-way <c>x:Bind</c>.</summary>
+    public object? SelectedHandItem
+    {
+        get => SelectedHand;
+        set
+        {
+            if (value is HandAssignment hand)
+            {
+                SelectedHand = hand;
+            }
+        }
+    }
 
     /// <summary>Refreshes localized display labels for this track row.</summary>
     public void RefreshLocalizedLabels()
     {
+        if (_usesDefaultTrackName)
+        {
+            TrackName = LocalizationService.Format("Library_TrackDefaultNameFormat", (TrackIndex + 1).ToString(CultureInfo.CurrentCulture));
+            OnPropertyChanged(nameof(TrackName));
+        }
         HandAssignment currentHand = SelectedHand;
         _suppressNotify = true;
         try
@@ -190,6 +221,8 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
             OnPropertyChanged(nameof(AvailableHands));
             SelectedHand = currentHand;
             OnPropertyChanged(nameof(SelectedHand));
+            OnPropertyChanged(nameof(SelectedHandItem));
+            ViewModelHelpers.PostResync(() => OnPropertyChanged(nameof(SelectedHandItem)));
         }
         finally
         {
@@ -210,6 +243,7 @@ public sealed partial class TrackHandItemViewModel : ObservableObject
 /// <summary>View model managing song import, library listing, error banners, and per-song hand preferences.</summary>
 public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
+    private const string LogCategory = "LibraryViewModel";
     private static readonly SearchValues<char> SearchWhitespace = SearchValues.Create(" \t\r\n");
     private static readonly Comparison<LibrarySongItemViewModel>[] SortComparisons =
     [
@@ -237,6 +271,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private bool _preservingSelectionDuringSync;
     private bool _deferNextSelectionHydration;
     private bool _isSelectedSongHydrated;
+    private bool _initializing;
     private SongModel? _selectedSongModel;
     private LibraryFingeringUndoState? _fingeringUndoState;
     private CtsSlot _hydrationCts;
@@ -247,7 +282,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private int _splitPersistVersion;
     private string? _pendingSplitSongId;
     private int? _pendingSplitPoint;
-    private Task? _backgroundIoTask;
+    private Dictionary<int, HandAssignment>? _pendingSplitOverrides;
     private volatile bool _disposed;
 
     private sealed record LibraryFingeringUndoState(
@@ -269,8 +304,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         _libraryService = libraryService ?? throw new ArgumentNullException(nameof(libraryService));
         _importer = importer ?? new MidiFileImporter();
-        _selectedSortOrder = Enum.IsDefined(initialSortOrder) ? initialSortOrder : LibrarySortOrder.Default;
         _onSortOrderChanged = onSortOrderChanged;
+        _initializing = true;
+        _suppressSortPersistence = true;
+        try
+        {
+            SelectedSortOrder = Enum.IsDefined(initialSortOrder) ? initialSortOrder : LibrarySortOrder.Default;
+        }
+        finally
+        {
+            _suppressSortPersistence = false;
+            _initializing = false;
+        }
         ApplyLoadedEntries(_libraryService.GetAll(), SelectedSong?.Id, hydrateSelection: !deferInitialSelectionHydration);
     }
 
@@ -280,6 +325,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public event Action<string, IReadOnlyDictionary<int, HandAssignment>?, int?>? PreferencesUpdated;
     /// <summary>Raised when saved auto fingerings are generated, cleared, or undone for a song.</summary>
     public event Action<string>? SongFingeringsChanged;
+    /// <summary>Raised when a song is permanently removed from the library so active workspaces can unload it.</summary>
+    public event Action<string>? SongRemoved;
     /// <summary>Raised when Auto Fingering is applied from the Library so the applied settings persist into <see cref="AppSettings"/>.</summary>
     public event Action<HandSize, int, AutoFingeringHandScope>? AutoFingeringSettingsApplied;
 
@@ -298,49 +345,119 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public IReadOnlyList<LibrarySortOrder> SortOptions { get; private set; } = CreateSortOptions();
 
     /// <summary>Gets or sets the search query filtering the song library by title or file name.</summary>
-    [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = string.Empty;
     /// <summary>Gets or sets the active sort order applied to the song library.</summary>
-    [ObservableProperty] private LibrarySortOrder _selectedSortOrder;
+    [ObservableProperty]
+    public partial LibrarySortOrder SelectedSortOrder
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether <see cref="SearchQuery"/> is non-empty.</summary>
-    [ObservableProperty] private bool _hasSearchQuery;
+    [ObservableProperty]
+    public partial bool HasSearchQuery
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether any songs match the active search query.</summary>
-    [ObservableProperty] private bool _hasMatchingSongs;
+    [ObservableProperty]
+    public partial bool HasMatchingSongs
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the library has songs but none match the active search query.</summary>
-    [ObservableProperty] private bool _isSearchEmpty;
+    [ObservableProperty]
+    public partial bool IsSearchEmpty
+    {
+        get; set;
+    }
     /// <summary>Gets the total number of songs in the library regardless of active search filtering.</summary>
-    [ObservableProperty] private int _totalSongCount;
+    [ObservableProperty]
+    public partial int TotalSongCount
+    {
+        get; set;
+    }
     /// <summary>Gets or sets the currently selected song in the library list.</summary>
-    [ObservableProperty] private LibrarySongItemViewModel? _selectedSong;
+    [ObservableProperty]
+    public partial LibrarySongItemViewModel? SelectedSong
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether at least one song exists in the library.</summary>
-    [ObservableProperty] private bool _hasSongs;
+    [ObservableProperty]
+    public partial bool HasSongs
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether a song is currently selected.</summary>
-    [ObservableProperty] private bool _hasSelectedSong;
+    [ObservableProperty]
+    public partial bool HasSelectedSong
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the selected song uses single-track pitch splitting.</summary>
-    [ObservableProperty] private bool _usesPitchSplit;
+    [ObservableProperty]
+    public partial bool UsesPitchSplit
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the selected song exposes multi-track hand selection.</summary>
-    [ObservableProperty] private bool _isMultiTrackConfig;
+    [ObservableProperty]
+    public partial bool IsMultiTrackConfig
+    {
+        get; set;
+    }
     /// <summary>Gets or sets the active pitch split point (0–127) for single-track songs.</summary>
-    [ObservableProperty] private int _splitPoint = HandSplitter.DefaultSplitPoint;
+    [ObservableProperty]
+    public partial int SplitPoint { get; set; } = HandSplitter.DefaultSplitPoint;
     /// <summary>Gets the formatted pitch split point label.</summary>
-    [ObservableProperty] private string _splitPointLabel = "C4 (MIDI 60)";
+    [ObservableProperty]
+    public partial string SplitPointLabel { get; set; } = "C4 (MIDI 60)";
     /// <summary>Gets or sets a value indicating whether an import status or error banner is visible.</summary>
-    [ObservableProperty] private bool _hasBanner;
+    [ObservableProperty]
+    public partial bool HasBanner
+    {
+        get; set;
+    }
     /// <summary>Gets or sets the optional title displayed inside the library banner.</summary>
-    [ObservableProperty] private string _bannerTitle = string.Empty;
+    [ObservableProperty]
+    public partial string BannerTitle { get; set; } = string.Empty;
     /// <summary>Gets or sets the text displayed inside the library banner.</summary>
-    [ObservableProperty] private string _bannerMessage = string.Empty;
+    [ObservableProperty]
+    public partial string BannerMessage { get; set; } = string.Empty;
     /// <summary>Gets a monotonically increasing notification counter bumped on each banner update.</summary>
-    [ObservableProperty] private int _bannerNotificationVersion;
+    [ObservableProperty]
+    public partial int BannerNotificationVersion
+    {
+        get; set;
+    }
     /// <summary>Gets or sets a value indicating whether the current banner represents an error.</summary>
-    [ObservableProperty] private bool _isBannerError;
+    [ObservableProperty]
+    public partial bool IsBannerError
+    {
+        get; set;
+    }
     /// <summary>Gets or sets a value indicating whether the current banner represents a non-fatal warning.</summary>
-    [ObservableProperty] private bool _isBannerWarning;
+    [ObservableProperty]
+    public partial bool IsBannerWarning
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the active library banner exposes an Undo action button.</summary>
-    [ObservableProperty] private bool _canUndoBannerAction;
+    [ObservableProperty]
+    public partial bool CanUndoBannerAction
+    {
+        get; set;
+    }
     /// <summary>Gets the localized fingering status tag text for the currently selected song.</summary>
-    [ObservableProperty] private string _selectedSongFingeringStatusText = LocalizationService.GetString("Library_FingeringsStatusNone");
+    [ObservableProperty]
+    public partial string SelectedSongFingeringStatusText { get; set; } = LocalizationService.GetString("Library_FingeringsStatusNone");
     /// <summary>Gets a value indicating whether the currently selected song has saved auto-generated fingerings.</summary>
-    [ObservableProperty] private bool _selectedSongHasAutoFingerings;
+    [ObservableProperty]
+    public partial bool SelectedSongHasAutoFingerings
+    {
+        get; set;
+    }
 
     /// <summary>Updates the default Auto Fingering hand size, search depth, and hand scope sourced from <see cref="AppSettings"/>.</summary>
     public void SetAutoFingeringDefaults(HandSize handSize, int depth, AutoFingeringHandScope handScope = AppSettings.DefaultAutoFingeringHandScopeSetting)
@@ -359,6 +476,37 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             _suppressPreferencePersistence = true;
             SplitPoint = _defaultSplitPoint;
             _suppressPreferencePersistence = false;
+        }
+    }
+
+    /// <summary>Synchronously persists any pending debounced split-point change before backup or shutdown.</summary>
+    public void FlushPendingSplitPoint()
+    {
+        string? songId = _pendingSplitSongId;
+        int? splitPoint = _pendingSplitPoint;
+        Dictionary<int, HandAssignment>? overrides = _pendingSplitOverrides;
+        if (string.IsNullOrWhiteSpace(songId) || !splitPoint.HasValue)
+        {
+            return;
+        }
+        _pendingSplitSongId = null;
+        _pendingSplitPoint = null;
+        _pendingSplitOverrides = null;
+        _splitPersistVersion++;
+        try
+        {
+            if (_libraryService.UpdateHandPreferences(songId, overrides, splitPoint.Value))
+            {
+                if (_libraryService.GetById(songId) is { } refreshed)
+                {
+                    ApplyUpdatedEntry(refreshed);
+                }
+                PreferencesUpdated?.Invoke(songId, overrides, splitPoint.Value);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogCategory, $"Flushing pending split point for song '{songId}' failed.", ex);
         }
     }
 
@@ -637,6 +785,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedSortOrderChanged(LibrarySortOrder value)
     {
+        if (_initializing)
+        {
+            return;
+        }
         if (!Enum.IsDefined(value))
         {
             _suppressSortPersistence = true;
@@ -659,7 +811,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         ApplyFilterAndSort();
     }
 
-    /// <summary>Validates and imports one or more MIDI files into the library.</summary>
+    /// <summary>Validates and imports one or more MIDI or MusicXML files into the library.</summary>
     public int ImportFiles(IEnumerable<string> filePaths)
     {
         ArgumentNullException.ThrowIfNull(filePaths);
@@ -676,7 +828,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         return imported;
     }
 
-    /// <summary>Asynchronously validates and imports one or more MIDI files in parallel.</summary>
+    /// <summary>Asynchronously validates and imports one or more MIDI or MusicXML files.</summary>
     public async Task<int> ImportFilesAsync(IEnumerable<string> filePaths, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filePaths);
@@ -704,7 +856,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     /// <summary>Displays an error banner when file picker or drag-and-drop import fails unexpectedly.</summary>
     public void ReportImportError(string message) =>
-        SetBanner(string.IsNullOrWhiteSpace(message) ? "Could not import the selected MIDI file(s)." : message, isError: true, isWarning: false);
+        SetBanner(string.IsNullOrWhiteSpace(message) ? LocalizationService.GetString("Library_ImportErrorSelected") : message, isError: true, isWarning: false);
 
     private static List<string> CollectNonBlankPaths(IEnumerable<string> filePaths) =>
         filePaths.Where(static p => !string.IsNullOrWhiteSpace(p)).ToList();
@@ -729,7 +881,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             }
             else
             {
-                errors.Add($"{Path.GetFileName(paths[i])}: {(string.IsNullOrWhiteSpace(r.ErrorMessage) ? "Failed to import MIDI file." : r.ErrorMessage)}");
+                errors.Add($"{Path.GetFileName(paths[i])}: {(string.IsNullOrWhiteSpace(r.ErrorMessage) ? LocalizationService.GetString("Library_ImportErrorSelected") : r.ErrorMessage)}");
             }
         }
         if (errors.Count > 0)
@@ -742,7 +894,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         else if (importedCount > 0)
         {
-            SetBanner(importedCount == 1 ? "Imported 1 song into your library." : $"Imported {importedCount} songs into your library.", isError: false, isWarning: false);
+            string msg = importedCount == 1
+                ? LocalizationService.Instance.LibraryImportSuccessOne
+                : LocalizationService.Format("Library_ImportSuccessManyFormat", importedCount);
+            SetBanner(msg, isError: false, isWarning: false);
         }
         return importedCount;
     }
@@ -851,17 +1006,19 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             : model.NoteFingerings is { Count: > 0 }
                 ? LocalizationService.GetString("AutoFingering_CurrentStatusOriginal")
                 : LocalizationService.GetString("AutoFingering_CurrentStatusNone");
+        IReadOnlyDictionary<int, byte>? activeFingerings = savedSidecar ?? model.NoteFingerings;
         return new AutoFingeringDialogViewModel(
             model,
             [.. split.NoteHands],
-            savedSidecar ?? model.NoteFingerings,
+            activeFingerings,
             _defaultAutoFingeringHandSize,
             _defaultAutoFingeringDepth,
             initialLoopStartBar: null,
             initialLoopEndBar: null,
             defaultHandScope: _defaultAutoFingeringHandScope,
             existingAreAutoGenerated: item.Entry.HasAutoFingerings,
-            currentAppliedSummary: currentSummary);
+            currentAppliedSummary: currentSummary,
+            originalMusicXmlFingerings: activeFingerings is { Count: > 0 } ? model.NoteFingerings : null);
     }
 
     /// <summary>Persists generated Auto Fingering output for <paramref name="songId"/>, remembers applied settings, and shows a Library InfoBar with Undo.</summary>
@@ -930,22 +1087,28 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             return;
         }
         _fingeringUndoState = null;
-        _ = await PersistSidecarMaybeAsync(
+        bool restored = await PersistSidecarMaybeAsync(
             undo.SongId,
             undo.HadAutoFingerings ? undo.SavedFingerings : null,
             undo.HandSize,
             undo.Depth,
             undo.HandScope,
             CancellationToken.None).ConfigureAwait(true);
-        if (!_disposed)
+        if (_disposed)
         {
-            await RefreshAndNotifyFingeringChangeAsync(
-                undo.SongId,
-                LocalizationService.GetString("Practice_FingeringInfoTitleUndone"),
-                LocalizationService.GetString("Library_FingeringsUndone"),
-                canUndo: false,
-                CancellationToken.None).ConfigureAwait(true);
+            return;
         }
+        if (!restored)
+        {
+            SetBanner(LocalizationService.GetString("Storage_SaveErrorNotice"), isError: true, isWarning: false, canUndo: false, title: LocalizationService.GetString("Practice_FingeringInfoTitleError"));
+            return;
+        }
+        await RefreshAndNotifyFingeringChangeAsync(
+            undo.SongId,
+            LocalizationService.GetString("Practice_FingeringInfoTitleUndone"),
+            LocalizationService.GetString("Library_FingeringsUndone"),
+            canUndo: false,
+            CancellationToken.None).ConfigureAwait(true);
     }
 
     private async Task<bool> MutateSongFingeringsAsync(
@@ -977,6 +1140,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         if (!await PersistSidecarMaybeAsync(songId, newFingerings, size, depth, handScope, ct).ConfigureAwait(true) || _disposed)
         {
+            if (!_disposed)
+            {
+                SetBanner(LocalizationService.GetString("Storage_SaveErrorNotice"), isError: true, isWarning: false, canUndo: false, title: LocalizationService.GetString("Practice_FingeringInfoTitleError"));
+            }
             return false;
         }
         await RefreshAndNotifyFingeringChangeAsync(songId, bannerTitle, banner, canUndo: captureUndo, ct).ConfigureAwait(true);
@@ -1024,8 +1191,27 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void RemoveSelectedSong()
     {
-        if (SelectedSong is not null && _libraryService.Remove(SelectedSong.Id, deleteFile: true))
+        if (SelectedSong is not { } target)
         {
+            return;
+        }
+        string removedId = target.Id;
+        _practiceCts.Cancel();
+        _splitPersistCts.Cancel();
+        if (string.Equals(_pendingSplitSongId, removedId, StringComparison.Ordinal))
+        {
+            _pendingSplitSongId = null;
+            _pendingSplitPoint = null;
+            _pendingSplitOverrides = null;
+        }
+        if (_fingeringUndoState is { } undo && string.Equals(undo.SongId, removedId, StringComparison.Ordinal))
+        {
+            _fingeringUndoState = null;
+            DismissBanner();
+        }
+        if (_libraryService.Remove(removedId, deleteFile: true))
+        {
+            SongRemoved?.Invoke(removedId);
             RefreshSongs();
         }
     }
@@ -1049,7 +1235,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             SongModel? syncSong = _selectedSongModel;
             if (syncSong is null && !TryParseEntrySong(item.Entry, out syncSong, out string? syncErr))
             {
-                ReportImportError(syncErr ?? "Could not load the selected MIDI file.");
+                ReportImportError(syncErr ?? LocalizationService.GetString("Library_LoadErrorSelected"));
                 return;
             }
             EmitPracticeRequested(syncSong!, item.Entry);
@@ -1079,21 +1265,21 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             SongModel? song = _selectedSongModel;
             if (song is null || !string.Equals(song.Id, item.Entry.Id, StringComparison.Ordinal))
             {
+                // MS-12: cancel overlapping selection hydration to avoid parsing the same song file twice concurrently.
+                _hydrationCts.Cancel();
                 string path = _libraryService.GetSongFilePath(item.Entry);
-                Task<SongImportResult> io = Task.Run(() =>
+                SongImportResult parsed = await Task.Run(() =>
                 {
                     ct.ThrowIfCancellationRequested();
                     return ParseSongForHydration(path);
-                }, ct);
-                _backgroundIoTask = io;
-                SongImportResult parsed = await io.ConfigureAwait(true);
+                }, ct).ConfigureAwait(true);
                 if (_disposed || ct.IsCancellationRequested || version != _practiceVersion || !ReferenceEquals(SelectedSong, item))
                 {
                     return;
                 }
                 if (!parsed.IsSuccess || parsed.Song is null)
                 {
-                    ReportImportError(parsed.ErrorMessage ?? "Could not load the selected MIDI file.");
+                    ReportImportError(parsed.ErrorMessage ?? LocalizationService.GetString("Library_LoadErrorSelected"));
                     return;
                 }
                 song = parsed.Song with
@@ -1115,6 +1301,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, $"Opening song '{item.Id}' for practice failed.", ex);
+            if (!_disposed && version == _practiceVersion)
+            {
+                ReportImportError(LocalizationService.GetString("Library_LoadErrorSelected"));
+            }
         }
         finally
         {
@@ -1165,14 +1359,24 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private async Task ResetSplitPointAsync()
     {
-        if (SelectedSong is not { } target)
+        try
         {
-            return;
+            if (SelectedSong is not { } target)
+            {
+                return;
+            }
+            await HydrateSelectedSongAsync().ConfigureAwait(true);
+            if (!_disposed && ReferenceEquals(SelectedSong, target) && _isSelectedSongHydrated)
+            {
+                SplitPoint = HandSplitter.DefaultSplitPoint;
+            }
         }
-        await HydrateSelectedSongAsync().ConfigureAwait(true);
-        if (!_disposed && ReferenceEquals(SelectedSong, target) && _isSelectedSongHydrated)
+        catch (OperationCanceledException)
         {
-            SplitPoint = HandSplitter.DefaultSplitPoint;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, "Resetting song split point failed.", ex);
         }
     }
 
@@ -1183,20 +1387,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             return;
         }
+        // MS-11: flush any pending debounced split-point edit BEFORE canceling _splitPersistCts.
+        FlushPendingSplitPoint();
         _disposed = true;
-        _hydrationCts.Cancel();
-        _practiceCts.Cancel();
-        _splitPersistCts.Cancel();
-        if (_backgroundIoTask is { IsCompleted: false } io)
-        {
-            try
-            {
-                io.Wait(TimeSpan.FromMilliseconds(500));
-            }
-            catch
-            {
-            }
-        }
+        _hydrationCts.Dispose();
+        _practiceCts.Dispose();
+        _splitPersistCts.Dispose();
         _selectedSongModel = null;
     }
 
@@ -1218,13 +1414,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 cts.Cancel();
                 return;
             }
-            Task<(SongImportResult, SongModel?, HandSplitResult?, TrackHandItemViewModel[]?)> io = Task.Run(() =>
+            (SongImportResult res, SongModel? model, HandSplitResult? split, TrackHandItemViewModel[]? rows) = await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
                 return LoadAndSplitSong(item.Entry, defaultSplit);
-            }, ct);
-            _backgroundIoTask = io;
-            (SongImportResult res, SongModel? model, HandSplitResult? split, TrackHandItemViewModel[]? rows) = await io.ConfigureAwait(true);
+            }, ct).ConfigureAwait(true);
             if (!_disposed && !ct.IsCancellationRequested && version == _hydrationVersion && ReferenceEquals(SelectedSong, item))
             {
                 ApplyHydrationResult(res, model, split, rows);
@@ -1237,7 +1431,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             if (!_disposed && version == _hydrationVersion && ReferenceEquals(SelectedSong, item))
             {
-                ReportImportError($"Could not load selected song: {ex.Message}");
+                ReportImportError($"{LocalizationService.GetString("Library_LoadErrorSelected")} ({ex.Message})");
             }
         }
         finally
@@ -1314,7 +1508,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (!importResult.IsSuccess || model is null || splitResult is null)
         {
             UsesPitchSplit = IsMultiTrackConfig = false;
-            SetBanner(importResult.ErrorMessage ?? "Selected song file could not be read from disk.", isError: true, isWarning: false);
+            SetBanner(importResult.ErrorMessage ?? LocalizationService.GetString("Library_LoadErrorSelected"), isError: true, isWarning: false);
             return;
         }
         _selectedSongModel = model;
@@ -1351,9 +1545,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             PersistCurrentHandPreferences();
             return;
         }
+        Dictionary<int, HandAssignment>? overrides = BuildOverridesSnapshot();
         _pendingSplitSongId = SelectedSong.Id;
         _pendingSplitPoint = clamped;
-        _ = DebounceAndPersistSplitAsync(SelectedSong.Id, BuildOverridesSnapshot(), clamped, ++_splitPersistVersion);
+        _pendingSplitOverrides = overrides;
+        _ = DebounceAndPersistSplitAsync(SelectedSong.Id, overrides, clamped, ++_splitPersistVersion);
     }
 
     private async Task DebounceAndPersistSplitAsync(string songId, Dictionary<int, HandAssignment>? overrides, int split, int version)
@@ -1386,11 +1582,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             {
                 _pendingSplitSongId = null;
                 _pendingSplitPoint = null;
+                _pendingSplitOverrides = null;
             }
             PreferencesUpdated?.Invoke(songId, overrides, split);
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, $"Saving split point for song '{songId}' failed.", ex);
+            if (!_disposed && version == _splitPersistVersion)
+            {
+                ShowWarningBanner(LocalizationService.GetString("Storage_SaveErrorNotice"));
+            }
         }
         finally
         {

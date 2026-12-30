@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 
@@ -22,6 +23,9 @@ public sealed partial class SettingsCard : UserControl
     public static readonly DependencyProperty ActionContentProperty = DependencyProperty.Register(nameof(ActionContent), typeof(object), typeof(SettingsCard), new PropertyMetadata(null, OnActionContentChanged));
 
     private bool _isCompact;
+    private bool _capturedActionBounds;
+    private double _originalMinWidth;
+    private double _originalMaxWidth = double.PositiveInfinity;
 
     /// <summary>Initializes a new instance of <see cref="SettingsCard"/>.</summary>
     public SettingsCard() => InitializeComponent();
@@ -75,20 +79,64 @@ public sealed partial class SettingsCard : UserControl
 
     private void SyncActionContentAlignment()
     {
+        DependencyObject? labeledTarget = ActionContent switch
+        {
+            DependencyObject direct when direct is ComboBox or NumberBox or TextBox or Slider or ToggleSwitch => direct,
+            Panel panel => FindSinglePrimaryInput(panel),
+            _ => null
+        };
+        if (labeledTarget is not null && AutomationProperties.GetLabeledBy(labeledTarget) is null)
+        {
+            AutomationProperties.SetLabeledBy(labeledTarget, HeaderBlock);
+        }
+
         if (!IsResponsive || ActionContent is not FrameworkElement element)
         {
             return;
         }
+
+        if (element is ComboBox && double.IsNaN(element.Width))
+        {
+            if (!_capturedActionBounds)
+            {
+                _capturedActionBounds = true;
+                _originalMinWidth = element.MinWidth;
+                _originalMaxWidth = element.MaxWidth;
+            }
+            element.MinWidth = _isCompact ? 0.0 : _originalMinWidth;
+            element.MaxWidth = _isCompact ? double.PositiveInfinity : _originalMaxWidth;
+            element.HorizontalAlignment = _isCompact ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+            return;
+        }
+
         bool canStretch = double.IsNaN(element.Width) && double.IsPositiveInfinity(element.MaxWidth);
         element.HorizontalAlignment = _isCompact
             ? (canStretch ? HorizontalAlignment.Stretch : HorizontalAlignment.Left)
             : HorizontalAlignment.Right;
     }
 
+    private static DependencyObject? FindSinglePrimaryInput(Panel panel)
+    {
+        DependencyObject? match = null;
+        foreach (UIElement child in panel.Children)
+        {
+            if (child is ComboBox or NumberBox or TextBox or Slider or ToggleSwitch)
+            {
+                if (match is not null)
+                {
+                    return null;
+                }
+                match = child;
+            }
+        }
+        return match;
+    }
+
     private static void OnActionContentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is SettingsCard card)
         {
+            card._capturedActionBounds = false;
             card.SyncActionContentAlignment();
         }
     }

@@ -9,12 +9,12 @@
     <Setter Property="Background" Value="{ThemeResource FluentCardBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{ThemeResource FluentCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentCardRadius}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
   </Style>
 
   <Style x:Key="FluentSettingsCardStyle" TargetType="Border" BasedOn="{StaticResource FluentCardBorderStyle}">
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
-    <Setter Property="Padding" Value="16,14" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="16,12" />
   </Style>
 
   <Style x:Key="FluentCardSecondaryBorderStyle" TargetType="Border" BasedOn="{StaticResource FluentCardBorderStyle}">
@@ -24,7 +24,7 @@
 
   <Style x:Key="FluentDialogBorderStyle" TargetType="Border" BasedOn="{StaticResource FluentCardBorderStyle}">
     <Setter Property="Background" Value="{ThemeResource FluentDialogBackgroundBrush}" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentDialogRadius}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
   </Style>
 
   <Style x:Key="FluentDialogFooterStyle" TargetType="Border">
@@ -32,15 +32,15 @@
     <Setter Property="BorderBrush" Value="{ThemeResource FluentDividerBrush}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="CornerRadius" Value="0,0,8,8" />
-    <Setter Property="Padding" Value="24,14" />
+    <Setter Property="Padding" Value="24,16" />
   </Style>
 
   <Style x:Key="FluentTagBorderStyle" TargetType="Border">
     <Setter Property="Background" Value="{ThemeResource FluentSubtleBadgeFillBrush}" />
     <Setter Property="BorderBrush" Value="{ThemeResource FluentCardStrokeBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentBadgeRadius}" />
-    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="8,4" />
   </Style>
 
   <Style x:Key="FluentAccentTagBorderStyle" TargetType="Border" BasedOn="{StaticResource FluentTagBorderStyle}">
@@ -52,8 +52,8 @@
     <Setter Property="Background" Value="{ThemeResource FluentKeycapFillBrush}" />
     <Setter Property="BorderBrush" Value="{ThemeResource FluentKeycapBorderBrush}" />
     <Setter Property="BorderThickness" Value="1,1,1,2" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
-    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="8,4" />
   </Style>
 
   <Style x:Key="FluentDividerHorizontalStyle" TargetType="Border">
@@ -68,13 +68,43 @@
     <Setter Property="Background" Value="{ThemeResource FluentDividerBrush}" />
   </Style>
 
+  <!-- UiScale-aware Fluent 2 typography styles -->
+  <Style x:Key="FluentCaptionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeCaption}" />
+  </Style>
+
+  <Style x:Key="FluentBodyTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+  </Style>
+
+  <Style x:Key="FluentBodyStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+  </Style>
+
+  <Style x:Key="FluentBodyLargeStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBodyLarge}" />
+  </Style>
+
+  <Style x:Key="FluentSubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeSubtitle}" />
+  </Style>
+
+  <Style x:Key="FluentTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeTitle}" />
+  </Style>
+
+  <Style x:Key="FluentDisplayTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeDisplay}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <Style x:Key="FluentKpiValueTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
-    <Setter Property="FontSize" Value="24" />
-    <Setter Property="LineHeight" Value="32" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <Style x:Key="FluentSectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBodyLarge}" />
     <Setter Property="Margin" Value="0,12,0,4" />
     <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
   </Style>
@@ -83,7 +113,8 @@
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Height" Value="Auto" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="Padding" Value="12,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -93,15 +124,16 @@
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Height" Value="Auto" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="Padding" Value="14,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style x:Key="FluentSubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource FluentTouchButtonStyle}">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource FluentSubtleButtonBorderBrush}" />
     <Setter Property="Padding" Value="10,4" />
   </Style>
 
@@ -115,7 +147,8 @@
     <Setter Property="MinWidth" Value="36" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Height" Value="Auto" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="Padding" Value="12,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -124,7 +157,8 @@
   <Style x:Key="FluentComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Height" Value="Auto" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -132,65 +166,26 @@
   <Style x:Key="FluentNumberBoxStyle" TargetType="NumberBox">
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Height" Value="Auto" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <Style x:Key="FluentTextBoxStyle" TargetType="TextBox">
+  <Style x:Key="FluentTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Height" Value="Auto" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <Style x:Key="FluentCheckBoxStyle" TargetType="CheckBox">
-    <Setter Property="Background" Value="{ThemeResource CheckBoxBackgroundUnchecked}" />
-    <Setter Property="Foreground" Value="{ThemeResource CheckBoxForegroundUnchecked}" />
-    <Setter Property="BorderBrush" Value="{ThemeResource CheckBoxBorderBrushUnchecked}" />
-    <Setter Property="Padding" Value="8,0,0,0" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="HorizontalContentAlignment" Value="Left" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
-    <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
+  <Style x:Key="FluentCheckBoxStyle" TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="36" />
-    <Setter Property="CornerRadius" Value="{StaticResource FluentControlRadius}" />
-    <Setter Property="UseSystemFocusVisuals" Value="True" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="CheckBox">
-          <Grid x:Name="RootGrid" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
-            <VisualStateManager.VisualStateGroups>
-              <VisualStateGroup x:Name="CombinedStates">
-                <VisualState x:Name="UncheckedNormal" />
-                <VisualState x:Name="UncheckedPointerOver"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillUncheckedPointerOver}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeUncheckedPointerOver}" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="UncheckedPressed"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillUncheckedPressed}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeUncheckedPressed}" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="UncheckedDisabled"><VisualState.Setters><Setter Target="ContentPresenter.Foreground" Value="{ThemeResource CheckBoxForegroundUncheckedDisabled}" /><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillUncheckedDisabled}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeUncheckedDisabled}" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="CheckedNormal"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillChecked}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeChecked}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundChecked}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE73E;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillCheckedPointerOver}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeCheckedPointerOver}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundCheckedPointerOver}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE73E;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillCheckedPressed}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeCheckedPressed}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundCheckedPressed}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE73E;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="ContentPresenter.Foreground" Value="{ThemeResource CheckBoxForegroundCheckedDisabled}" /><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillCheckedDisabled}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeCheckedDisabled}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundCheckedDisabled}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE73E;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="IndeterminateNormal"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminate}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminate}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminate}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE738;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="IndeterminatePointerOver"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminatePointerOver}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminatePointerOver}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminatePointerOver}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE738;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="IndeterminatePressed"><VisualState.Setters><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminatePressed}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminatePressed}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminatePressed}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE738;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-                <VisualState x:Name="IndeterminateDisabled"><VisualState.Setters><Setter Target="ContentPresenter.Foreground" Value="{ThemeResource CheckBoxForegroundIndeterminateDisabled}" /><Setter Target="NormalRectangle.Fill" Value="{ThemeResource CheckBoxCheckBackgroundFillIndeterminateDisabled}" /><Setter Target="NormalRectangle.Stroke" Value="{ThemeResource CheckBoxCheckBackgroundStrokeIndeterminateDisabled}" /><Setter Target="CheckGlyph.Foreground" Value="{ThemeResource CheckBoxCheckGlyphForegroundIndeterminateDisabled}" /><Setter Target="CheckGlyph.Glyph" Value="&#xE738;" /><Setter Target="CheckGlyph.Opacity" Value="1" /></VisualState.Setters></VisualState>
-              </VisualStateGroup>
-            </VisualStateManager.VisualStateGroups>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid Grid.Column="0" Width="20" Height="20" VerticalAlignment="Center">
-              <Rectangle x:Name="NormalRectangle" Width="20" Height="20" RadiusX="4" RadiusY="4" StrokeThickness="1" Fill="{ThemeResource CheckBoxCheckBackgroundFillUnchecked}" Stroke="{ThemeResource CheckBoxCheckBackgroundStrokeUnchecked}" />
-              <FontIcon x:Name="CheckGlyph" FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE73E;" FontSize="12" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource CheckBoxCheckGlyphForegroundUnchecked}" />
-            </Grid>
-            <ContentPresenter x:Name="ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" AutomationProperties.AccessibilityView="Raw" TextWrapping="Wrap" />
-          </Grid>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
+    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="FontSize" Value="{ThemeResource AppFontSizeBody}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 </ResourceDictionary>

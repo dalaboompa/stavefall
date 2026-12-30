@@ -144,6 +144,7 @@ public sealed class PianoPlayerHandOptimizer
                 edgeTags.Fill(int.MinValue);
             }
 
+            int firstInRangeIdx = -1;
             for (int i = 0; i < nTotal; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -157,6 +158,33 @@ public sealed class PianoPlayerHandOptimizer
                     if (endBar.HasValue && barNum > endBar.Value)
                     {
                         break;
+                    }
+                }
+                if (firstInRangeIdx < 0)
+                {
+                    firstInRangeIdx = i;
+                    // Seed entry finger & posture from immediately preceding boundary note when optimizing a partial bar range.
+                    if (startBar.HasValue && i > 0 && work[i - 1].AnchoredFinger is >= 1 and <= 5)
+                    {
+                        byte prevFinger = work[i - 1].AnchoredFinger;
+                        outSeq[0] = prevFinger;
+                        SetFingersPositions(outSeq, work.AsSpan(i - 1, 1), 0, _fingerPositions, forceRelaxed: true);
+                        _hasPositionState = true;
+                        if (work[i].AnchoredFinger == 0 && (work[i].Time - work[i - 1].Time) <= AutoDepthTimeHorizonBeats)
+                        {
+                            int entrySliceLen = Math.Min(WindowLength, nTotal - (i - 1));
+                            work.AsSpan(i - 1, entrySliceLen).CopyTo(window);
+                            if (entrySliceLen < WindowLength)
+                            {
+                                window[entrySliceLen..].Fill(window[entrySliceLen - 1]);
+                            }
+                            int entryDepth = currentDepth;
+                            _ = OptimizeSequence(window, i - 1, entrySliceLen, prevFinger, currentAutoDepth, ref entryDepth, outSeq, canUseViterbi, edgeCosts, edgeSkips, edgeTags, cancellationToken);
+                            if (outSeq[1] is >= 1 and <= 5)
+                            {
+                                startFinger = outSeq[1];
+                            }
+                        }
                     }
                 }
                 processedCount++;
@@ -270,20 +298,63 @@ public sealed class PianoPlayerHandOptimizer
             bestFingering.Fill(startFinger is >= 1 and <= 5 ? startFinger : (byte)3);
             return;
         }
-        int chordId = window[0].ChordId, memberOffset = window[0].ChordMemberIndex, anchoredMask = 0;
-        for (int k = 1; k < WindowLength; k++)
-        {
-            if (window[k].IsChord && window[k].ChordId == chordId && window[k].AnchoredFinger is >= 1 and <= 5)
-            {
-                anchoredMask |= 1 << window[k].AnchoredFinger;
-            }
-        }
-        byte baseFinger = window[0].AnchoredFinger is >= 1 and <= 5 ? window[0].AnchoredFinger : PickNonCollidingChordFinger((byte)(isLeft ? Math.Clamp(5 - memberOffset, 1, 5) : Math.Clamp(1 + memberOffset, 1, 5)), anchoredMask);
+        int chordId = window[0].ChordId, memberOffset = window[0].ChordMemberIndex, totalMembers = Math.Max(1, window[0].NotesInChord), usedMask = 0;
+        int lastInWindow = 0;
         for (int k = 0; k < WindowLength; k++)
         {
-            bestFingering[k] = window[k].IsChord && window[k].ChordId == chordId
-                ? (window[k].AnchoredFinger is >= 1 and <= 5 ? window[k].AnchoredFinger : PickNonCollidingChordFinger((byte)(isLeft ? Math.Clamp(baseFinger - (window[k].ChordMemberIndex - memberOffset), 1, 5) : Math.Clamp(baseFinger + (window[k].ChordMemberIndex - memberOffset), 1, 5)), anchoredMask))
-                : (k > 0 ? bestFingering[k - 1] : baseFinger);
+            if (window[k].IsChord && window[k].ChordId == chordId)
+            {
+                lastInWindow = k;
+                if (window[k].AnchoredFinger is >= 1 and <= 5)
+                {
+                    usedMask |= 1 << window[k].AnchoredFinger;
+                }
+            }
+        }
+        double firstX = window[0].X, lastX = window[lastInWindow].X, spanX = lastX - firstX;
+        int remainingMembers = Math.Max(1, totalMembers - memberOffset);
+
+        for (int k = 0; k < WindowLength; k++)
+        {
+            if (window[k].IsChord && window[k].ChordId == chordId)
+            {
+                if (window[k].AnchoredFinger is >= 1 and <= 5)
+                {
+                    bestFingering[k] = window[k].AnchoredFinger;
+                    continue;
+                }
+                int idxInChord = window[k].ChordMemberIndex;
+                byte preferred;
+                if (totalMembers == 1)
+                {
+                    preferred = isLeft ? (byte)5 : (byte)1;
+                }
+                else if (idxInChord == 0)
+                {
+                    preferred = isLeft ? (byte)5 : (byte)1;
+                }
+                else if (idxInChord >= totalMembers - 1)
+                {
+                    preferred = isLeft ? (byte)1 : (byte)5;
+                }
+                else
+                {
+                    double t = Math.Abs(spanX) > 1e-6 && remainingMembers > 1
+                        ? Math.Clamp((window[k].X - firstX) / spanX, 0.0, 1.0)
+                        : (double)idxInChord / (totalMembers - 1);
+                    int mapped = isLeft
+                        ? (int)Math.Round(5.0 - (t * 4.0), MidpointRounding.AwayFromZero)
+                        : (int)Math.Round(1.0 + (t * 4.0), MidpointRounding.AwayFromZero);
+                    preferred = (byte)Math.Clamp(mapped, 1, 5);
+                }
+                byte chosen = PickNonCollidingChordFinger(preferred, usedMask);
+                bestFingering[k] = chosen;
+                usedMask |= 1 << chosen;
+            }
+            else
+            {
+                bestFingering[k] = k > 0 ? bestFingering[k - 1] : (startFinger is >= 1 and <= 5 ? startFinger : (byte)3);
+            }
         }
     }
 
@@ -329,7 +400,7 @@ public sealed class PianoPlayerHandOptimizer
             }
             ReadOnlySpan<double> costs = edgeCosts.Slice(slot * 25, 25);
             ReadOnlySpan<byte> skips = edgeSkips.Slice(slot * 6, 6);
-            byte fixedFb = window[i].IsChord && window[i].AnchoredFinger is >= 1 and <= 5 ? window[i].AnchoredFinger : (byte)0;
+            byte fixedFb = window[i].AnchoredFinger is >= 1 and <= 5 ? window[i].AnchoredFinger : (byte)0;
             (byte fbMin, byte fbMax) = fixedFb != 0 ? (fixedFb, fixedFb) : ((byte)1, (byte)5);
             currCost.Fill(InfCost);
             for (byte fa = 1; fa <= 5; fa++)
@@ -353,6 +424,26 @@ public sealed class PianoPlayerHandOptimizer
                     if (c < currCost[fb] || (c == currCost[fb] && p < currPath[fb]))
                     {
                         (currCost[fb], currPath[fb]) = (c, p);
+                    }
+                }
+            }
+            // If an explicit user/MusicXML anchor is unreachable under strict ShouldSkip (e.g., deliberate 1->1 substitution), relax the edge with a penalty instead of abandoning the whole window.
+            if (fixedFb != 0 && currCost[fixedFb] >= InfCost)
+            {
+                double dt = Math.Abs(window[i].Time - window[i - 1].Time) + 0.1;
+                double anchorDenom = (window[i].IsBlack ? BlackDenoms : FingerWeights)[fixedFb];
+                for (byte fa = 1; fa <= 5; fa++)
+                {
+                    double pc = prevCost[fa];
+                    if (pc >= InfCost)
+                    {
+                        continue;
+                    }
+                    double c = pc + 1.0e5 + (Math.Abs(window[i].X - ((_fingerRestCm[fixedFb] - _fingerRestCm[fa]) + window[i - 1].X)) / dt) / anchorDenom;
+                    uint p = (prevPath[fa] << 3) | fixedFb;
+                    if (c < currCost[fixedFb] || (c == currCost[fixedFb] && p < currPath[fixedFb]))
+                    {
+                        (currCost[fixedFb], currPath[fixedFb]) = (c, p);
                     }
                 }
             }
@@ -407,7 +498,7 @@ public sealed class PianoPlayerHandOptimizer
         for (int i = 1; i < depth; i++)
         {
             stepDt[i] = Math.Abs(window[i].Time - window[i - 1].Time) + 0.1;
-            chordAnchor[i] = window[i].IsChord && window[i].AnchoredFinger is >= 1 and <= 5 ? window[i].AnchoredFinger : (byte)0;
+            chordAnchor[i] = window[i].AnchoredFinger is >= 1 and <= 5 ? window[i].AnchoredFinger : (byte)0;
             for (byte fa = 1; fa <= 5; fa++)
             {
                 byte mask = 0;
@@ -438,12 +529,12 @@ public sealed class PianoPlayerHandOptimizer
         ReadOnlySpan<WorkingNote> window, ReadOnlySpan<byte> skipMasks, ReadOnlySpan<double> stepDt, ReadOnlySpan<byte> chordAnchor,
         Span<double> posStack, Span<byte> candidate, Span<byte> bestFingering, ref double minVel, CancellationToken ct)
     {
+        if ((++_searchEvalCounter & CancellationPollMask) == 0)
+        {
+            ct.ThrowIfCancellationRequested();
+        }
         if (level == depth)
         {
-            if ((++_searchEvalCounter & CancellationPollMask) == 0)
-            {
-                ct.ThrowIfCancellationRequested();
-            }
             double vel = (vSum / (depth - 1)) + chordPenalty;
             if (vel < minVel)
             {
@@ -453,11 +544,12 @@ public sealed class PianoPlayerHandOptimizer
             return;
         }
         byte allowed = skipMasks[(level * 6) + candidate[level - 1]];
-        if (allowed == 0)
+        byte fixedFb = chordAnchor[level];
+        bool relaxedAnchor = fixedFb != 0 && (allowed & (1 << fixedFb)) == 0;
+        if (allowed == 0 && !relaxedAnchor)
         {
             return;
         }
-        byte fixedFb = chordAnchor[level];
         (byte fbMin, byte fbMax) = fixedFb != 0 ? (fixedFb, fixedFb) : ((byte)1, (byte)5);
         ref readonly WorkingNote nb = ref window[level];
         double dt = stepDt[level];
@@ -466,12 +558,13 @@ public sealed class PianoPlayerHandOptimizer
         Span<double> currPos = posStack.Slice(level * 6, 6);
         for (byte fb = fbMin; fb <= fbMax; fb++)
         {
-            if ((allowed & (1 << fb)) == 0)
+            bool isRelaxed = relaxedAnchor && fb == fixedFb;
+            if (!isRelaxed && (allowed & (1 << fb)) == 0)
             {
                 continue;
             }
             double nextSum = vSum + (Math.Abs(nb.X - prevPos[fb]) / dt) / denoms[fb];
-            double nextPenalty = nb.IsChord ? chordPenalty + ComputeIncrementalChordPenalty(level, fb, in nb, window, candidate, isLeft) : chordPenalty;
+            double nextPenalty = (nb.IsChord ? chordPenalty + ComputeIncrementalChordPenalty(level, fb, in nb, window, candidate, isLeft) : chordPenalty) + (isRelaxed ? 1.0e5 : 0.0);
             if ((nextSum * invSteps) + nextPenalty > minVel + 1e-12)
             {
                 continue;
@@ -545,19 +638,35 @@ public sealed class PianoPlayerHandOptimizer
             double target = (_fingerRestCm[j] - ifx) + noteX;
             pos[j] = j == fi ? noteX : target + Math.Clamp((RelocationAlphaDefault * pos[j]) + ((1.0 - RelocationAlphaDefault) * target) - target, -_maxFollowLagCm, _maxFollowLagCm);
         }
-        for (int j = 2; j <= 5; j++)
+        pos[fi] = noteX;
+        // Sweep outward from anchored finger fi so finger order stays strictly monotonic without moving pos[fi].
+        for (int j = fi - 1; j >= 1; j--)
+        {
+            pos[j] = Math.Min(pos[j], pos[j + 1] - _minFingerGapCm);
+        }
+        for (int j = fi + 1; j <= 5; j++)
         {
             pos[j] = Math.Max(pos[j], pos[j - 1] + _minFingerGapCm);
         }
-        if (pos[5] - pos[1] > _maxSpanCm)
+        double totalSpan = pos[5] - pos[1];
+        if (totalSpan > _maxSpanCm && totalSpan > 1e-9)
         {
-            double limit = _maxSpanCm * 0.5;
+            // Scale excess span proportionally about pos[fi] so monotonicity and outer finger spread remain intact.
+            double scale = _maxSpanCm / totalSpan;
             for (int j = 1; j <= 5; j++)
             {
                 if (j != fi)
                 {
-                    pos[j] = noteX + Math.Clamp(pos[j] - noteX, -limit, limit);
+                    pos[j] = noteX + ((pos[j] - noteX) * scale);
                 }
+            }
+            for (int j = fi - 1; j >= 1; j--)
+            {
+                pos[j] = Math.Min(pos[j], pos[j + 1] - _minFingerGapCm);
+            }
+            for (int j = fi + 1; j <= 5; j++)
+            {
+                pos[j] = Math.Max(pos[j], pos[j - 1] + _minFingerGapCm);
             }
         }
         pos[fi] = noteX;
@@ -588,6 +697,7 @@ public sealed class PianoPlayerHandOptimizer
                 (1, 2) => 12.0,
                 (1, 3) => 14.0,
                 (1, 4) => 16.0,
+                (1, 5) when !useUpstreamChordStretchQuirk => 17.5,
                 _ => 0.0
             };
             return threshold > 0.0 && axba > threshold;

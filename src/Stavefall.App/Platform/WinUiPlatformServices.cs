@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.System;
 using Microsoft.UI.Xaml;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
@@ -10,6 +12,7 @@ namespace Stavefall.App.Platform;
 /// <summary>Resolves physical non-virtualized storage paths when running inside an MSIX package.</summary>
 internal static class PackagedStoragePaths
 {
+    private const string DataDirEnvVar = "STAVEFALL_DATA_DIR";
     private const int ErrorSuccess = 0, ErrorInsufficientBuffer = 122;
 
     internal static bool TryGetCurrentPackageFamilyName(out string? familyName)
@@ -43,8 +46,16 @@ internal static class PackagedStoragePaths
         string? fallbackLogDirectory,
         Func<string?>? packageFamilyNameProvider = null,
         string? localAppDataOverride = null,
-        Func<string, bool>? directoryExistsOverride = null)
+        Func<string, bool>? directoryExistsOverride = null,
+        string? dataDirEnvOverride = null)
     {
+        // AUD-P2-03: honor explicit STAVEFALL_DATA_DIR override instead of redirecting to MSIX LocalCache.
+        string? explicitDataDir = dataDirEnvOverride ?? Environment.GetEnvironmentVariable(DataDirEnvVar);
+        if (!string.IsNullOrWhiteSpace(explicitDataDir))
+        {
+            return fallbackLogDirectory;
+        }
+
         string? familyName = packageFamilyNameProvider is not null
             ? packageFamilyNameProvider()
             : (TryGetCurrentPackageFamilyName(out string? detected) ? detected : null);
@@ -65,6 +76,7 @@ internal static class PackagedStoragePaths
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int GetCurrentPackageFamilyName(ref uint packageFamilyNameLength, char[]? packageFamilyName);
 }
 
@@ -88,13 +100,17 @@ internal sealed class WinUiDispatcher(DispatcherQueue queue) : IUiDispatcher
     }
 }
 
-/// <summary>WinUI 3 <see cref="IAppThemeService"/> bridging RequestedTheme, UISettings, and AccessibilitySettings.</summary>
+/// <summary>WinUI 3 <see cref="IAppThemeService"/> bridging RequestedTheme, UISettings, and Microsoft.UI.System.ThemeSettings.</summary>
 internal sealed class WinUiThemeService : IAppThemeService, IDisposable
 {
+    private const uint SpiGetHighContrast = 0x0042;
+    private const uint HcfHighContrastOn = 0x00000001;
+
     private readonly WinUiDispatcher _dispatcher;
     private readonly UISettings _uiSettings = new();
-    private readonly AccessibilitySettings _accessibilitySettings = new();
-    private readonly bool _subscribedTextScale, _subscribedColorValues, _subscribedHighContrast;
+    private readonly bool _subscribedTextScale, _subscribedColorValues;
+    private ThemeSettings? _themeSettings;
+    private bool _subscribedThemeSettings;
     private FrameworkElement? _rootElement;
     private bool _disposed;
 
@@ -103,7 +119,6 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
         _subscribedTextScale = TrySubscribe(() => _uiSettings.TextScaleFactorChanged += OnTextScaleFactorChanged);
         _subscribedColorValues = TrySubscribe(() => _uiSettings.ColorValuesChanged += OnColorValuesChanged);
-        _subscribedHighContrast = TrySubscribe(() => _accessibilitySettings.HighContrastChanged += OnHighContrastChanged);
     }
 
     internal event Action<double>? SystemTextScaleChanged;
@@ -111,8 +126,27 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
     internal event Action? SystemColorsChanged;
     public bool IsDesktopSessionActive => true;
     public double SystemTextScaleFactor => Math.Clamp(_uiSettings.TextScaleFactor, 1.0, 2.25);
-    internal ContrastColors? ReadCurrentContrast() => ContrastColors.FromHighContrastFlag(_accessibilitySettings.HighContrast);
+
     internal void AttachRootElement(FrameworkElement rootElement) => _rootElement = rootElement;
+
+    /// <summary>Attaches a WinUI 3 <see cref="ThemeSettings"/> observer for <paramref name="windowId"/> to track Windows High Contrast changes.</summary>
+    internal void AttachWindow(WindowId windowId)
+    {
+        if (_disposed || _themeSettings is not null || windowId.Value == 0)
+            return;
+        _subscribedThemeSettings = TrySubscribe(() =>
+        {
+            ThemeSettings settings = ThemeSettings.CreateForWindowId(windowId);
+            settings.Changed += OnThemeSettingsChanged;
+            _themeSettings = settings;
+        });
+    }
+
+    internal ContrastColors? ReadCurrentContrast()
+    {
+        bool isHighContrast = _themeSettings is { } ts ? ts.HighContrast : IsSystemHighContrastEnabled();
+        return ContrastColors.FromHighContrastFlag(isHighContrast);
+    }
 
     /// <summary>Re-reads system contrast and text scale after Win32 <c>WM_SETTINGCHANGE</c> / <c>WM_SYSCOLORCHANGE</c>.</summary>
     internal void RefreshFromSystemNotification()
@@ -143,11 +177,13 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
             root.RequestedTheme = requested;
         if (contrast is not null)
             return contrast.IsDark;
+        // AUD-P2-04: when RequestedTheme changes to Default ("System"), root.ActualTheme is not synchronously
+        // updated yet, so resolve polarity directly from Windows system color values.
         return requested switch
         {
             ElementTheme.Dark => true,
             ElementTheme.Light => false,
-            _ => (_rootElement is { ActualTheme: ElementTheme.Dark }) || IsSystemDark()
+            _ => IsSystemDark()
         };
     }
 
@@ -166,9 +202,18 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
             _uiSettings.TextScaleFactorChanged -= OnTextScaleFactorChanged;
         if (_subscribedColorValues)
             _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
-        if (_subscribedHighContrast)
-            _accessibilitySettings.HighContrastChanged -= OnHighContrastChanged;
+        if (_subscribedThemeSettings && _themeSettings is not null)
+            _themeSettings.Changed -= OnThemeSettingsChanged;
+        _themeSettings = null;
         _rootElement = null;
+    }
+
+    private static bool IsSystemHighContrastEnabled()
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+        var info = new HighContrastInfo { CbSize = (uint)Marshal.SizeOf<HighContrastInfo>() };
+        return SystemParametersInfoW(SpiGetHighContrast, info.CbSize, ref info, 0) && (info.DwFlags & HcfHighContrastOn) != 0;
     }
 
     private static bool TrySubscribe(Action subscribe)
@@ -199,11 +244,11 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
         }
     }
 
-    private void OnHighContrastChanged(AccessibilitySettings sender, object args)
+    private void OnThemeSettingsChanged(ThemeSettings sender, object args)
     {
         if (!_disposed)
         {
-            ContrastColors? contrast = ReadCurrentContrast();
+            ContrastColors? contrast = ContrastColors.FromHighContrastFlag(sender.HighContrast);
             PostIfAlive(() => SystemContrastChanged?.Invoke(contrast));
         }
     }
@@ -220,4 +265,17 @@ internal sealed class WinUiThemeService : IAppThemeService, IDisposable
             });
         }
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HighContrastInfo
+    {
+        public uint CbSize;
+        public uint DwFlags;
+        public IntPtr LpszDefaultScheme;
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfoW(uint uiAction, uint uiParam, ref HighContrastInfo pvParam, uint fWinIni);
 }

@@ -37,13 +37,13 @@ flowchart LR
 
 ## 2. Component Dependencies
 
-`Stavefall.Core` and `Stavefall.Midi` are pure managed IL libraries with **zero third-party NuGet dependencies** and **zero native binaries**. `Stavefall.Core` parses Standard MIDI Files directly with a zero-allocation span decoder (`MidiFileImporter`) and MusicXML files with `MusicXmlImporter`, and defines the `AppLog` / `ILogSink` diagnostic facade (`Stavefall.Core.Diagnostics`) and `ITimerResolutionProvider` / `NullTimerResolutionProvider` timing contract (`Stavefall.Core.Practice`). `Stavefall.Midi` provides the pure-managed `IMidiDeviceBackend` aggregation layer (`MidiDeviceManager`, `WinMmMidiBackend`, `KeyboardMidiMapper`, `WinMmTimerResolutionProvider`) over inbox `winmm.dll` P/Invoke (synchronized with zero-kernel-handle `ReentrantSpinGate`). `Stavefall.App` wires WinUI 3 (`Microsoft.WindowsAppSDK 2.7.2`), `CommunityToolkit.Mvvm`, `SkiaSharp.Views.WinUI`, `WinRtMidiBackend` (`Windows.Devices.Midi`), `BuiltInPianoSynth` / `WasapiAudioOutput`, `LocalizationService` (`.resx` + RTL), `Bravura.otf`, and production observability (`AppDiagnostics`, `RollingFileLogSink`, `CrashReporter`, `PackagedStoragePaths`) on top of both libraries.
+`Stavefall.Core` and `Stavefall.Midi` are pure managed IL libraries with **zero third-party NuGet dependencies** and **zero native binaries**. `Stavefall.Core` parses Standard MIDI Files directly with a zero-allocation span decoder (`MidiFileImporter`) and MusicXML files with `MusicXmlImporter`, computes offline 1–5 piano fingerings via its pure-managed `Stavefall.Core/Fingering/` engine (`PianoPlayerAutoFingerer` / `PianoPlayerHandOptimizer` with exact Viterbi DP), and defines the `AppLog` / `ILogSink` diagnostic facade (`Stavefall.Core.Diagnostics`) and `ITimerResolutionProvider` / `NullTimerResolutionProvider` timing contract (`Stavefall.Core.Practice`). `Stavefall.Midi` provides the pure-managed `IMidiDeviceBackend` aggregation layer (`MidiDeviceManager`, `WinMmMidiBackend`, `KeyboardMidiMapper`, `WinMmTimerResolutionProvider`) over inbox `winmm.dll` P/Invoke (synchronized with zero-kernel-handle `ReentrantSpinGate`). `Stavefall.App` wires WinUI 3 (`Microsoft.WindowsAppSDK 2.7.2`), `CommunityToolkit.Mvvm`, `SkiaSharp.Views.WinUI`, `WinRtMidiBackend` (`Windows.Devices.Midi` WinRT MIDI 1.0), `BuiltInPianoSynth` / `WasapiAudioOutput`, `LocalizationService` (8-language `.resx` + RTL), `Bravura.otf`, and production observability (`AppDiagnostics`, `RollingFileLogSink`, `CrashReporter`, `PackagedStoragePaths`) on top of both libraries.
 
 ```mermaid
 flowchart TB
     App["Stavefall.App (WinUI 3 Shell, Views, ViewModels, Controls, Audio, Midi, Localization, Diagnostics)"]
     Midi["Stavefall.Midi (IMidiDeviceBackend, WinMmMidiBackend, MidiDeviceManager, KeyboardMidiMapper, WinMmTimerResolutionProvider, WinMmInterop)"]
-    Core["Stavefall.Core (Models, MidiFileImporter, MusicXmlImporter, PracticeEngine, SheetMusicQuantizer, DataExport, Storage, Diagnostics)"]
+    Core["Stavefall.Core (Models, MidiFileImporter, MusicXmlImporter, Fingering, PracticeEngine, SheetMusicQuantizer, DataExport, Storage, Diagnostics)"]
 
     WinAppSdk["Microsoft.WindowsAppSDK (WinUI 3, MicaBackdrop, NavigationView, Windows.Devices.Midi WinRT)"]
     Skia["SkiaSharp.Views.WinUI (SKXamlCanvas / opt-in SKSwapChainPanel) & SkiaSharp"]
@@ -67,7 +67,7 @@ flowchart TB
 
 ## 3. Core Domain Model
 
-An imported MIDI (`.mid`, `.midi`) or MusicXML (`.musicxml`, `.mxl`, `.xml`) file becomes an immutable `SongModel` containing sorted `SongNote` events (with optional `1–5` fingerings from MusicXML stored in `SongModel.NoteFingerings` and mapped onto `QuantizedNotehead.Fingering`), per-track `SongTrack` metadata, piecewise `TempoChange` / `TimeSignatureChange` / `KeySignatureChange` maps, sustain pedal events (`CC64`), and measure `BarMarker` entries. During practice, `PracticeEngine` (which implements `IDisposable`) coordinates `NoteGrader`, `SectionLoop`, `SpeedTrainer`, `MetronomeScheduler`, and `StopwatchOutputScheduler` (consuming `ITimerResolutionProvider`) to update a pre-allocated `PracticeRenderSnapshot`, while `SheetMusicQuantizer` derives a `QuantizedScore` for grand-staff notation rendering (triplets/tuplets and multi-voice per-staff quantization remain deferred past `1.0.0`).
+An imported MIDI (`.mid`, `.midi`) or MusicXML (`.musicxml`, `.mxl`, `.xml`) file becomes an immutable `SongModel` containing sorted `SongNote` events (with optional `1–5` fingerings from MusicXML stored in `SongModel.NoteFingerings` or generated offline via `Stavefall.Core.Fingering` and mapped onto `QuantizedNotehead.Fingering`), per-track `SongTrack` metadata, piecewise `TempoChange` / `TimeSignatureChange` / `KeySignatureChange` maps, sustain pedal events (`CC64`), and measure `BarMarker` entries. During practice, `PracticeEngine` (which implements `IDisposable`) coordinates `NoteGrader`, `SectionLoop`, `SpeedTrainer`, `MetronomeScheduler`, and `StopwatchOutputScheduler` (consuming `ITimerResolutionProvider`) to update a pre-allocated `PracticeRenderSnapshot`, while `SheetMusicQuantizer` derives a `QuantizedScore` (including beat-level triplet quantization, beat-boundary splitting, and cross-bar tie tracking) for grand-staff notation rendering.
 
 ```mermaid
 classDiagram
@@ -248,25 +248,39 @@ sequenceDiagram
 
 ## 6. Practice Session State Machine (`PracticeState`)
 
-`PracticeEngine` governs playback through six explicit `PracticeState` values so count-ins, Wait-mode chord pauses, user pauses, section loops, and natural song completion remain deterministic under arbitrary tempo changes and seeks. Calling `Stop()` from any state silences MIDI output notes, resets sustain (`CC64 = 0`), and resets the playhead back to `Stopped` at the start bar (or loop start bar).
+`PracticeEngine` governs playback through **eight** explicit `PracticeState` values (`Stopped`, `CountingIn`, `ReadyCountdown`, `WaitingForStartKey`, `Playing`, `WaitingForChord`, `Paused`, and `Completed`) so count-ins, Play Along start readiness (countdown or wait-for-first-key), Wait-mode chord pauses, user pauses, section loops, and natural song completion remain deterministic under arbitrary tempo changes and seeks. Calling `Stop()` from any state silences MIDI output notes, resets sustain (`CC64 = 0`), and resets the playhead back to `Stopped` at the start bar (or loop start bar).
 
 ```mermaid
 stateDiagram-v2
     [*] --> Stopped
     Stopped --> CountingIn : Play or Restart [CountInEnabled]
-    Stopped --> Playing : Play or Restart [!CountInEnabled]
-    CountingIn --> Playing : Count-in bar elapsed or SeekToMs
+    Stopped --> ReadyCountdown : Play or Restart [PlayAlong + Countdown]
+    Stopped --> WaitingForStartKey : Play or Restart [PlayAlong + WaitForFirstKey]
+    Stopped --> Playing : Play or Restart [immediate start]
+    CountingIn --> ReadyCountdown : Count-in elapsed [PlayAlong + Countdown]
+    CountingIn --> WaitingForStartKey : Count-in elapsed [PlayAlong + WaitForFirstKey]
+    CountingIn --> Playing : Count-in elapsed or SeekToMs
+    ReadyCountdown --> Playing : Countdown reaches zero
+    WaitingForStartKey --> Playing : Expected opening key(s) pressed
     Playing --> WaitingForChord : Mode is Wait at active chord
     WaitingForChord --> Playing : All chord pitches pressed
     CountingIn --> Paused : Pause
-    Playing --> Paused : Pause
+    ReadyCountdown --> Paused : Pause
+    WaitingForStartKey --> Paused : Pause
+    Playing --> Paused : Pause (PlayAlong rewinds to last note/chord)
     WaitingForChord --> Paused : Pause
     Paused --> CountingIn : Play [paused during count-in]
+    Paused --> ReadyCountdown : Play [PlayAlong + Countdown]
+    Paused --> WaitingForStartKey : Play [PlayAlong + WaitForFirstKey]
     Paused --> Playing : Play [resumes playback]
     Playing --> Completed : Song end [!Loop.IsEnabled]
     Completed --> CountingIn : Play or Restart [CountInEnabled]
-    Completed --> Playing : Play or Restart [!CountInEnabled]
+    Completed --> ReadyCountdown : Play or Restart [PlayAlong + Countdown]
+    Completed --> WaitingForStartKey : Play or Restart [PlayAlong + WaitForFirstKey]
+    Completed --> Playing : Play or Restart [immediate start]
     CountingIn --> Stopped : Stop
+    ReadyCountdown --> Stopped : Stop
+    WaitingForStartKey --> Stopped : Stop
     Playing --> Stopped : Stop
     WaitingForChord --> Stopped : Stop
     Paused --> Stopped : Stop
@@ -288,7 +302,7 @@ stateDiagram-v2
 - `LibraryService.ImportFiles` bounds batch import concurrency so multi-file imports keep peak managed allocations low. The app sets `System.GC.ConserveMemory = 9` and deliberately has **no** `HeapHardLimit`: a hard cap converts allocation spikes into session-ending `OutOfMemoryException`s.
 
 ### Durable Local Storage & Backup Restore (`AtomicFileHelper`, `StoragePathCoordinator`, `DataExport`)
-- All persisted state (`settings.json`, `library.json`, `runs.json`) is serialized per path through `StoragePathCoordinator` using source-generated `StavefallJsonContext` and written atomically via `AtomicFileHelper` (`Flush(flushToDisk: true)` with transient file-lock retry backoff).
+- All persisted state (`settings.json`, `library.json`, `runs.json`) is serialized per path through `StoragePathCoordinator` (combining an in-process gate with a cross-process named `Mutex` keyed by canonical data root) using source-generated `StavefallJsonContext` and written atomically via `AtomicFileHelper` (`Flush(flushToDisk: true)` with transient file-lock retry backoff).
 - `SettingsStore` and `RunHistoryStore` retry transient `IOException`/`UnauthorizedAccessException` read/write locks rather than silently falling back to factory defaults or dropping runs; genuinely corrupt JSON is quarantined to a timestamped backup file and logged via `AppLog`.
 - `DataExport.RestoreDataBackup` performs staged off-UI-thread restore with a **250 MiB** uncompressed zip-bomb cap, entry-count bounds (`10,000`), and strict path-traversal validation before atomically swapping restored files into place.
 - `MainViewModel.Dispose()` synchronously flushes pending writes via bounded `Flush()` calls and disposes `PracticeEngine` before exit.
@@ -296,7 +310,7 @@ stateDiagram-v2
 ### Offline Diagnostics & Global Crash Reporting (`AppLog`, `RollingFileLogSink`, `CrashReporter`, `PackagedStoragePaths`)
 - `Stavefall.Core.Diagnostics.AppLog` provides a zero-dependency, thread-safe, fail-safe static logging facade (`Info`, `Warn`, `Error`) backed by an `ILogSink` (no-op default in tests).
 - At startup (`Program.cs`), `AppDiagnostics.Initialize()` activates:
-  - **`RollingFileLogSink`:** Appends structured UTC log entries via a non-blocking bounded `Channel<LogWorkItem>` (`4096` capacity) drained on a dedicated background thread (`Stavefall.LogWriter`), rotating at `2 MiB` and retaining the 5 newest files under `<dataDir>\logs\stavefall-YYYYMMDD[.N].log` (`%LOCALAPPDATA%\Stavefall\logs\` for portable builds, honoring `STAVEFALL_DATA_DIR`). On packaged MSIX builds, `PackagedStoragePaths.ResolveOpenLogFolderPath` resolves the physical `LocalCache\Local\Stavefall\logs` folder for **Open Logs**.
+  - **`RollingFileLogSink`:** Appends structured UTC log entries via a strictly non-blocking bounded `Channel<LogWorkItem>` (`4096` capacity) with an out-of-band flush signal drained on a dedicated background thread (`Stavefall.LogWriter`), rotating at `2 MiB` and retaining the 5 newest files under `<dataDir>\logs\stavefall-YYYYMMDD[.N].log` (`%LOCALAPPDATA%\Stavefall\logs\` for portable builds, honoring `STAVEFALL_DATA_DIR`). On packaged MSIX builds, `PackagedStoragePaths.ResolveOpenLogFolderPath` resolves the physical `LocalCache\Local\Stavefall\logs` folder for **Open Logs**.
   - **`AppLogTraceListener`:** Bridges `System.Diagnostics.Trace.Listeners` into `RollingFileLogSink` in `WinExe` builds.
-  - **`CrashReporter`:** Registers `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, and WinUI 3 `Application.UnhandledException` (attached in `App.xaml.cs`). On an unhandled error, it writes a self-contained report (`<dataDir>\logs\crash-YYYYMMDD-HHmmss-fff-<pid>.log`, retaining the 10 newest) with app version (`AppVersionInfo`), OS/architecture, memory state, and full exception chain, then performs a bounded flush (`750 ms` persistence flush and `1500 ms` log-sink flush).
+  - **`CrashReporter`:** Registers `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, and WinUI 3 `Application.UnhandledException` (attached in `App.xaml.cs`). On a fatal unhandled error, it flushes user persistence before writing a self-contained report (`<dataDir>\logs\crash-YYYYMMDD-HHmmss-fff-<pid>.log`, retaining the 10 newest) with app version (`AppVersionInfo`), OS/architecture, memory state, `%USERPROFILE%`-redacted paths, and full exception chain; non-fatal unobserved task exceptions are offloaded off the GC Finalizer thread to `unobserved-*.log`.
 - **Release Binary Hygiene:** `BenchmarkHook.cs` is compiled only when `-p:EnableBenchmarkHook=true` (`STAVEFALL_BENCHMARK_HOOK`), keeping production portable zips and MSIX packages completely free of environment-variable execution overrides.

@@ -494,6 +494,7 @@ public sealed class LocalizationAndRestoreTests : IDisposable
                 if (e.PropertyName == nameof(TrackHandItemViewModel.AvailableHands))
                 {
                     fired.Add("Track.AvailableHands");
+                    track.SelectedHandItem = null;
                     track.SelectedHand = default;
                 }
             };
@@ -520,6 +521,7 @@ public sealed class LocalizationAndRestoreTests : IDisposable
             Assert.Equal(PracticeHand.Left, vm.Practice.SelectedHand);
             Assert.Equal(PracticeViewMode.SplitView, vm.Practice.SelectedViewMode.Mode);
             Assert.Equal(HandAssignment.Ignored, track.SelectedHand);
+            Assert.Equal(HandAssignment.Ignored, track.SelectedHandItem);
 
             AppSettings persisted = settings.Load();
             Assert.Equal(MidiOutputMode.BuiltInPiano, persisted.OutputMode);

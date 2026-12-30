@@ -1,13 +1,13 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.Windows.Storage.Pickers;
 using Stavefall.App.Localization;
 using Stavefall.App.Platform;
 using Stavefall.App.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage;
-using Windows.Storage.Pickers;
 using Windows.System;
 
 namespace Stavefall.App.Views;
@@ -17,7 +17,7 @@ public sealed partial class LibraryView : UserControl
 {
     private const double StackBreakpointPx = 860.0;
     private LibraryViewModel? _boundVm;
-    private bool _isStackedLayout, _languageSubscribed, _isBannerOpen;
+    private bool _isStackedLayout, _languageSubscribed, _isBannerOpen, _isImporting, _isOpeningAutoFingeringDialog;
 
     /// <summary>Initializes a new instance of <see cref="LibraryView"/>.</summary>
     public LibraryView()
@@ -31,22 +31,17 @@ public sealed partial class LibraryView : UserControl
 
     private LibraryViewModel? ViewModel => DataContext as LibraryViewModel;
 
-    private void OnViewLoaded(object sender, RoutedEventArgs e)
+    private void AttachViewModel(LibraryViewModel? vm)
     {
-        if (!_languageSubscribed)
+        if (ReferenceEquals(_boundVm, vm))
         {
-            _languageSubscribed = true;
-            LocalizationService.Instance.LanguageChanged += OnLocalizationLanguageChanged;
+            return;
         }
-    }
-
-    private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
         if (_boundVm is not null)
         {
             _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
         }
-        _boundVm = args.NewValue as LibraryViewModel;
+        _boundVm = vm;
         _isBannerOpen = _boundVm?.HasBanner == true;
         if (_boundVm is not null)
         {
@@ -55,6 +50,19 @@ public sealed partial class LibraryView : UserControl
         }
     }
 
+    private void OnViewLoaded(object sender, RoutedEventArgs e)
+    {
+        AttachViewModel(DataContext as LibraryViewModel);
+        if (!_languageSubscribed)
+        {
+            _languageSubscribed = true;
+            LocalizationService.Instance.LanguageChanged += OnLocalizationLanguageChanged;
+        }
+    }
+
+    private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
+        AttachViewModel(args.NewValue as LibraryViewModel);
+
     private void OnViewUnloaded(object sender, RoutedEventArgs e)
     {
         if (_languageSubscribed)
@@ -62,11 +70,7 @@ public sealed partial class LibraryView : UserControl
             _languageSubscribed = false;
             LocalizationService.Instance.LanguageChanged -= OnLocalizationLanguageChanged;
         }
-        if (_boundVm is not null)
-        {
-            _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
-            _boundVm = null;
-        }
+        AttachViewModel(null);
         _isBannerOpen = false;
     }
 
@@ -107,6 +111,12 @@ public sealed partial class LibraryView : UserControl
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
     {
         bool shouldStack = e.NewSize.Width > 1.0 && e.NewSize.Width < StackBreakpointPx;
+        if (shouldStack)
+        {
+            InspectorCard.MaxHeight = e.NewSize.Height > 1.0
+                ? Math.Clamp(e.NewSize.Height * 0.45, 220.0, 420.0)
+                : 240.0;
+        }
         if (shouldStack == _isStackedLayout)
         {
             return;
@@ -119,21 +129,34 @@ public sealed partial class LibraryView : UserControl
         DetailColDef.MaxWidth = shouldStack ? double.PositiveInfinity : 390;
         MasterRowDef.Height = new GridLength(1, GridUnitType.Star);
         DetailRowDef.Height = GridLength.Auto;
-        InspectorCard.MaxHeight = shouldStack ? 228.0 : double.PositiveInfinity;
+        if (!shouldStack)
+        {
+            InspectorCard.MaxHeight = double.PositiveInfinity;
+        }
         Grid.SetRow(InspectorCard, shouldStack ? 1 : 0);
         Grid.SetColumn(InspectorCard, shouldStack ? 0 : 1);
     }
 
     private async void OnImportMidiClick(object sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } vm)
+        if (_isImporting || ViewModel is not { } vm || ((App)Application.Current).MainWindow is not { } window)
         {
             return;
         }
+        _isImporting = true;
+        ImportMidiButton.IsEnabled = false;
         try
         {
-            FileOpenPicker picker = ViewLayoutHelpers.CreateOpenPicker(((App)Application.Current).MainWindow, PickerLocationId.MusicLibrary, "Import", ".mid", ".midi", ".musicxml", ".mxl", ".xml");
-            IReadOnlyList<StorageFile>? files = await picker.PickMultipleFilesAsync();
+            FileOpenPicker picker = ViewLayoutHelpers.CreateOpenPicker(
+                window,
+                PickerLocationId.MusicLibrary,
+                LocalizationService.GetString("Library_ImportPickerCommit"),
+                ".mid",
+                ".midi",
+                ".musicxml",
+                ".mxl",
+                ".xml");
+            IReadOnlyList<PickFileResult>? files = await picker.PickMultipleFilesAsync();
             if (files is { Count: > 0 })
             {
                 string[] paths = files.Select(static f => f.Path).Where(static p => !string.IsNullOrWhiteSpace(p)).ToArray();
@@ -143,7 +166,42 @@ public sealed partial class LibraryView : UserControl
                 }
             }
         }
-        catch (Exception ex) { vm.ReportImportError($"Could not open song file picker: {ex.Message}"); }
+        catch (Exception ex)
+        {
+            vm.ReportImportError(LocalizationService.Format("Library_ImportErrorPickerFormat", ex.Message));
+        }
+        finally
+        {
+            _isImporting = false;
+            if (IsLoaded)
+            {
+                ImportMidiButton.IsEnabled = true;
+            }
+        }
+    }
+
+    private async void OnRemoveSongClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { SelectedSong: { } song } vm)
+        {
+            return;
+        }
+        var confirm = new ContentDialog
+        {
+            Title = LocalizationService.GetString("Dialog_RemoveSong_Title"),
+            Content = LocalizationService.Format("Dialog_RemoveSong_BodyFormat", song.Title),
+            PrimaryButtonText = LocalizationService.GetString("Dialog_RemoveSong_Primary"),
+            CloseButtonText = LocalizationService.GetString("Dialog_RemoveSong_Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        AutomationProperties.SetAutomationId(confirm, "RemoveSongConfirmDialog");
+        if (await UiDialogGate.Shared.ShowAsync(confirm, this, RemoveSongButton) == ContentDialogResult.Primary
+            && IsLoaded
+            && ReferenceEquals(ViewModel, vm)
+            && vm.RemoveSelectedSongCommand.CanExecute(null))
+        {
+            vm.RemoveSelectedSongCommand.Execute(null);
+        }
     }
 
     private void OnInfoBarCloseClick(InfoBar sender, object args)
@@ -170,22 +228,31 @@ public sealed partial class LibraryView : UserControl
             _ = vm.PracticeSongAsync(item);
         }
     }
+
     private void OnGenerateFingeringsClick(object sender, RoutedEventArgs e) => _ = OpenAutoFingeringDialogAsync();
 
     internal async Task OpenAutoFingeringDialogAsync()
     {
-        if (ViewModel is not { HasSelectedSong: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
+        if (_isOpeningAutoFingeringDialog || ViewModel is not { HasSelectedSong: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
         {
             return;
         }
-        if (await vm.CreateAutoFingeringDialogViewModelAsync() is not { } dialogVm)
+        _isOpeningAutoFingeringDialog = true;
+        try
         {
-            return;
+            if (await vm.CreateAutoFingeringDialogViewModelAsync() is not { } dialogVm || !IsLoaded)
+            {
+                return;
+            }
+            var dialog = new AutoFingeringDialog(dialogVm);
+            if (await UiDialogGate.Shared.ShowAsync(dialog, this, LibraryGenerateFingeringsButton) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+            {
+                await vm.ApplyAutoFingeringResultAsync(dialogVm.SongId, generated);
+            }
         }
-        var dialog = new AutoFingeringDialog(dialogVm);
-        if (await UiDialogGate.Shared.ShowAsync(dialog, this, LibraryGenerateFingeringsButton) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+        finally
         {
-            await vm.ApplyAutoFingeringResultAsync(dialogVm.SongId, generated);
+            _isOpeningAutoFingeringDialog = false;
         }
     }
 
@@ -196,7 +263,18 @@ public sealed partial class LibraryView : UserControl
             _ = vm.PracticeSongAsync(item);
         }
     }
-    private void OnDragOver(object sender, DragEventArgs e) => ViewLayoutHelpers.HandleSongDragOver(e, "Import MIDI or MusicXML to Library");
+
+    private void OnSongListKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && ViewModel is { SelectedSong: { } item } vm)
+        {
+            e.Handled = true;
+            _ = vm.PracticeSongAsync(item);
+        }
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e) =>
+        ViewLayoutHelpers.HandleSongDragOver(e, LocalizationService.GetString("Library_DragDropCaption"));
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
@@ -205,6 +283,7 @@ public sealed partial class LibraryView : UserControl
             return;
         }
         e.Handled = true;
+        DragOperationDeferral deferral = e.GetDeferral();
         try
         {
             string[] paths = await ViewLayoutHelpers.ExtractDroppedPathsAsync(e);
@@ -213,6 +292,13 @@ public sealed partial class LibraryView : UserControl
                 await vm.ImportFilesAsync(paths);
             }
         }
-        catch (Exception ex) { vm.ReportImportError($"Could not import dropped file(s): {ex.Message}"); }
+        catch (Exception ex)
+        {
+            vm.ReportImportError(LocalizationService.Format("Library_ImportErrorDropFormat", ex.Message));
+        }
+        finally
+        {
+            deferral.Complete();
+        }
     }
 }

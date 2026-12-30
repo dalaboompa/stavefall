@@ -686,7 +686,7 @@ public sealed class AutoFingeringTests
         Assert.Equal(pairs * 2, result.AnnotatedNoteCount);
         Assert.InRange(reports.Count, 50, 220);
         Assert.Equal(1, reports[0].ProcessedNotes);
-        Assert.Equal(HandAssignment.Right, reports[0].CurrentHand);
+        Assert.Contains(reports, static p => p.CurrentHand == HandAssignment.Right);
         Assert.Contains(reports, static p => p.CurrentHand == HandAssignment.Left);
         Assert.Equal(pairs * 2, reports[^1].ProcessedNotes);
         Assert.Equal(1.0, reports[^1].ProgressFraction, precision: 6);

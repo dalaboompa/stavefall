@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32;
 using Stavefall.Benchmarks.Benchmarks;
 using Stavefall.Benchmarks.Reporting;
@@ -72,6 +73,17 @@ public static class Program
                 string x64Zip = Path.Combine(repoRoot, "dist", "Stavefall-win-x64.zip");
                 extractedExeTempDir = Path.Combine(scratchRoot, $"exe_x64_{Guid.NewGuid():N}");
                 resolvedExePath = PublishAndStaticInspector.ExtractExeFromZip(x64Zip, extractedExeTempDir);
+            }
+
+            if (needGuiExe && !HasBenchmarkHookCompiled(resolvedExePath!))
+            {
+                Console.Error.WriteLine(
+                    $"ERROR: Target executable '{resolvedExePath}' was built without BenchmarkHook (EnableBenchmarkHook=false).\n" +
+                    "Shipping archives such as dist/Stavefall-win-x64.zip intentionally omit STAVEFALL_BENCHMARK_* hooks and would hang until timeout.\n" +
+                    "Publish a dedicated hooked binary to a scratch folder and pass --exe:\n" +
+                    "  dotnet publish src/Stavefall.App/Stavefall.App.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -p:EnableBenchmarkHook=true -o artifacts/bench-hooked\n" +
+                    "  dotnet run --project benchmarks/Stavefall.Benchmarks -c Release -p:Platform=x64 -- --exe artifacts/bench-hooked/Stavefall.App.exe");
+                return 2;
             }
 
             StartupReport? startup = RunSuite("startup")
@@ -191,6 +203,34 @@ public static class Program
         }
     }
 
+    private static bool HasBenchmarkHookCompiled(string exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+        {
+            return false;
+        }
+
+        string? dir = Path.GetDirectoryName(exePath);
+        string appDll = !string.IsNullOrEmpty(dir)
+            ? Path.Combine(dir, "Stavefall.App.dll")
+            : string.Empty;
+        string targetPath = File.Exists(appDll) ? appDll : exePath;
+
+        byte[] bytes = File.ReadAllBytes(targetPath);
+        string latin1 = Encoding.Latin1.GetString(bytes);
+        if (!latin1.Contains("BenchmarkHook", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string utf16 = Encoding.Unicode.GetString(bytes);
+        string utf16Shifted = bytes.Length > 1
+            ? Encoding.Unicode.GetString(bytes, 1, bytes.Length - 1)
+            : string.Empty;
+        return utf16.Contains("STAVEFALL_BENCHMARK_", StringComparison.Ordinal) ||
+            utf16Shifted.Contains("STAVEFALL_BENCHMARK_", StringComparison.Ordinal);
+    }
+
     private static string ResolveScratchRoot(string repoRoot)
         => Path.Combine(repoRoot, "benchmarks", ".scratch");
 
@@ -307,7 +347,7 @@ public static class Program
             "Options:\n" +
             "  --output-json <path>   Output JSON report path (default: benchmarks/baseline_win_x64_arm64.json)\n" +
             "  --output-md <path>     Output Markdown report path (default: benchmarks/BASELINE.md)\n" +
-            "  --exe <path>           Path to published win-x64 Stavefall.App.exe (default: extracted from dist/Stavefall-win-x64.zip)\n" +
+            "  --exe <path>           Path to published win-x64 Stavefall.App.exe (GUI suites require -p:EnableBenchmarkHook=true)\n" +
             "  --compare <path>       Baseline JSON path for comparison report\n" +
             "  --suites <list>        Comma-separated subset: startup,idle,memory,midi,render,packaging,live_loop,live_playback,resize_thrash,output_jitter,multicore\n");
     }

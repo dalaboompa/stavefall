@@ -210,12 +210,12 @@ public sealed class Tier5HardeningTests : IDisposable
         lib.Flush();
         Assert.Equal(67, lib.GetById(songId)!.SplitPoint);
 
-        // Disposing mid-debounce cancels cleanly with zero unhandled exceptions and does not persist stale change.
+        // AUD-P1-12 / MS-11: Disposing mid-debounce flushes the pending split point before canceling CTSs so edits are not lost.
         vm.SplitPoint = 71;
         vm.Dispose();
         await Task.Delay(150);
         lib.Flush();
-        Assert.Equal(67, lib.GetById(songId)!.SplitPoint);
+        Assert.Equal(71, lib.GetById(songId)!.SplitPoint);
     }
 
     [Fact]

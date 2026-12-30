@@ -1,5 +1,6 @@
 using System.Globalization;
 using SkiaSharp;
+using Stavefall.App.Localization;
 using Stavefall.Core.Models;
 
 namespace Stavefall.App.Controls;
@@ -9,6 +10,10 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
 {
     private static readonly float[] GridPercents = [0f, 25f, 50f, 75f, 100f];
     private static readonly string[] GridLabels = ["0%", "25%", "50%", "75%", "100%"];
+    private const float BaseAxisFontSize = 12f;
+    private const float MaxAxisFontSize = 18f;
+    private const float BaseEmptyFontSize = 14f;
+    private const float MaxEmptyFontSize = 24f;
 
     private readonly SkiaRenderCache.SkiaSurfaceCache _surfaceCache = new();
     private readonly SkiaRenderCache.SurfaceRecorder _recordChart;
@@ -18,7 +23,9 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
     private int _pointCount, _dataVersion, _cachedPathVersion = -1;
     private float _cachedPathW = -1f, _cachedPathH = -1f;
     private double? _bestScore;
+    private DateTime? _firstDateUtc, _lastDateUtc;
     private string? _firstDateLabel, _lastDateLabel;
+    private float _maxYAxisBlobWidth;
 
     private SkiaRenderCache.SkiaPaintBundle? _paints;
     private SKFont? _axisFont, _emptyFont;
@@ -55,8 +62,9 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
             _dataVersion++;
             _surfaceCache.InvalidateImageOnly();
             _bestScore = bestScore.HasValue ? Math.Clamp(bestScore.Value, 0.0, 100.0) : null;
-            _firstDateLabel = count > 0 ? chronologicalRuns[0].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.CurrentCulture) : null;
-            _lastDateLabel = count > 1 ? chronologicalRuns[count - 1].CompletedUtc.ToLocalTime().ToString("MM/dd HH:mm", CultureInfo.CurrentCulture) : null;
+            _firstDateUtc = count > 0 ? chronologicalRuns[0].CompletedUtc : null;
+            _lastDateUtc = count > 1 ? chronologicalRuns[count - 1].CompletedUtc : null;
+            FormatDateLabelsLocked();
             RebuildDataBlobsIfReady();
         }
         InvalidateVisual();
@@ -72,6 +80,19 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
     }
 
     internal override void ReleaseCaches() => ReleaseCachedImages();
+
+    internal float AxisFontSizeForTest
+    {
+        get
+        {
+            lock (_drawSync)
+            {
+                EnsureResources();
+                SyncTypographyAndLanguageLocked();
+                return _axisFont?.Size ?? BaseAxisFontSize;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public override void Dispose()
@@ -111,6 +132,7 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
         lock (_drawSync)
         {
             EnsureResources();
+            SyncTypographyAndLanguageLocked();
             if (!_surfaceCache.TryDraw(canvas, 0f, 0f, width, height, _isDarkTheme, _dataVersion, _theme, out _, out float scaleY, scaleCanvas: true, _recordChart))
             {
                 RenderChartCore(canvas, width, height, scaleY);
@@ -126,16 +148,20 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
         SkiaRenderCache.SkiaPaintBundle p = _paints!;
         p.FillAa.Color = _theme.Color(0xFF242424, 0xFFF6F7F9);
         canvas.DrawRoundRect(new SKRect(0f, 0f, width, height), 4f, 4f, p.FillAa);
-        p.StrokeAa.Color = _theme.Color(0xFF383838, 0xFFE2E5EB);
+        p.StrokeAa.Color = _theme.IsHighContrast ? _theme.HighContrastWindowText : _theme.Color(0xFF383838, 0xFFE2E5EB);
         p.StrokeAa.StrokeWidth = 1f;
         canvas.DrawRoundRect(new SKRect(0.5f, 0.5f, width - 0.5f, height - 0.5f), 4f, 4f, p.StrokeAa);
 
-        const float plotLeft = 48f, plotTop = 20f;
-        float plotRight = Math.Max(plotLeft + 10f, width - 18f), plotBottom = Math.Max(plotTop + 10f, height - 26f);
-        float plotWidth = plotRight - plotLeft, plotHeight = plotBottom - plotTop;
+        float plotLeft = Math.Max(48f, MathF.Ceiling(_maxYAxisBlobWidth) + 14f);
+        const float plotTop = 20f;
+        float bottomReserve = Math.Max(26f, (_axisFont?.Size ?? BaseAxisFontSize) + 14f);
+        float plotRight = Math.Max(plotLeft + 10f, width - 18f);
+        float plotBottom = Math.Max(plotTop + 10f, height - bottomReserve);
+        float plotWidth = plotRight - plotLeft;
+        float plotHeight = plotBottom - plotTop;
 
         p.FillSharp.Color = _theme.Color(0xFF303030, 0xFFE8EBF0);
-        SKColor axisColor = _theme.Color(0xFFC5C5C5, 0xFF616161);
+        SKColor axisColor = _theme.IsHighContrast ? _theme.HighContrastWindowText : _theme.Color(0xFFC5C5C5, 0xFF616161);
         int gridStrokePx = SkiaRenderCache.ComputeSnappedStrokePx(scaleY, 1f);
 
         for (int i = 0; i < GridPercents.Length; i++)
@@ -162,7 +188,7 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
         if (_bestScore.HasValue)
         {
             float bestY = plotBottom - ((float)(_bestScore.Value / 100.0) * plotHeight);
-            _bestLinePaint!.Color = _theme.Color(0xBE6CCB5F, 0xB40F7B0F);
+            _bestLinePaint!.Color = _theme.IsHighContrast ? _theme.HighContrastHotLight : _theme.Color(0xBE6CCB5F, 0xB40F7B0F);
             canvas.DrawLine(plotLeft, bestY, plotRight, bestY, _bestLinePaint);
         }
 
@@ -201,16 +227,19 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
             _areaPath = areaBuilder.Detach();
         }
 
-        SKColor accent = _theme.Color(0xFF60CDFF, 0xFF005FB8);
+        SKColor accent = _theme.IsHighContrast ? _theme.HighContrastHighlight : _theme.Color(0xFF60CDFF, 0xFF005FB8);
         if (_pointCount > 1)
         {
-            p.FillAa.Color = SkiaRenderCache.WithAlpha(accent, _isDarkTheme ? (byte)44 : (byte)34);
-            canvas.DrawPath(_areaPath!, p.FillAa);
+            if (!_theme.IsHighContrast)
+            {
+                p.FillAa.Color = SkiaRenderCache.WithAlpha(accent, _isDarkTheme ? (byte)44 : (byte)34);
+                canvas.DrawPath(_areaPath!, p.FillAa);
+            }
             _linePaint!.Color = accent;
             canvas.DrawPath(_linePath!, _linePaint);
         }
 
-        SKColor ptStroke = _theme.Color(0xFF242424, 0xFFFFFFFF);
+        SKColor ptStroke = _theme.IsHighContrast ? _theme.HighContrastWindow : _theme.Color(0xFF242424, 0xFFFFFFFF);
         float radius = _pointCount > 40 ? 3f : 4.5f;
         for (int i = 0; i < _pointCount; i++)
         {
@@ -242,20 +271,86 @@ public sealed class AccuracyChartRenderer : SkiaRendererBase
         SKTypeface tf = FluentSkiaTypography.SharedUiTypeface;
         _axisFont = new SKFont(tf, 12f);
         _emptyFont = new SKFont(tf, 14f);
+        ApplyUiScaleToFontsLocked();
         _paints = new SkiaRenderCache.SkiaPaintBundle();
         _linePaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2.5f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
         _bestDashEffect = SKPathEffect.CreateDash([6f, 4f], 0f);
         _bestLinePaint = new SKPaint { IsAntialias = false, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f, PathEffect = _bestDashEffect };
         _linePath = new SKPath();
         _areaPath = new SKPath();
+        RebuildYAxisBlobsLocked();
+        _emptyBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.Instance.CanvasNoPracticeRuns, _emptyFont);
+        _resourcesReady = true;
+        MarkTypographyAndLanguageSyncedLocked();
+        RebuildDataBlobsIfReady();
+    }
+
+    private void SyncTypographyAndLanguageLocked()
+    {
+        if (!NeedsTypographyOrLanguageRefreshLocked(out bool uiScaleChanged, out bool cultureChanged))
+        {
+            return;
+        }
+        if (uiScaleChanged)
+        {
+            ApplyUiScaleToFontsLocked();
+            RebuildYAxisBlobsLocked();
+        }
+        if (cultureChanged)
+        {
+            FormatDateLabelsLocked();
+        }
+        SkiaRenderCache.DisposeBlob(ref _emptyBlob);
+        if (_emptyFont is not null)
+        {
+            _emptyBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.Instance.CanvasNoPracticeRuns, _emptyFont);
+        }
+        RebuildDataBlobsIfReady();
+        _dataVersion++;
+        _surfaceCache.InvalidateImageOnly();
+        MarkTypographyAndLanguageSyncedLocked();
+    }
+
+    private void ApplyUiScaleToFontsLocked()
+    {
+        if (_axisFont is not null)
+        {
+            _axisFont.Size = FluentSkiaTypography.ScaleFontSize(BaseAxisFontSize, MaxAxisFontSize);
+        }
+        if (_emptyFont is not null)
+        {
+            _emptyFont.Size = FluentSkiaTypography.ScaleFontSize(BaseEmptyFontSize, MaxEmptyFontSize);
+        }
+    }
+
+    private void RebuildYAxisBlobsLocked()
+    {
+        SkiaRenderCache.DisposeBlobArray(_yAxisBlobs);
         _yAxisBlobs = new SkiaRenderCache.CachedTextBlob[GridLabels.Length];
+        _maxYAxisBlobWidth = 0f;
+        if (_axisFont is null)
+        {
+            return;
+        }
         for (int i = 0; i < GridLabels.Length; i++)
         {
             _yAxisBlobs[i] = SkiaRenderCache.CreateTextBlob(GridLabels[i], _axisFont);
+            if (_yAxisBlobs[i].Width > _maxYAxisBlobWidth)
+            {
+                _maxYAxisBlobWidth = _yAxisBlobs[i].Width;
+            }
         }
-        _emptyBlob = SkiaRenderCache.CreateTextBlob("No graded practice runs recorded yet.", _emptyFont);
-        _resourcesReady = true;
-        RebuildDataBlobsIfReady();
+    }
+
+    private void FormatDateLabelsLocked()
+    {
+        CultureInfo culture = LocalizationService.Instance.CurrentCulture;
+        string shortDate = culture.DateTimeFormat.ShortDatePattern;
+        int dIdx = shortDate.IndexOf('d', StringComparison.Ordinal);
+        int mIdx = shortDate.IndexOf('M', StringComparison.Ordinal);
+        string dateFormat = dIdx >= 0 && mIdx >= 0 && dIdx < mIdx ? "dd/MM HH:mm" : "MM/dd HH:mm";
+        _firstDateLabel = _firstDateUtc.HasValue ? _firstDateUtc.Value.ToLocalTime().ToString(dateFormat, culture) : null;
+        _lastDateLabel = _lastDateUtc.HasValue ? _lastDateUtc.Value.ToLocalTime().ToString(dateFormat, culture) : null;
     }
 
     private void RebuildDataBlobsIfReady()

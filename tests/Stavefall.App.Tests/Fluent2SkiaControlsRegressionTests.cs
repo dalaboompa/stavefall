@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Stavefall.Core.Tests;
 
+[Collection("WinMmSerialHardware")]
 public sealed class Fluent2SkiaControlsRegressionTests
 {
     [Fact]

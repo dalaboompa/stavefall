@@ -24,19 +24,20 @@ public sealed class Workflow_PortContentionAndHotplugTests
                 (192, MidiFixtureBuilder.NoteOff(0, 62)),
                 (768, MidiFixtureBuilder.TrackName("End"))));
 
-        // Verify WinUI 3 MainWindow wires the header Retry MIDI button to IsPortBusy + RetryMidiConnectionCommand
+        // Verify WinUI 3 MainWindow wires the header Retry MIDI button to IsMidiErrorOrBusy + RetryMidiConnectionCommand
         XDocument mainWindowXaml = HeadlessUiProbe.LoadAppXaml("MainWindow.xaml");
         XElement? retryBtn = mainWindowXaml.Descendants()
             .FirstOrDefault(e => e.Name.LocalName == "Button" &&
                                  string.Equals(e.Attribute("AutomationProperties.AutomationId")?.Value, "HeaderRetryMidiButton", StringComparison.Ordinal));
         Assert.NotNull(retryBtn);
-        Assert.Contains("IsPortBusy", retryBtn!.Attribute("Visibility")?.Value ?? string.Empty, StringComparison.Ordinal);
+        Assert.Contains("IsMidiErrorOrBusy", retryBtn!.Attribute("Visibility")?.Value ?? string.Empty, StringComparison.Ordinal);
         Assert.Contains("RetryMidiConnectionCommand", retryBtn.Attribute("Command")?.Value ?? string.Empty, StringComparison.Ordinal);
 
         using var harness = new E2EAppHarness("t4_05", withStandardDevices: true, portBusyInitially: true);
         harness.ImportFixture("port_hotplug_flow.mid", midi);
 
         Assert.True(harness.ViewModel.IsPortBusy);
+        Assert.True(harness.ViewModel.IsMidiErrorOrBusy);
         Assert.Contains("already in use", harness.ViewModel.PortBusyMessage, StringComparison.OrdinalIgnoreCase);
 
         // Start practice using QWERTY fallback while hardware port is contended

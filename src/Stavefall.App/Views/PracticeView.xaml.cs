@@ -6,9 +6,9 @@ using Stavefall.App.Localization;
 using Stavefall.App.Platform;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
-using Stavefall.Core.Fingering;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
+using Windows.System;
 
 namespace Stavefall.App.Views;
 
@@ -18,7 +18,7 @@ public sealed partial class PracticeView : UserControl
     private const double MinSplitFraction = 0.25, MaxSplitFraction = 0.72, WrappedToolbarBreakpointPx = 1040.0;
     private PracticeViewModel? _boundVm;
     private double _splitFraction = 0.48;
-    private bool _isDraggingSplit, _languageSubscribed, _isFingeringInfoBarOpen;
+    private bool _isDraggingSplit, _languageSubscribed, _isFingeringInfoBarOpen, _isOpeningAutoFingeringDialog, _skiaDisposed;
 
     /// <summary>Initializes a new instance of <see cref="PracticeView"/>.</summary>
     public PracticeView()
@@ -45,6 +45,10 @@ public sealed partial class PracticeView : UserControl
     /// <summary>Invalidates all visible practice canvases for the current animation frame.</summary>
     public void InvalidateCanvases()
     {
+        if (_skiaDisposed)
+        {
+            return;
+        }
         TimelineControl.InvalidateVisual();
         if (SheetControl.Visibility == Visibility.Visible)
         {
@@ -59,19 +63,43 @@ public sealed partial class PracticeView : UserControl
     /// <summary>Releases cached offscreen bitmaps and SKPictures when leaving the Practice tab or minimizing.</summary>
     public void ReleaseOffscreenCaches()
     {
+        if (_skiaDisposed)
+        {
+            return;
+        }
         TimelineControl.ReleaseCachedImages();
         NotesControl.ReleaseCachedImages();
         SheetControl.ReleaseCachedPictures();
         SheetControl.RequestGpuCachePurge();
     }
 
+    /// <summary>Deterministically disposes the child Skia canvas controls and detaches their events on window shutdown.</summary>
+    public void DisposeSkiaControls()
+    {
+        if (_skiaDisposed)
+        {
+            return;
+        }
+        _skiaDisposed = true;
+        TimelineControl.SeekRequested -= OnTimelineSeekRequested;
+        TimelineControl.LoopRangeSelected -= OnTimelineLoopRangeSelected;
+        NotesControl.PianoKeyTouched -= OnPianoKeyTouched;
+        TimelineControl.Dispose();
+        SheetControl.Dispose();
+        NotesControl.Dispose();
+    }
+
     /// <summary>Releases any active on-screen piano key touches.</summary>
     public void ReleaseTouchKeys() => NotesControl.ReleaseAllTouchKeys();
 
-    private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    private void AttachViewModel(PracticeViewModel? vm)
     {
+        if (ReferenceEquals(_boundVm, vm))
+        {
+            return;
+        }
         DetachViewModel();
-        _boundVm = args.NewValue as PracticeViewModel;
+        _boundVm = vm;
         if (_boundVm is null)
         {
             return;
@@ -94,8 +122,12 @@ public sealed partial class PracticeView : UserControl
         SheetControl.NotifyScoreChanged(_boundVm.CurrentQuantizedScore);
     }
 
+    private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
+        AttachViewModel(args.NewValue as PracticeViewModel);
+
     private void OnViewLoaded(object sender, RoutedEventArgs e)
     {
+        AttachViewModel(DataContext as PracticeViewModel);
         if (!_languageSubscribed)
         {
             _languageSubscribed = true;
@@ -220,22 +252,34 @@ public sealed partial class PracticeView : UserControl
 
     internal async Task OpenAutoFingeringDialogAsync()
     {
-        if (ViewModel is not { CanRunAutoFingering: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
+        if (_isOpeningAutoFingeringDialog || ViewModel is not { CanRunAutoFingering: true } vm || ((App)Application.Current).MainWindow?.ViewModel.IsAnyModalOpen == true)
         {
             return;
         }
-        if (vm.IsAutoFingeringTipOpen)
+        _isOpeningAutoFingeringDialog = true;
+        try
         {
-            vm.DismissAutoFingeringTip();
+            if (vm.IsPlaying && vm.TogglePlayPauseCommand.CanExecute(null))
+            {
+                vm.TogglePlayPauseCommand.Execute(null);
+            }
+            if (vm.IsAutoFingeringTipOpen)
+            {
+                vm.DismissAutoFingeringTip();
+            }
+            if (vm.CreateAutoFingeringDialogViewModel() is not { } dialogVm)
+            {
+                return;
+            }
+            var dialog = new AutoFingeringDialog(dialogVm);
+            if (await UiDialogGate.Shared.ShowAsync(dialog, this, AutoFingeringSplitButton) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
+            {
+                await vm.ApplyAutoFingeringResultAsync(generated);
+            }
         }
-        if (vm.CreateAutoFingeringDialogViewModel() is not { } dialogVm)
+        finally
         {
-            return;
-        }
-        var dialog = new AutoFingeringDialog(dialogVm);
-        if (await UiDialogGate.Shared.ShowAsync(dialog, this, AutoFingeringSplitButton) == ContentDialogResult.Primary && !dialog.WasCanceled && dialogVm.Result is { } generated)
-        {
-            await vm.ApplyAutoFingeringResultAsync(generated);
+            _isOpeningAutoFingeringDialog = false;
         }
     }
 
@@ -246,12 +290,9 @@ public sealed partial class PracticeView : UserControl
             _ = vm.QuickAutoFingeringAsync();
         }
     }
+
     private void OnConfigureAutoFingeringClick(object sender, RoutedEventArgs e) => _ = OpenAutoFingeringDialogAsync();
-    private void OnAutoFingeringAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        _ = OpenAutoFingeringDialogAsync();
-    }
+
     private void OnFingeringInfoBarCloseClick(InfoBar sender, object args)
     {
         if (ViewModel is { } vm && vm.DismissFingeringInfoBarCommand.CanExecute(null))
@@ -259,17 +300,21 @@ public sealed partial class PracticeView : UserControl
             vm.DismissFingeringInfoBarCommand.Execute(null);
         }
     }
+
     private void OnAutoFingeringTipActionClick(TeachingTip sender, object args)
     {
         ViewModel?.DismissAutoFingeringTip();
         _ = OpenAutoFingeringDialogAsync();
     }
+
     private void OnAutoFingeringTipClosed(TeachingTip sender, TeachingTipClosedEventArgs args) => ViewModel?.DismissAutoFingeringTip();
+
     private void OnScoreChanged(QuantizedScore? score)
     {
         SheetControl.NotifyScoreChanged(score);
         InvalidateCanvases();
     }
+
     private void OnViewModeChanged(PracticeViewMode mode) => SyncViewModeLayout(mode);
 
     private void SyncViewModeLayout(PracticeViewMode mode)
@@ -316,7 +361,7 @@ public sealed partial class PracticeView : UserControl
     {
         double clamped = Math.Clamp(_splitFraction, MinSplitFraction, MaxSplitFraction);
         SheetRowDef.Height = new GridLength(clamped, GridUnitType.Star);
-        SplitterRowDef.Height = new GridLength(8);
+        SplitterRowDef.Height = new GridLength(12);
         NotesRowDef.Height = new GridLength(1.0 - clamped, GridUnitType.Star);
     }
 
@@ -354,10 +399,36 @@ public sealed partial class PracticeView : UserControl
 
     private void OnSplitDividerPointerCaptureLost(object sender, PointerRoutedEventArgs e) => _isDraggingSplit = false;
 
+    private void OnSplitDividerKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        double? next = e.Key switch
+        {
+            VirtualKey.Up => Math.Clamp(_splitFraction - 0.05, MinSplitFraction, MaxSplitFraction),
+            VirtualKey.Down => Math.Clamp(_splitFraction + 0.05, MinSplitFraction, MaxSplitFraction),
+            VirtualKey.Home => MinSplitFraction,
+            VirtualKey.End => MaxSplitFraction,
+            _ => null
+        };
+        if (next is double fraction)
+        {
+            _splitFraction = fraction;
+            ApplySplitHeights();
+            InvalidateCanvases();
+            e.Handled = true;
+        }
+    }
+
     private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
     {
         bool wrapped = e.NewSize.Width > 1.0 && e.NewSize.Width < WrappedToolbarBreakpointPx;
         TransportDivider1.Visibility = TransportDivider2.Visibility = wrapped ? Visibility.Collapsed : Visibility.Visible;
+
+        bool stackHeader = e.NewSize.Width > 1.0 && e.NewSize.Width < 760.0;
+        PracticeHeaderRightCol.Width = stackHeader ? new GridLength(0) : GridLength.Auto;
+        Grid.SetRow(PracticeHeaderMetricsPanel, stackHeader ? 1 : 0);
+        Grid.SetColumn(PracticeHeaderMetricsPanel, stackHeader ? 0 : 1);
+        PracticeHeaderMetricsPanel.HorizontalAlignment = stackHeader ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+
         OptionsDrawerScrollViewer.MaxHeight = e.NewSize.Height > 1.0 && e.NewSize.Height < 640.0
             ? 116.0
             : e.NewSize.Height > 1.0 && e.NewSize.Height < 780.0

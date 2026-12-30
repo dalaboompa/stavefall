@@ -5,6 +5,13 @@ using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.Core.Storage;
 
+/// <summary>Describes a corrupt-file recovery performed by a storage service so the UI can surface a recovery notice.</summary>
+/// <param name="FileName">The file name that experienced corruption (for example, <c>library.json</c>).</param>
+/// <param name="QuarantinedBackupPath">Full path to the quarantined backup file, or <see langword="null"/> if quarantine failed and the original file was left untouched.</param>
+/// <param name="Reason">Short diagnostic description of the recovery event.</param>
+/// <param name="RecoveredUtc">UTC timestamp when recovery occurred.</param>
+public sealed record StorageRecoveryNotice(string FileName, string? QuarantinedBackupPath, string Reason, DateTime RecoveredUtc);
+
 internal readonly record struct FileStamp(bool Exists, long Length, long LastWriteUtcTicks);
 
 internal static class JsonIndexStore
@@ -86,7 +93,7 @@ internal static class JsonIndexStore
             coordinator.IndexCache = state = buildState([], stamp);
             return true;
         }
-        if (!LoadList(path, listTypeInfo, writeTypeInfo, isValid, normalize, logCategory, out List<TItem> items, out FileStamp loadedStamp))
+        if (!LoadList(path, listTypeInfo, writeTypeInfo, isValid, normalize, logCategory, out List<TItem> items, out FileStamp loadedStamp, coordinator))
         {
             state = null!;
             return false;
@@ -101,7 +108,8 @@ internal static class JsonIndexStore
 
     internal static bool LoadList<T>(
         string path, JsonTypeInfo<List<T>> listTypeInfo, JsonTypeInfo<IReadOnlyList<T>> writeTypeInfo,
-        Func<T?, bool> isValid, Func<T, T> normalize, string logCategory, out List<T> items, out FileStamp stamp)
+        Func<T?, bool> isValid, Func<T, T> normalize, string logCategory, out List<T> items, out FileStamp stamp,
+        StoragePathCoordinator? coordinator = null)
     {
         items = [];
         stamp = default;
@@ -133,12 +141,24 @@ internal static class JsonIndexStore
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            AtomicFileHelper.TryQuarantineCorruptFile(path, ex);
+            string? bakPath = AtomicFileHelper.TryQuarantineCorruptFile(path, ex);
+            RecordRecovery(coordinator, path, bakPath, "Corrupt JSON index quarantined and reset.");
+            if (bakPath is null)
+            {
+                AppLog.Error(logCategory, $"Quarantine of corrupt {Path.GetFileName(path)} failed; refusing destructive overwrite.");
+                return false;
+            }
             return true;
         }
         if (parsed is null)
         {
-            AtomicFileHelper.TryQuarantineCorruptFile(path);
+            string? bakPath = AtomicFileHelper.TryQuarantineCorruptFile(path);
+            RecordRecovery(coordinator, path, bakPath, "Null JSON index quarantined and reset.");
+            if (bakPath is null)
+            {
+                AppLog.Error(logCategory, $"Quarantine of null {Path.GetFileName(path)} failed; refusing destructive overwrite.");
+                return false;
+            }
             return true;
         }
 
@@ -157,7 +177,13 @@ internal static class JsonIndexStore
         }
         if (hasCorrupt)
         {
-            AtomicFileHelper.TryQuarantineCorruptFile(path);
+            string? bakPath = AtomicFileHelper.TryQuarantineCorruptFile(path);
+            RecordRecovery(coordinator, path, bakPath, "Invalid entries quarantined and removed from storage index.");
+            if (bakPath is null)
+            {
+                AppLog.Error(logCategory, $"Quarantine of partially corrupt {Path.GetFileName(path)} failed; refusing destructive rewrite.");
+                return false;
+            }
             try
             {
                 SaveList(path, valid, writeTypeInfo, out stamp);
@@ -175,6 +201,14 @@ internal static class JsonIndexStore
 
         items = valid;
         return true;
+    }
+
+    private static void RecordRecovery(StoragePathCoordinator? coordinator, string path, string? bakPath, string reason)
+    {
+        if (coordinator is not null)
+        {
+            coordinator.LastRecoveryNotice = new StorageRecoveryNotice(Path.GetFileName(path), bakPath, reason, DateTime.UtcNow);
+        }
     }
 
     internal static void SaveList<T>(string path, IReadOnlyList<T> items, JsonTypeInfo<IReadOnlyList<T>> writeTypeInfo, out FileStamp stamp)

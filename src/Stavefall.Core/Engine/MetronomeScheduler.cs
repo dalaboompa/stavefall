@@ -19,6 +19,14 @@ internal sealed class MetronomeScheduler
     private long _clickOffTicks;
     private int _countInBarNumber = 1, _countInNumerator = 4, _countInDenominator = 4, _countInNextBeatIndex, _countInScheduledBeatIndex;
     private double _countInTargetSongMs, _countInTotalSongMs = 2000.0, _countInBeatSongMs = 500.0;
+    private bool _useCompoundMeterGrouping;
+
+    /// <summary>Gets or sets a value indicating whether compound meters (<c>6/8</c>, <c>9/8</c>, <c>12/8</c>) group metronome beats by dotted quarter notes instead of eighth notes.</summary>
+    public bool UseCompoundMeterGrouping
+    {
+        get => _useCompoundMeterGrouping;
+        set => _useCompoundMeterGrouping = value;
+    }
 
     public int CountInBarNumber => _countInBarNumber;
     public int CountInNumerator => _countInNumerator;
@@ -27,6 +35,7 @@ internal sealed class MetronomeScheduler
     public double CountInTargetSongMs => _countInTargetSongMs;
     public int FiredCountInBeats => _countInNextBeatIndex;
     public int NextBeatIndex => _nextBeatIndex;
+    public int PrecomputedBeatCount => _beats.Length;
     public bool HasActiveClick => _activeClickNote >= 0;
     public long ActiveClickOffTicks => _clickOffTicks;
 
@@ -43,19 +52,79 @@ internal sealed class MetronomeScheduler
         for (int i = 0; i < bars.Length; i++)
         {
             BarMarker bar = bars[i];
-            double ticksPerBeat = (double)song.Ppqn * 4.0 / (bar.Denominator > 0 ? bar.Denominator : 4);
+            ComputeBarBeatSpec(bar, song.Ppqn, _useCompoundMeterGrouping, out int beatsInFullBar, out double ticksPerBeat);
+            long fullBarTicks = Math.Max(1L, (long)Math.Round(beatsInFullBar * ticksPerBeat, MidpointRounding.AwayFromZero));
             long barEndTick = bar.StartTick + bar.LengthTicks;
-            for (int b = 0; b < bar.Numerator; b++)
+            long pickupMargin = Math.Max(1L, (long)Math.Round(ticksPerBeat * 0.25, MidpointRounding.AwayFromZero));
+
+            if (i == 0 && bar.LengthTicks > 0 && bar.LengthTicks < fullBarTicks - pickupMargin)
+            {
+                int pickupBeats = Math.Clamp((int)Math.Round(bar.LengthTicks / ticksPerBeat, MidpointRounding.AwayFromZero), 1, beatsInFullBar);
+                if (pickupBeats < beatsInFullBar)
+                {
+                    int firstBeatNum = beatsInFullBar - pickupBeats + 1;
+                    for (int k = 0; k < pickupBeats; k++)
+                    {
+                        long beatTick = barEndTick - (long)Math.Round((pickupBeats - k) * ticksPerBeat, MidpointRounding.AwayFromZero);
+                        beatTick = Math.Clamp(beatTick, bar.StartTick, Math.Max(bar.StartTick, barEndTick - 1));
+                        list.Add(new PrecomputedBeat(bar.BarNumber, firstBeatNum + k, beatsInFullBar, false, song.TickToTimeMs(beatTick), beatTick));
+                    }
+                    continue;
+                }
+            }
+
+            for (int b = 0; b < beatsInFullBar; b++)
             {
                 long beatTick = bar.StartTick + (long)Math.Round(b * ticksPerBeat, MidpointRounding.AwayFromZero);
                 if (beatTick >= barEndTick)
                 {
                     break;
                 }
-                list.Add(new PrecomputedBeat(bar.BarNumber, b + 1, bar.Numerator, b == 0, song.TickToTimeMs(beatTick), beatTick));
+                list.Add(new PrecomputedBeat(bar.BarNumber, b + 1, beatsInFullBar, b == 0, song.TickToTimeMs(beatTick), beatTick));
             }
         }
         _beats = list.ToArray();
+    }
+
+    public bool TryGetBeatInBarAtSongMs(double songTimeMs, out int beatInBar)
+    {
+        if (_beats.Length == 0)
+        {
+            beatInBar = 1;
+            return false;
+        }
+        int lo = 0, hi = _beats.Length - 1, idx = 0;
+        while (lo <= hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            if (_beats[mid].SongTimeMs <= songTimeMs + 1e-6)
+            {
+                idx = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+        beatInBar = _beats[idx].BeatInBar;
+        return true;
+    }
+
+    internal static void ComputeBarBeatSpec(BarMarker bar, int ppqn, bool useCompoundGrouping, out int beatsInFullBar, out double ticksPerBeat)
+    {
+        int num = Math.Max(1, bar.Numerator);
+        int den = bar.Denominator > 0 ? bar.Denominator : 4;
+        if (useCompoundGrouping && den == 8 && num >= 6 && num % 3 == 0)
+        {
+            beatsInFullBar = num / 3;
+            ticksPerBeat = ppqn * 1.5;
+        }
+        else
+        {
+            beatsInFullBar = num;
+            ticksPerBeat = (double)ppqn * 4.0 / den;
+        }
     }
 
     public void ResetPlaybackCursor(double startSongMs) => _nextBeatIndex = _scheduledBeatIndex = FindBeatIndexAtOrAfter(startSongMs);
@@ -103,16 +172,62 @@ internal sealed class MetronomeScheduler
             (_countInBarNumber, _countInNumerator, _countInDenominator, _countInTotalSongMs, _countInBeatSongMs) = (1, 4, 4, 2000.0, 500.0);
             return;
         }
-        BarMarker bar = FindBarAtSongMs(bars, startSongMs);
-        int num = Math.Max(1, bar.Numerator), den = bar.Denominator > 0 ? bar.Denominator : 4;
-        ReadOnlySpan<TempoChange> tempos = song.TempoChangesSpan;
-        long usPerQ = tempos.Length == 0 || bar.StartTick < tempos[0].Tick ? SongTimelineBuilder.DefaultUsPerQuarter : tempos[SongTimelineBuilder.FindTempoSegmentIndex(tempos, 0, bar.StartTick)].MicrosecondsPerQuarterNote;
-        double totalMs = (double)Math.Max(1L, (long)num * song.Ppqn * 4L / den) * usPerQ / (song.Ppqn * 1000.0);
-        if (!double.IsFinite(totalMs) || totalMs <= 0.0)
+        int barIdx = FindBarIndexAtSongMs(bars, startSongMs, 0, bars.Length - 1);
+        BarMarker bar = bars[barIdx];
+        int den = bar.Denominator > 0 ? bar.Denominator : 4;
+        ComputeBarBeatSpec(bar, song.Ppqn, _useCompoundMeterGrouping, out int beatsInFullBar, out double ticksPerBeat);
+
+        int countInBeats = beatsInFullBar;
+        long fullBarTicks = Math.Max(1L, (long)Math.Round(beatsInFullBar * ticksPerBeat, MidpointRounding.AwayFromZero));
+        long pickupMargin = Math.Max(1L, (long)Math.Round(ticksPerBeat * 0.25, MidpointRounding.AwayFromZero));
+        if (barIdx == 0 && startSongMs <= bar.StartTimeMs + 1e-6 && bar.LengthTicks > 0 && bar.LengthTicks < fullBarTicks - pickupMargin)
         {
-            totalMs = 2000.0;
+            int pickupBeats = (int)Math.Floor((bar.LengthTicks + ticksPerBeat * 0.1) / ticksPerBeat);
+            if (pickupBeats >= 1 && pickupBeats < beatsInFullBar)
+            {
+                countInBeats = beatsInFullBar - pickupBeats;
+            }
         }
-        (_countInBarNumber, _countInNumerator, _countInDenominator, _countInTotalSongMs, _countInBeatSongMs) = (bar.BarNumber, num, den, totalMs, totalMs / num);
+
+        ReadOnlySpan<TempoChange> tempos = song.TempoChangesSpan;
+        long usPerQ = FindTempoUsAtSongMs(tempos, bar.StartTick, startSongMs);
+        double beatMs = ticksPerBeat * usPerQ / (song.Ppqn * 1000.0);
+        double totalMs = beatMs * countInBeats;
+        if (!double.IsFinite(totalMs) || totalMs <= 0.0 || !double.IsFinite(beatMs) || beatMs <= 0.0)
+        {
+            beatMs = 500.0;
+            totalMs = beatMs * countInBeats;
+        }
+        (_countInBarNumber, _countInNumerator, _countInDenominator, _countInTotalSongMs, _countInBeatSongMs) = (bar.BarNumber, countInBeats, den, totalMs, beatMs);
+    }
+
+    private static long FindTempoUsAtSongMs(ReadOnlySpan<TempoChange> tempos, long fallbackTick, double startSongMs)
+    {
+        if (tempos.Length == 0)
+        {
+            return SongTimelineBuilder.DefaultUsPerQuarter;
+        }
+        if (startSongMs <= 0.0)
+        {
+            return fallbackTick < tempos[0].Tick
+                ? SongTimelineBuilder.DefaultUsPerQuarter
+                : tempos[SongTimelineBuilder.FindTempoSegmentIndex(tempos, 0, fallbackTick)].MicrosecondsPerQuarterNote;
+        }
+        int lo = 0, hi = tempos.Length - 1, idx = -1;
+        while (lo <= hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            if (tempos[mid].TimeMs <= startSongMs + 1e-6)
+            {
+                idx = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+        return idx >= 0 ? tempos[idx].MicrosecondsPerQuarterNote : SongTimelineBuilder.DefaultUsPerQuarter;
     }
 
     public bool TryGetNextCountInBeat(double elapsedMs, out MetronomeBeatEvent beatEvent)

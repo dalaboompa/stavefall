@@ -224,10 +224,21 @@ public sealed class R2TouchGesturesOskAndCanvasTests
         XElement? outputInfoBar = mainXaml.Descendants().FirstOrDefault(e =>
             e.Name.LocalName == "InfoBar"
             && string.Equals(e.Attribute("Message")?.Value, "{Binding OutputWarningText}", StringComparison.Ordinal)
-            && string.Equals(e.Attribute("IsOpen")?.Value, "{Binding HasOutputWarning, Mode=OneWay}", StringComparison.Ordinal));
+            && string.Equals(e.Attribute("IsOpen")?.Value, "{Binding HasOutputWarning, Mode=TwoWay}", StringComparison.Ordinal)
+            && string.Equals(e.Attribute("IsClosable")?.Value, "True", StringComparison.Ordinal));
         Assert.True(
             outputInfoBar is not null,
-            "MainWindow.xaml must display a touch-accessible InfoBar bound to OutputWarningText / HasOutputWarning without requiring hover.");
+            "MainWindow.xaml must display a closable, touch-accessible InfoBar bound TwoWay to OutputWarningText / HasOutputWarning without requiring hover.");
+
+        // Dismissing the MIDI output warning collapses it, keeps it dismissed across identical refreshes, then reopens if cleared and re-triggered.
+        harness.ViewModel.DismissOutputWarningCommand.Execute(null);
+        Assert.False(harness.ViewModel.HasOutputWarning);
+        harness.DeviceManager.RefreshDevices();
+        Assert.False(harness.ViewModel.HasOutputWarning);
+        harness.ViewModel.Settings.SelectedOutputMode = MidiOutputMode.BuiltInPiano;
+        Assert.False(harness.ViewModel.HasOutputWarning);
+        harness.ViewModel.Settings.SelectedOutputMode = MidiOutputMode.GsWavetableSynth;
+        Assert.True(harness.ViewModel.HasOutputWarning);
 
         // 3. SettingsView disabled SettingsOutputDeviceComboBox exposes both tooltip and always-visible wrapping OutputStatusText disclosure.
         harness.ViewModel.NavigateToSettingsCommand.Execute(null);
@@ -272,21 +283,25 @@ public sealed class R2TouchGesturesOskAndCanvasTests
         foreach (string viewPath in viewPaths)
         {
             XDocument doc = HeadlessUiProbe.LoadAppXaml(viewPath);
-            List<XElement> scrollViewers = doc.Descendants().Where(e => e.Name.LocalName == "ScrollViewer").ToList();
-            if (scrollViewers.Count == 0)
+            List<XElement> scrollHosts = doc.Descendants()
+                .Where(e => e.Name.LocalName is "ScrollViewer" or "ListView")
+                .ToList();
+            if (scrollHosts.Count == 0)
             {
-                violations.Add($"{viewPath} contains no ScrollViewer.");
+                violations.Add($"{viewPath} contains no ScrollViewer or ListView.");
                 continue;
             }
 
-            foreach (XElement sv in scrollViewers)
+            foreach (XElement host in scrollHosts)
             {
-                string? vertBar = sv.Attribute("VerticalScrollBarVisibility")?.Value;
-                string? vertMode = sv.Attribute("VerticalScrollMode")?.Value;
+                string? vertBar = host.Attribute("VerticalScrollBarVisibility")?.Value
+                    ?? host.Attribute("ScrollViewer.VerticalScrollBarVisibility")?.Value;
+                string? vertMode = host.Attribute("VerticalScrollMode")?.Value
+                    ?? host.Attribute("ScrollViewer.VerticalScrollMode")?.Value;
                 if (string.Equals(vertBar, "Disabled", StringComparison.Ordinal)
                     || string.Equals(vertMode, "Disabled", StringComparison.Ordinal))
                 {
-                    violations.Add($"{viewPath} disables vertical touch scrolling on ScrollViewer.");
+                    violations.Add($"{viewPath} disables vertical touch scrolling on {host.Name.LocalName}.");
                 }
             }
         }

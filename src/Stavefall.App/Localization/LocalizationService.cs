@@ -10,7 +10,7 @@ namespace Stavefall.App.Localization;
 public sealed record LanguageOption(string? Tag, string DisplayName)
 {
     /// <inheritdoc />
-    public override string ToString() => DisplayName;
+    public override string ToString() => Tag is null ? LocalizationService.GetString("Settings_SystemDefaultLanguage") : DisplayName;
 }
 
 /// <summary>
@@ -137,6 +137,57 @@ public sealed partial class LocalizationService : ObservableObject
         ArgumentNullException.ThrowIfNull(args);
         string template = GetString(key);
         return string.Format(Instance.CurrentCulture, template, args);
+    }
+
+    /// <summary>
+    /// Formats a count using culture-aware plural forms, including Arabic's four count bands
+    /// (<c>1</c>, <c>2</c>, <c>3–10</c>, and <c>0</c>/<c>11+</c>).
+    /// </summary>
+    /// <param name="count">The integer quantity to format.</param>
+    /// <param name="oneKey">Resource key for singular (<c>count == 1</c>).</param>
+    /// <param name="twoKey">Resource key for dual (<c>count == 2</c>).</param>
+    /// <param name="fewKey">Resource key for Arabic few plural (<c>3..10</c>, <c>103..110</c>, etc.).</param>
+    /// <param name="manyKey">Resource key for general/many plural (<c>0</c>, <c>11+</c>).</param>
+    /// <param name="culture">Optional culture override; defaults to <see cref="CurrentUiCulture"/>.</param>
+    /// <returns>The localized, grammatically inflected count string.</returns>
+    public static string FormatCount(
+        int count,
+        string oneKey,
+        string twoKey,
+        string fewKey,
+        string manyKey,
+        CultureInfo? culture = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oneKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(twoKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fewKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(manyKey);
+
+        CultureInfo uiCulture = culture ?? Instance.CurrentUiCulture;
+        CultureInfo formatCulture = culture ?? Instance.CurrentCulture;
+        int absCount = Math.Abs(count);
+        string selectedKey;
+
+        if (absCount == 1)
+        {
+            selectedKey = oneKey;
+        }
+        else if (absCount == 2)
+        {
+            selectedKey = twoKey;
+        }
+        else if (string.Equals(uiCulture.TwoLetterISOLanguageName, "ar", StringComparison.OrdinalIgnoreCase)
+            && absCount % 100 is >= 3 and <= 10)
+        {
+            selectedKey = fewKey;
+        }
+        else
+        {
+            selectedKey = manyKey;
+        }
+
+        string template = GetStringForCulture(selectedKey, uiCulture);
+        return string.Format(formatCulture, template, count);
     }
 
     private string Lookup(string key) => Strings.Get(key, CurrentUiCulture);
@@ -517,10 +568,6 @@ public sealed partial class LocalizationService : ObservableObject
 
     /// <summary>Gets the localized Practice Auto Fingering button label.</summary>
     public string PracticeAutoFingering => Lookup("Practice_AutoFingering");
-    /// <summary>Gets the localized Practice Auto Fingering automation name.</summary>
-    public string PracticeAutoFingeringAutomationName => Lookup("Practice_AutoFingeringAutomationName");
-    /// <summary>Gets the localized Practice Auto Fingering tooltip.</summary>
-    public string PracticeAutoFingeringToolTip => Lookup("Practice_AutoFingeringToolTip");
     /// <summary>Gets the localized Practice Configure Auto Fingering menu item.</summary>
     public string PracticeAutoFingeringConfigure => Lookup("Practice_AutoFingeringConfigure");
     /// <summary>Gets the localized Practice Show Fingerings menu label.</summary>
@@ -579,4 +626,547 @@ public sealed partial class LocalizationService : ObservableObject
     public string SettingsDefaultHandScopeDesc => Lookup("Settings_DefaultHandScopeDesc");
     /// <summary>Gets the localized Settings Default Hands to Finger automation name.</summary>
     public string SettingsDefaultHandScopeAutomationName => Lookup("Settings_DefaultHandScopeAutomationName");
+
+    // --- v1.4.0 Localization Foundation Properties ---
+
+    /// <summary>Gets the localized Practice Transport &amp; Controls section header in Shortcuts Help.</summary>
+    public string HelpSectionPractice => Lookup("Help_SectionPractice");
+    /// <summary>Gets the localized Navigation &amp; Dialogs section header in Shortcuts Help.</summary>
+    public string HelpSectionNavigation => Lookup("Help_SectionNavigation");
+    /// <summary>Gets the localized PC Keyboard Piano section header in Shortcuts Help.</summary>
+    public string HelpSectionPcPiano => Lookup("Help_SectionPcPiano");
+    /// <summary>Gets the localized physical keyboard layout note in Shortcuts Help.</summary>
+    public string HelpPcPianoLayoutNote => Lookup("Help_PcPianoLayoutNote");
+    /// <summary>Gets the localized Touch, Pen &amp; Mouse Gestures section header in Shortcuts Help.</summary>
+    public string HelpSectionGestures => Lookup("Help_SectionGestures");
+    /// <summary>Gets the localized Space keycap label.</summary>
+    public string HelpKeySpace => Lookup("Help_KeySpace");
+    /// <summary>Gets the localized Play/Pause shortcut description.</summary>
+    public string HelpShortcutPlayPause => Lookup("Help_ShortcutPlayPause");
+    /// <summary>Gets the localized Restart keycap label.</summary>
+    public string HelpKeyRestart => Lookup("Help_KeyRestart");
+    /// <summary>Gets the localized Restart shortcut description.</summary>
+    public string HelpShortcutRestart => Lookup("Help_ShortcutRestart");
+    /// <summary>Gets the localized Loop A/B keycap label.</summary>
+    public string HelpKeyLoop => Lookup("Help_KeyLoop");
+    /// <summary>Gets the localized Loop A/B shortcut description.</summary>
+    public string HelpShortcutLoop => Lookup("Help_ShortcutLoop");
+    /// <summary>Gets the localized clear loop shortcut description.</summary>
+    public string HelpShortcutLoopClear => Lookup("Help_ShortcutLoopClear");
+    /// <summary>Gets the localized Tempo +/- keycap label.</summary>
+    public string HelpKeyTempo => Lookup("Help_KeyTempo");
+    /// <summary>Gets the localized Tempo +/- shortcut description.</summary>
+    public string HelpShortcutTempo => Lookup("Help_ShortcutTempo");
+    /// <summary>Gets the localized Toggle Wait/Play Along keycap label.</summary>
+    public string HelpKeyToggleWait => Lookup("Help_KeyToggleWait");
+    /// <summary>Gets the localized Play Along / Wait Mode toggle shortcut description.</summary>
+    public string HelpShortcutToggleWait => Lookup("Help_ShortcutToggleWait");
+    /// <summary>Gets the localized Cycle Hand keycap label.</summary>
+    public string HelpKeyCycleHand => Lookup("Help_KeyCycleHand");
+    /// <summary>Gets the localized Cycle Hand shortcut description.</summary>
+    public string HelpShortcutCycleHand => Lookup("Help_ShortcutCycleHand");
+    /// <summary>Gets the localized Auto Fingering keycap label.</summary>
+    public string HelpKeyAutoFingering => Lookup("Help_KeyAutoFingering");
+    /// <summary>Gets the localized Show Fingerings shortcut description.</summary>
+    public string HelpShortcutShowFingerings => Lookup("Help_ShortcutShowFingerings");
+    /// <summary>Gets the localized Sheet Music zoom keycap label.</summary>
+    public string HelpKeyZoom => Lookup("Help_KeyZoom");
+    /// <summary>Gets the localized Sheet Music zoom shortcut description.</summary>
+    public string HelpShortcutZoom => Lookup("Help_ShortcutZoom");
+    /// <summary>Gets the localized workspace navigation keycap label.</summary>
+    public string HelpKeyNavigate => Lookup("Help_KeyNavigate");
+    /// <summary>Gets the localized workspace navigation shortcut description.</summary>
+    public string HelpShortcutNavigate => Lookup("Help_ShortcutNavigate");
+    /// <summary>Gets the localized Help keycap label.</summary>
+    public string HelpKeyHelp => Lookup("Help_KeyHelp");
+    /// <summary>Gets the localized Help shortcut description.</summary>
+    public string HelpShortcutHelp => Lookup("Help_ShortcutHelp");
+    /// <summary>Gets the localized Escape keycap label.</summary>
+    public string HelpKeyEscape => Lookup("Help_KeyEscape");
+    /// <summary>Gets the localized Escape shortcut description.</summary>
+    public string HelpShortcutEscape => Lookup("Help_ShortcutEscape");
+    /// <summary>Gets the localized modal scroll keycap label.</summary>
+    public string HelpKeyModalScroll => Lookup("Help_KeyModalScroll");
+    /// <summary>Gets the localized modal scroll shortcut description.</summary>
+    public string HelpShortcutModalScroll => Lookup("Help_ShortcutModalScroll");
+    /// <summary>Gets the localized calibration tap keycap label.</summary>
+    public string HelpKeyCalibrationTap => Lookup("Help_KeyCalibrationTap");
+    /// <summary>Gets the localized calibration tap shortcut description.</summary>
+    public string HelpShortcutCalibrationTap => Lookup("Help_ShortcutCalibrationTap");
+    /// <summary>Gets the PC Piano lower octave white keys label.</summary>
+    public string HelpPcPianoLowerKeys => Lookup("Help_PcPianoLowerKeys");
+    /// <summary>Gets the localized PC Piano lower octave description.</summary>
+    public string HelpPcPianoLowerDesc => Lookup("Help_PcPianoLowerDesc");
+    /// <summary>Gets the PC Piano upper octave white keys label.</summary>
+    public string HelpPcPianoUpperKeys => Lookup("Help_PcPianoUpperKeys");
+    /// <summary>Gets the localized PC Piano upper octave description.</summary>
+    public string HelpPcPianoUpperDesc => Lookup("Help_PcPianoUpperDesc");
+    /// <summary>Gets the localized PC Piano octave shift keycap label.</summary>
+    public string HelpPcPianoOctaveKeys => Lookup("Help_PcPianoOctaveKeys");
+    /// <summary>Gets the localized PC Piano octave shift description.</summary>
+    public string HelpPcPianoOctaveDesc => Lookup("Help_PcPianoOctaveDesc");
+    /// <summary>Gets the localized PC Piano sustain pedal keycap label.</summary>
+    public string HelpPcPianoSustainKeys => Lookup("Help_PcPianoSustainKeys");
+    /// <summary>Gets the localized PC Piano sustain pedal description.</summary>
+    public string HelpPcPianoSustainDesc => Lookup("Help_PcPianoSustainDesc");
+    /// <summary>Gets the localized timeline gesture instruction in Shortcuts Help.</summary>
+    public string HelpGestureTimeline => Lookup("Help_GestureTimeline");
+    /// <summary>Gets the localized sheet music gesture instruction in Shortcuts Help.</summary>
+    public string HelpGestureSheetMusic => Lookup("Help_GestureSheetMusic");
+    /// <summary>Gets the localized piano keyboard gesture instruction in Shortcuts Help.</summary>
+    public string HelpGestureKeyboard => Lookup("Help_GestureKeyboard");
+
+    /// <summary>Gets the localized Ready to Calibrate phase header.</summary>
+    public string CalibrationReadyPhase => Lookup("Calibration_ReadyPhase");
+    /// <summary>Gets the localized calibration beat summary format ({0} lead-in, {1} target).</summary>
+    public string CalibrationIntroBeatSummaryFormat => Lookup("Calibration_IntroBeatSummaryFormat");
+    /// <summary>Gets the localized calibration intro instructions format ({0} lead-in, {1} target).</summary>
+    public string CalibrationIntroInstructionsFormat => Lookup("Calibration_IntroInstructionsFormat");
+    /// <summary>Gets the localized active calibration instructions text.</summary>
+    public string CalibrationActiveInstructions => Lookup("Calibration_ActiveInstructions");
+    /// <summary>Gets the localized Start Calibration button label.</summary>
+    public string CalibrationStartButton => Lookup("Calibration_StartButton");
+    /// <summary>Gets the localized Restart calibration button label.</summary>
+    public string CalibrationRestartButton => Lookup("Calibration_RestartButton");
+    /// <summary>Gets the localized Try Again calibration button label.</summary>
+    public string CalibrationTryAgainButton => Lookup("Calibration_TryAgainButton");
+    /// <summary>Gets the localized lead-in phase header.</summary>
+    public string CalibrationLeadInPhase => Lookup("Calibration_LeadInPhase");
+    /// <summary>Gets the localized lead-in beat counter format ({0} current, {1} total).</summary>
+    public string CalibrationLeadInBeatFormat => Lookup("Calibration_LeadInBeatFormat");
+    /// <summary>Gets the localized tapping phase header.</summary>
+    public string CalibrationListeningPhase => Lookup("Calibration_ListeningPhase");
+    /// <summary>Gets the localized target beat counter format ({0} current, {1} total).</summary>
+    public string CalibrationTargetBeatFormat => Lookup("Calibration_TargetBeatFormat");
+    /// <summary>Gets the localized matched taps counter format ({0} matched, {1} total, {2} min).</summary>
+    public string CalibrationMatchedTapsFormat => Lookup("Calibration_MatchedTapsFormat");
+    /// <summary>Gets the localized Calibration Complete header.</summary>
+    public string CalibrationCompletePhase => Lookup("Calibration_CompletePhase");
+    /// <summary>Gets the localized Calibration Needs Another Try header.</summary>
+    public string CalibrationFailedPhase => Lookup("Calibration_FailedPhase");
+    /// <summary>Gets the localized measured latency offset format in milliseconds ({0} signed number).</summary>
+    public string CalibrationOffsetMsFormat => Lookup("Calibration_OffsetMsFormat");
+    /// <summary>Gets the localized calibration success summary with outlier count ({0} kept, {1} matched, {2} rejected).</summary>
+    public string CalibrationSuccessWithOutliersFormat => Lookup("Calibration_SuccessWithOutliersFormat");
+    /// <summary>Gets the localized calibration success summary for consistent taps ({0} kept).</summary>
+    public string CalibrationSuccessConsistentFormat => Lookup("Calibration_SuccessConsistentFormat");
+    /// <summary>Gets the localized calibration not-started error message.</summary>
+    public string CalibrationErrorNotStarted => Lookup("Calibration_ErrorNotStarted");
+    /// <summary>Gets the localized not-enough-taps error format ({0} recorded, {1} required).</summary>
+    public string CalibrationErrorNotEnoughTapsFormat => Lookup("Calibration_ErrorNotEnoughTapsFormat");
+    /// <summary>Gets the localized inconsistent-taps error format ({0} consistent, {1} required).</summary>
+    public string CalibrationErrorInconsistentTapsFormat => Lookup("Calibration_ErrorInconsistentTapsFormat");
+    /// <summary>Gets the localized fallback calibration failure message.</summary>
+    public string CalibrationErrorGeneric => Lookup("Calibration_ErrorGeneric");
+
+    /// <summary>Gets the localized Remove Song confirmation dialog title.</summary>
+    public string DialogRemoveSongTitle => Lookup("Dialog_RemoveSong_Title");
+    /// <summary>Gets the localized Remove Song confirmation dialog body format ({0} song title).</summary>
+    public string DialogRemoveSongBodyFormat => Lookup("Dialog_RemoveSong_BodyFormat");
+    /// <summary>Gets the localized Remove Song destructive primary button label.</summary>
+    public string DialogRemoveSongPrimary => Lookup("Dialog_RemoveSong_Primary");
+    /// <summary>Gets the localized Remove Song dialog Cancel button label.</summary>
+    public string DialogRemoveSongCancel => Lookup("Dialog_RemoveSong_Cancel");
+    /// <summary>Gets the localized Reset Defaults confirmation dialog title.</summary>
+    public string DialogResetDefaultsTitle => Lookup("Dialog_ResetDefaults_Title");
+    /// <summary>Gets the localized Reset Defaults confirmation dialog body.</summary>
+    public string DialogResetDefaultsBody => Lookup("Dialog_ResetDefaults_Body");
+    /// <summary>Gets the localized Reset Defaults destructive primary button label.</summary>
+    public string DialogResetDefaultsPrimary => Lookup("Dialog_ResetDefaults_Primary");
+    /// <summary>Gets the localized Reset Defaults dialog Cancel button label.</summary>
+    public string DialogResetDefaultsCancel => Lookup("Dialog_ResetDefaults_Cancel");
+
+    /// <summary>Gets the localized Waiting for chord canvas overlay and screen-reader message.</summary>
+    public string CanvasWaitingForChord => Lookup("Canvas_WaitingForChord");
+    /// <summary>Gets the localized Waiting for chord remaining notes format ({0} count).</summary>
+    public string CanvasWaitingForChordRemainingFormat => Lookup("Canvas_WaitingForChordRemainingFormat");
+    /// <summary>Gets the localized Sustain label for canvas indicators.</summary>
+    public string CanvasSustain => Lookup("Canvas_Sustain");
+    /// <summary>Gets the localized active Sustain (CC64) canvas indicator text.</summary>
+    public string CanvasSustainActive => Lookup("Canvas_SustainActive");
+    /// <summary>Gets the localized idle Sustain Off canvas indicator text.</summary>
+    public string CanvasSustainOff => Lookup("Canvas_SustainOff");
+    /// <summary>Gets the localized wrong-note canvas callout format ({0} pitch name).</summary>
+    public string CanvasWrongNoteFormat => Lookup("Canvas_WrongNoteFormat");
+    /// <summary>Gets the localized Count-In canvas label.</summary>
+    public string CanvasCountIn => Lookup("Canvas_CountIn");
+    /// <summary>Gets the localized Count-In canvas badge format ({0} beat, {1} total).</summary>
+    public string CanvasCountInFormat => Lookup("Canvas_CountInFormat");
+    /// <summary>Gets the localized Count-In screen-reader announcement format ({0} beat, {1} total).</summary>
+    public string CanvasCountInAnnouncementFormat => Lookup("Canvas_CountInAnnouncementFormat");
+    /// <summary>Gets the localized Falling Notes empty canvas prompt.</summary>
+    public string CanvasNoSongFallingNotes => Lookup("Canvas_NoSongFallingNotes");
+    /// <summary>Gets the localized Sheet Music empty canvas prompt.</summary>
+    public string CanvasNoSongSheetMusic => Lookup("Canvas_NoSongSheetMusic");
+    /// <summary>Gets the localized empty accuracy chart message.</summary>
+    public string CanvasNoPracticeRuns => Lookup("Canvas_NoPracticeRuns");
+    /// <summary>Gets the localized Falling Notes canvas UIA name.</summary>
+    public string CanvasFallingNotesName => Lookup("Canvas_FallingNotesName");
+    /// <summary>Gets the localized keyboard-only canvas UIA name.</summary>
+    public string CanvasKeyboardOnlyName => Lookup("Canvas_KeyboardOnlyName");
+    /// <summary>Gets the localized Sheet Music grand staff canvas UIA name.</summary>
+    public string CanvasSheetMusicName => Lookup("Canvas_SheetMusicName");
+    /// <summary>Gets the localized Song timeline canvas UIA name.</summary>
+    public string CanvasTimelineName => Lookup("Canvas_TimelineName");
+    /// <summary>Gets the localized Accuracy trend chart canvas UIA name.</summary>
+    public string CanvasAccuracyChartName => Lookup("Canvas_AccuracyChartName");
+    /// <summary>Gets the localized UIA format when no song is loaded ({0} canvas name).</summary>
+    public string CanvasNoSongLoadedSuffix => Lookup("Canvas_NoSongLoadedSuffix");
+    /// <summary>Gets the localized UIA format when no score is loaded ({0} canvas name).</summary>
+    public string CanvasNoScoreLoadedSuffix => Lookup("Canvas_NoScoreLoadedSuffix");
+    /// <summary>Gets the localized UIA format for keyboard-only mode with no song loaded ({0} canvas name).</summary>
+    public string CanvasKeyboardOnlyNoSongSuffix => Lookup("Canvas_KeyboardOnlyNoSongSuffix");
+    /// <summary>Gets the localized Falling Notes UIA live-state format ({0} prefix, {1} song, {2} mode, {3} hand, {4} bar, {5} tempo%).</summary>
+    public string CanvasFallingNotesStateFormat => Lookup("Canvas_FallingNotesStateFormat");
+    /// <summary>Gets the localized keyboard-only UIA suffix tag.</summary>
+    public string CanvasKeyboardOnlyTag => Lookup("Canvas_KeyboardOnlyTag");
+    /// <summary>Gets the localized Sheet Music UIA live-state format ({0} prefix, {1} song, {2} key, {3} num, {4} den, {5} bar, {6} total bars, {7} hand, {8} mode).</summary>
+    public string CanvasSheetMusicStateFormat => Lookup("Canvas_SheetMusicStateFormat");
+    /// <summary>Gets the localized Timeline UIA live-state format ({0} prefix, {1} cur time, {2} total time, {3} bar, {4} total bars, {5} tempo%).</summary>
+    public string CanvasTimelineStateFormat => Lookup("Canvas_TimelineStateFormat");
+    /// <summary>Gets the localized Timeline UIA loop suffix format ({0} start bar, {1} end bar).</summary>
+    public string CanvasTimelineLoopSuffixFormat => Lookup("Canvas_TimelineLoopSuffixFormat");
+    /// <summary>Gets the localized empty Accuracy Chart UIA name format ({0} prefix).</summary>
+    public string CanvasAccuracyChartEmptyFormat => Lookup("Canvas_AccuracyChartEmptyFormat");
+    /// <summary>Gets the localized Accuracy Chart UIA summary format ({0} prefix, {1} sessions, {2} latest%, {3} avg%, {4} best%).</summary>
+    public string CanvasAccuracyChartSummaryFormat => Lookup("Canvas_AccuracyChartSummaryFormat");
+    /// <summary>Gets the localized Accuracy Chart UIA latest run format ({0} song title).</summary>
+    public string CanvasAccuracyChartLatestRunFormat => Lookup("Canvas_AccuracyChartLatestRunFormat");
+    /// <summary>Gets the localized Falling Notes UIA help text.</summary>
+    public string CanvasHelpFallingNotes => Lookup("Canvas_HelpFallingNotes");
+    /// <summary>Gets the localized Falling Notes UIA help text when sustain pedal is active.</summary>
+    public string CanvasHelpFallingNotesSustain => Lookup("Canvas_HelpFallingNotesSustain");
+    /// <summary>Gets the localized Sheet Music UIA help text.</summary>
+    public string CanvasHelpSheetMusic => Lookup("Canvas_HelpSheetMusic");
+    /// <summary>Gets the localized Timeline UIA help text when a song is loaded.</summary>
+    public string CanvasHelpTimeline => Lookup("Canvas_HelpTimeline");
+    /// <summary>Gets the localized Timeline UIA help text when no song is loaded.</summary>
+    public string CanvasHelpTimelineEmpty => Lookup("Canvas_HelpTimelineEmpty");
+    /// <summary>Gets the localized Accuracy Chart UIA help text.</summary>
+    public string CanvasHelpAccuracyChart => Lookup("Canvas_HelpAccuracyChart");
+    /// <summary>Gets the localized Accuracy Chart UIA help text when no runs exist.</summary>
+    public string CanvasHelpAccuracyChartEmpty => Lookup("Canvas_HelpAccuracyChartEmpty");
+    /// <summary>Gets the localized major key-mode label for screen readers.</summary>
+    public string CanvasKeyMajor => Lookup("Canvas_KeyMajor");
+    /// <summary>Gets the localized minor key-mode label for screen readers.</summary>
+    public string CanvasKeyMinor => Lookup("Canvas_KeyMinor");
+    /// <summary>Gets the localized key signature sharps count format ({0} count).</summary>
+    public string CanvasKeySharpsFormat => Lookup("Canvas_KeySharpsFormat");
+    /// <summary>Gets the localized key signature flats count format ({0} count).</summary>
+    public string CanvasKeyFlatsFormat => Lookup("Canvas_KeyFlatsFormat");
+    /// <summary>Gets the localized Both hands screen-reader label.</summary>
+    public string CanvasHandBoth => Lookup("Canvas_HandBoth");
+    /// <summary>Gets the localized Right hand screen-reader label.</summary>
+    public string CanvasHandRight => Lookup("Canvas_HandRight");
+    /// <summary>Gets the localized Left hand screen-reader label.</summary>
+    public string CanvasHandLeft => Lookup("Canvas_HandLeft");
+
+    /// <summary>Gets the localized Progress Mistake Hotspots section header.</summary>
+    public string ProgressHotspotsHeader => Lookup("Progress_Hotspots_Header");
+    /// <summary>Gets the localized Progress Mistake Hotspots section subtitle.</summary>
+    public string ProgressHotspotsSubtitle => Lookup("Progress_Hotspots_Subtitle");
+    /// <summary>Gets the localized Progress hotspot bar mistake count format ({0} bar, {1} mistakes).</summary>
+    public string ProgressHotspotsBarMistakeFormat => Lookup("Progress_Hotspots_BarMistakeFormat");
+    /// <summary>Gets the localized Progress hotspot bar single-mistake format ({0} bar).</summary>
+    public string ProgressHotspotsBarMistakeSingleFormat => Lookup("Progress_Hotspots_BarMistakeSingleFormat");
+    /// <summary>Gets the localized Practice Bar button label on Progress mistake hotspots.</summary>
+    public string ProgressHotspotsPracticeBar => Lookup("Progress_Hotspots_PracticeBar");
+    /// <summary>Gets the localized Practice Bar tooltip format ({0} bar).</summary>
+    public string ProgressHotspotsPracticeBarTooltipFormat => Lookup("Progress_Hotspots_PracticeBarTooltipFormat");
+    /// <summary>Gets the localized empty mistake hotspots message.</summary>
+    public string ProgressHotspotsEmpty => Lookup("Progress_Hotspots_Empty");
+    /// <summary>Gets the localized All Modes filter option in Progress.</summary>
+    public string ProgressFilterAllModes => Lookup("Progress_Filter_AllModes");
+    /// <summary>Gets the localized Play Along filter option in Progress.</summary>
+    public string ProgressFilterPlayAlong => Lookup("Progress_Filter_PlayAlong");
+    /// <summary>Gets the localized Wait Mode filter option in Progress.</summary>
+    public string ProgressFilterWaitMode => Lookup("Progress_Filter_WaitMode");
+    /// <summary>Gets the localized Full Song scope filter option in Progress.</summary>
+    public string ProgressFilterFullSong => Lookup("Progress_Filter_FullSong");
+    /// <summary>Gets the localized All Sections scope filter option in Progress.</summary>
+    public string ProgressFilterAllScopes => Lookup("Progress_Filter_AllScopes");
+    /// <summary>Gets the localized Loops Only scope filter option in Progress.</summary>
+    public string ProgressFilterLoopOnly => Lookup("Progress_Filter_LoopOnly");
+    /// <summary>Gets the localized Progress mode filter UIA name.</summary>
+    public string ProgressFilterModeAutomationName => Lookup("Progress_Filter_ModeAutomationName");
+    /// <summary>Gets the localized Progress section scope filter UIA name.</summary>
+    public string ProgressFilterScopeAutomationName => Lookup("Progress_Filter_ScopeAutomationName");
+
+    /// <summary>Gets the localized audio backend fallback notice.</summary>
+    public string AudioFallbackNotice => Lookup("Audio_FallbackNotice");
+    /// <summary>Gets the localized audio standby notice when no output device is available.</summary>
+    public string AudioStandbyNotice => Lookup("Audio_StandbyNotice");
+    /// <summary>Gets the localized storage recovery banner message.</summary>
+    public string StorageRecoveryNotice => Lookup("Storage_RecoveryNotice");
+    /// <summary>Gets the localized settings save error notice.</summary>
+    public string StorageSaveErrorNotice => Lookup("Storage_SaveErrorNotice");
+    /// <summary>Gets the localized unexpected crash recovery banner format ({0} localized timestamp).</summary>
+    public string CrashUnexpectedNotice => Lookup("Crash_UnexpectedNotice");
+    /// <summary>Gets the localized Not connected sentinel label for MIDI device selectors.</summary>
+    public string MidiNotConnectedOption => Lookup("Midi_NotConnectedOption");
+    /// <summary>Gets the localized No MIDI piano connected status text.</summary>
+    public string MidiNoInputStatus => Lookup("Midi_NoInputStatus");
+    /// <summary>Gets the localized MIDI device scan failure format ({0} error message).</summary>
+    public string MidiScanFailedFormat => Lookup("Midi_ScanFailedFormat");
+    /// <summary>Gets the localized About version and MIDI backend caption format ({0} version, {1} backend).</summary>
+    public string MidiBackendCaptionFormat => Lookup("Midi_BackendCaptionFormat");
+    /// <summary>Gets the localized Practice empty-state Open Library button label.</summary>
+    public string PracticeEmptyCta => Lookup("Practice_EmptyCta");
+    /// <summary>Gets the localized Progress empty-state Start Practicing button label.</summary>
+    public string ProgressEmptyCta => Lookup("Progress_EmptyCta");
+    /// <summary>Gets the localized Built-in Piano Volume setting label.</summary>
+    public string SettingsPianoVolume => Lookup("Settings_PianoVolume");
+    /// <summary>Gets the localized Metronome Volume setting label.</summary>
+    public string SettingsMetronomeVolume => Lookup("Settings_MetronomeVolume");
+    /// <summary>Gets the localized Built-in Piano Volume description in Settings.</summary>
+    public string SettingsPianoVolumeDesc => Lookup("Settings_PianoVolumeDesc");
+    /// <summary>Gets the localized Metronome Volume description in Settings.</summary>
+    public string SettingsMetronomeVolumeDesc => Lookup("Settings_MetronomeVolumeDesc");
+    /// <summary>Gets the localized volume sliders description in Settings.</summary>
+    public string SettingsVolumeDescription => Lookup("Settings_VolumeDescription");
+    /// <summary>Gets the localized System Default display language option label.</summary>
+    public string SettingsSystemDefaultLanguage => Lookup("Settings_SystemDefaultLanguage");
+    /// <summary>Gets the localized link label to Windows Ease of Access text size settings.</summary>
+    public string SettingsEaseOfAccessLink => Lookup("Settings_EaseOfAccessLink");
+    /// <summary>Gets the localized common Cancel label.</summary>
+    public string CommonCancel => Lookup("Common_Cancel");
+
+    /// <summary>Gets the localized Blue hand color preset name.</summary>
+    public string ColorBlue => Lookup("Color_Blue");
+    /// <summary>Gets the localized Sky hand color preset name.</summary>
+    public string ColorSky => Lookup("Color_Sky");
+    /// <summary>Gets the localized Violet hand color preset name.</summary>
+    public string ColorViolet => Lookup("Color_Violet");
+    /// <summary>Gets the localized Rose hand color preset name.</summary>
+    public string ColorRose => Lookup("Color_Rose");
+    /// <summary>Gets the localized Green hand color preset name.</summary>
+    public string ColorGreen => Lookup("Color_Green");
+    /// <summary>Gets the localized Teal hand color preset name.</summary>
+    public string ColorTeal => Lookup("Color_Teal");
+    /// <summary>Gets the localized Orange hand color preset name.</summary>
+    public string ColorOrange => Lookup("Color_Orange");
+    /// <summary>Gets the localized Crimson hand color preset name.</summary>
+    public string ColorCrimson => Lookup("Color_Crimson");
+
+    /// <summary>Gets the localized drag-and-drop caption for Library imports.</summary>
+    public string LibraryDragDropCaption => Lookup("Library_DragDropCaption");
+    /// <summary>Gets the localized file picker commit button label for Library import.</summary>
+    public string LibraryImportPickerCommit => Lookup("Library_ImportPickerCommit");
+    /// <summary>Gets the localized banner text shown after importing one song.</summary>
+    public string LibraryImportSuccessOne => Lookup("Library_ImportSuccessOne");
+    /// <summary>Gets the localized banner format shown after importing multiple songs ({0} count).</summary>
+    public string LibraryImportSuccessManyFormat => Lookup("Library_ImportSuccessManyFormat");
+    /// <summary>Gets the localized error format when practice history fails to load ({0} details).</summary>
+    public string ProgressHistoryLoadFailedFormat => Lookup("Progress_HistoryLoadFailedFormat");
+    /// <summary>Gets the localized status notice format when practice history fails to update ({0} details).</summary>
+    public string MainHistoryUpdateFailedFormat => Lookup("Main_HistoryUpdateFailedFormat");
+    /// <summary>Gets the localized song file picker error format ({0} details).</summary>
+    public string LibraryImportErrorPickerFormat => Lookup("Library_ImportErrorPickerFormat");
+    /// <summary>Gets the localized dropped file import error format ({0} details).</summary>
+    public string LibraryImportErrorDropFormat => Lookup("Library_ImportErrorDropFormat");
+    /// <summary>Gets the localized generic import failure banner for MIDI or MusicXML files.</summary>
+    public string LibraryImportErrorSelected => Lookup("Library_ImportErrorSelected");
+    /// <summary>Gets the localized missing external song file error format ({0} filename).</summary>
+    public string LibraryImportErrorFileNotFoundFormat => Lookup("Library_ImportErrorFileNotFoundFormat");
+    /// <summary>Gets the localized song load error banner.</summary>
+    public string LibraryLoadErrorSelected => Lookup("Library_LoadErrorSelected");
+    /// <summary>Gets the localized unnamed MIDI track format ({0} 1-based track number).</summary>
+    public string LibraryTrackDefaultNameFormat => Lookup("Library_TrackDefaultNameFormat");
+    /// <summary>Gets the localized Library loading status message.</summary>
+    public string LibraryLoadingStatus => Lookup("Library_LoadingStatus");
+    /// <summary>Gets the localized Progress history loading status message.</summary>
+    public string ProgressLoadingStatus => Lookup("Progress_LoadingStatus");
+    /// <summary>Gets the localized CSV save picker file type label.</summary>
+    public string ProgressExportCsvFileType => Lookup("Progress_ExportCsvFileType");
+    /// <summary>Gets the localized single-run CSV export success format ({0} file name).</summary>
+    public string ProgressExportCsvSuccessSingleFormat => Lookup("Progress_ExportCsvSuccessSingleFormat");
+    /// <summary>Gets the localized multi-run CSV export success format ({0} run count, {1} file name).</summary>
+    public string ProgressExportCsvSuccessFormat => Lookup("Progress_ExportCsvSuccessFormat");
+    /// <summary>Gets the localized CSV export error format ({0} details).</summary>
+    public string ProgressExportCsvErrorFormat => Lookup("Progress_ExportCsvErrorFormat");
+    /// <summary>Gets the localized ZIP backup save picker file type label.</summary>
+    public string SettingsBackupZipFileType => Lookup("Settings_BackupZipFileType");
+    /// <summary>Gets the localized backup export success format ({0} file count, {1} file name).</summary>
+    public string SettingsBackupSuccessFormat => Lookup("Settings_BackupSuccessFormat");
+    /// <summary>Gets the localized backup export error format ({0} details).</summary>
+    public string SettingsBackupErrorFormat => Lookup("Settings_BackupErrorFormat");
+    /// <summary>Gets the localized backup restore error format ({0} details).</summary>
+    public string SettingsRestoreErrorFormat => Lookup("Settings_RestoreErrorFormat");
+    /// <summary>Gets the localized info notice when the diagnostic log folder does not exist yet.</summary>
+    public string SettingsLogsNotCreated => Lookup("Settings_LogsNotCreated");
+    /// <summary>Gets the localized log folder open error format ({0} details).</summary>
+    public string SettingsLogsOpenErrorFormat => Lookup("Settings_LogsOpenErrorFormat");
+    /// <summary>Gets the localized external link launch error format ({0} details).</summary>
+    public string SettingsLinkOpenErrorFormat => Lookup("Settings_LinkOpenErrorFormat");
+
+    /// <summary>Gets the localized tooltip for the MIDI input keyboard selector.</summary>
+    public string TooltipSelectMidiInput => Lookup("Tooltip_SelectMidiInput");
+    /// <summary>Gets the localized tooltip for the playback audio output selector.</summary>
+    public string TooltipSelectAudioOutput => Lookup("Tooltip_SelectAudioOutput");
+    /// <summary>Gets the localized tooltip for the PC Piano toggle button.</summary>
+    public string TooltipPcPiano => Lookup("Tooltip_PcPiano");
+    /// <summary>Gets the localized tooltip for the Library navigation item.</summary>
+    public string TooltipNavLibrary => Lookup("Tooltip_NavLibrary");
+    /// <summary>Gets the localized tooltip for the Practice navigation item.</summary>
+    public string TooltipNavPractice => Lookup("Tooltip_NavPractice");
+    /// <summary>Gets the localized tooltip for the Progress navigation item.</summary>
+    public string TooltipNavProgress => Lookup("Tooltip_NavProgress");
+    /// <summary>Gets the localized tooltip for the Shortcuts Help navigation item.</summary>
+    public string TooltipNavHelp => Lookup("Tooltip_NavHelp");
+    /// <summary>Gets the localized tooltip for the Settings navigation item.</summary>
+    public string TooltipNavSettings => Lookup("Tooltip_NavSettings");
+    /// <summary>Gets the localized tooltip for the Remove Song button.</summary>
+    public string TooltipRemoveSong => Lookup("Tooltip_RemoveSong");
+    /// <summary>Gets the localized tooltip for the inline Practice song button.</summary>
+    public string TooltipPracticeSong => Lookup("Tooltip_PracticeSong");
+    /// <summary>Gets the localized tooltip for the Practice mode selector.</summary>
+    public string TooltipPracticeMode => Lookup("Tooltip_PracticeMode");
+    /// <summary>Gets the localized tooltip for the active Practice hand selector.</summary>
+    public string TooltipPracticeHand => Lookup("Tooltip_PracticeHand");
+    /// <summary>Gets the localized tooltip for the visualization view mode selector.</summary>
+    public string TooltipViewMode => Lookup("Tooltip_ViewMode");
+    /// <summary>Gets the localized tooltip for the loop start bar input.</summary>
+    public string TooltipLoopStartBar => Lookup("Tooltip_LoopStartBar");
+    /// <summary>Gets the localized tooltip for the loop end bar input.</summary>
+    public string TooltipLoopEndBar => Lookup("Tooltip_LoopEndBar");
+    /// <summary>Gets the localized tooltip for the Speed Trainer starting tempo input.</summary>
+    public string TooltipSpeedTrainerStart => Lookup("Tooltip_SpeedTrainerStart");
+    /// <summary>Gets the localized tooltip for the Speed Trainer clean-pass accuracy goal input.</summary>
+    public string TooltipSpeedTrainerGoal => Lookup("Tooltip_SpeedTrainerGoal");
+    /// <summary>Gets the localized tooltip for the sheet music quantization grid selector.</summary>
+    public string TooltipQuantizationGrid => Lookup("Tooltip_QuantizationGrid");
+    /// <summary>Gets the localized tooltip for the Split View resize divider.</summary>
+    public string TooltipSplitViewDivider => Lookup("Tooltip_SplitViewDivider");
+
+    /// <summary>Gets the localized UIA name for the title-bar MIDI and keyboard status button.</summary>
+    public string A11yInputStatusButton => Lookup("A11y_InputStatusButton");
+    /// <summary>Gets the localized UIA name for MIDI input device selectors.</summary>
+    public string A11yMidiInputDevice => Lookup("A11y_MidiInputDevice");
+    /// <summary>Gets the localized UIA name for playback output mode selectors.</summary>
+    public string A11yPlaybackOutputMode => Lookup("A11y_PlaybackOutputMode");
+    /// <summary>Gets the localized UIA name for the MIDI output port selector.</summary>
+    public string A11yMidiOutputPort => Lookup("A11y_MidiOutputPort");
+    /// <summary>Gets the localized UIA name for the MIDI-Thru toggle switch.</summary>
+    public string A11yMidiThruToggle => Lookup("A11y_MidiThruToggle");
+    /// <summary>Gets the localized UIA name for the PC Piano toggle button.</summary>
+    public string A11yPcPianoToggle => Lookup("A11y_PcPianoToggle");
+    /// <summary>Gets the localized UIA name for the Song Library ListView.</summary>
+    public string A11ySongLibraryList => Lookup("A11y_SongLibraryList");
+    /// <summary>Gets the localized UIA name for the per-song pitch split slider.</summary>
+    public string A11ySongPitchSplit => Lookup("A11y_SongPitchSplit");
+    /// <summary>Gets the localized UIA name for per-track hand assignment dropdowns.</summary>
+    public string A11yTrackHandAssignment => Lookup("A11y_TrackHandAssignment");
+    /// <summary>Gets the localized UIA name for the metronome visual beat pulse indicator.</summary>
+    public string A11yMetronomeBeatPulse => Lookup("A11y_MetronomeBeatPulse");
+    /// <summary>Gets the localized UIA name for the Play/Pause transport button.</summary>
+    public string A11yPlayPauseSong => Lookup("A11y_PlayPauseSong");
+    /// <summary>Gets the localized UIA name for the Practice mode dropdown.</summary>
+    public string A11yPracticeMode => Lookup("A11y_PracticeMode");
+    /// <summary>Gets the localized UIA name for the Practice hand dropdown.</summary>
+    public string A11yPracticeHand => Lookup("A11y_PracticeHand");
+    /// <summary>Gets the localized UIA name for the visualization view mode dropdown.</summary>
+    public string A11yViewMode => Lookup("A11y_ViewMode");
+    /// <summary>Gets the localized UIA name for the -5% tempo button.</summary>
+    public string A11yTempoDecrease => Lookup("A11y_TempoDecrease");
+    /// <summary>Gets the localized UIA name for the tempo percentage slider.</summary>
+    public string A11yTempoSlider => Lookup("A11y_TempoSlider");
+    /// <summary>Gets the localized UIA name for the +5% tempo button.</summary>
+    public string A11yTempoIncrease => Lookup("A11y_TempoIncrease");
+    /// <summary>Gets the localized UIA name for the Practice options drawer toggle.</summary>
+    public string A11yMoreOptionsToggle => Lookup("A11y_MoreOptionsToggle");
+    /// <summary>Gets the localized UIA name for the loop start bar NumberBox.</summary>
+    public string A11yLoopStartBar => Lookup("A11y_LoopStartBar");
+    /// <summary>Gets the localized UIA name for the loop end bar NumberBox.</summary>
+    public string A11yLoopEndBar => Lookup("A11y_LoopEndBar");
+    /// <summary>Gets the localized UIA name for the Speed Trainer starting tempo NumberBox.</summary>
+    public string A11ySpeedTrainerStart => Lookup("A11y_SpeedTrainerStart");
+    /// <summary>Gets the localized UIA name for the Speed Trainer accuracy threshold NumberBox.</summary>
+    public string A11ySpeedTrainerGoal => Lookup("A11y_SpeedTrainerGoal");
+    /// <summary>Gets the localized UIA name for the sheet music quantization grid ComboBox.</summary>
+    public string A11yQuantizationGrid => Lookup("A11y_QuantizationGrid");
+    /// <summary>Gets the localized UIA name for the Practice falling note speed slider.</summary>
+    public string A11yFallSpeedSlider => Lookup("A11y_FallSpeedSlider");
+    /// <summary>Gets the localized UIA name for the keyboard-operable Split View divider.</summary>
+    public string A11ySplitViewDivider => Lookup("A11y_SplitViewDivider");
+    /// <summary>Gets the localized UIA name for the Progress song filter ComboBox.</summary>
+    public string A11yProgressSongFilter => Lookup("A11y_ProgressSongFilter");
+    /// <summary>Gets the localized UIA name for the latency offset NumberBox.</summary>
+    public string A11yLatencyOffsetMs => Lookup("A11y_LatencyOffsetMs");
+    /// <summary>Gets the localized UIA name for the Perfect timing window NumberBox.</summary>
+    public string A11yPerfectWindowMs => Lookup("A11y_PerfectWindowMs");
+    /// <summary>Gets the localized UIA name for the Good timing window NumberBox.</summary>
+    public string A11yGoodWindowMs => Lookup("A11y_GoodWindowMs");
+    /// <summary>Gets the localized UIA name for the OK timing window NumberBox.</summary>
+    public string A11yOkWindowMs => Lookup("A11y_OkWindowMs");
+    /// <summary>Gets the localized UIA name for the Play-mode start readiness ComboBox.</summary>
+    public string A11yPlayModeStartReadiness => Lookup("A11y_PlayModeStartReadiness");
+    /// <summary>Gets the localized UIA name for the Play-mode countdown seconds NumberBox.</summary>
+    public string A11yPlayModeCountdownSeconds => Lookup("A11y_PlayModeCountdownSeconds");
+    /// <summary>Gets the localized UIA name for the application theme ComboBox.</summary>
+    public string A11yAppTheme => Lookup("A11y_AppTheme");
+    /// <summary>Gets the localized UIA name for the interface text size ComboBox.</summary>
+    public string A11yInterfaceTextSize => Lookup("A11y_InterfaceTextSize");
+    /// <summary>Gets the localized UIA name for the display language ComboBox.</summary>
+    public string A11yDisplayLanguage => Lookup("A11y_DisplayLanguage");
+    /// <summary>Gets the localized UIA name for the default falling note speed slider.</summary>
+    public string A11yDefaultFallSpeed => Lookup("A11y_DefaultFallSpeed");
+    /// <summary>Gets the localized UIA name for the Show Note Names toggle switch.</summary>
+    public string A11yShowNoteNamesToggle => Lookup("A11y_ShowNoteNamesToggle");
+    /// <summary>Gets the localized UIA name for the default single-track split point slider.</summary>
+    public string A11yDefaultSplitPoint => Lookup("A11y_DefaultSplitPoint");
+    /// <summary>Gets the localized UIA name for the Right Hand hex color TextBox.</summary>
+    public string A11yRightHandHexColor => Lookup("A11y_RightHandHexColor");
+    /// <summary>Gets the localized UIA name for the Left Hand hex color TextBox.</summary>
+    public string A11yLeftHandHexColor => Lookup("A11y_LeftHandHexColor");
+    /// <summary>Gets the localized UIA name for the Built-in Piano volume slider.</summary>
+    public string A11yPianoVolumeSlider => Lookup("A11y_PianoVolumeSlider");
+    /// <summary>Gets the localized UIA name for the Metronome volume slider.</summary>
+    public string A11yMetronomeVolumeSlider => Lookup("A11y_MetronomeVolumeSlider");
+    /// <summary>Gets the localized UIA name for the Calibration tempo NumberBox.</summary>
+    public string A11yCalibrationTempo => Lookup("A11y_CalibrationTempo");
+    /// <summary>Gets the localized UIA name for the Calibration beat progress bar.</summary>
+    public string A11yCalibrationBeatProgress => Lookup("A11y_CalibrationBeatProgress");
+    /// <summary>Gets the localized UIA name for the Third-Party Notices Expander.</summary>
+    public string A11yThirdPartyNotices => Lookup("A11y_ThirdPartyNotices");
+
+    /// <summary>Gets the localized singular 1-note count label.</summary>
+    public string CountNotesOne => Lookup("Count_Notes_One");
+    /// <summary>Gets the localized dual 2-notes count label.</summary>
+    public string CountNotesTwo => Lookup("Count_Notes_Two");
+    /// <summary>Gets the localized few (3–10) notes count format ({0} count).</summary>
+    public string CountNotesFew => Lookup("Count_Notes_Few");
+    /// <summary>Gets the localized many (0, 11+) notes count format ({0} count).</summary>
+    public string CountNotesMany => Lookup("Count_Notes_Many");
+    /// <summary>Gets the localized singular 1-track count label.</summary>
+    public string CountTracksOne => Lookup("Count_Tracks_One");
+    /// <summary>Gets the localized dual 2-tracks count label.</summary>
+    public string CountTracksTwo => Lookup("Count_Tracks_Two");
+    /// <summary>Gets the localized few (3–10) tracks count format ({0} count).</summary>
+    public string CountTracksFew => Lookup("Count_Tracks_Few");
+    /// <summary>Gets the localized many (0, 11+) tracks count format ({0} count).</summary>
+    public string CountTracksMany => Lookup("Count_Tracks_Many");
+    /// <summary>Gets the localized singular 1-mistake count label.</summary>
+    public string CountMistakesOne => Lookup("Count_Mistakes_One");
+    /// <summary>Gets the localized dual 2-mistakes count label.</summary>
+    public string CountMistakesTwo => Lookup("Count_Mistakes_Two");
+    /// <summary>Gets the localized few (3–10) mistakes count format ({0} count).</summary>
+    public string CountMistakesFew => Lookup("Count_Mistakes_Few");
+    /// <summary>Gets the localized many (0, 11+) mistakes count format ({0} count).</summary>
+    public string CountMistakesMany => Lookup("Count_Mistakes_Many");
+    /// <summary>Gets the localized singular 1-song count label.</summary>
+    public string CountSongsOne => Lookup("Count_Songs_One");
+    /// <summary>Gets the localized dual 2-songs count label.</summary>
+    public string CountSongsTwo => Lookup("Count_Songs_Two");
+    /// <summary>Gets the localized few (3–10) songs count format ({0} count).</summary>
+    public string CountSongsFew => Lookup("Count_Songs_Few");
+    /// <summary>Gets the localized many (0, 11+) songs count format ({0} count).</summary>
+    public string CountSongsMany => Lookup("Count_Songs_Many");
+    /// <summary>Gets the localized singular 1-session count label.</summary>
+    public string CountRunsOne => Lookup("Count_Runs_One");
+    /// <summary>Gets the localized dual 2-sessions count label.</summary>
+    public string CountRunsTwo => Lookup("Count_Runs_Two");
+    /// <summary>Gets the localized few (3–10) sessions count format ({0} count).</summary>
+    public string CountRunsFew => Lookup("Count_Runs_Few");
+    /// <summary>Gets the localized many (0, 11+) sessions count format ({0} count).</summary>
+    public string CountRunsMany => Lookup("Count_Runs_Many");
 }

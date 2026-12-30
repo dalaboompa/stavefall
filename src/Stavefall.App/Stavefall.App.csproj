@@ -12,15 +12,19 @@
     <Platform Condition="('$(Platform)' == '' or '$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU') and '$(RuntimeIdentifier)' == ''">x64</Platform>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Default to unpackaged None for dev/test/portable workflows while allowing -p:WindowsPackageType=MSIX
+         for packaged `winapp run` / `winapp package` workflows. -->
+    <WindowsPackageType Condition="'$(WindowsPackageType)' == ''">None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <!-- Microsoft.Windows.SDK.BuildTools.MSIX 1.7 defaults ProjectPriFileName to $(TargetName).pri when
-         WindowsPackageType=None; emit canonical resources.pri for both portable and Store MSIX layouts. -->
-    <ProjectPriFileName>resources.pri</ProjectPriFileName>
-    <!-- Trim unused Windows App SDK ML/DirectML/ONNX Runtime native binaries from self-contained payloads;
-         Stavefall is an offline music practice app and does not use WinML/AI/Search/Widgets APIs. -->
-    <WinMLCopyDirectML>false</WinMLCopyDirectML>
+    <!-- Microsoft.Windows.SDK.BuildTools.MSIX defaults ProjectPriFileName to $(TargetName).pri when
+         WindowsPackageType=None; emit canonical resources.pri for unpackaged and Store MSIX layouts. -->
+    <ProjectPriFileName Condition="'$(WindowsPackageType)' == 'None'">resources.pri</ProjectPriFileName>
+    <!-- Trim unused Windows App SDK ML/ONNX/WebView2 native binaries and limit satellite locales to the
+         8 languages declared in packaging/msix/AppxManifest.xml; Stavefall is an offline piano practice app. -->
     <WindowsAppSDKMLPassthroughOnnxRuntime>true</WindowsAppSDKMLPassthroughOnnxRuntime>
+    <WebView2EnableCsWinRTProjectionExcludeCoreRef>true</WebView2EnableCsWinRTProjectionExcludeCoreRef>
+    <SatelliteResourceLanguages>en-US;zh-CN;ja-JP;ko-KR;es-ES;fr-FR;de-DE;ar-SA</SatelliteResourceLanguages>
+    <DebuggerSupport Condition="'$(Configuration)' == 'Release' and '$(SelfContained)' == 'true'">false</DebuggerSupport>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\stavefall.ico</ApplicationIcon>
@@ -29,8 +33,6 @@
     <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <!-- MVVMTK0045 warns about NativeAOT WinRT marshalling for field-backed [ObservableProperty]; Stavefall uses ReadyToRun (PublishAot=false). -->
-    <NoWarn>$(NoWarn);MVVMTK0045</NoWarn>
   </PropertyGroup>
 
   <!--
@@ -54,6 +56,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.9.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.Views.WinUI" Version="4.159.0" />
@@ -89,9 +95,7 @@
   </ItemGroup>
 
   <!-- Exclude optional Windows App SDK 2.x AI, ML, Search, and Widgets leaf component payloads
-       (native DLLs, .winmd, workloads*.json, and appxfragment WinRT registrations) when self-contained,
-       and exclude native WinML/ONNX Runtime/DirectML binaries from self-contained publish output.
-       Core WinUI 3, Foundation, InteractiveExperiences, DWrite, and WebView2 components remain intact. -->
+       (native DLLs, .winmd, workloads*.json, and appxfragment WinRT registrations) when self-contained. -->
   <Target Name="ExcludeUnusedWindowsAppSdkComponents"
           BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents;CreateWinRTRegistration"
           Condition="'$(WindowsAppSDKSelfContained)' == 'true'">
@@ -101,12 +105,52 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="ExcludeUnusedWindowsMLPublishAssets"
-          AfterTargets="ComputeResolvedFilesToPublishList"
+  <!-- Retain only WinUI .mui files matching the 8 locales declared in packaging/msix/AppxManifest.xml. -->
+  <Target Name="ExcludeNonSupportedWindowsAppSdkMuis"
+          AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          BeforeTargets="AssignTargetPaths;CoreCompile"
           Condition="'$(WindowsAppSDKSelfContained)' == 'true'">
     <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-                             Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.Windows.AI.MachineLearning' and '%(ResolvedFileToPublish.AssetType)' == 'native'" />
+      <None Remove="@(None)"
+            Condition="'%(None.Extension)' == '.mui' and '%(None.Link)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(None.Link)', '(?i)^(en-us|zh-cn|ja-jp|ko-kr|es-es|fr-fr|de-de|ar-sa)[\\/]'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Remove unused managed AI/ML/Search/Widgets/Tensors and native WebView2 NuGet assets from both
+       Stavefall.App.deps.json and self-contained publish output while preserving Crossgen2 references. -->
+  <Target Name="ExcludeUnusedNuGetPublishAssets"
+          AfterTargets="ResolveLockFileCopyLocalFiles"
+          BeforeTargets="GenerateBuildDependencyFile;GeneratePublishDependencyFile;_ResolveCopyLocalAssetsForPublish;_ComputeResolvedCopyLocalPublishAssets;CopyFilesToOutputDirectory"
+          Condition="'$(SelfContained)' == 'true' and '$(WindowsAppSDKSelfContained)' == 'true'">
+    <PropertyGroup>
+      <_UnusedAiMlPkgPattern>(?i)^(Microsoft\.WindowsAppSDK\.(AI|ML|Search|Widgets)|Microsoft\.Windows\.AI\.MachineLearning|System\.Numerics\.Tensors)$</_UnusedAiMlPkgPattern>
+      <_UnusedNativeWebView2PkgPattern>(?i)^Microsoft\.Web\.WebView2$</_UnusedNativeWebView2PkgPattern>
+    </PropertyGroup>
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+                             Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeCopyLocalItems.NuGetPackageId)', '$(_UnusedAiMlPkgPattern)'))" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
+                            Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(NativeCopyLocalItems.NuGetPackageId)', '$(_UnusedAiMlPkgPattern)')) or $([System.Text.RegularExpressions.Regex]::IsMatch('%(NativeCopyLocalItems.NuGetPackageId)', '$(_UnusedNativeWebView2PkgPattern)'))" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+                                    Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeTargetsCopyLocalItems.NuGetPackageId)', '$(_UnusedAiMlPkgPattern)')) or $([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimeTargetsCopyLocalItems.NuGetPackageId)', '$(_UnusedNativeWebView2PkgPattern)'))" />
+      <_ResolvedCopyLocalBuildAssets Remove="@(_ResolvedCopyLocalBuildAssets)"
+                                     Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_ResolvedCopyLocalBuildAssets.NuGetPackageId)', '$(_UnusedAiMlPkgPattern)')) or ($([System.Text.RegularExpressions.Regex]::IsMatch('%(_ResolvedCopyLocalBuildAssets.NuGetPackageId)', '$(_UnusedNativeWebView2PkgPattern)')) and '%(_ResolvedCopyLocalBuildAssets.AssetType)' == 'native')" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+                               Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ReferenceCopyLocalPaths.NuGetPackageId)', '$(_UnusedAiMlPkgPattern)')) or ($([System.Text.RegularExpressions.Regex]::IsMatch('%(ReferenceCopyLocalPaths.NuGetPackageId)', '$(_UnusedNativeWebView2PkgPattern)')) and '%(ReferenceCopyLocalPaths.AssetType)' == 'native')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Exclude .NET runtime debugger binaries (mscordbi, mscordaccore*, DiaSymReader) from self-contained Release payloads and deps.json. -->
+  <Target Name="ExcludeReleaseDebuggerRuntimePackAssets"
+          AfterTargets="ResolveRuntimePackAssets"
+          BeforeTargets="GenerateBuildDependencyFile;GeneratePublishDependencyFile;_ResolveCopyLocalAssetsForPublish;_ComputeResolvedCopyLocalPublishAssets;CopyFilesToOutputDirectory"
+          Condition="'$(Configuration)' == 'Release' and '$(SelfContained)' == 'true'">
+    <PropertyGroup>
+      <_ReleaseDebuggerDllPattern>(?i)^(mscordbi|mscordaccore(?:_.*)?|Microsoft\.DiaSymReader\.Native\..*)\.dll$</_ReleaseDebuggerDllPattern>
+    </PropertyGroup>
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)"
+                        Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimePackAsset.Filename)%(RuntimePackAsset.Extension)', '$(_ReleaseDebuggerDllPattern)'))" />
     </ItemGroup>
   </Target>
 </Project>

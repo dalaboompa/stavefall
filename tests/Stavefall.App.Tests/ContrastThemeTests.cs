@@ -9,6 +9,7 @@ using Xunit;
 namespace Stavefall.Core.Tests;
 
 /// <summary>Windows contrast themes: the WinUI 3 HighContrast ThemeDictionary and the Skia canvases use system colours only.</summary>
+[Collection("WinMmSerialHardware")]
 public sealed class ContrastThemeTests
 {
     [Fact]

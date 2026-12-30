@@ -155,9 +155,8 @@ public static class MidiPortAggregator
         {
             MidiPortDescriptor p = entries[i].Primary;
             string name = string.IsNullOrWhiteSpace(p.Name) ? $"MIDI Device {i}" : p.Name.Trim();
-            string idKey = $"{name}\0{p.ManufacturerId}\0{p.ProductId}\0{p.DriverVersion}";
-            int dupOrdinal = globalOrdinals.TryGetValue(idKey, out int existingCount) ? existingCount : 0;
-            globalOrdinals[idKey] = dupOrdinal + 1;
+            int dupOrdinal = globalOrdinals.TryGetValue(name, out int existingCount) ? existingCount : 0;
+            globalOrdinals[name] = dupOrdinal + 1;
             result[i] = new AggregatedMidiPort(i, p, entries[i].Fallback,
                 new MidiDeviceInfo(i, name, MidiDeviceInfo.MatchesRolandOrFp10(name), p.ManufacturerId, p.ProductId, p.DriverVersion, dupOrdinal));
         }
@@ -317,12 +316,20 @@ public abstract class AggregatedMidiEndpointBase<TPort> : IMidiDeviceIndexUpdata
             PublishOpenedPort(openedPort!, target, errorMessage);
             return true;
         }
-        if (openState != MidiConnectionState.PortBusy && target.FallbackPort is { } fallback
-            && TryOpenPortDescriptor(fallback, out TPort? fallbackPort, out _, out string? fallbackErr))
+        if ((openState != MidiConnectionState.PortBusy || target.PrimaryPort.BackendKind == MidiBackendKind.WinRt)
+            && target.FallbackPort is { } fallback)
         {
-            PublishOpenedPort(fallbackPort!, target, fallbackErr);
-            errorMessage = fallbackErr;
-            return true;
+            if (TryOpenPortDescriptor(fallback, out TPort? fallbackPort, out MidiConnectionState fallbackState, out string? fallbackErr))
+            {
+                PublishOpenedPort(fallbackPort!, target, fallbackErr);
+                errorMessage = fallbackErr;
+                return true;
+            }
+            if (fallbackState == MidiConnectionState.PortBusy)
+            {
+                openState = MidiConnectionState.PortBusy;
+                errorMessage = fallbackErr;
+            }
         }
 
         SetStateAndMaybeNotify(openState, openState == MidiConnectionState.PortBusy ? target.DeviceInfo : null, null, errorMessage);

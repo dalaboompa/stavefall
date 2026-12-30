@@ -109,9 +109,6 @@
   <data name="PcPianoOctaveFormat" xml:space="preserve">
     <value>Octave du Piano PC : C{0}–E{1} (PgPréc/PgSuiv, \ = Pédale)</value>
   </data>
-  <data name="NoMidiInput" xml:space="preserve">
-    <value>Aucune entrée MIDI</value>
-  </data>
   <data name="NoMidiInputDetected" xml:space="preserve">
     <value>Aucune entrée MIDI détectée</value>
   </data>
@@ -176,7 +173,7 @@
     <value>Votre bibliothèque est vide</value>
   </data>
   <data name="Library_EmptySubtitle" xml:space="preserve">
-    <value>Glissez-déposez des fichiers .mid, .midi, .musicxml ou .mxl n'importe où dans cette fenêtre, ou importez un fichier pour commencer.</value>
+    <value>Glissez-déposez des fichiers .mid, .midi, .musicxml, .mxl ou .xml n'importe où dans cette fenêtre, ou importez un fichier pour commencer.</value>
   </data>
   <data name="Library_EmptyImportButton" xml:space="preserve">
     <value>Importer un fichier musical</value>
@@ -461,7 +458,7 @@
     <value>Bien</value>
   </data>
   <data name="Summary_Ok" xml:space="preserve">
-    <value>OK</value>
+    <value>Correct</value>
   </data>
   <data name="Summary_Missed" xml:space="preserve">
     <value>Manquées</value>
@@ -650,7 +647,7 @@
     <value>Bien (± ms)</value>
   </data>
   <data name="Settings_TimingOkMs" xml:space="preserve">
-    <value>OK (± ms)</value>
+    <value>Correct (± ms)</value>
   </data>
   <data name="Settings_DefaultFallSpeedDesc" xml:space="preserve">
     <value>Vitesse verticale des notes défilantes.</value>
@@ -701,7 +698,7 @@
     <value>Aucune séance notée enregistrée pour ce morceau.</value>
   </data>
   <data name="Progress_RunDetailsFormat" xml:space="preserve">
-    <value>P:{0}  B:{1}  O:{2}  M:{3}  |  Faux : {4}  |  Max : {5}x</value>
+    <value>P:{0}  B:{1}  C:{2}  M:{3}  |  Faux : {4}  |  Max : {5}x</value>
   </data>
   <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
     <value>Entraînement terminé</value>
@@ -899,7 +896,7 @@
     <value>Générer les doigtés de piano avec les valeurs par défaut enregistrées</value>
   </data>
   <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
-    <value>Générer les doigtés 1–5 avec les valeurs par défaut (Ctrl+Shift+F pour les options)</value>
+    <value>Générer les doigtés 1–5 avec les valeurs par défaut (Ctrl+Maj+F pour les options)</value>
   </data>
   <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
     <value>Configurer le doigté automatique...</value>
@@ -921,12 +918,6 @@
   </data>
   <data name="Practice_Undo" xml:space="preserve">
     <value>Annuler</value>
-  </data>
-  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
-    <value>Doigtés générés pour {0} notes (Taille de main {1}).</value>
-  </data>
-  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
-    <value>Doigtés générés pour {0} notes ({1} repères, Taille de main {2}).</value>
   </data>
   <data name="Practice_FingeringCleared" xml:space="preserve">
     <value>Doigtés effacés pour ce morceau.</value>
@@ -966,12 +957,6 @@
   </data>
   <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
     <value>D'origine (MusicXML)</value>
-  </data>
-  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
-    <value>Auto (Main {0})</value>
-  </data>
-  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
-    <value>Doigtés générés pour {0} notes (Taille de main {1}).</value>
   </data>
   <data name="Library_FingeringsCleared" xml:space="preserve">
     <value>Doigtés automatiques effacés pour ce morceau.</value>
@@ -1058,10 +1043,10 @@
     <value>{0} (Masqué)</value>
   </data>
   <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
-    <value>Appliquer rapidement le doigté automatique ({0}) · Ctrl+Shift+F pour les options</value>
+    <value>Appliquer rapidement le doigté auto ({0}) · Ctrl+Maj+F pour les options</value>
   </data>
   <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
-    <value>Appliqué : {0}. Cliquez pour réappliquer les réglages enregistrés ({1}) ou appuyez sur Ctrl+Shift+F pour les options.</value>
+    <value>Appliqué : {0}. Cliquez pour réappliquer les réglages enregistrés ({1}) ou appuyez sur Ctrl+Maj+F pour les options.</value>
   </data>
   <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
     <value>Doigté automatique, appliqué : {0}. Activez pour réappliquer les réglages enregistrés ({1}).</value>
@@ -1110,5 +1095,800 @@
   </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>Ouvrir les options de doigté automatique pour le morceau actuel</value>
+  </data>
+  <data name="Help_SectionPractice" xml:space="preserve">
+    <value>Transport et commandes d'entraînement</value>
+  </data>
+  <data name="Help_SectionNavigation" xml:space="preserve">
+    <value>Navigation et fenêtres</value>
+  </data>
+  <data name="Help_SectionPcPiano" xml:space="preserve">
+    <value>Piano sur clavier PC (si activé)</value>
+  </data>
+  <data name="Help_PcPianoLayoutNote" xml:space="preserve">
+    <value>Utilise la position physique des touches afin que les claviers AZERTY, QWERTZ et QWERTY partagent la même disposition sur deux octaves :</value>
+  </data>
+  <data name="Help_SectionGestures" xml:space="preserve">
+    <value>Gestes tactiles, stylet et souris</value>
+  </data>
+  <data name="Help_KeySpace" xml:space="preserve">
+    <value>Espace</value>
+  </data>
+  <data name="Help_ShortcutPlayPause" xml:space="preserve">
+    <value>Lire / mettre en pause le morceau (frappe aussi le tempo lors de la calibration)</value>
+  </data>
+  <data name="Help_KeyRestart" xml:space="preserve">
+    <value>Ctrl+R / R</value>
+  </data>
+  <data name="Help_ShortcutRestart" xml:space="preserve">
+    <value>Recommencer au début ou au début de la boucle (Ctrl+R avec Piano PC)</value>
+  </data>
+  <data name="Help_KeyLoop" xml:space="preserve">
+    <value>[ / ]</value>
+  </data>
+  <data name="Help_ShortcutLoop" xml:space="preserve">
+    <value>Définir le début (A) / la fin (B) de boucle sur la mesure actuelle</value>
+  </data>
+  <data name="Help_ShortcutLoopClear" xml:space="preserve">
+    <value>Effacer la boucle active</value>
+  </data>
+  <data name="Help_KeyTempo" xml:space="preserve">
+    <value>- / + / =</value>
+  </data>
+  <data name="Help_ShortcutTempo" xml:space="preserve">
+    <value>Réduire / augmenter le tempo de 5 % (25 %–150 %)</value>
+  </data>
+  <data name="Help_KeyToggleWait" xml:space="preserve">
+    <value>Ctrl+W / W</value>
+  </data>
+  <data name="Help_ShortcutToggleWait" xml:space="preserve">
+    <value>Basculer entre Mode Attente et Accompagnement (Ctrl+W avec Piano PC)</value>
+  </data>
+  <data name="Help_KeyCycleHand" xml:space="preserve">
+    <value>Ctrl+H / H</value>
+  </data>
+  <data name="Help_ShortcutCycleHand" xml:space="preserve">
+    <value>Changer la main active (Deux mains → Main droite → Main gauche)</value>
+  </data>
+  <data name="Help_KeyAutoFingering" xml:space="preserve">
+    <value>Ctrl+Maj+F</value>
+  </data>
+  <data name="Help_ShortcutShowFingerings" xml:space="preserve">
+    <value>Afficher ou masquer les doigtés 1–5 sur la Partition et les Notes défilantes</value>
+  </data>
+  <data name="Help_KeyZoom" xml:space="preserve">
+    <value>Ctrl++ / Ctrl+-</value>
+  </data>
+  <data name="Help_ShortcutZoom" xml:space="preserve">
+    <value>Zoomer / dézoomer la Partition (ou pincer / Ctrl+molette)</value>
+  </data>
+  <data name="Help_KeyNavigate" xml:space="preserve">
+    <value>Ctrl+1..4</value>
+  </data>
+  <data name="Help_ShortcutNavigate" xml:space="preserve">
+    <value>Naviguer entre Bibliothèque, Entraînement, Progression et Paramètres</value>
+  </data>
+  <data name="Help_KeyHelp" xml:space="preserve">
+    <value>F1 / ?</value>
+  </data>
+  <data name="Help_ShortcutHelp" xml:space="preserve">
+    <value>Afficher ou masquer cette aide des raccourcis</value>
+  </data>
+  <data name="Help_KeyEscape" xml:space="preserve">
+    <value>Échap</value>
+  </data>
+  <data name="Help_ShortcutEscape" xml:space="preserve">
+    <value>Fermer la fenêtre active ou effacer la recherche de la Bibliothèque</value>
+  </data>
+  <data name="Help_KeyModalScroll" xml:space="preserve">
+    <value>PgPréc / PgSuiv / Début / Fin</value>
+  </data>
+  <data name="Help_ShortcutModalScroll" xml:space="preserve">
+    <value>Faire défiler la fenêtre active (ou flèches Haut / Bas)</value>
+  </data>
+  <data name="Help_KeyCalibrationTap" xml:space="preserve">
+    <value>Espace / Entrée</value>
+  </data>
+  <data name="Help_ShortcutCalibrationTap" xml:space="preserve">
+    <value>Frapper en rythme pendant la calibration de latence</value>
+  </data>
+  <data name="Help_PcPianoLowerKeys" xml:space="preserve">
+    <value>Z X C V B N M , . /</value>
+  </data>
+  <data name="Help_PcPianoLowerDesc" xml:space="preserve">
+    <value>Touches blanches de l'octave inférieure (S D G H J L ; pour les touches noires)</value>
+  </data>
+  <data name="Help_PcPianoUpperKeys" xml:space="preserve">
+    <value>Q W E R T Y U I O P</value>
+  </data>
+  <data name="Help_PcPianoUpperDesc" xml:space="preserve">
+    <value>Touches blanches de l'octave supérieure (2 3 5 6 7 9 0 pour les touches noires)</value>
+  </data>
+  <data name="Help_PcPianoOctaveKeys" xml:space="preserve">
+    <value>PgPréc / PgSuiv</value>
+  </data>
+  <data name="Help_PcPianoOctaveDesc" xml:space="preserve">
+    <value>Décaler la tessiture du Piano PC d'une octave vers le haut / bas</value>
+  </data>
+  <data name="Help_PcPianoSustainKeys" xml:space="preserve">
+    <value>\ / # / Maj droite</value>
+  </data>
+  <data name="Help_PcPianoSustainDesc" xml:space="preserve">
+    <value>Maintenir la pédale forte virtuelle (CC 64)</value>
+  </data>
+  <data name="Help_GestureTimeline" xml:space="preserve">
+    <value>• Chronologie : cliquez ou glissez pour naviguer ; Maj+glisser, clic droit ou appui long tactile/stylet (0,4 s) pour boucler des mesures.</value>
+  </data>
+  <data name="Help_GestureSheetMusic" xml:space="preserve">
+    <value>• Partition : glissez ou utilisez Maj+molette pour parcourir ; pincez ou utilisez Ctrl+molette pour zoomer.</value>
+  </data>
+  <data name="Help_GestureKeyboard" xml:space="preserve">
+    <value>• Clavier de piano : le multi-touch, le stylet ou le clic/glissando à la souris joue des notes en direct.</value>
+  </data>
+  <data name="Calibration_ReadyPhase" xml:space="preserve">
+    <value>Prêt à calibrer</value>
+  </data>
+  <data name="Calibration_IntroBeatSummaryFormat" xml:space="preserve">
+    <value>{0} temps d'introduction + {1} temps cibles</value>
+  </data>
+  <data name="Calibration_IntroInstructionsFormat" xml:space="preserve">
+    <value>Appuyez sur Démarrer, écoutez les {0} temps d'introduction, puis frappez en rythme sur les {1} temps cibles.</value>
+  </data>
+  <data name="Calibration_ActiveInstructions" xml:space="preserve">
+    <value>Appuyez sur n'importe quelle touche de piano, Espace, Entrée ou le bouton Frapper en rythme.</value>
+  </data>
+  <data name="Calibration_StartButton" xml:space="preserve">
+    <value>Démarrer la calibration</value>
+  </data>
+  <data name="Calibration_RestartButton" xml:space="preserve">
+    <value>Recommencer</value>
+  </data>
+  <data name="Calibration_TryAgainButton" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
+  <data name="Calibration_LeadInPhase" xml:space="preserve">
+    <value>Introduction — Écoutez le tempo</value>
+  </data>
+  <data name="Calibration_LeadInBeatFormat" xml:space="preserve">
+    <value>Temps d'introduction {0} / {1}</value>
+  </data>
+  <data name="Calibration_ListeningPhase" xml:space="preserve">
+    <value>Frappez sur chaque temps !</value>
+  </data>
+  <data name="Calibration_TargetBeatFormat" xml:space="preserve">
+    <value>Temps cible {0} / {1}</value>
+  </data>
+  <data name="Calibration_MatchedTapsFormat" xml:space="preserve">
+    <value>Frappes valides : {0} / {1} (min. {2})</value>
+  </data>
+  <data name="Calibration_CompletePhase" xml:space="preserve">
+    <value>Calibration terminée</value>
+  </data>
+  <data name="Calibration_FailedPhase" xml:space="preserve">
+    <value>La calibration doit être relancée</value>
+  </data>
+  <data name="Calibration_OffsetMsFormat" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="Calibration_SuccessWithOutliersFormat" xml:space="preserve">
+    <value>{0} frappes conservées sur {1} ({2} valeur(s) aberrante(s) filtrée(s)). Cliquez sur Enregistrer et appliquer pour utiliser ce décalage.</value>
+  </data>
+  <data name="Calibration_SuccessConsistentFormat" xml:space="preserve">
+    <value>{0} frappes régulières conservées. Cliquez sur Enregistrer et appliquer pour utiliser ce décalage.</value>
+  </data>
+  <data name="Calibration_ErrorNotStarted" xml:space="preserve">
+    <value>La calibration n'a pas démarré.</value>
+  </data>
+  <data name="Calibration_ErrorNotEnoughTapsFormat" xml:space="preserve">
+    <value>Pas assez de frappes enregistrées ({0} sur {1} requises).</value>
+  </data>
+  <data name="Calibration_ErrorInconsistentTapsFormat" xml:space="preserve">
+    <value>Les frappes étaient trop irrégulières ({0} régulières, {1} requises).</value>
+  </data>
+  <data name="Calibration_ErrorGeneric" xml:space="preserve">
+    <value>Nombre insuffisant de frappes régulières enregistrées.</value>
+  </data>
+  <data name="Dialog_RemoveSong_Title" xml:space="preserve">
+    <value>Supprimer le morceau de la bibliothèque ?</value>
+  </data>
+  <data name="Dialog_RemoveSong_BodyFormat" xml:space="preserve">
+    <value>Supprimer définitivement « {0} » de votre bibliothèque, y compris son fichier importé, le réglage des mains et les doigtés enregistrés ? L'historique d'entraînement est conservé.</value>
+  </data>
+  <data name="Dialog_RemoveSong_Primary" xml:space="preserve">
+    <value>Supprimer le morceau</value>
+  </data>
+  <data name="Dialog_RemoveSong_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Title" xml:space="preserve">
+    <value>Réinitialiser tous les paramètres par défaut ?</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Body" xml:space="preserve">
+    <value>Cela réinitialise les choix MIDI et audio, le décalage de latence calibré, les fenêtres de tolérance, les couleurs des mains, le thème, la langue et les réglages de doigté automatique. Votre bibliothèque et votre historique ne seront pas supprimés.</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Primary" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Canvas_WaitingForChord" xml:space="preserve">
+    <value>En attente de l'accord</value>
+  </data>
+  <data name="Canvas_WaitingForChordRemainingFormat" xml:space="preserve">
+    <value>En attente de l'accord, {0} note(s) restante(s).</value>
+  </data>
+  <data name="Canvas_Sustain" xml:space="preserve">
+    <value>Pédale forte</value>
+  </data>
+  <data name="Canvas_SustainActive" xml:space="preserve">
+    <value>PÉDALE ACTIVE (CC64)</value>
+  </data>
+  <data name="Canvas_SustainOff" xml:space="preserve">
+    <value>Pédale relâchée</value>
+  </data>
+  <data name="Canvas_WrongNoteFormat" xml:space="preserve">
+    <value>Faux : {0}</value>
+  </data>
+  <data name="Canvas_CountIn" xml:space="preserve">
+    <value>Décompte</value>
+  </data>
+  <data name="Canvas_CountInFormat" xml:space="preserve">
+    <value>Décompte : {0} / {1}</value>
+  </data>
+  <data name="Canvas_CountInAnnouncementFormat" xml:space="preserve">
+    <value>Temps de décompte {0} sur {1}.</value>
+  </data>
+  <data name="Canvas_NoSongFallingNotes" xml:space="preserve">
+    <value>Sélectionnez un morceau dans la Bibliothèque pour commencer</value>
+  </data>
+  <data name="Canvas_NoSongSheetMusic" xml:space="preserve">
+    <value>Sélectionnez un morceau dans la Bibliothèque pour afficher la partition</value>
+  </data>
+  <data name="Canvas_NoPracticeRuns" xml:space="preserve">
+    <value>Aucune séance d'entraînement pour le moment.</value>
+  </data>
+  <data name="Canvas_FallingNotesName" xml:space="preserve">
+    <value>Notes défilantes et clavier 88 touches</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyName" xml:space="preserve">
+    <value>Clavier de piano interactif 88 touches</value>
+  </data>
+  <data name="Canvas_SheetMusicName" xml:space="preserve">
+    <value>Partition sur double portée</value>
+  </data>
+  <data name="Canvas_TimelineName" xml:space="preserve">
+    <value>Chronologie du morceau</value>
+  </data>
+  <data name="Canvas_AccuracyChartName" xml:space="preserve">
+    <value>Graphique d'évolution de la précision</value>
+  </data>
+  <data name="Canvas_NoSongLoadedSuffix" xml:space="preserve">
+    <value>{0} — Aucun morceau chargé</value>
+  </data>
+  <data name="Canvas_NoScoreLoadedSuffix" xml:space="preserve">
+    <value>{0} — Aucune partition chargée</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyNoSongSuffix" xml:space="preserve">
+    <value>{0} — Clavier seul, aucun morceau chargé</value>
+  </data>
+  <data name="Canvas_FallingNotesStateFormat" xml:space="preserve">
+    <value>{0} — {1}, {2}, {3}, mesure {4}, tempo {5} %</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyTag" xml:space="preserve">
+    <value>clavier seul</value>
+  </data>
+  <data name="Canvas_SheetMusicStateFormat" xml:space="preserve">
+    <value>{0} — {1}, {2}, mesure {3}/{4}, mesure {5} sur {6}, {7}, {8}</value>
+  </data>
+  <data name="Canvas_TimelineStateFormat" xml:space="preserve">
+    <value>{0} — {1} sur {2}, mesure {3} sur {4}, tempo {5} %</value>
+  </data>
+  <data name="Canvas_TimelineLoopSuffixFormat" xml:space="preserve">
+    <value>, boucle mesures {0} à {1}</value>
+  </data>
+  <data name="Canvas_AccuracyChartEmptyFormat" xml:space="preserve">
+    <value>{0} — Aucune séance évaluée enregistrée</value>
+  </data>
+  <data name="Canvas_AccuracyChartSummaryFormat" xml:space="preserve">
+    <value>{0} — {1}, dernière {2} %, moyenne {3} %, record {4} %</value>
+  </data>
+  <data name="Canvas_AccuracyChartLatestRunFormat" xml:space="preserve">
+    <value>Dernière séance enregistrée : {0}.</value>
+  </data>
+  <data name="Canvas_HelpFallingNotes" xml:space="preserve">
+    <value>Touchez ou glissez sur les touches du piano pour jouer des notes.</value>
+  </data>
+  <data name="Canvas_HelpFallingNotesSustain" xml:space="preserve">
+    <value>Pédale forte active. Touchez ou glissez sur les touches du piano pour jouer des notes.</value>
+  </data>
+  <data name="Canvas_HelpSheetMusic" xml:space="preserve">
+    <value>Glissez ou utilisez Maj+molette pour parcourir ; pincez ou utilisez Ctrl+molette pour zoomer.</value>
+  </data>
+  <data name="Canvas_HelpTimeline" xml:space="preserve">
+    <value>Cliquez ou glissez pour naviguer ; Maj+glisser, clic droit ou appui long pour boucler des mesures.</value>
+  </data>
+  <data name="Canvas_HelpTimelineEmpty" xml:space="preserve">
+    <value>Chargez un morceau pour naviguer ou boucler des mesures sur la chronologie.</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChart" xml:space="preserve">
+    <value>Affiche l'évolution chronologique des pourcentages de précision.</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChartEmpty" xml:space="preserve">
+    <value>Terminez une séance évaluée pour remplir le graphique d'évolution de la précision.</value>
+  </data>
+  <data name="Canvas_KeyMajor" xml:space="preserve">
+    <value>majeur</value>
+  </data>
+  <data name="Canvas_KeyMinor" xml:space="preserve">
+    <value>mineur</value>
+  </data>
+  <data name="Canvas_KeySharpsFormat" xml:space="preserve">
+    <value>{0} dièse(s)</value>
+  </data>
+  <data name="Canvas_KeyFlatsFormat" xml:space="preserve">
+    <value>{0} bémol(s)</value>
+  </data>
+  <data name="Canvas_HandBoth" xml:space="preserve">
+    <value>Deux mains</value>
+  </data>
+  <data name="Canvas_HandRight" xml:space="preserve">
+    <value>Main droite</value>
+  </data>
+  <data name="Canvas_HandLeft" xml:space="preserve">
+    <value>Main gauche</value>
+  </data>
+  <data name="Progress_Hotspots_Header" xml:space="preserve">
+    <value>Mesures à travailler</value>
+  </data>
+  <data name="Progress_Hotspots_Subtitle" xml:space="preserve">
+    <value>Mesures comptant le plus de notes manquées ou fausses sur les séances filtrées.</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeFormat" xml:space="preserve">
+    <value>Mesure {0} : {1} erreurs</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeSingleFormat" xml:space="preserve">
+    <value>Mesure {0} : 1 erreur</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBar" xml:space="preserve">
+    <value>Travailler la mesure</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBarTooltipFormat" xml:space="preserve">
+    <value>Ouvrir l'Entraînement en boucle sur la mesure {0}</value>
+  </data>
+  <data name="Progress_Hotspots_Empty" xml:space="preserve">
+    <value>Aucune mesure problématique enregistrée pour ce filtre.</value>
+  </data>
+  <data name="Progress_Filter_AllModes" xml:space="preserve">
+    <value>Tous les modes</value>
+  </data>
+  <data name="Progress_Filter_PlayAlong" xml:space="preserve">
+    <value>Accompagnement</value>
+  </data>
+  <data name="Progress_Filter_WaitMode" xml:space="preserve">
+    <value>Mode Attente</value>
+  </data>
+  <data name="Progress_Filter_FullSong" xml:space="preserve">
+    <value>Morceau complet</value>
+  </data>
+  <data name="Progress_Filter_AllScopes" xml:space="preserve">
+    <value>Toutes les sections</value>
+  </data>
+  <data name="Progress_Filter_LoopOnly" xml:space="preserve">
+    <value>Boucles uniquement</value>
+  </data>
+  <data name="Progress_Filter_ModeAutomationName" xml:space="preserve">
+    <value>Filtrer la progression par mode d'entraînement</value>
+  </data>
+  <data name="Progress_Filter_ScopeAutomationName" xml:space="preserve">
+    <value>Filtrer la progression par portée du morceau</value>
+  </data>
+  <data name="Audio_FallbackNotice" xml:space="preserve">
+    <value>La sortie audio est passée en mode de secours car le périphérique audio actif a changé ou est indisponible.</value>
+  </data>
+  <data name="Audio_StandbyNotice" xml:space="preserve">
+    <value>Aucun périphérique de sortie audio Windows actif n'est détecté. Le piano intégré reprendra automatiquement dès la reconnexion de vos haut-parleurs ou de votre casque.</value>
+  </data>
+  <data name="Storage_RecoveryNotice" xml:space="preserve">
+    <value>Stavefall a détecté un fichier de données endommagé, a mis une copie en quarantaine et a récupéré vos données en toute sécurité.</value>
+  </data>
+  <data name="Storage_SaveErrorNotice" xml:space="preserve">
+    <value>Impossible d'enregistrer les paramètres sur le disque. Les modifications restent actives pour cette session ; vérifiez les autorisations ou l'espace disque.</value>
+  </data>
+  <data name="Crash_UnexpectedNotice" xml:space="preserve">
+    <value>Stavefall s'est fermé de manière inattendue le {0}. Votre bibliothèque, vos paramètres et votre historique sont sauvegardés. Si cela se reproduit, signalez-le en joignant le fichier de plantage le plus récent depuis Paramètres &gt; Données et À propos &gt; Ouvrir les journaux.</value>
+  </data>
+  <data name="Midi_NotConnectedOption" xml:space="preserve">
+    <value>Non connecté</value>
+  </data>
+  <data name="Midi_NoInputStatus" xml:space="preserve">
+    <value>Aucun piano MIDI connecté.</value>
+  </data>
+  <data name="Midi_ScanFailedFormat" xml:space="preserve">
+    <value>Échec de l'analyse des périphériques MIDI ({0}). Cliquez sur Réessayer pour relancer.</value>
+  </data>
+  <data name="Midi_BackendCaptionFormat" xml:space="preserve">
+    <value>{0} · Moteur MIDI : {1}</value>
+  </data>
+  <data name="Practice_EmptyCta" xml:space="preserve">
+    <value>Ouvrir la bibliothèque</value>
+  </data>
+  <data name="Progress_EmptyCta" xml:space="preserve">
+    <value>Commencer l'entraînement</value>
+  </data>
+  <data name="Settings_PianoVolume" xml:space="preserve">
+    <value>Volume du piano intégré</value>
+  </data>
+  <data name="Settings_MetronomeVolume" xml:space="preserve">
+    <value>Volume du métronome</value>
+  </data>
+  <data name="Settings_PianoVolumeDesc" xml:space="preserve">
+    <value>Réglez le volume de lecture du synthétiseur de piano intégré.</value>
+  </data>
+  <data name="Settings_MetronomeVolumeDesc" xml:space="preserve">
+    <value>Réglez le volume des clics du métronome et du décompte.</value>
+  </data>
+  <data name="Settings_VolumeDescription" xml:space="preserve">
+    <value>Réglez le volume de lecture du synthétiseur de piano intégré et des clics du métronome.</value>
+  </data>
+  <data name="Settings_SystemDefaultLanguage" xml:space="preserve">
+    <value>Par défaut du système</value>
+  </data>
+  <data name="Settings_EaseOfAccessLink" xml:space="preserve">
+    <value>Ouvrir les paramètres de taille du texte Windows</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Color_Blue" xml:space="preserve">
+    <value>Bleu</value>
+  </data>
+  <data name="Color_Sky" xml:space="preserve">
+    <value>Ciel</value>
+  </data>
+  <data name="Color_Violet" xml:space="preserve">
+    <value>Violet</value>
+  </data>
+  <data name="Color_Rose" xml:space="preserve">
+    <value>Rose</value>
+  </data>
+  <data name="Color_Green" xml:space="preserve">
+    <value>Vert</value>
+  </data>
+  <data name="Color_Teal" xml:space="preserve">
+    <value>Sarcelle</value>
+  </data>
+  <data name="Color_Orange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="Color_Crimson" xml:space="preserve">
+    <value>Cramoisi</value>
+  </data>
+  <data name="Library_DragDropCaption" xml:space="preserve">
+    <value>Importer MIDI ou MusicXML dans la bibliothèque</value>
+  </data>
+  <data name="Library_ImportPickerCommit" xml:space="preserve">
+    <value>Importer</value>
+  </data>
+  <data name="Library_ImportErrorPickerFormat" xml:space="preserve">
+    <value>Impossible d'ouvrir le sélecteur de fichiers de morceau : {0}</value>
+  </data>
+  <data name="Library_ImportErrorDropFormat" xml:space="preserve">
+    <value>Impossible d'importer le ou les fichiers déposés : {0}</value>
+  </data>
+  <data name="Library_ImportErrorSelected" xml:space="preserve">
+    <value>Impossible d'importer le ou les fichiers de morceau sélectionnés.</value>
+  </data>
+  <data name="Library_ImportErrorFileNotFoundFormat" xml:space="preserve">
+    <value>Impossible d'ouvrir le fichier « {0} » : fichier introuvable.</value>
+  </data>
+  <data name="Library_ImportSuccessOne" xml:space="preserve">
+    <value>1 morceau a été importé dans votre bibliothèque.</value>
+  </data>
+  <data name="Library_ImportSuccessManyFormat" xml:space="preserve">
+    <value>{0} morceaux ont été importés dans votre bibliothèque.</value>
+  </data>
+  <data name="Progress_HistoryLoadFailedFormat" xml:space="preserve">
+    <value>Impossible de charger l'historique d'entraînement ({0}). Utilisez Actualiser pour réessayer.</value>
+  </data>
+  <data name="Main_HistoryUpdateFailedFormat" xml:space="preserve">
+    <value>Impossible de mettre à jour l'historique d'entraînement après la session ({0}).</value>
+  </data>
+  <data name="Library_LoadErrorSelected" xml:space="preserve">
+    <value>Impossible de charger le fichier de morceau sélectionné.</value>
+  </data>
+  <data name="Library_TrackDefaultNameFormat" xml:space="preserve">
+    <value>Piste {0}</value>
+  </data>
+  <data name="Library_LoadingStatus" xml:space="preserve">
+    <value>Chargement des morceaux...</value>
+  </data>
+  <data name="Progress_LoadingStatus" xml:space="preserve">
+    <value>Chargement de l'historique d'entraînement...</value>
+  </data>
+  <data name="Progress_ExportCsvFileType" xml:space="preserve">
+    <value>Fichier CSV</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessSingleFormat" xml:space="preserve">
+    <value>1 séance d'entraînement exportée vers {0}.</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessFormat" xml:space="preserve">
+    <value>{0} séances d'entraînement exportées vers {1}.</value>
+  </data>
+  <data name="Progress_ExportCsvErrorFormat" xml:space="preserve">
+    <value>Impossible d'exporter l'historique CSV : {0}</value>
+  </data>
+  <data name="Settings_BackupZipFileType" xml:space="preserve">
+    <value>Archive ZIP</value>
+  </data>
+  <data name="Settings_BackupSuccessFormat" xml:space="preserve">
+    <value>Sauvegarde enregistrée ({0} fichier(s)) dans {1}.</value>
+  </data>
+  <data name="Settings_BackupErrorFormat" xml:space="preserve">
+    <value>Impossible d'exporter l'archive de sauvegarde : {0}</value>
+  </data>
+  <data name="Settings_RestoreErrorFormat" xml:space="preserve">
+    <value>Impossible de restaurer l'archive de sauvegarde : {0}</value>
+  </data>
+  <data name="Settings_LogsNotCreated" xml:space="preserve">
+    <value>Le dossier des journaux de diagnostic n'a pas encore été créé.</value>
+  </data>
+  <data name="Settings_LogsOpenErrorFormat" xml:space="preserve">
+    <value>Impossible d'ouvrir le dossier des journaux : {0}</value>
+  </data>
+  <data name="Settings_LinkOpenErrorFormat" xml:space="preserve">
+    <value>Impossible d'ouvrir le lien : {0}</value>
+  </data>
+  <data name="Tooltip_SelectMidiInput" xml:space="preserve">
+    <value>Sélectionner le clavier d'entrée MIDI</value>
+  </data>
+  <data name="Tooltip_SelectAudioOutput" xml:space="preserve">
+    <value>Sélectionner la sortie audio de lecture MIDI</value>
+  </data>
+  <data name="Tooltip_PcPiano" xml:space="preserve">
+    <value>Jouer des notes de piano sur votre clavier PC</value>
+  </data>
+  <data name="Tooltip_NavLibrary" xml:space="preserve">
+    <value>Bibliothèque de morceaux</value>
+  </data>
+  <data name="Tooltip_NavPractice" xml:space="preserve">
+    <value>Studio d'entraînement</value>
+  </data>
+  <data name="Tooltip_NavProgress" xml:space="preserve">
+    <value>Progression d'entraînement</value>
+  </data>
+  <data name="Tooltip_NavHelp" xml:space="preserve">
+    <value>Raccourcis clavier et gestes (F1)</value>
+  </data>
+  <data name="Tooltip_NavSettings" xml:space="preserve">
+    <value>Paramètres</value>
+  </data>
+  <data name="Tooltip_RemoveSong" xml:space="preserve">
+    <value>Supprimer le morceau sélectionné de votre bibliothèque</value>
+  </data>
+  <data name="Tooltip_PracticeSong" xml:space="preserve">
+    <value>Travailler ce morceau</value>
+  </data>
+  <data name="Tooltip_PracticeMode" xml:space="preserve">
+    <value>Mode d'évaluation d'entraînement</value>
+  </data>
+  <data name="Tooltip_PracticeHand" xml:space="preserve">
+    <value>Main active à travailler</value>
+  </data>
+  <data name="Tooltip_ViewMode" xml:space="preserve">
+    <value>Notes défilantes, Partition ou Vue partagée</value>
+  </data>
+  <data name="Tooltip_LoopStartBar" xml:space="preserve">
+    <value>Mesure de début de boucle</value>
+  </data>
+  <data name="Tooltip_LoopEndBar" xml:space="preserve">
+    <value>Mesure de fin de boucle</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerStart" xml:space="preserve">
+    <value>Tempo de départ de la progression de tempo (%)</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerGoal" xml:space="preserve">
+    <value>Objectif de précision pour valider une passe (%)</value>
+  </data>
+  <data name="Tooltip_QuantizationGrid" xml:space="preserve">
+    <value>Grille de quantification de la partition</value>
+  </data>
+  <data name="Tooltip_SplitViewDivider" xml:space="preserve">
+    <value>Faites glisser pour redimensionner la partition et les notes défilantes</value>
+  </data>
+  <data name="A11y_InputStatusButton" xml:space="preserve">
+    <value>Paramètres MIDI et piano sur clavier</value>
+  </data>
+  <data name="A11y_MidiInputDevice" xml:space="preserve">
+    <value>Périphérique d'entrée MIDI</value>
+  </data>
+  <data name="A11y_PlaybackOutputMode" xml:space="preserve">
+    <value>Mode de sortie de lecture MIDI</value>
+  </data>
+  <data name="A11y_MidiOutputPort" xml:space="preserve">
+    <value>Port de sortie MIDI</value>
+  </data>
+  <data name="A11y_MidiThruToggle" xml:space="preserve">
+    <value>Retour audio MIDI-Thru</value>
+  </data>
+  <data name="A11y_PcPianoToggle" xml:space="preserve">
+    <value>Activer ou désactiver le piano sur clavier PC</value>
+  </data>
+  <data name="A11y_SongLibraryList" xml:space="preserve">
+    <value>Liste de la bibliothèque de morceaux</value>
+  </data>
+  <data name="A11y_SongPitchSplit" xml:space="preserve">
+    <value>Point de partage de hauteur du morceau</value>
+  </data>
+  <data name="A11y_TrackHandAssignment" xml:space="preserve">
+    <value>Attribution de main de la piste</value>
+  </data>
+  <data name="A11y_MetronomeBeatPulse" xml:space="preserve">
+    <value>Impulsion visuelle du métronome</value>
+  </data>
+  <data name="A11y_PlayPauseSong" xml:space="preserve">
+    <value>Lire ou mettre en pause le morceau</value>
+  </data>
+  <data name="A11y_PracticeMode" xml:space="preserve">
+    <value>Mode d'entraînement</value>
+  </data>
+  <data name="A11y_PracticeHand" xml:space="preserve">
+    <value>Main d'entraînement</value>
+  </data>
+  <data name="A11y_ViewMode" xml:space="preserve">
+    <value>Mode d'affichage</value>
+  </data>
+  <data name="A11y_TempoDecrease" xml:space="preserve">
+    <value>Réduire le tempo de 5 pour cent</value>
+  </data>
+  <data name="A11y_TempoSlider" xml:space="preserve">
+    <value>Pourcentage de tempo</value>
+  </data>
+  <data name="A11y_TempoIncrease" xml:space="preserve">
+    <value>Augmenter le tempo de 5 pour cent</value>
+  </data>
+  <data name="A11y_MoreOptionsToggle" xml:space="preserve">
+    <value>Afficher plus d'options d'entraînement</value>
+  </data>
+  <data name="A11y_LoopStartBar" xml:space="preserve">
+    <value>Mesure de début de boucle</value>
+  </data>
+  <data name="A11y_LoopEndBar" xml:space="preserve">
+    <value>Mesure de fin de boucle</value>
+  </data>
+  <data name="A11y_SpeedTrainerStart" xml:space="preserve">
+    <value>Pourcentage de tempo de départ de la progression de tempo</value>
+  </data>
+  <data name="A11y_SpeedTrainerGoal" xml:space="preserve">
+    <value>Seuil de précision en pourcentage de la progression de tempo</value>
+  </data>
+  <data name="A11y_QuantizationGrid" xml:space="preserve">
+    <value>Grille de quantification de la partition</value>
+  </data>
+  <data name="A11y_FallSpeedSlider" xml:space="preserve">
+    <value>Zoom de vitesse de défilement des notes</value>
+  </data>
+  <data name="A11y_SplitViewDivider" xml:space="preserve">
+    <value>Redimensionner la partition et les notes défilantes</value>
+  </data>
+  <data name="A11y_ProgressSongFilter" xml:space="preserve">
+    <value>Filtrer la progression par morceau</value>
+  </data>
+  <data name="A11y_LatencyOffsetMs" xml:space="preserve">
+    <value>Décalage de latence en millisecondes</value>
+  </data>
+  <data name="A11y_PerfectWindowMs" xml:space="preserve">
+    <value>Fenêtre rythmique Parfait en millisecondes</value>
+  </data>
+  <data name="A11y_GoodWindowMs" xml:space="preserve">
+    <value>Fenêtre rythmique Bien en millisecondes</value>
+  </data>
+  <data name="A11y_OkWindowMs" xml:space="preserve">
+    <value>Fenêtre rythmique Correct en millisecondes</value>
+  </data>
+  <data name="A11y_PlayModeStartReadiness" xml:space="preserve">
+    <value>Préparation au démarrage en mode Accompagnement</value>
+  </data>
+  <data name="A11y_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>Secondes du compte à rebours de démarrage</value>
+  </data>
+  <data name="A11y_AppTheme" xml:space="preserve">
+    <value>Thème de l'application</value>
+  </data>
+  <data name="A11y_InterfaceTextSize" xml:space="preserve">
+    <value>Taille du texte de l'interface</value>
+  </data>
+  <data name="A11y_DisplayLanguage" xml:space="preserve">
+    <value>Langue d'affichage</value>
+  </data>
+  <data name="A11y_DefaultFallSpeed" xml:space="preserve">
+    <value>Vitesse par défaut de défilement des notes</value>
+  </data>
+  <data name="A11y_ShowNoteNamesToggle" xml:space="preserve">
+    <value>Afficher les noms de notes sur les touches et blocs</value>
+  </data>
+  <data name="A11y_DefaultSplitPoint" xml:space="preserve">
+    <value>Point de partage monopiste par défaut</value>
+  </data>
+  <data name="A11y_RightHandHexColor" xml:space="preserve">
+    <value>Couleur hexadécimale main droite</value>
+  </data>
+  <data name="A11y_LeftHandHexColor" xml:space="preserve">
+    <value>Couleur hexadécimale main gauche</value>
+  </data>
+  <data name="A11y_PianoVolumeSlider" xml:space="preserve">
+    <value>Pourcentage de volume du piano intégré</value>
+  </data>
+  <data name="A11y_MetronomeVolumeSlider" xml:space="preserve">
+    <value>Pourcentage de volume du métronome</value>
+  </data>
+  <data name="A11y_CalibrationTempo" xml:space="preserve">
+    <value>Tempo de calibration en battements par minute</value>
+  </data>
+  <data name="A11y_CalibrationBeatProgress" xml:space="preserve">
+    <value>Progression du temps</value>
+  </data>
+  <data name="A11y_ThirdPartyNotices" xml:space="preserve">
+    <value>Mentions tierces et licences open source</value>
+  </data>
+  <data name="Count_Notes_One" xml:space="preserve">
+    <value>1 note</value>
+  </data>
+  <data name="Count_Notes_Two" xml:space="preserve">
+    <value>2 notes</value>
+  </data>
+  <data name="Count_Notes_Few" xml:space="preserve">
+    <value>{0} notes</value>
+  </data>
+  <data name="Count_Notes_Many" xml:space="preserve">
+    <value>{0} notes</value>
+  </data>
+  <data name="Count_Tracks_One" xml:space="preserve">
+    <value>1 piste</value>
+  </data>
+  <data name="Count_Tracks_Two" xml:space="preserve">
+    <value>2 pistes</value>
+  </data>
+  <data name="Count_Tracks_Few" xml:space="preserve">
+    <value>{0} pistes</value>
+  </data>
+  <data name="Count_Tracks_Many" xml:space="preserve">
+    <value>{0} pistes</value>
+  </data>
+  <data name="Count_Mistakes_One" xml:space="preserve">
+    <value>1 erreur</value>
+  </data>
+  <data name="Count_Mistakes_Two" xml:space="preserve">
+    <value>2 erreurs</value>
+  </data>
+  <data name="Count_Mistakes_Few" xml:space="preserve">
+    <value>{0} erreurs</value>
+  </data>
+  <data name="Count_Mistakes_Many" xml:space="preserve">
+    <value>{0} erreurs</value>
+  </data>
+  <data name="Count_Songs_One" xml:space="preserve">
+    <value>1 morceau</value>
+  </data>
+  <data name="Count_Songs_Two" xml:space="preserve">
+    <value>2 morceaux</value>
+  </data>
+  <data name="Count_Songs_Few" xml:space="preserve">
+    <value>{0} morceaux</value>
+  </data>
+  <data name="Count_Songs_Many" xml:space="preserve">
+    <value>{0} morceaux</value>
+  </data>
+  <data name="Count_Runs_One" xml:space="preserve">
+    <value>1 séance</value>
+  </data>
+  <data name="Count_Runs_Two" xml:space="preserve">
+    <value>2 séances</value>
+  </data>
+  <data name="Count_Runs_Few" xml:space="preserve">
+    <value>{0} séances</value>
+  </data>
+  <data name="Count_Runs_Many" xml:space="preserve">
+    <value>{0} séances</value>
   </data>
 </root>

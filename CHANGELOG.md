@@ -5,6 +5,24 @@ All notable changes to **Stavefall** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-29
+
+Comprehensive stability, 8-language localization, accessibility, audio/MIDI reliability, core musical accuracy, and packaging hardening release for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).
+
+### Added
+- **Complete 8-Language Localization & Arabic BiDi/Plural Foundation:** Expanded all 8 `.resx` catalogs (`en-US`, `zh-CN`, `ja-JP`, `ko-KR`, `es-ES`, `fr-FR`, `de-DE`, and `ar-SA` RTL) to **605 verified keys** with full `LocalizationService` property coverage for `ShortcutsHelpOverlay`, `CalibrationDialog` / `CalibrationViewModel`, all 4 Skia canvases and `CanvasAutomationPeers`, destructive confirmation dialogs, Progress mistake hotspots & mode/scope filters, runtime InfoBars, hand color presets, all 19 XAML tooltips, and all non-redundant UIA names; added `LocalizationService.FormatCount(...)` supporting Arabic's four grammatical plural bands (`1`, `2`, `3–10`, `0`/`11+`) and localized `"System Default"` in the language selector.
+- **Destructive Action Confirmations & Pianist Ergonomics:** Added confirmation `ContentDialog` contracts for **Remove Song** and **Reset Defaults** (preserving `StarterSongsOffered` and `HasSeenAutoFingeringTip`), **Progress** mistake hotspots (`Practice Bar`) and mode/scope filters, **Built-in Piano** and **Metronome** volume controls, empty-state CTAs, and **LocalizationV14ParityTests**.
+- **Cross-Process Storage & Packaging Hardening:** Added cross-process `StoragePathCoordinator` named `Mutex` synchronization, `Backup`/`Restore` validation and rollback safety, `IsSafeLibraryFileName` hardening, overridable `WindowsPackageType` (`None` / `MSIX`), dead publish payload trimming, and `BenchmarkHook` Release DLL byte-scan contract verification.
+
+### Changed
+- **Audio & MIDI Reliability:** Replaced `AudioMixer.Mix` soft-clipping with a $C^1$-continuous soft-knee limiter, added WASAPI unplug standby auto-recovery and silent-idle auto-suspend, moved WinRT MIDI scans/opens off the UI thread with reliable WinMM fallback, decoupled `midiInProc` from output opens/sends, and added `CC64` sustain coalescing and half-pedal handling.
+- **Core Practice Engine, MusicXML, Quantizer & Auto Fingering:** Hardened `MusicXmlImporter` against memory-exhaustion inputs while adding `<voice>` cross-staff ties, `<pedal>` CC64, pickup/additive meters, and bounded repeat/volta unrolling; added beat-level triplet quantization and beat-boundary splitting; honored single-note anchors and partial bar-range continuity in `PianoPlayerHandOptimizer`; and preserved loop-tail grace windows, Wait-mode accompaniment timing, and Play-Along pause rewind pending notes.
+- **Documentation Refresh:** Updated `docs/USER_GUIDE.md` (v1.1–v1.4 features, WASAPI/Bluetooth audio troubleshooting, MSIX vs. Portable comparison & migration, and accurate `WinRT MIDI 1.0` terminology), `docs/ARCHITECTURE.md` (8 `PracticeState` values and `Fingering` engine), `docs/DEVELOPER_GUIDE.md`, `docs/RELEASE_CHECKLIST.md`, `docs/_config.yml` (excluding `INVARIANTS_AND_PROOFS.md`), `docs/STORE_LISTING.md` (`26-auto-fingering.png` raw capture path), and `README.md`.
+
+### Fixed
+- **Arabic (`ar-SA`), French (`fr-FR`), Spanish (`es-ES`) & Hygiene Defects:** Replaced literal Arabic `نظيف` with `متقنة` in Speed Trainer strings, wrapped `≥` comparisons and technical extensions (`.mid`, `.midi`, `.musicxml`, `.mxl`, `.xml`, `.zip`) in Unicode BiDi LRI/PDI isolates (`\u2066...\u2069`) so RTL never mirrors `≥` to `≤`, fixed Arabic `3–10` plural grammar (`AutoFingering_DepthNotesFormat` `{0} نغمات`), unified `مقطوعة`/`أغنية` terminology, standardized `fr-FR` (`Correct`) and `es-ES` (`Aceptable` / `Pedal`) labels, fixed the crash-recovery banner navigation path (`Settings > Data & About > Open Logs`), included `.xml` in `Library_EmptySubtitle`, and pruned 5 dead `.resx` keys (40 entries) and 2 unused `LocalizationService` wrapper properties.
+- **Crash, Race & Diagnostic Fixes:** Eliminated the `WasapiAudioOutput.Stop()` `_audioWakeEvent` null-race crash, made `RollingFileLogSink.Write` strictly non-blocking with out-of-band flush barriers, offloaded `UnobservedTaskException` logging off the GC Finalizer thread to `unobserved-*.log`, redacted `%USERPROFILE%` paths in diagnostics, and fixed `SettingsStore` coalesced persistence recovery.
+
 ## [1.3.1] - 2026-12-28
 
 Auto Fingering UX, persistence, and responsive layout polish update for **Stavefall** on **WinUI 3 & Fluent 2** (`win-x64` and `win-arm64`).

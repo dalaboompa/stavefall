@@ -30,6 +30,10 @@ public sealed class RunHistoryStore
     public string HistoryDirectory => _historyDirectory;
     /// <summary>Gets the full path to <c>runs.json</c>.</summary>
     public string RunsFilePath => _runsFilePath;
+    /// <summary>Gets the most recent corrupt-file recovery notice recorded for <c>runs.json</c>, if any.</summary>
+    public StorageRecoveryNotice? LastRecoveryNotice => _coordinator.LastRecoveryNotice;
+    /// <summary>Clears <see cref="LastRecoveryNotice"/> after the UI has acknowledged it.</summary>
+    public void ClearRecoveryNotice() => _coordinator.LastRecoveryNotice = null;
     internal bool HasLibraryService => _libraryService is not null;
 
     /// <summary>Gets the number of recorded runs queued in memory after a transient file lock.</summary>
@@ -97,11 +101,27 @@ public sealed class RunHistoryStore
     {
         long start = Environment.TickCount64;
         bool drained = _coordinator.Flush(timeout);
-        if (drained)
+        if (drained && PendingRunCount > 0)
         {
-            PersistPendingAfterFlush();
+            TimeSpan beforePending = ComputeRemainingTimeout(timeout, start);
+            if (beforePending == Timeout.InfiniteTimeSpan)
+            {
+                PersistPendingAfterFlush();
+            }
+            else if (beforePending > TimeSpan.Zero)
+            {
+                Task<bool> retryTask = _coordinator.EnqueueAsync(() => TryPersistPendingCore(asyncLibraryUpdate: false));
+                if (!retryTask.Wait(beforePending))
+                {
+                    drained = false;
+                }
+            }
+            else
+            {
+                drained = false;
+            }
         }
-        TimeSpan remaining = timeout == Timeout.InfiniteTimeSpan ? timeout : TimeSpan.FromMilliseconds(Math.Max(0L, (long)timeout.TotalMilliseconds - (Environment.TickCount64 - start)));
+        TimeSpan remaining = ComputeRemainingTimeout(timeout, start);
         bool ok = drained && (_libraryService is null || _libraryService.Flush(remaining)) && PendingRunCount == 0;
         if (!ok)
         {
@@ -109,6 +129,11 @@ public sealed class RunHistoryStore
         }
         return ok;
     }
+
+    private static TimeSpan ComputeRemainingTimeout(TimeSpan timeout, long startTickMs)
+        => timeout == Timeout.InfiniteTimeSpan
+            ? timeout
+            : TimeSpan.FromMilliseconds(Math.Max(0L, (long)timeout.TotalMilliseconds - (Environment.TickCount64 - startTickMs)));
 
     /// <summary>Asynchronously waits until all previously queued writes complete.</summary>
     public async Task FlushAsync(CancellationToken cancellationToken = default)
@@ -434,7 +459,7 @@ public sealed class RunHistoryStore
         return new RunHistoryIndexState(runs, new ReadOnlyCollection<PracticeRunResult>(runs), bySong, bestBySong, runIds, stamp);
     }
 
-    private static bool IsValidRun([NotNullWhen(true)] PracticeRunResult? r)
+    internal static bool IsValidRun([NotNullWhen(true)] PracticeRunResult? r)
         => r is not null && !string.IsNullOrWhiteSpace(r.Id) && !string.IsNullOrWhiteSpace(r.SongId)
             && Enum.IsDefined(r.Mode) && Enum.IsDefined(r.Hand) && double.IsFinite(r.AccuracyPercent)
             && r.TotalExpectedNotes >= 0 && r.PerfectCount >= 0 && r.GoodCount >= 0 && r.OkCount >= 0

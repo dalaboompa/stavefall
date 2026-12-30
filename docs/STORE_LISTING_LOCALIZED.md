@@ -1,4 +1,4 @@
-# Localized Microsoft Store Listings: Stavefall 1.3.1
+# Localized Microsoft Store Listings: Stavefall 1.4.0
 
 Copy-paste-ready **plain text** for Partner Center (**Store listings**) covering all 7 additional package languages declared in `packaging/msix/AppxManifest.xml`:
 
@@ -77,13 +77,13 @@ dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj -c Release -p:P
 • 原生 Windows 11 / Windows 10 设计，支持浅色、深色与高对比度主题、文字缩放、屏幕阅读器及多语言界面。
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-Stavefall 1.3.1 全面打磨了自动指法体验，带来更直观的状态反馈、无缝同步的设置以及更流畅的响应式界面布局：
-• 更可靠的自动指法重新生成：修复了选择“保留现有指法作为锚点”后再次运行自动指法时，先前自动生成的指法可能锁定全部音符的问题；更改手掌大小、搜索深度或手部范围现可顺畅更新指法，同时继续保留原始 MusicXML 锚点。
-• 即时可见与实时状态提示：应用自动指法时现会自动开启“显示指法 (1–5)”，并在暂停状态下立即刷新五线谱与瀑布流画布；练习工具栏新增激活状态标记与当前设置胶囊，通知栏也会清晰显示本次更新的音符数量。
-• 设置双向同步与默认手部选项：最近应用的手掌大小、搜索深度与手部范围现与“设置 → 自动指法”保持双向同步，并新增“默认生成指法的手部”设置卡片。
-• 布局、键盘与 RTL 细节优化：优化了窄窗口下自动指法对话框与设置卡片的响应式排版，修复了焦点位于自动指法按钮时空格键的行为，并完善了从右到左（RTL）菜单对齐效果。
+Stavefall 1.4.0 在 8 国语言本地化、无障碍体验、音频与 MIDI 稳定性、乐谱准确度及日常练琴体验方面带来全面升级：
+• 错音热点与独立音量控制：在“进度”中按练习模式或整曲筛选历史记录，查看全曲库错音热点小节并一键“练习此小节”；在“设置”中新增内置钢琴与节拍器独立音量滑块。
+• 完整的 8 语言与无障碍优化：快捷键指南、延迟校准、屏幕阅读器播报与全部悬浮提示现已完整支持 8 种语言，优化了阿拉伯语从右到左（RTL）排版，支持高对比度画布实时适配及界面文字缩放。
+• 更可靠的音频与 MIDI：拔插耳机或音箱后自动恢复音频输出，加入平滑柔膝限幅防削波，优化 USB 与蓝牙 MIDI 异步检测与延音踏板处理，并支持资源管理器单实例打开乐谱。
+• 乐谱准确度与数据安全：增强 MusicXML 反复记号、踏板、弱起小节与跨谱表连音线解析，改进三连音记谱与自动指法小节衔接，并为移除曲目与重置设置新增确认对话框。
 ```
 
 ### Product features (19)
@@ -167,13 +167,13 @@ USB & Bluetooth MIDI 対応
 • Windows 11／10 ネイティブ設計で、ライト／ダーク／コントラストテーマ、文字サイズ調整、スクリーンリーダー、多言語 UI に対応しています。
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-Stavefall 1.3.1 では、自動運指の操作性、設定との同期、レスポンシブレイアウトをきめ細かく改善しました：
-• 自動運指の再実行を改善：「既存の運指をアンカーとして保持」を選んだ状態で自動運指を再実行すると前回の自動運指が固定されてしまう不具合を修正しました。オリジナルの MusicXML アンカーは維持しつつ、手のサイズ・探索深度・対象の手を変更してスムーズに再計算できます。
-• 即時表示と分かりやすい状態フィードバック：自動運指を適用すると「運指を表示 (1–5)」が自動でオンになり、一時停止中でも楽譜とフォーリングノーツを即座に再描画します。練習ツールバーに適用中バッジと設定ピルを追加し、更新された音符数も分かりやすく通知します。
-• 設定との双方向同期と「既定の運指を付ける手」：最後に適用した手のサイズ・探索深度・対象の手が「設定 → 自動運指」と双方向に同期されるようになり、新たに「既定の運指を付ける手」設定カードを追加しました。
-• レイアウト・キーボード・RTL の改善：狭いウィンドウ幅での自動運指ダイアログや設定カードのレイアウトを最適化し、自動運指ボタンにフォーカスがある際の Space キー操作や右から左（RTL）メニュー表示を整えました。
+Stavefall 1.4.0 では、8 言語ローカライズ、アクセシビリティ、オーディオ・MIDI の安定性、楽譜の精度、および練習の快適さを大幅に強化しました：
+• ミスが多い小節と独立音量調整：「進捗」画面で練習モード別・全曲フィルターやミスが多い小節の一覧からワンクリックで「この小節を練習」でき、「設定」では内蔵ピアノとメトロノームの音量を個別に調整できます。
+• 完全な 8 言語対応とアクセシビリティ：ショートカット一覧、遅延キャリブレーション、スクリーンリーダー読み上げ、ツールチップを全 8 言語に対応させ、ハイコントラスト表示と文字サイズ拡大を楽譜・UI 全体へ反映しました。
+• 安定したオーディオと MIDI：ヘッドホンやスピーカーの抜き差し後に自動で音声出力を復旧し、滑らかなソフトリミッター、非同期の USB・Bluetooth MIDI 検出、サステインペダル処理の改善、単一インスタンスでのファイル起動に対応しました。
+• 楽譜精度と誤操作防止：MusicXML の反復記号・ペダル・弱起・譜表をまたぐタイや 3 連符表記、自動運指の小節範囲のつながりを改善し、曲の削除や設定リセット時に確認ダイアログを追加しました。
 ```
 
 ### Product features (19)
@@ -257,13 +257,13 @@ USB 및 블루투스 MIDI 지원
 • 라이트·다크·고대비 테마, 글꼴 크기 조절, 스크린 리더, 다국어 UI를 갖춘 네이티브 Windows 11/10 앱입니다.
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-Stavefall 1.3.1은 자동 운지법의 시각적 피드백, 설정 동기화 및 반응형 레이아웃을 한층 정교하게 다듬었습니다:
-• 안정적인 자동 운지법 재실행: '기존 운지법을 기준점(앵커)으로 유지' 옵션으로 자동 운지법을 다시 실행할 때 이전 자동 생성 운지법이 고정되던 문제를 수정했습니다. 원본 MusicXML 기준점은 유지하면서 손 크기, 탐색 깊이, 적용 손 변경이 깔끔하게 반영됩니다.
-• 즉시 표시 및 실시간 상태 안내: 자동 운지법을 적용하면 '운지법 표시 (1–5)'가 자동으로 켜지고 일시 정지 중에도 악보와 폴링 노트가 즉시 다시 그려집니다. 연습 도구 모음에 활성 배지와 적용 설정 표시가 추가되었으며, 변경된 음표 수도 정확히 알려줍니다.
-• 설정 양방향 동기화 및 기본 운지법 적용 손 추가: 마지막으로 적용한 손 크기, 탐색 깊이, 적용 손이 '설정 → 자동 운지법'과 양방향으로 동기화되며, 새 '기본 운지법 적용 손' 설정 카드가 추가되었습니다.
-• 레이아웃, 키보드 및 RTL 개선: 좁은 창 너비에서도 자동 운지법 대화 상자와 설정 카드가 깔끔하게 배치되도록 반응형 레이아웃을 개선하고, 자동 운지법 버튼의 Space 키 동작 및 오른쪽에서 왼쪽(RTL) 메뉴 정렬을 다듬었습니다.
+Stavefall 1.4.0은 8개 언어 현지화, 접근성, 오디오·MIDI 안정성, 악보 정확도 및 연습 편의성을 대폭 강화했습니다:
+• 실수 집중 마디 및 독립 볼륨 제어: 진도 화면에서 연습 모드별·전체 곡 필터와 실수가 잦은 마디를 확인하고 '이 마디 연습'으로 바로 이동할 수 있으며, 설정에서 내장 피아노와 메트로놈 볼륨을 각각 조절할 수 있습니다.
+• 완전한 8개 언어 및 접근성 지원: 단축키 안내, 지연 보정, 스크린 리더 안내, 도구 설명을 8개 언어 전체로 확장하고, 실시간 Windows 고대비 캔버스와 인터페이스 글꼴 크기 조절을 개선했습니다.
+• 안정적인 오디오 및 MIDI: 이어폰·스피커 연결 해제 후 자동 오디오 복구, 부드러운 소프트 리미터, 비차단 USB·블루투스 MIDI 검색, 서스테인 페달 처리 개선, 파일 탐색기 단일 인스턴스 열기를 지원합니다.
+• 악보 정확도 및 안전장치: MusicXML 도돌이표·페달·못갖춘마디·보표 간 붙임줄과 셋잇단음표 표기, 자동 운지법 마디 범위 연결을 개선했으며, 곡 삭제와 설정 초기화 시 확인 대화 상자를 추가했습니다.
 ```
 
 ### Product features (19)
@@ -347,13 +347,13 @@ SIGUE TU PROGRESO CON PRIVACIDAD TOTAL
 • Diseño nativo para Windows 11 y Windows 10 con temas Claro, Oscuro y Contraste de Windows, ajuste de texto, compatibilidad con lectores de pantalla e interfaz multilingüe.
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-Stavefall 1.3.1 perfecciona Digitación automática con estado visual más claro, sincronización con Configuración y mejoras de diseño adaptable:
-• Reejecución fiable: se corrigió un problema por el que volver a ejecutar Digitación automática con «Mantener existentes como anclas» bloqueaba digitaciones generadas previamente; cambiar tamaño de mano, profundidad o manos ahora actualiza los dedos conservando las anclas originales de MusicXML.
-• Visibilidad inmediata y estado activo: aplicar Digitación automática activa automáticamente Mostrar digitaciones (1–5), redibuja Partitura y Notas descendentes al instante incluso en pausa, añade un indicador con el ajuste activo en la barra de práctica y detalla cuántas notas cambiaron.
-• Sincronización con Configuración: el tamaño de mano, la profundidad de búsqueda y las manos aplicadas se sincronizan con Configuración > Digitación automática, que añade la opción Manos predeterminadas a digitar.
-• Diseño, teclado y RTL: diseño adaptable mejorado en el diálogo de Digitación automática y tarjetas de Configuración en ventanas estrechas, corrección de la tecla Espacio en el botón dividido y mejor alineación de menús RTL.
+Stavefall 1.4.0 trae grandes mejoras en localización en 8 idiomas, accesibilidad, estabilidad de audio y MIDI, precisión musical y comodidad de práctica:
+• Compases con más errores y controles de volumen: consulta en Progreso los compases donde más fallas, salta directamente con Practicar compás, filtra el historial por modo o canción completa y ajusta por separado el volumen del Piano integrado y del Metrónomo en Configuración.
+• Localización completa en 8 idiomas y accesibilidad: Guía de atajos, Calibración de latencia, lectores de pantalla y sugerencias totalmente traducidos, mejor diseño RTL en árabe, alto contraste de Windows en tiempo real y escala de texto adaptable en toda la interfaz y los lienzos.
+• Audio y MIDI más fiables: recuperación automática del audio al desconectar o reconectar auriculares y altavoces, limitador suave sin distorsión, detección asíncrona de MIDI USB y Bluetooth, mejor gestión del pedal de sustain y apertura en instancia única desde el Explorador de archivos.
+• Precisión musical y seguridad: compatibilidad ampliada con MusicXML (repeticiones, casillas, pedales, anacrusas y ligaduras entre pentagramas), tresillos por pulso, mejor continuidad en Digitación automática y diálogos de confirmación al quitar canciones o restablecer ajustes.
 ```
 
 ### Product features (19)
@@ -437,13 +437,13 @@ SUIVEZ VOS PROGRÈS EN TOUTE CONFIDENTIALITÉ
 • Interface native Windows 11/10 avec thèmes Clair, Sombre et Contraste élevé, mise à l'échelle du texte, lecteur d'écran et interface multilingue.
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-Stavefall 1.3.1 affine le Doigté automatique avec un retour visuel plus clair, une synchronisation avec Paramètres et une mise en page plus fluide :
-• Relance fiable du Doigté automatique : correction d'un problème où l'option « Conserver les doigtés existants comme repères » verrouillait les doigtés générés précédemment ; changer la taille de main, la profondeur ou les mains recalcule désormais les doigtés tout en préservant les repères MusicXML d'origine.
-• Visibilité immédiate et statut en direct : appliquer le Doigté automatique active automatiquement Afficher les doigtés (1–5), rafraîchit aussitôt la Partition et les Notes défilantes même en pause, affiche un badge et le réglage actif dans la barre d'entraînement et précise le nombre de notes modifiées.
-• Synchronisation avec Paramètres : la taille de main, la profondeur de recherche et les mains appliquées restent synchronisées avec Paramètres > Doigté automatique, qui ajoute la carte Mains à doigter par défaut.
-• Mise en page, clavier et RTL : mise en page réactive améliorée pour la fenêtre Doigté automatique et les cartes de Paramètres sur écran étroit, correction de la touche Espace sur le bouton partagé et alignement affiné des menus RTL.
+Stavefall 1.4.0 apporte des améliorations majeures en localisation (8 langues), accessibilité, fiabilité audio et MIDI, précision musicale et confort de pratique :
+• Mesures à travailler et volumes indépendants : repérez vos mesures les plus difficiles dans Progrès, lancez-les directement via Travailler cette mesure, filtrez l'historique par mode ou morceau complet et réglez séparément le volume du Piano intégré et du Métronome dans Paramètres.
+• 8 langues complètes et accessibilité : Guide des raccourcis, Calibration de latence, annonces de lecteur d'écran et infobulles entièrement traduits, mise en page RTL arabe affinée, contraste élevé Windows en direct et mise à l'échelle du texte sur l'interface et les partitions.
+• Audio et MIDI plus fiables : reprise automatique de l'audio après débranchement d'un casque ou haut-parleur, limiteur doux sans saturation, détection asynchrone des claviers MIDI USB et Bluetooth, meilleure gestion de la pédale forte et ouverture en instance unique depuis l'Explorateur.
+• Précision musicale et sécurité : prise en charge enrichie de MusicXML (reprises, pédales, anacrouses et liaisons entre portées), triolets à la pulsation, meilleure continuité du Doigté automatique et confirmations avant de supprimer un morceau ou réinitialiser les paramètres.
 ```
 
 ### Product features (19)
@@ -527,13 +527,13 @@ FORTSCHRITT LOKAL VERFOLGEN — 100 % PRIVAT
 • Natives Windows-11/10-Design mit Hell-, Dunkel- und Kontrastdesign, Textskalierung, Screenreader-Unterstützung und mehrsprachiger Oberfläche.
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-Stavefall 1.3.1 verfeinert den Auto-Fingersatz mit klarerem Status-Feedback, Einstellungen-Synchronisierung und responsiven Layouts:
-• Zuverlässiges erneutes Ausführen: Ein Problem wurde behoben, bei dem „Vorhandene als Anker beibehalten“ zuvor erzeugte Auto-Fingersätze sperrte; Änderungen an Handgröße, Suchtiefe oder Händen werden nun sauber übernommen, während echte MusicXML-Anker erhalten bleiben.
-• Sofort sichtbar & klares Feedback: Beim Anwenden wird „Fingersätze anzeigen (1–5)“ automatisch aktiviert, Notenblatt und Fallende Noten werden auch im Pausenmodus sofort neu gezeichnet, die Symbolleiste zeigt ein Status-Badge samt aktiver Einstellung und der Hinweis nennt genau, wie viele Noten geändert wurden.
-• Synchronisierte Einstellungen: Zuletzt angewendete Handgröße, Suchtiefe und Hände bleiben jetzt bidirektional mit Einstellungen > Auto-Fingersatz synchron — inklusive der neuen Karte „Standard-Hände für Fingersatz“.
-• Layout, Tastatur & RTL: Responsives Layout für Auto-Fingersatz-Dialog und Einstellungskarten bei schmalen Fenstern verbessert, Leertasten-Verhalten am SplitButton korrigiert und RTL-Menüausrichtung verfeinert.
+Stavefall 1.4.0 bringt umfassende Verbesserungen bei 8-Sprachen-Lokalisierung, Barrierefreiheit, Audio- und MIDI-Stabilität, Notengenauigkeit und Übungskomfort:
+• Fehler-Hotspots und Lautstärkeregler: Sehen Sie in Fortschritt Ihre fehleranfälligsten Takte, springen Sie direkt über Takt üben hinein, filtern Sie den Verlauf nach Modus oder ganzem Stück und regeln Sie Piano- und Metronom-Lautstärke getrennt in den Einstellungen.
+• Vollständige 8-Sprachen- und Barrierefreiheitspflege: Tastenkürzel-Übersicht, Latenzkalibrierung, Screenreader-Ansagen und Tooltips komplett in 8 Sprachen, verfeinertes arabisches RTL-Layout, kontraststarke Live-Leinwände im Windows-Kontrastmodus und dynamische Textskalierung.
+• Zuverlässiges Audio und MIDI: Automatische Audiowiederherstellung beim Ab- und Anstecken von Kopfhörern oder Lautsprechern, weicher Limiter ohne Clipping, blockierungsfreie USB- und Bluetooth-MIDI-Erkennung, sauberere Haltepedal-Steuerung und Einzelinstanz-Öffnen im Explorer.
+• Musikalische Präzision und Sicherheit: Erweiterter MusicXML-Import (Wiederholungen, Pedale, Auftakte, systemübergreifende Haltebögen), Triolen-Quantisierung, flüssigere Auto-Fingersatz-Übergänge sowie Bestätigungsdialoge vor dem Entfernen von Stücken oder Zurücksetzen von Einstellungen.
 ```
 
 ### Product features (19)
@@ -619,13 +619,13 @@ Stavefall 1.3.1 verfeinert den Auto-Fingersatz mit klarerem Status-Feedback, Ein
 • تصميم أصلي لنظام Windows 11 وWindows 10 مع دعم كامل للغة العربية وتخطيط من اليمين إلى اليسار (RTL)، والمظاهر الفاتح والداكن وعالي التباين، وتكبير النص، وقارئ الشاشة.
 ```
 
-### What's new in 1.3.1
+### What's new in 1.4.0
 ```text
-يصقل Stavefall 1.3.1 ميزة ترقيم الأصابع التلقائي بمؤشرات حالة أوضح، ومزامنة سلسة مع الإعدادات، وتحسينات للتخطيط المتجاوب:
-• إعادة تشغيل موثوقة لترقيم الأصابع التلقائي: أُصلحت مشكلة كانت تؤدي عند تفعيل «الاحتفاظ بالترقيم الحالي كنقاط ارتكاز» إلى تثبيت الترقيم المولّد سابقاً؛ أصبح تغيير حجم اليد أو عمق البحث أو نطاق اليدين يحدّث الترقيم بسلاسة مع الحفاظ على نقاط ارتكاز MusicXML الأصلية.
-• ظهور فوري ومؤشرات حالة مباشرة: يؤدي تطبيق ترقيم الأصابع التلقائي الآن إلى تفعيل «إظهار ترقيم الأصابع (1–5)» تلقائياً وإعادة رسم النوتة الموسيقية والنوتات المتساقطة فوراً أثناء الإيقاف المؤقت، مع عرض شارة حالة وملخص الإعداد النشط في شريط التدريب وعدد النغمات المحدّثة بدقة.
-• مزامنة الإعدادات وخيار «اليدان الافتراضيتان للترقيم»: يتزامن آخر حجم يد وعمق بحث ونطاق يدين طبّقته تلقائياً مع الإعدادات > ترقيم الأصابع التلقائي، مع إضافة بطاقة «اليدان الافتراضيتان للترقيم».
-• تحسين التخطيط ولوحة المفاتيح ودعم RTL: تحسين التخطيط المتجاوب لنافذة ترقيم الأصابع التلقائي وبطاقات الإعدادات في النوافذ الضيقة، وإصلاح استجابة مفتاح المسافة، وتحسين محاذاة القوائم من اليمين إلى اليسار (RTL).
+يقدم Stavefall 1.4.0 ترقية شاملة في التعريب الكامل لـ 8 لغات، وإمكانية الوصول، وثبات الصوت وMIDI، ودقة النوتة الموسيقية، وراحة التدريب اليومي:
+• بؤر الأخطاء ومستويات صوت مستقلة: استعرض أكثر الموازير خطأً في صفحة التقدم وانتقل إليها مباشرة بزر «تدرب على المازور»، وصفِّ السجل حسب وضع التدريب أو المقطوعات الكاملة، وتحكم في مستوى صوت البيانو المدمج والمترونوم بشكل مستقل من الإعدادات.
+• تعريب كامل وإمكانية وصول محسّنة: تعريب شامل لدليل الاختصارات، ومعايرة الكمون، وإعلانات قارئ الشاشة، وتلميحات الأدوات بـ 8 لغات، مع تحسين التخطيط العربي من اليمين إلى اليسار (RTL)، ودعم التباين العالي المباشر وتكبير النص في الواجهة والنوتة.
+• صوت وMIDI أكثر موثوقية: استعادة تلقائية للصوت عند فصل السماعات أو إعادة توصيلها، ومحدد صوت سلس يمنع التشويه، واكتشاف غير معطّل للوحات USB وبلوتوث MIDI، ومعالجة أدق لدواسة الاستدامة، وفتح الملفات بنسخة واحدة من مستكشف Windows.
+• دقة موسيقية وأمان أكبر: دعم أوسع لملفات MusicXML (التكرارات والدواسة وموازير البداية الناقصة والربط بين المدرّجين)، وتدوين الثلاثيات بدقة، وتواصل أفضل لترقيم الأصابع التلقائي، مع نوافذ تأكيد قبل إزالة المقطوعات أو إعادة ضبط الإعدادات.
 ```
 
 ### Product features (19)

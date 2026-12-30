@@ -28,7 +28,8 @@ public sealed class PracticeEngine : IDisposable
     public const double DualLayerDuplicateWindowMs = 30.0;
 
     private const string LogCategory = "PracticeEngine";
-    private const int InitialDrainCapacity = 512, MaxOutputSlots = 256;
+    private const int InitialDrainCapacity = 512, MaxOutputSlots = 256, MaxLoopTailCarryoverSlots = 32;
+    private const double MaxPauseRewindRestMs = 4000.0;
     private static readonly IReadOnlyDictionary<int, byte> EmptyNoteFingerings = new Dictionary<int, byte>(0);
 
     private readonly IPracticeClock _clock;
@@ -45,6 +46,8 @@ public sealed class PracticeEngine : IDisposable
     private readonly byte[] _schedulerSoundingScratch = new byte[16 * PracticeRenderSnapshot.MidiKeyCount];
     private readonly long[] _waitInputNoteOnTicks = new long[PracticeRenderSnapshot.MidiKeyCount];
     private readonly bool[] _waitInputConsumed = new bool[PracticeRenderSnapshot.MidiKeyCount];
+    private readonly LoopTailCarryoverNote[] _loopTailCarryover = new LoopTailCarryoverNote[MaxLoopTailCarryoverSlots];
+    private int[] _pendingLoopPassBarMistakes = new int[64];
 
     private IMidiOutput? _midiOutput;
     private IPracticeOutputScheduler? _outputScheduler;
@@ -59,11 +62,11 @@ public sealed class PracticeEngine : IDisposable
     private PracticeMode _mode = PracticeMode.PlayAlong;
     private PracticeHand _hand = PracticeHand.Both;
     private PlayModeStartReadiness _playModeStartReadiness = PlayModeStartReadiness.Countdown;
-    private SectionLoop _loop = SectionLoop.Disabled;
-    private bool _ownsOutputScheduler, _disposed, _asyncPersistenceEnabled, _autoPlayInactiveHand = true, _hasSongSplitOverride, _usesPitchSplit, _metronomeEnabled, _countInEnabled, _hasUpdated, _wasPausedDuringCountIn, _hasSeekedWhileStopped;
-    private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint, _splitPoint = HandSplitter.DefaultSplitPoint, _tempoPercent = DefaultTempoPercent, _playModeCountdownSeconds, _waitChordNoteCount, _waitMinNoteIndex, _autoPlayCursor, _scheduledAutoPlayCursor, _confirmedDispatchedAutoPlayCursor, _controlChangeCursor, _confirmedDispatchedCountInBeatIndex, _confirmedDispatchedPlaybackBeatIndex, _graderSearchStartIndex, _lastActiveNoteIndex = -1, _currentBarIndex, _waitChordTotalDistinctPitches;
-    private long _outputGeneration, _lastInputResetSequence, _lastUpdateTicks, _anchorTicks, _countInAnchorTicks, _waitEnteredTicks, _playStartedTicks = long.MaxValue, _readyCountdownStartTicks, _readyCountdownDurationTicks;
-    private double _tempoScale = 1.0, _anchorSongMs, _songTimeMs, _countInAnchorElapsedSongMs, _waitChordAnchorMs, _waitChordLatestOnsetMs, _waitStartKeyAnchorMs;
+    private SectionLoop _loop = SectionLoop.Disabled, _pendingLoopPassLoop = SectionLoop.Disabled;
+    private bool _ownsOutputScheduler, _disposed, _asyncPersistenceEnabled, _autoPlayInactiveHand = true, _hasSongSplitOverride, _usesPitchSplit, _metronomeEnabled, _countInEnabled, _hasUpdated, _wasPausedDuringCountIn, _hasSeekedWhileStopped, _hasPendingLoopPass;
+    private int _defaultSplitPoint = HandSplitter.DefaultSplitPoint, _splitPoint = HandSplitter.DefaultSplitPoint, _tempoPercent = DefaultTempoPercent, _playModeCountdownSeconds, _waitChordNoteCount, _waitMinNoteIndex, _autoPlayCursor, _scheduledAutoPlayCursor, _confirmedDispatchedAutoPlayCursor, _controlChangeCursor, _scheduledControlChangeCursor, _confirmedDispatchedCountInBeatIndex, _confirmedDispatchedPlaybackBeatIndex, _graderSearchStartIndex, _lastActiveNoteIndex = -1, _currentBarIndex, _waitChordTotalDistinctPitches, _loopTailCarryoverCount, _loopTailPendingRemaining, _pendingLoopPassPerfect, _pendingLoopPassGood, _pendingLoopPassOk, _pendingLoopPassMiss, _pendingLoopPassWrong, _pendingLoopPassCombo, _pendingLoopPassMaxCombo, _pendingLoopPassTempo, _pendingLoopPassBarCount;
+    private long _outputGeneration, _lastInputResetSequence, _lastUpdateTicks, _anchorTicks, _countInAnchorTicks, _waitEnteredTicks, _playStartedTicks = long.MaxValue, _readyCountdownStartTicks, _readyCountdownDurationTicks, _loopTailWrapTicks;
+    private double _tempoScale = 1.0, _anchorSongMs, _songTimeMs, _countInAnchorElapsedSongMs, _waitChordAnchorMs, _waitChordLatestOnsetMs, _waitStartKeyAnchorMs, _loopTailMaxExpiryRealMs;
     private ushort _activeSustainOutputChannelMask, _usedOutputChannelMask;
 
     /// <summary>Initializes a new instance of <see cref="PracticeEngine"/>.</summary>
@@ -117,6 +120,8 @@ public sealed class PracticeEngine : IDisposable
     public bool MetronomeEnabled => _metronomeEnabled;
     /// <summary>Gets a value indicating whether the one-bar count-in is enabled before playback starts.</summary>
     public bool CountInEnabled => _countInEnabled;
+    /// <summary>Gets a value indicating whether compound meters (<c>6/8</c>, <c>9/8</c>, <c>12/8</c>) group metronome beats by dotted quarter notes instead of eighth notes.</summary>
+    public bool UseCompoundMeterGrouping => _metronome.UseCompoundMeterGrouping;
     /// <summary>Gets the active Play Along start-readiness behavior applied on start and resume.</summary>
     public PlayModeStartReadiness PlayModeStartReadiness => _playModeStartReadiness;
     /// <summary>Gets the configured Play Along start-readiness countdown duration in seconds (0–10).</summary>
@@ -146,8 +151,14 @@ public sealed class PracticeEngine : IDisposable
         (_hasSongSplitOverride, _splitPoint, _loop, _state) = (splitPoint.HasValue, splitPoint.HasValue ? Math.Clamp(splitPoint.Value, 0, 127) : _defaultSplitPoint, SectionLoop.Disabled, PracticeState.Stopped);
         _speedTrainer.Configure(false, _speedTrainer.ThresholdPercent);
         (_wasPausedDuringCountIn, _hasSeekedWhileStopped, _hasUpdated, _lastUpdateTicks, _currentBarIndex) = (false, false, false, _clock.NowTicks, 0);
+        ClearLoopTailCarryover();
 
         int noteCount = song.NotesSpan.Length;
+        int reqBarMistakeSlots = Math.Max(16, song.BarsSpan.Length + 1);
+        if (_pendingLoopPassBarMistakes.Length < reqBarMistakeSlots)
+        {
+            _pendingLoopPassBarMistakes = new int[reqBarMistakeSlots];
+        }
         Snapshot.AllocateForSong(noteCount);
         if (_waitChordNoteIndices.Length < noteCount || _waitChordNoteIndices.Length > Math.Max(1024, noteCount * 2))
         {
@@ -227,6 +238,7 @@ public sealed class PracticeEngine : IDisposable
             {
                 (_anchorTicks, _anchorSongMs, _state) = (now, _songTimeMs, PracticeState.Playing);
                 ResetScheduledCursors(_songTimeMs);
+                ReplayActiveSongSustainAt(_songTimeMs, now);
             }
             SyncSnapshot();
             return;
@@ -309,6 +321,10 @@ public sealed class PracticeEngine : IDisposable
             default:
                 return;
         }
+        if (_hasPendingLoopPass)
+        {
+            FinalizePendingLoopPass();
+        }
         _state = PracticeState.Paused;
         _grader.ClearStartChordNoLatency();
         ReleaseTimerResolutionScope();
@@ -318,6 +334,7 @@ public sealed class PracticeEngine : IDisposable
     /// <summary>Stops playback, silences all MIDI output notes, and resets the playhead to the start position.</summary>
     public void Stop()
     {
+        ClearLoopTailCarryover();
         SilenceOutputNotes();
         Snapshot.ClearWaitKeys();
         _grader.ClearStartChordNoLatency();
@@ -359,6 +376,7 @@ public sealed class PracticeEngine : IDisposable
         int firstIdx = FindFirstNoteIndexAtOrAfterMs(_song.NotesSpan, clampedMs);
 
         SilenceOutputNotes();
+        ClearLoopTailCarryover();
         Snapshot.ClearWaitKeys();
         _grader.ClearStartChordNoLatency();
         (_waitChordNoteCount, _wasPausedDuringCountIn) = (0, false);
@@ -388,9 +406,28 @@ public sealed class PracticeEngine : IDisposable
             }
         }
 
-        if (_state is PracticeState.CountingIn or PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
+        if (_state is PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey)
+        {
+            if (_mode == PracticeMode.PlayAlong)
+            {
+                BeginPlayAlongReadinessOrPlaying(clampedMs, now);
+                _playStartedTicks = now;
+                MarkAlreadyHeldKeysConsumed();
+            }
+            else
+            {
+                _state = PracticeState.Playing;
+                ReplayActiveSongSustainAt(clampedMs, now);
+            }
+        }
+        else if (_state is PracticeState.CountingIn or PracticeState.WaitingForChord)
         {
             _state = PracticeState.Playing;
+            ReplayActiveSongSustainAt(clampedMs, now);
+        }
+        else if (_state == PracticeState.Playing)
+        {
+            ReplayActiveSongSustainAt(clampedMs, now);
         }
         else if (_state == PracticeState.Completed)
         {
@@ -435,6 +472,10 @@ public sealed class PracticeEngine : IDisposable
             return;
         }
         long now = _clock.NowTicks;
+        if (_hasPendingLoopPass)
+        {
+            FinalizePendingLoopPass();
+        }
         SilenceOutputNotes();
         _grader.ClearStartChordNoLatency();
         if (_state is PracticeState.WaitingForChord or PracticeState.ReadyCountdown or PracticeState.WaitingForStartKey or PracticeState.Playing)
@@ -460,7 +501,7 @@ public sealed class PracticeEngine : IDisposable
         {
             int idx = FindFirstNoteIndexAtOrAfterMs(_song.NotesSpan, _songTimeMs);
             _autoPlayCursor = _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = idx;
-            _controlChangeCursor = FindFirstControlChangeIndexAtOrAfterMs(_song.ControlChangesSpan, _songTimeMs);
+            _controlChangeCursor = _scheduledControlChangeCursor = FindFirstControlChangeIndexAtOrAfterMs(_song.ControlChangesSpan, _songTimeMs);
             bool active = _state is PracticeState.Playing or PracticeState.Paused;
             if (prev == PracticeMode.Listen && mode is PracticeMode.PlayAlong or PracticeMode.Wait && active)
             {
@@ -616,6 +657,7 @@ public sealed class PracticeEngine : IDisposable
             return;
         }
         (_loop, _hasSeekedWhileStopped) = (SectionLoop.Create(_song, startBar, endBar), false);
+        ClearLoopTailCarryover();
         RecomputeLastActiveNoteIndex();
         if (_state == PracticeState.Stopped)
         {
@@ -653,7 +695,13 @@ public sealed class PracticeEngine : IDisposable
         {
             return;
         }
+        if (_hasPendingLoopPass)
+        {
+            FinalizePendingLoopPass();
+        }
         _loop = SectionLoop.Disabled;
+        _speedTrainer.Configure(false, _speedTrainer.ThresholdPercent);
+        _speedTrainer.SyncCurrentTempo(_tempoPercent);
         RecomputeLastActiveNoteIndex();
         SyncSnapshot();
     }
@@ -691,6 +739,26 @@ public sealed class PracticeEngine : IDisposable
     public void SetCountInEnabled(bool enabled)
     {
         _countInEnabled = enabled;
+        SyncSnapshot();
+    }
+
+    /// <summary>Enables or disables dotted-quarter compound beat grouping for <c>6/8</c>, <c>9/8</c>, and <c>12/8</c> meters.</summary>
+    public void SetCompoundMeterGrouping(bool enabled)
+    {
+        if (_metronome.UseCompoundMeterGrouping == enabled)
+        {
+            return;
+        }
+        _metronome.UseCompoundMeterGrouping = enabled;
+        if (_song is not null)
+        {
+            long now = _clock.NowTicks;
+            double currentMs = _state == PracticeState.Playing ? ComputePlayingSongMs(now) : _songTimeMs;
+            _metronome.LoadSong(_song);
+            _metronome.ResetPlaybackCursor(currentMs);
+            _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
+            ReconcileAndRescheduleOutput(now, currentMs);
+        }
         SyncSnapshot();
     }
 
@@ -814,6 +882,10 @@ public sealed class PracticeEngine : IDisposable
                 }
             }
             earliest = Math.Min(earliest, SongMsToTicks(earliestMs));
+            if (_hasPendingLoopPass)
+            {
+                earliest = Math.Min(earliest, _loopTailWrapTicks + _clock.MillisecondsToTicks(Math.Max(0.0, _loopTailMaxExpiryRealMs)));
+            }
         }
         if (_outputScheduler is null && _metronome.HasActiveClick)
         {
@@ -1039,7 +1111,9 @@ public sealed class PracticeEngine : IDisposable
             }
             if (elapsedMs >= totalMs)
             {
-                (_anchorTicks, _anchorSongMs, _songTimeMs, _state) = (stepTicks - _clock.MillisecondsToTicks((elapsedMs - totalMs) / _tempoScale), _metronome.CountInTargetSongMs, _metronome.CountInTargetSongMs, PracticeState.Playing);
+                long playStartTicks = stepTicks - _clock.MillisecondsToTicks((elapsedMs - totalMs) / _tempoScale);
+                (_anchorTicks, _anchorSongMs, _songTimeMs, _state) = (playStartTicks, _metronome.CountInTargetSongMs, _metronome.CountInTargetSongMs, PracticeState.Playing);
+                ReplayActiveSongSustainAt(_songTimeMs, playStartTicks);
                 break;
             }
             if (!hasEvt)
@@ -1077,7 +1151,7 @@ public sealed class PracticeEngine : IDisposable
             if (_mode == PracticeMode.Wait && TryFindNextWaitChord(out double chordMs) && targetMs >= chordMs)
             {
                 long chordTicks = Math.Min(stepTicks, SongMsToTicks(chordMs));
-                AdvancePlayingWindow(chordMs, chordTicks, false);
+                AdvancePlayingWindow(chordMs, chordTicks, false, stopBeforeChordBoundary: true);
                 if (_state == PracticeState.Playing)
                 {
                     EnterWaitState(chordMs, chordTicks);
@@ -1108,6 +1182,10 @@ public sealed class PracticeEngine : IDisposable
 
     private void GradeAndFlashInputNote(MidiInputEvent evt, double inputRealMs, double anchorSongMs, double songTimeMs, int barNumber)
     {
+        if (_hasPendingLoopPass && TryHandleLoopTailCarryoverInput(evt))
+        {
+            return;
+        }
         if (_grader.ProcessNoteOnAtTime(_song!, Snapshot.NoteHands, _hand, evt.NoteNumber, inputRealMs, anchorSongMs, _tempoScale,
             _loop.IsEnabled, _loop.StartTick, _loop.EndTick, barNumber, songTimeMs, ref _graderSearchStartIndex, out int matchedIdx, out NoteGrade grade, out bool wrongNote, Snapshot))
         {
@@ -1125,7 +1203,7 @@ public sealed class PracticeEngine : IDisposable
         }
     }
 
-    private void AdvancePlayingWindow(double targetSongMs, long targetTicks, bool allowLoopOrCompletion, bool hasPendingEventAtTarget = false)
+    private void AdvancePlayingWindow(double targetSongMs, long targetTicks, bool allowLoopOrCompletion, bool hasPendingEventAtTarget = false, bool stopBeforeChordBoundary = false)
     {
         if (_song is null || _state != PracticeState.Playing)
         {
@@ -1134,7 +1212,7 @@ public sealed class PracticeEngine : IDisposable
         if (allowLoopOrCompletion && _loop.IsEnabled && _loop.DurationMs > 0.0 && targetSongMs >= _loop.EndTimeMs)
         {
             long wrapTicks = targetTicks - _clock.MillisecondsToTicks((targetSongMs - _loop.EndTimeMs) / _tempoScale);
-            StepAudioAndGradingTo(_loop.EndTimeMs, wrapTicks, true);
+            StepAudioAndGradingTo(_loop.EndTimeMs, wrapTicks, true, false);
             if (_state != PracticeState.Playing)
             {
                 return;
@@ -1152,7 +1230,7 @@ public sealed class PracticeEngine : IDisposable
             if (_mode == PracticeMode.Wait && TryFindNextWaitChord(out double nextChordMs) && targetSongMs >= nextChordMs)
             {
                 long chordTicks = Math.Min(targetTicks, SongMsToTicks(nextChordMs));
-                StepAudioAndGradingTo(nextChordMs, chordTicks, false);
+                StepAudioAndGradingTo(nextChordMs, chordTicks, false, true);
                 if (_state == PracticeState.Playing)
                 {
                     EnterWaitState(nextChordMs, chordTicks);
@@ -1165,7 +1243,7 @@ public sealed class PracticeEngine : IDisposable
             double completionMs = ComputeCompletionSongMs();
             if (hasPendingEventAtTarget ? targetSongMs > completionMs + 1e-9 : targetSongMs >= completionMs)
             {
-                StepAudioAndGradingTo(_song.DurationMs, targetTicks, true);
+                StepAudioAndGradingTo(_song.DurationMs, targetTicks, true, false);
                 if (_state == PracticeState.Playing)
                 {
                     CompleteSongNaturally();
@@ -1173,16 +1251,24 @@ public sealed class PracticeEngine : IDisposable
                 return;
             }
         }
-        StepAudioAndGradingTo(targetSongMs, targetTicks, false);
+        StepAudioAndGradingTo(targetSongMs, targetTicks, false, stopBeforeChordBoundary);
     }
 
-    private void StepAudioAndGradingTo(double songTimeMs, long currentTicks, bool isEndBoundary)
+    private void StepAudioAndGradingTo(double songTimeMs, long currentTicks, bool isEndBoundary, bool stopBeforeChordBoundary = false)
     {
         if (_song is null || _state != PracticeState.Playing)
         {
             return;
         }
         _songTimeMs = songTimeMs;
+        if (_hasPendingLoopPass && _clock.TicksToMilliseconds(Math.Max(0L, currentTicks - _loopTailWrapTicks)) > _loopTailMaxExpiryRealMs + 1e-6)
+        {
+            FinalizePendingLoopPass();
+            if (_state != PracticeState.Playing)
+            {
+                return;
+            }
+        }
         FlushExpiredSlots(_activeOutput, songTimeMs, false);
 
         ReadOnlySpan<SongNote> notes = _song.NotesSpan;
@@ -1190,7 +1276,9 @@ public sealed class PracticeEngine : IDisposable
         while (_autoPlayCursor < notes.Length)
         {
             SongNote note = notes[_autoPlayCursor];
-            if (IsAtOrPastLoopEnd(note.StartTick) || (isEndBoundary && _loop.IsEnabled && note.StartTimeMs >= _loop.EndTimeMs - 1e-6) || note.StartTimeMs > songTimeMs + 1e-6)
+            if (IsAtOrPastLoopEnd(note.StartTick)
+                || (isEndBoundary && _loop.IsEnabled && note.StartTimeMs >= _loop.EndTimeMs - 1e-6)
+                || (stopBeforeChordBoundary ? note.StartTimeMs >= songTimeMs - 1e-6 : note.StartTimeMs > songTimeMs + 1e-6))
             {
                 break;
             }
@@ -1207,7 +1295,9 @@ public sealed class PracticeEngine : IDisposable
         while (_controlChangeCursor < ccs.Length)
         {
             SongControlChange cc = ccs[_controlChangeCursor];
-            if (IsAtOrPastLoopEnd(cc.Tick) || (isEndBoundary && _loop.IsEnabled && cc.TimeMs >= _loop.EndTimeMs - 1e-6) || cc.TimeMs > songTimeMs + 1e-6)
+            if (IsAtOrPastLoopEnd(cc.Tick)
+                || (isEndBoundary && _loop.IsEnabled && cc.TimeMs >= _loop.EndTimeMs - 1e-6)
+                || (stopBeforeChordBoundary ? cc.TimeMs >= songTimeMs - 1e-6 : cc.TimeMs > songTimeMs + 1e-6))
             {
                 break;
             }
@@ -1215,7 +1305,10 @@ public sealed class PracticeEngine : IDisposable
             if (!isEndBoundary && dispatchCc && cc.Controller == 64 && !IsBeforeLoopStart(cc.Tick))
             {
                 int ch = cc.Channel & 0x0F, val = cc.Value & 0x7F;
-                _midiOutput?.SendControlChange(ch, 64, val);
+                if (_outputScheduler is null)
+                {
+                    _midiOutput?.SendControlChange(ch, 64, val);
+                }
                 _usedOutputChannelMask |= (ushort)(1 << ch);
                 _activeSustainOutputChannelMask = val >= 64 ? (ushort)(_activeSustainOutputChannelMask | (1 << ch)) : (ushort)(_activeSustainOutputChannelMask & ~(1 << ch));
             }
@@ -1249,20 +1342,241 @@ public sealed class PracticeEngine : IDisposable
         {
             return;
         }
-        if (_mode != PracticeMode.Listen)
+        if (_hasPendingLoopPass)
+        {
+            FinalizePendingLoopPass();
+        }
+
+        if (_mode == PracticeMode.PlayAlong)
+        {
+            ReadOnlySpan<SongNote> notes = _song.NotesSpan;
+            ReadOnlySpan<HandAssignment> noteHands = Snapshot.NoteHands;
+            ReadOnlySpan<BarMarker> bars = _song.BarsSpan;
+            int tailCount = 0;
+            double maxExpiryRealMs = 0.0;
+            int count = Math.Min(_grader.NoteGrades.Length, notes.Length);
+            for (int i = Math.Max(0, _graderSearchStartIndex); i < count; i++)
+            {
+                SongNote note = notes[i];
+                if (note.StartTick >= _loop.EndTick)
+                {
+                    break;
+                }
+                if (note.StartTick < _loop.StartTick || !IsActivePendingNote(i, note))
+                {
+                    continue;
+                }
+                double lat = note.StartTimeMs <= _grader.StartChordNoLatencyEndMs ? 0.0 : _grader.Windows.LatencyOffsetMs;
+                double targetFromWrapRealMs = (note.StartTimeMs - _loop.EndTimeMs) / _tempoScale;
+                double expiryFromWrapRealMs = targetFromWrapRealMs + _grader.Windows.OkMs + lat;
+                int barNum = NoteGrader.FindBarNumberForTick(bars, note.StartTick);
+                if (expiryFromWrapRealMs > 1e-6 && tailCount < MaxLoopTailCarryoverSlots)
+                {
+                    _loopTailCarryover[tailCount++] = new LoopTailCarryoverNote(note.NoteNumber, targetFromWrapRealMs, lat, expiryFromWrapRealMs, barNum, false);
+                    maxExpiryRealMs = Math.Max(maxExpiryRealMs, expiryFromWrapRealMs);
+                }
+                else
+                {
+                    _grader.ExpireSinglePendingAsMiss(i, barNum, note.StartTimeMs, Snapshot);
+                }
+            }
+
+            if (tailCount > 0)
+            {
+                _loopTailCarryoverCount = tailCount;
+                _loopTailPendingRemaining = tailCount;
+                _loopTailWrapTicks = wrapTicks;
+                _loopTailMaxExpiryRealMs = maxExpiryRealMs;
+                _hasPendingLoopPass = true;
+                _pendingLoopPassLoop = _loop;
+                _pendingLoopPassPerfect = _grader.PerfectCount;
+                _pendingLoopPassGood = _grader.GoodCount;
+                _pendingLoopPassOk = _grader.OkCount;
+                _pendingLoopPassMiss = _grader.MissCount;
+                _pendingLoopPassWrong = _grader.WrongNoteCount;
+                _pendingLoopPassCombo = _grader.Combo;
+                _pendingLoopPassMaxCombo = _grader.MaxCombo;
+                _pendingLoopPassTempo = _tempoPercent;
+                _pendingLoopPassBarCount = _grader.CopyBarMistakesTo(_pendingLoopPassBarMistakes);
+
+                SilenceOutputNotes();
+                ResetRunState(_loop.StartTimeMs);
+                (_anchorSongMs, _anchorTicks) = (_loop.StartTimeMs, wrapTicks);
+                ReplayActiveSongSustainAt(_loop.StartTimeMs, wrapTicks);
+                return;
+            }
+        }
+        else if (_mode != PracticeMode.Listen)
         {
             _grader.ExpireRemainingPendingAsMiss(_song, Snapshot.NoteHands, _hand, true, _loop.StartTick, _loop.EndTick, Snapshot);
         }
+
         SilenceOutputNotes();
         PracticeRunResult pass = BuildAndPersistRunResult();
-        if (_mode != PracticeMode.Listen && pass.TotalExpectedNotes > 0 && _speedTrainer.EvaluatePass(pass.AccuracyPercent, pass.TotalExpectedNotes, _tempoPercent, out int nextTempo))
+        if (_mode == PracticeMode.PlayAlong && pass.TotalExpectedNotes > 0 && _speedTrainer.EvaluatePass(pass.AccuracyPercent, pass.TotalExpectedNotes, _tempoPercent, out int nextTempo))
         {
             (_tempoPercent, _tempoScale) = (nextTempo, nextTempo / 100.0);
         }
         ResetRunState(_loop.StartTimeMs);
         (_anchorSongMs, _anchorTicks) = (_loop.StartTimeMs, wrapTicks);
+        ReplayActiveSongSustainAt(_loop.StartTimeMs, wrapTicks);
         LoopPassCompleted?.Invoke(pass);
         RunCompleted?.Invoke(pass);
+    }
+
+    private bool TryHandleLoopTailCarryoverInput(MidiInputEvent evt)
+    {
+        double elapsedSinceWrapMs = _clock.TicksToMilliseconds(evt.TimestampTicks - _loopTailWrapTicks);
+        int matchedSlot = -1;
+        double matchedDelta = 0.0;
+        for (int i = 0; i < _loopTailCarryoverCount; i++)
+        {
+            ref LoopTailCarryoverNote slot = ref _loopTailCarryover[i];
+            if (slot.Consumed)
+            {
+                continue;
+            }
+            if (elapsedSinceWrapMs > slot.ExpiryRealOffsetFromWrapMs + 1e-6)
+            {
+                slot.Consumed = true;
+                _loopTailPendingRemaining--;
+                _pendingLoopPassMiss++;
+                _pendingLoopPassCombo = 0;
+                IncrementPendingLoopBarMistake(slot.BarNumber);
+                continue;
+            }
+            if (matchedSlot < 0 && slot.NoteNumber == evt.NoteNumber)
+            {
+                double delta = NoteGrader.ComputeDeltaRealMs(elapsedSinceWrapMs, slot.TargetRealOffsetFromWrapMs, slot.LatencyOffsetMs);
+                if (Math.Abs(delta) <= _grader.Windows.OkMs)
+                {
+                    matchedSlot = i;
+                    matchedDelta = delta;
+                }
+            }
+        }
+
+        if (matchedSlot >= 0)
+        {
+            _loopTailCarryover[matchedSlot].Consumed = true;
+            _loopTailPendingRemaining--;
+            NoteGrade grade = _grader.EvaluateDelta(matchedDelta);
+            switch (grade)
+            {
+                case NoteGrade.Perfect:
+                    _pendingLoopPassPerfect++;
+                    break;
+                case NoteGrade.Good:
+                    _pendingLoopPassGood++;
+                    break;
+                case NoteGrade.OK:
+                    _pendingLoopPassOk++;
+                    break;
+                default:
+                    _pendingLoopPassMiss++;
+                    IncrementPendingLoopBarMistake(_loopTailCarryover[matchedSlot].BarNumber);
+                    break;
+            }
+            if (grade is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK)
+            {
+                _pendingLoopPassCombo++;
+                _pendingLoopPassMaxCombo = Math.Max(_pendingLoopPassMaxCombo, _pendingLoopPassCombo);
+                Snapshot.TriggerHitFlash(evt.NoteNumber, grade);
+            }
+            else
+            {
+                _pendingLoopPassCombo = 0;
+                Snapshot.TriggerMissFlash(evt.NoteNumber);
+            }
+            _waitInputConsumed[evt.NoteNumber] = true;
+            if (_loopTailPendingRemaining <= 0)
+            {
+                FinalizePendingLoopPass();
+            }
+            return true;
+        }
+
+        if (_loopTailPendingRemaining <= 0)
+        {
+            FinalizePendingLoopPass();
+        }
+        return false;
+    }
+
+    private void FinalizePendingLoopPass()
+    {
+        if (!_hasPendingLoopPass || _song is null)
+        {
+            ClearLoopTailCarryover();
+            return;
+        }
+        for (int i = 0; i < _loopTailCarryoverCount; i++)
+        {
+            ref LoopTailCarryoverNote slot = ref _loopTailCarryover[i];
+            if (!slot.Consumed)
+            {
+                slot.Consumed = true;
+                _pendingLoopPassMiss++;
+                _pendingLoopPassCombo = 0;
+                IncrementPendingLoopBarMistake(slot.BarNumber);
+            }
+        }
+        int totalExpected = _pendingLoopPassPerfect + _pendingLoopPassGood + _pendingLoopPassOk + _pendingLoopPassMiss;
+        double accuracy = NoteGrader.ComputeAccuracyPercent(_pendingLoopPassPerfect, _pendingLoopPassGood, _pendingLoopPassOk, _pendingLoopPassMiss, _pendingLoopPassWrong);
+        var mistakes = new Dictionary<int, int>();
+        for (int b = 1; b < _pendingLoopPassBarCount && b < _pendingLoopPassBarMistakes.Length; b++)
+        {
+            if (_pendingLoopPassBarMistakes[b] > 0)
+            {
+                mistakes[b] = _pendingLoopPassBarMistakes[b];
+            }
+        }
+        var pass = new PracticeRunResult(
+            Guid.NewGuid().ToString("N"),
+            _song.Id,
+            _song.Title,
+            DateTime.UtcNow,
+            PracticeMode.PlayAlong,
+            _hand,
+            _pendingLoopPassLoop.IsEnabled,
+            _pendingLoopPassLoop.IsEnabled ? _pendingLoopPassLoop.StartBar : null,
+            _pendingLoopPassLoop.IsEnabled ? _pendingLoopPassLoop.EndBar : null,
+            _pendingLoopPassTempo,
+            accuracy,
+            totalExpected,
+            _pendingLoopPassPerfect,
+            _pendingLoopPassGood,
+            _pendingLoopPassOk,
+            _pendingLoopPassMiss,
+            _pendingLoopPassWrong,
+            _pendingLoopPassMaxCombo,
+            mistakes);
+
+        ClearLoopTailCarryover();
+        PersistRunResult(pass);
+        if (_mode == PracticeMode.PlayAlong && pass.TotalExpectedNotes > 0 && _speedTrainer.EvaluatePass(pass.AccuracyPercent, pass.TotalExpectedNotes, _tempoPercent, out int nextTempo))
+        {
+            SetTempoPercent(nextTempo);
+        }
+        LoopPassCompleted?.Invoke(pass);
+        RunCompleted?.Invoke(pass);
+    }
+
+    private void IncrementPendingLoopBarMistake(int barNumber)
+    {
+        if (barNumber > 0 && barNumber < _pendingLoopPassBarMistakes.Length)
+        {
+            _pendingLoopPassBarMistakes[barNumber]++;
+            _pendingLoopPassBarCount = Math.Max(_pendingLoopPassBarCount, barNumber + 1);
+        }
+    }
+
+    private void ClearLoopTailCarryover()
+    {
+        _hasPendingLoopPass = false;
+        _loopTailCarryoverCount = 0;
+        _loopTailPendingRemaining = 0;
+        _loopTailMaxExpiryRealMs = 0.0;
     }
 
     private void CompleteSongNaturally()
@@ -1286,8 +1600,14 @@ public sealed class PracticeEngine : IDisposable
     private PracticeRunResult BuildAndPersistRunResult()
     {
         PracticeRunResult result = _grader.BuildResult(_song!, _mode, _hand, _loop, _tempoPercent, DateTime.UtcNow);
+        PersistRunResult(result);
+        return result;
+    }
+
+    private void PersistRunResult(PracticeRunResult result)
+    {
         Snapshot.SetLastRunResult(_lastRunResult = result);
-        if (_mode != PracticeMode.Listen && result.TotalExpectedNotes > 0)
+        if (result.Mode != PracticeMode.Listen && result.TotalExpectedNotes > 0)
         {
             bool updateLib = _runHistoryStore is null || !_runHistoryStore.HasLibraryService;
             if (_asyncPersistenceEnabled)
@@ -1307,7 +1627,6 @@ public sealed class PracticeEngine : IDisposable
                 }
             }
         }
-        return result;
     }
 
     private bool TryFindNextWaitChord(out double chordAnchorMs)
@@ -1401,22 +1720,23 @@ public sealed class PracticeEngine : IDisposable
         }
         int pitch = evt.NoteNumber;
         ReadOnlySpan<SongNote> notes = _song.NotesSpan;
+        if (evt.IsSustain && !evt.IsSustainPressed && _waitChordTotalDistinctPitches > 1)
+        {
+            for (int k = 0; k < _waitChordNoteCount; k++)
+            {
+                int cp = notes[_waitChordNoteIndices[k]].NoteNumber;
+                if (Snapshot.IsWaitTargetKey(cp) && Snapshot.IsWaitSatisfiedKey(cp) && !Snapshot.ActiveInputKeys[cp] && ShouldEnforceSimultaneousHold(notes, cp))
+                {
+                    RevertWaitSatisfiedPitch(notes, cp);
+                }
+            }
+            return;
+        }
         if (evt.IsNoteOff)
         {
-            if (_waitChordTotalDistinctPitches > 1 && Snapshot.IsWaitTargetKey(pitch) && Snapshot.IsWaitSatisfiedKey(pitch) && !Snapshot.ActiveInputKeys[pitch] && ShouldEnforceSimultaneousHold(notes, pitch))
+            if (_waitChordTotalDistinctPitches > 1 && !Snapshot.IsSustainPressed && Snapshot.IsWaitTargetKey(pitch) && Snapshot.IsWaitSatisfiedKey(pitch) && !Snapshot.ActiveInputKeys[pitch] && ShouldEnforceSimultaneousHold(notes, pitch))
             {
-                Snapshot.SetWaitSatisfiedKey(pitch, false);
-                Snapshot.SetWaitRemainingPitchCount(Snapshot.WaitRemainingPitchCount + 1);
-                _waitInputConsumed[pitch] = false;
-                for (int k = 0; k < _waitChordNoteCount; k++)
-                {
-                    int idx = _waitChordNoteIndices[k];
-                    if (notes[idx].NoteNumber == pitch)
-                    {
-                        _grader.RevertWaitModeHit(idx);
-                        Snapshot.SetNoteGrade(idx, NoteGrade.Pending);
-                    }
-                }
+                RevertWaitSatisfiedPitch(notes, pitch);
             }
             return;
         }
@@ -1446,18 +1766,36 @@ public sealed class PracticeEngine : IDisposable
         }
     }
 
+    private void RevertWaitSatisfiedPitch(ReadOnlySpan<SongNote> notes, int pitch)
+    {
+        Snapshot.SetWaitSatisfiedKey(pitch, false);
+        Snapshot.SetWaitRemainingPitchCount(Snapshot.WaitRemainingPitchCount + 1);
+        _waitInputConsumed[pitch] = false;
+        for (int k = 0; k < _waitChordNoteCount; k++)
+        {
+            int idx = _waitChordNoteIndices[k];
+            if (notes[idx].NoteNumber == pitch)
+            {
+                _grader.RevertWaitModeHit(idx);
+                Snapshot.SetNoteGrade(idx, NoteGrade.Pending);
+            }
+        }
+    }
+
     private void SatisfyWaitPitch(ReadOnlySpan<SongNote> notes, int pitch, int startSlot)
     {
         Snapshot.SetWaitSatisfiedKey(pitch, true);
         Snapshot.SetWaitRemainingPitchCount(Math.Max(0, Snapshot.WaitRemainingPitchCount - 1));
         _waitInputConsumed[pitch] = true;
+        bool absorbedUnison = false;
         for (int j = startSlot; j < _waitChordNoteCount; j++)
         {
             int idx = _waitChordNoteIndices[j];
             if (notes[idx].NoteNumber == pitch && _grader.NoteGrades[idx] == NoteGrade.Pending)
             {
-                _grader.RecordWaitModeHit(idx, notes[idx].StartTimeMs);
+                _grader.RecordWaitModeHit(idx, notes[idx].StartTimeMs, absorbedUnison);
                 Snapshot.SetNoteGrade(idx, NoteGrade.Perfect);
+                absorbedUnison = true;
             }
         }
         Snapshot.TriggerHitFlash(pitch, NoteGrade.Perfect);
@@ -1495,6 +1833,86 @@ public sealed class PracticeEngine : IDisposable
         }
         Snapshot.ClearWaitKeys();
         (_waitChordNoteCount, _waitChordTotalDistinctPitches, _state, _anchorSongMs, _songTimeMs, _anchorTicks) = (0, 0, PracticeState.Playing, chordAnchorMs, chordAnchorMs, resumeAnchorTicks);
+
+        // Dispatch chord-coincident accompaniment CC64 and notes immediately on satisfaction so visuals and audio stay synchronized (including staccato notes).
+        DispatchWaitChordAccompanimentAt(chordAnchorMs, resumeAnchorTicks);
+    }
+
+    private void DispatchWaitChordAccompanimentAt(double chordAnchorMs, long resumeAnchorTicks)
+    {
+        if (_song is null)
+        {
+            return;
+        }
+        ReadOnlySpan<SongControlChange> ccs = _song.ControlChangesSpan;
+        bool dispatchCc = ShouldDispatchSongControlChanges();
+        while (_controlChangeCursor < ccs.Length)
+        {
+            SongControlChange cc = ccs[_controlChangeCursor];
+            if (IsAtOrPastLoopEnd(cc.Tick) || cc.TimeMs > chordAnchorMs + 1e-6)
+            {
+                break;
+            }
+            _controlChangeCursor++;
+            if (dispatchCc && cc.Controller == 64 && !IsBeforeLoopStart(cc.Tick))
+            {
+                int ch = cc.Channel & 0x0F, val = cc.Value & 0x7F;
+                if (_outputScheduler is not null)
+                {
+                    _outputScheduler.ScheduleControlChange(resumeAnchorTicks, ch, 64, val, _outputGeneration);
+                }
+                else
+                {
+                    _midiOutput?.SendControlChange(ch, 64, val);
+                }
+                _usedOutputChannelMask |= (ushort)(1 << ch);
+                _activeSustainOutputChannelMask = val >= 64 ? (ushort)(_activeSustainOutputChannelMask | (1 << ch)) : (ushort)(_activeSustainOutputChannelMask & ~(1 << ch));
+            }
+        }
+        _scheduledControlChangeCursor = Math.Max(_scheduledControlChangeCursor, _controlChangeCursor);
+
+        ReadOnlySpan<SongNote> notes = _song.NotesSpan;
+        ReadOnlySpan<HandAssignment> hands = Snapshot.NoteHands;
+        while (_autoPlayCursor < notes.Length)
+        {
+            SongNote note = notes[_autoPlayCursor];
+            if (IsAtOrPastLoopEnd(note.StartTick) || note.StartTimeMs > chordAnchorMs + 1e-6)
+            {
+                break;
+            }
+            int idx = _autoPlayCursor++;
+            if (IsBeforeLoopStart(note.StartTick) || !HandSplitter.ShouldAutoPlay(hands[idx], _mode, _hand, _autoPlayInactiveHand))
+            {
+                continue;
+            }
+            double endMs = Math.Max(note.EndTimeMs, chordAnchorMs + MinStaccatoOutputMs);
+            if (_outputScheduler is not null)
+            {
+                int ch = note.Channel & 0x0F, pitch = note.NoteNumber & 0x7F, vel = Math.Clamp(note.Velocity, 1, 127);
+                _usedOutputChannelMask |= (ushort)(1 << ch);
+                FlushExpiredSlots(_scheduledOutput, chordAnchorMs, true);
+                if (_scheduledOutput.ChannelRefCount[(ch << 7) | pitch] > 0)
+                {
+                    _outputScheduler.ScheduleNoteOff(resumeAnchorTicks, ch, pitch, _outputGeneration);
+                }
+                if (_outputScheduler is StopwatchOutputScheduler sw)
+                {
+                    sw.ScheduleNoteOn(resumeAnchorTicks, ch, pitch, vel, _outputGeneration, idx);
+                }
+                else
+                {
+                    _outputScheduler.ScheduleNoteOn(resumeAnchorTicks, ch, pitch, vel, _outputGeneration);
+                }
+                AddOutputSlot(_scheduledOutput, ch, pitch, endMs, true);
+                Snapshot.SetPlaybackKey(pitch, true);
+                AddOutputSlot(_activeOutput, ch, pitch, endMs, false);
+            }
+            else
+            {
+                DispatchAutoPlayNoteOn(note.Channel, note.NoteNumber, note.Velocity, endMs);
+            }
+        }
+        _scheduledAutoPlayCursor = Math.Max(_scheduledAutoPlayCursor, _autoPlayCursor);
     }
 
     private void AdvanceCursorsForHandFilterChange()
@@ -1512,7 +1930,7 @@ public sealed class PracticeEngine : IDisposable
         if (_state == PracticeState.Playing)
         {
             _autoPlayCursor = _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = Math.Max(_autoPlayCursor, firstIdx);
-            _controlChangeCursor = Math.Max(_controlChangeCursor, FindFirstControlChangeIndexAtOrAfterMs(_song.ControlChangesSpan, _songTimeMs));
+            _controlChangeCursor = _scheduledControlChangeCursor = Math.Max(_controlChangeCursor, FindFirstControlChangeIndexAtOrAfterMs(_song.ControlChangesSpan, _songTimeMs));
             _metronome.AdvancePlaybackCursor(_songTimeMs);
             _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
         }
@@ -1563,6 +1981,7 @@ public sealed class PracticeEngine : IDisposable
         else
         {
             (_anchorSongMs, _songTimeMs, _anchorTicks, _state) = (startMs, startMs, nowTicks, PracticeState.Playing);
+            ReplayActiveSongSustainAt(startMs, nowTicks);
         }
     }
 
@@ -1577,6 +1996,7 @@ public sealed class PracticeEngine : IDisposable
             if (_playModeCountdownSeconds <= 0)
             {
                 (_anchorTicks, _state) = (nowTicks, PracticeState.Playing);
+                ReplayActiveSongSustainAt(targetSongMs, nowTicks);
             }
             else
             {
@@ -1587,6 +2007,7 @@ public sealed class PracticeEngine : IDisposable
         {
             Snapshot.ClearWaitKeys();
             (_anchorTicks, _state) = (nowTicks, PracticeState.Playing);
+            ReplayActiveSongSustainAt(targetSongMs, nowTicks);
         }
     }
 
@@ -1661,24 +2082,51 @@ public sealed class PracticeEngine : IDisposable
                 hi = mid;
             }
         }
-        int lastActive = -1;
+        int lastActive = -1, earliestUnexpiredPending = -1;
+        double maxPendingLookbackMs = Math.Max(0.0, _grader.Windows.OkMs + Math.Max(0.0, _grader.Windows.LatencyOffsetMs)) * _tempoScale + WaitChordToleranceMs;
         for (int i = lo - 1; i >= 0; i--)
         {
             SongNote n = notes[i];
-            if ((!_loop.IsEnabled || (n.StartTick >= _loop.StartTick && n.StartTick < _loop.EndTick && n.StartTimeMs >= _loop.StartTimeMs - 1e-6)) && HandSplitter.IsHandActive(hands[i], _hand))
+            if (_loop.IsEnabled && (n.StartTick < _loop.StartTick || n.StartTimeMs < _loop.StartTimeMs - 1e-6))
+            {
+                break;
+            }
+            if ((_loop.IsEnabled && n.StartTick >= _loop.EndTick) || !HandSplitter.IsHandActive(hands[i], _hand))
+            {
+                continue;
+            }
+            double distMs = pauseSongMs - n.StartTimeMs;
+            if (lastActive < 0 && distMs <= MaxPauseRewindRestMs)
             {
                 lastActive = i;
+            }
+            if (distMs <= maxPendingLookbackMs)
+            {
+                if (_grader.NoteGrades[i] == NoteGrade.Pending && !_grader.IsNoteSkipped(i))
+                {
+                    double lat = n.StartTimeMs <= _grader.StartChordNoLatencyEndMs ? 0.0 : _grader.Windows.LatencyOffsetMs;
+                    if ((pauseSongMs - n.StartTimeMs) / _tempoScale - lat <= _grader.Windows.OkMs + 1e-6)
+                    {
+                        earliestUnexpiredPending = i;
+                    }
+                }
+            }
+            else if (lastActive >= 0 || distMs > MaxPauseRewindRestMs)
+            {
                 break;
             }
         }
+        int rewindAnchorIdx = earliestUnexpiredPending >= 0
+            ? (lastActive >= 0 ? Math.Min(lastActive, earliestUnexpiredPending) : earliestUnexpiredPending)
+            : lastActive;
         double rewindMs = pauseSongMs;
-        if (lastActive >= 0)
+        if (rewindAnchorIdx >= 0)
         {
-            double lastMs = notes[lastActive].StartTimeMs, chordStart = lastMs;
-            for (int j = lastActive - 1; j >= 0; j--)
+            double anchorMs = notes[rewindAnchorIdx].StartTimeMs, chordStart = anchorMs;
+            for (int j = rewindAnchorIdx - 1; j >= 0; j--)
             {
                 SongNote c = notes[j];
-                if (IsBeforeLoopStart(c.StartTick) || lastMs - c.StartTimeMs > WaitChordToleranceMs)
+                if (IsBeforeLoopStart(c.StartTick) || anchorMs - c.StartTimeMs > WaitChordToleranceMs)
                 {
                     break;
                 }
@@ -1692,10 +2140,6 @@ public sealed class PracticeEngine : IDisposable
         int firstIdx = FindFirstNoteIndexAtOrAfterMs(notes, rewindMs);
         PositionPlayheadAt(rewindMs, firstIdx, _anchorTicks);
         _grader.RewindFrom(firstIdx, rewindMs, _song, Snapshot);
-        if (firstIdx > 0)
-        {
-            _grader.MarkPendingNotesSkippedBefore(firstIdx);
-        }
         Snapshot.TruncateWrongNoteMarkersFrom(rewindMs);
         Snapshot.ClearTransientFeedback();
     }
@@ -1907,6 +2351,7 @@ public sealed class PracticeEngine : IDisposable
         _outputGeneration = _outputScheduler.CancelPending();
         _scheduledOutput.Clear(null);
         _scheduledAutoPlayCursor = _autoPlayCursor;
+        _scheduledControlChangeCursor = _controlChangeCursor;
         _metronome.ResetScheduledPlaybackCursor(_songTimeMs);
         _metronome.ResetScheduledCountInCursor();
     }
@@ -2007,6 +2452,7 @@ public sealed class PracticeEngine : IDisposable
         }
 
         _autoPlayCursor = _scheduledAutoPlayCursor = reconciled;
+        _scheduledControlChangeCursor = _controlChangeCursor;
         _confirmedDispatchedAutoPlayCursor = Math.Min(reconciled, Math.Max(floor, lastNoteIdx + 1));
         if (lastBeatMs > double.NegativeInfinity)
         {
@@ -2049,6 +2495,27 @@ public sealed class PracticeEngine : IDisposable
         bool hasWaitStop = _mode == PracticeMode.Wait && TryFindNextWaitChord(out chordMs);
         double hardBound = hasWaitStop ? Math.Min(_loop.IsEnabled ? _loop.EndTimeMs : _song.DurationMs, chordMs) : (_loop.IsEnabled ? _loop.EndTimeMs : _song.DurationMs);
         double targetMaxMs = Math.Min(ComputePlayingSongMs(horizonTicks), hardBound);
+
+        if (ShouldDispatchSongControlChanges())
+        {
+            ReadOnlySpan<SongControlChange> ccs = _song.ControlChangesSpan;
+            while (_scheduledControlChangeCursor < ccs.Length)
+            {
+                SongControlChange cc = ccs[_scheduledControlChangeCursor];
+                if ((_loop.IsEnabled && (cc.Tick >= _loop.EndTick || cc.TimeMs >= _loop.EndTimeMs - 1e-6))
+                    || (hasWaitStop && cc.TimeMs >= chordMs - 1e-6) || cc.TimeMs > targetMaxMs + 1e-6)
+                {
+                    break;
+                }
+                _scheduledControlChangeCursor++;
+                if (cc.Controller == 64 && !IsBeforeLoopStart(cc.Tick))
+                {
+                    int ch = cc.Channel & 0x0F, val = cc.Value & 0x7F;
+                    _outputScheduler.ScheduleControlChange(SongMsToTicks(cc.TimeMs), ch, 64, val, _outputGeneration);
+                    _usedOutputChannelMask |= (ushort)(1 << ch);
+                }
+            }
+        }
 
         ReadOnlySpan<SongNote> notes = _song.NotesSpan;
         ReadOnlySpan<HandAssignment> hands = Snapshot.NoteHands;
@@ -2158,8 +2625,11 @@ public sealed class PracticeEngine : IDisposable
         {
             BarMarker bar = ResolveBarAtSongMs(bars, _songTimeMs);
             (barNum, tsNum, tsDen) = (bar.BarNumber, bar.Numerator, bar.Denominator);
-            double barDur = bar.EndTimeMs - bar.StartTimeMs;
-            beatInBar = barDur > 0.0 && bar.Numerator > 0 ? 1 + (int)(Math.Clamp((_songTimeMs - bar.StartTimeMs) / barDur, 0.0, 0.999999) * bar.Numerator) : 1;
+            if (!_metronome.TryGetBeatInBarAtSongMs(_songTimeMs, out beatInBar))
+            {
+                double barDur = bar.EndTimeMs - bar.StartTimeMs;
+                beatInBar = barDur > 0.0 && bar.Numerator > 0 ? 1 + (int)(Math.Clamp((_songTimeMs - bar.StartTimeMs) / barDur, 0.0, 0.999999) * bar.Numerator) : 1;
+            }
         }
         Snapshot.SyncFromEngine(_state, _mode, _hand, _autoPlayInactiveHand, _songTimeMs, _song?.DurationMs ?? 0.0, _tempoPercent, _metronomeEnabled,
             _wasPausedDuringCountIn, countInBeat, countInTotal, countInProg, readyRem, readyTotal, readyProg, _loop, _speedTrainer, _grader, barNum, beatInBar, tsNum, tsDen);
@@ -2169,7 +2639,7 @@ public sealed class PracticeEngine : IDisposable
     {
         (_songTimeMs, _anchorSongMs, _anchorTicks) = (songMs, songMs, anchorTicks);
         _autoPlayCursor = _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = _waitMinNoteIndex = _graderSearchStartIndex = firstNoteIdx;
-        _controlChangeCursor = FindFirstControlChangeIndexAtOrAfterMs(_song!.ControlChangesSpan, songMs);
+        _controlChangeCursor = _scheduledControlChangeCursor = FindFirstControlChangeIndexAtOrAfterMs(_song!.ControlChangesSpan, songMs);
         _metronome.ResetPlaybackCursor(songMs);
         _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
     }
@@ -2177,8 +2647,58 @@ public sealed class PracticeEngine : IDisposable
     private void ResetScheduledCursors(double songMs)
     {
         _scheduledAutoPlayCursor = _confirmedDispatchedAutoPlayCursor = _autoPlayCursor;
+        _scheduledControlChangeCursor = _controlChangeCursor;
         _metronome.ResetScheduledPlaybackCursor(songMs);
         _confirmedDispatchedPlaybackBeatIndex = _metronome.NextBeatIndex;
+    }
+
+    private void ReplayActiveSongSustainAt(double songMs, long targetTicks)
+    {
+        if (_song is null || !ShouldDispatchSongControlChanges())
+        {
+            return;
+        }
+        ReadOnlySpan<SongControlChange> ccs = _song.ControlChangesSpan;
+        if (ccs.Length == 0)
+        {
+            return;
+        }
+        int cursor = Math.Clamp(_controlChangeCursor, 0, ccs.Length);
+        Span<short> lastVal = stackalloc short[16];
+        lastVal.Fill(-1);
+        ushort foundMask = 0;
+        for (int i = cursor - 1; i >= 0 && foundMask != 0xFFFF; i--)
+        {
+            SongControlChange cc = ccs[i];
+            if (cc.Controller != 64 || cc.TimeMs > songMs + 1e-6)
+            {
+                continue;
+            }
+            int ch = cc.Channel & 0x0F;
+            ushort bit = (ushort)(1 << ch);
+            if ((foundMask & bit) == 0)
+            {
+                foundMask |= bit;
+                lastVal[ch] = (short)(cc.Value & 0x7F);
+            }
+        }
+        for (int ch = 0; ch < 16; ch++)
+        {
+            int val = lastVal[ch];
+            if (val >= 64)
+            {
+                if (_outputScheduler is not null)
+                {
+                    _outputScheduler.ScheduleControlChange(targetTicks, ch, 64, val, _outputGeneration);
+                }
+                else
+                {
+                    _midiOutput?.SendControlChange(ch, 64, val);
+                }
+                _usedOutputChannelMask |= (ushort)(1 << ch);
+                _activeSustainOutputChannelMask |= (ushort)(1 << ch);
+            }
+        }
     }
 
     private void PrepareCountInState(double startMs, long nowTicks)
@@ -2194,6 +2714,7 @@ public sealed class PracticeEngine : IDisposable
         {
             MarkAlreadyHeldKeysConsumed();
         }
+        ReplayActiveSongSustainAt(_songTimeMs, nowTicks);
     }
 
     private double ClampSongMs(double songMs, double minMs)
@@ -2352,6 +2873,16 @@ public sealed class PracticeEngine : IDisposable
             }
             events[j + 1] = key;
         }
+    }
+
+    private struct LoopTailCarryoverNote(int noteNumber, double targetRealOffsetFromWrapMs, double latencyOffsetMs, double expiryRealOffsetFromWrapMs, int barNumber, bool consumed)
+    {
+        public int NoteNumber = noteNumber;
+        public double TargetRealOffsetFromWrapMs = targetRealOffsetFromWrapMs;
+        public double LatencyOffsetMs = latencyOffsetMs;
+        public double ExpiryRealOffsetFromWrapMs = expiryRealOffsetFromWrapMs;
+        public int BarNumber = barNumber;
+        public bool Consumed = consumed;
     }
 
     private readonly record struct OutputNoteSlot(int Channel, int NoteNumber, double EndSongMs);

@@ -22,8 +22,15 @@ public sealed record SongNote(int Index, int TrackIndex, int Channel, int NoteNu
     public double EndTimeMs => StartTimeMs + DurationMs;
 }
 
-/// <summary>Metadata summary and default hand assignment for a track chunk in a MIDI file.</summary>
-public sealed record SongTrack(int TrackIndex, string Name, int NoteCount, int DrumNoteCount, double AveragePitch, int MinPitch, int MaxPitch, HandAssignment DefaultHand);
+/// <summary>Metadata summary and default hand assignment for a track chunk in a MIDI or MusicXML file.</summary>
+public sealed record SongTrack(int TrackIndex, string Name, int NoteCount, int DrumNoteCount, double AveragePitch, int MinPitch, int MaxPitch, HandAssignment DefaultHand)
+{
+    /// <summary>Gets a value indicating whether <see cref="DefaultHand"/> was derived from an explicit clef or grand-staff assignment (such as single-staff MusicXML) and should not be pitch-split automatically.</summary>
+    public bool HasExplicitClefHand
+    {
+        get; init;
+    }
+}
 
 /// <summary>Represents a single musical measure boundary in both ticks and milliseconds.</summary>
 public sealed record BarMarker(int BarNumber, long StartTick, long LengthTicks, double StartTimeMs, double EndTimeMs, int Numerator, int Denominator);

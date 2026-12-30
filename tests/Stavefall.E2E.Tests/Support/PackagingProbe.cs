@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Reflection.PortableExecutable;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -38,7 +39,8 @@ internal sealed record PublishedArchiveInspection(
     IReadOnlyDictionary<string, IReadOnlyList<string>> DepsRuntimeTargetsByPackage,
     IReadOnlyList<string> DryWetMidiPackagesInDeps,
     IReadOnlyList<string> BenchmarkPackagesInDeps,
-    IReadOnlyList<string> AvaloniaPackagesInDeps);
+    IReadOnlyList<string> AvaloniaPackagesInDeps,
+    IReadOnlyList<string> BenchmarkHookMarkersInAppAssembly);
 
 internal sealed record ProjectAssetPackage(
     string Id,
@@ -112,6 +114,8 @@ internal static class PackagingProbe
         var licenceCompanionEntries = new List<string>();
         var nativeBinaries = new List<NativeBinaryInspection>();
         var keyManagedAssemblies = new List<ManagedAssemblyInspection>();
+        IReadOnlyList<string> benchmarkHookMarkers = [];
+        bool foundAppDll = false;
         ZipArchiveEntry? exeEntry = null;
         ZipArchiveEntry? depsEntry = null;
 
@@ -161,6 +165,12 @@ internal static class PackagingProbe
                 normalized.Equals("Stavefall.Midi.dll", StringComparison.OrdinalIgnoreCase))
             {
                 byte[] managedBytes = ReadEntryBytes(entry);
+                if (normalized.Equals("Stavefall.App.dll", StringComparison.OrdinalIgnoreCase))
+                {
+                    foundAppDll = true;
+                    benchmarkHookMarkers = FindBenchmarkHookMarkers(managedBytes);
+                }
+
                 using var managedStream = new MemoryStream(managedBytes, writable: false);
                 using var managedPe = new PEReader(managedStream);
                 CorHeader? cor = managedPe.PEHeaders.CorHeader;
@@ -192,6 +202,11 @@ internal static class PackagingProbe
         if (depsEntry is null)
         {
             throw new InvalidDataException($"Archive '{zipPath}' does not contain Stavefall.App.deps.json.");
+        }
+
+        if (!foundAppDll)
+        {
+            throw new InvalidDataException($"Archive '{zipPath}' does not contain Stavefall.App.dll.");
         }
 
         byte[] exeBytes = ReadEntryBytes(exeEntry);
@@ -228,7 +243,47 @@ internal static class PackagingProbe
             DepsRuntimeTargetsByPackage: depsTargets,
             DryWetMidiPackagesInDeps: dryWetMidiPackages,
             BenchmarkPackagesInDeps: benchmarkPackages,
-            AvaloniaPackagesInDeps: avaloniaPackages);
+            AvaloniaPackagesInDeps: avaloniaPackages,
+            BenchmarkHookMarkersInAppAssembly: benchmarkHookMarkers);
+    }
+
+    public static IReadOnlyList<string> FindBenchmarkHookMarkers(byte[] assemblyBytes)
+    {
+        ArgumentNullException.ThrowIfNull(assemblyBytes);
+
+        var hits = new List<string>();
+        string latin1 = Encoding.Latin1.GetString(assemblyBytes);
+        if (latin1.Contains("BenchmarkHook", StringComparison.Ordinal))
+        {
+            hits.Add("Latin1:BenchmarkHook");
+        }
+
+        if (latin1.Contains("STAVEFALL_BENCHMARK_", StringComparison.Ordinal))
+        {
+            hits.Add("Latin1:STAVEFALL_BENCHMARK_");
+        }
+
+        string utf16 = Encoding.Unicode.GetString(assemblyBytes);
+        string utf16Shifted = assemblyBytes.Length > 1
+            ? Encoding.Unicode.GetString(assemblyBytes, 1, assemblyBytes.Length - 1)
+            : string.Empty;
+        if (utf16.Contains("STAVEFALL_BENCHMARK_", StringComparison.Ordinal) ||
+            utf16Shifted.Contains("STAVEFALL_BENCHMARK_", StringComparison.Ordinal))
+        {
+            hits.Add("UTF16:STAVEFALL_BENCHMARK_");
+        }
+
+        return hits;
+    }
+
+    public static IReadOnlyList<string> FindBenchmarkHookMarkersInFile(string assemblyPath)
+    {
+        if (!File.Exists(assemblyPath))
+        {
+            throw new FileNotFoundException($"Assembly not found: '{assemblyPath}'.", assemblyPath);
+        }
+
+        return FindBenchmarkHookMarkers(File.ReadAllBytes(assemblyPath));
     }
 
     public static IReadOnlyList<string> GetDisallowedBenchmarkEntriesInDepsFile(string depsJsonPath)

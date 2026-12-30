@@ -69,6 +69,10 @@ jobs:
         shell: pwsh
         run: dotnet list Stavefall.sln package --deprecated --include-transitive
 
+      - name: Validate Store listing docs (8 locales)
+        shell: pwsh
+        run: python -B scripts/build-store-import.py --check-docs
+
       - name: Unit tests (Stavefall.Core.Tests)
         run: >-
           dotnet test tests/Stavefall.Core.Tests/Stavefall.Core.Tests.csproj
@@ -87,14 +91,14 @@ jobs:
 
       - name: Publish win-x64 & win-arm64 release archives
         shell: pwsh
-        run: ./build.ps1 -SkipTests -SkipFormat
+        run: ./build.ps1 -SkipRestore -SkipBuild -SkipTests -SkipFormat
 
       - name: E2E tests (Stavefall.E2E.Tests, host-runnable)
         shell: pwsh
         run: >-
           dotnet test tests/Stavefall.E2E.Tests/Stavefall.E2E.Tests.csproj
           -c ${{ env.CONFIGURATION }} -p:Platform=x64 --no-build
-          --filter "Category!=Arm64Vm&Category!=PerformanceTarget"
+          --filter "Category!=Arm64Vm&Category!=PerformanceTarget&Category!=StoreScreenshots&Category!=LocalizedStoreShowcase"
           --logger "trx;LogFileName=e2e-tests.trx"
           --results-directory TestResults/e2e
 
@@ -115,6 +119,7 @@ jobs:
         with:
           name: test-results
           path: TestResults/**/*.trx
+          retention-days: 14
           if-no-files-found: warn
 
       - name: Upload win-x64 release archive
@@ -122,6 +127,7 @@ jobs:
         with:
           name: Stavefall-win-x64
           path: dist/Stavefall-win-x64.zip
+          retention-days: 14
           if-no-files-found: error
 
       - name: Upload win-arm64 release archive
@@ -129,6 +135,15 @@ jobs:
         with:
           name: Stavefall-win-arm64
           path: dist/Stavefall-win-arm64.zip
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload release checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stavefall-SHA256SUMS
+          path: dist/SHA256SUMS.txt
+          retention-days: 14
           if-no-files-found: error
 
   msix:
@@ -148,13 +163,25 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
 
-      - name: Build MSIX packages and bundle (unsigned)
+      - name: Restore (locked mode)
+        run: dotnet restore Stavefall.sln --locked-mode
+
+      - name: Build MSIX packages and bundle (unsigned, Store identity check)
         shell: pwsh
-        run: ./scripts/build-msix.ps1
+        run: ./scripts/build-msix.ps1 -ForStore
 
       - name: Upload MSIX bundle
         uses: actions/upload-artifact@v4
         with:
           name: Stavefall-msixbundle
           path: dist/msix/*.msixbundle
+          retention-days: 14
           if-no-files-found: error
+
+      - name: Upload MSIX release symbols (Portable PDBs)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stavefall-msix-symbols
+          path: dist/msix/*.symbols.zip
+          retention-days: 14
+          if-no-files-found: warn

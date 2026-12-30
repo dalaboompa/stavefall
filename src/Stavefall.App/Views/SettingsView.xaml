@@ -26,62 +26,80 @@
         </VisualStateManager.VisualStateGroups>
 
         <ScrollViewer x:Name="SettingsScrollViewer" VerticalScrollBarVisibility="Auto">
-            <Grid x:Name="SettingsLayoutRoot" Padding="28,22,28,28">
+            <Grid x:Name="SettingsLayoutRoot" Padding="28,20,28,28">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="1080" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel x:Name="SettingsCardsPanel" Grid.Column="0" Spacing="4">
-                    <StackPanel Spacing="2" Margin="0,0,0,12">
-                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTitle, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
-                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSubtitle, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="4" Margin="0,0,0,12">
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTitle, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentTitleTextStyle}" AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSubtitle, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>
 
-                <InfoBar x:Name="SettingsContrastThemeNotice" Margin="0,0,0,8" Visibility="Collapsed" Severity="Informational" Title="{x:Bind loc:LocalizationService.Instance.SettingsContrastThemeTitle, Mode=OneWay}" Message="{x:Bind loc:LocalizationService.Instance.SettingsContrastThemeMessage, Mode=OneWay}" IsOpen="False" IsClosable="False" AutomationProperties.LiveSetting="Polite" />
-                <InfoBar x:Name="SettingsActionInfoBar" Margin="0,0,0,8" Visibility="Collapsed" IsOpen="False" IsClosable="True" AutomationProperties.LiveSetting="Polite" Closed="OnActionInfoBarClosed" />
+                <InfoBar x:Name="SettingsContrastThemeNotice" Margin="0,0,0,8" Visibility="Collapsed" Severity="Informational" Title="{x:Bind loc:LocalizationService.Instance.SettingsContrastThemeTitle, Mode=OneWay, FallbackValue=''}" Message="{x:Bind loc:LocalizationService.Instance.SettingsContrastThemeMessage, Mode=OneWay, FallbackValue=''}" IsOpen="False" IsClosable="False" AutomationProperties.AutomationId="SettingsContrastThemeNotice" AutomationProperties.LiveSetting="Polite" />
+                <InfoBar x:Name="SettingsActionInfoBar" Margin="0,0,0,8" Visibility="Collapsed" IsOpen="False" IsClosable="True" AutomationProperties.AutomationId="SettingsActionInfoBar" AutomationProperties.LiveSetting="Polite" Closed="OnActionInfoBarClosed" />
 
                 <!-- SECTION 1: MIDI & Audio -->
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionMidiAudio, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionMidiAudio, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSectionHeaderStyle}" />
 
-                <controls:SettingsCard IconGlyph="&#xE8D6;" Header="{x:Bind loc:LocalizationService.Instance.SettingsMidiInputDevice, Mode=OneWay}" Description="{Binding InputStatusText}">
-                    <ComboBox x:Name="SettingsInputDeviceComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="260" ItemsSource="{Binding InputDeviceOptions}" SelectedItem="{Binding SelectedInputDevice, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsInputDeviceComboBox" AutomationProperties.Name="MIDI input device" />
+                <controls:SettingsCard IconGlyph="&#xE8D6;" Header="{x:Bind loc:LocalizationService.Instance.SettingsMidiInputDevice, Mode=OneWay, FallbackValue=''}" Description="{Binding InputStatusText}">
+                    <ComboBox x:Name="SettingsInputDeviceComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding InputDeviceOptions}" SelectedItem="{Binding SelectedInputDevice, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsInputDeviceComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMidiInputDevice, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE767;" Header="{x:Bind loc:LocalizationService.Instance.SettingsPlaybackOutputMode, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsPlaybackOutputModeDesc, Mode=OneWay}">
-                    <ComboBox x:Name="SettingsOutputModeComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="260" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsOutputModeComboBox" AutomationProperties.Name="MIDI output mode">
+                <controls:SettingsCard IconGlyph="&#xE767;" Header="{x:Bind loc:LocalizationService.Instance.SettingsPlaybackOutputMode, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsPlaybackOutputModeDesc, Mode=OneWay, FallbackValue=''}">
+                    <ComboBox x:Name="SettingsOutputModeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsOutputModeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPlaybackOutputMode, Mode=OneWay, FallbackValue=''}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate><TextBlock Text="{Binding Converter={StaticResource OutputModeDisplay}}" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE839;" Header="{x:Bind loc:LocalizationService.Instance.SettingsMidiOutputPort, Mode=OneWay}">
+                <controls:SettingsCard IconGlyph="&#xE839;" Header="{x:Bind loc:LocalizationService.Instance.SettingsMidiOutputPort, Mode=OneWay, FallbackValue=''}">
                     <controls:SettingsCard.DescriptionContent>
-                        <TextBlock Text="{Binding OutputStatusText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding OutputStatusText}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                     </controls:SettingsCard.DescriptionContent>
-                    <ComboBox x:Name="SettingsOutputDeviceComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="260" ItemsSource="{Binding OutputDeviceOptions}" SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}" IsEnabled="{Binding IsOutputDeviceSelectionEnabled}" ToolTipService.ToolTip="{Binding OutputDeviceSelectionToolTip}" AutomationProperties.AutomationId="SettingsOutputDeviceComboBox" AutomationProperties.Name="MIDI output port" />
+                    <ComboBox x:Name="SettingsOutputDeviceComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding OutputDeviceOptions}" SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}" IsEnabled="{Binding IsOutputDeviceSelectionEnabled}" ToolTipService.ToolTip="{Binding OutputDeviceSelectionToolTip}" AutomationProperties.AutomationId="SettingsOutputDeviceComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMidiOutputPort, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE767;" IsResponsive="False" Header="{x:Bind loc:LocalizationService.Instance.SettingsMidiThru, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsMidiThruDesc, Mode=OneWay}">
-                    <ToggleSwitch x:Name="MidiThruToggleSwitch" MinWidth="0" OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay}" OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay}" VerticalAlignment="Center" IsOn="{Binding MidiThruEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="MidiThruToggleSwitch" AutomationProperties.Name="MIDI-thru audio monitoring" />
+                <controls:SettingsCard IconGlyph="&#xE767;" IsResponsive="False" Header="{x:Bind loc:LocalizationService.Instance.SettingsMidiThru, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsMidiThruDesc, Mode=OneWay, FallbackValue=''}">
+                    <ToggleSwitch x:Name="MidiThruToggleSwitch" MinWidth="0" OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay, FallbackValue=''}" OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" IsOn="{Binding MidiThruEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="MidiThruToggleSwitch" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMidiThruToggle, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE72C;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDeviceDiscovery, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDeviceDiscoveryDesc, Mode=OneWay}">
+                <controls:SettingsCard IconGlyph="&#xE767;" Header="{x:Bind loc:LocalizationService.Instance.SettingsPianoVolume, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsPianoVolumeDesc, Mode=OneWay, FallbackValue=''}">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RefreshDevicesButton" AutomationProperties.Name="Refresh MIDI devices" Command="{Binding RefreshDevicesCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsRefreshDevices, Mode=OneWay}" />
-                        <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RetryMidiButton" AutomationProperties.Name="Retry MIDI connection" Command="{Binding RetryConnectionCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsRetryConnection, Mode=OneWay}" />
+                        <Slider x:Name="SettingsPianoVolumeSlider" Width="168" Minimum="0" Maximum="100" StepFrequency="1" VerticalAlignment="Center" Value="{Binding PianoVolumePercent, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsPianoVolumeSlider" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPianoVolumeSlider, Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center">
+                            <Run Text="{Binding PianoVolumePercent}" /><Run Text="%" />
+                        </TextBlock>
+                    </StackPanel>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard IconGlyph="&#xE916;" Header="{x:Bind loc:LocalizationService.Instance.SettingsMetronomeVolume, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsMetronomeVolumeDesc, Mode=OneWay, FallbackValue=''}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Slider x:Name="SettingsMetronomeVolumeSlider" Width="168" Minimum="0" Maximum="100" StepFrequency="1" VerticalAlignment="Center" Value="{Binding MetronomeVolumePercent, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsMetronomeVolumeSlider" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMetronomeVolumeSlider, Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center">
+                            <Run Text="{Binding MetronomeVolumePercent}" /><Run Text="%" />
+                        </TextBlock>
+                    </StackPanel>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard IconGlyph="&#xE72C;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDeviceDiscovery, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDeviceDiscoveryDesc, Mode=OneWay, FallbackValue=''}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RefreshDevicesButton" Command="{Binding RefreshDevicesCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsRefreshDevices, Mode=OneWay, FallbackValue=''}" />
+                        <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RetryMidiButton" Command="{Binding RetryConnectionCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsRetryConnection, Mode=OneWay, FallbackValue=''}" />
                     </StackPanel>
                 </controls:SettingsCard>
 
                 <!-- SECTION 2: Timing & Calibration -->
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionTimingGrading, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionTimingGrading, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSectionHeaderStyle}" />
 
-                <controls:SettingsCard IconGlyph="&#xE916;" Header="{x:Bind loc:LocalizationService.Instance.SettingsLatencyOffset, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsLatencyOffsetDesc, Mode=OneWay}">
+                <controls:SettingsCard IconGlyph="&#xE916;" Header="{x:Bind loc:LocalizationService.Instance.SettingsLatencyOffset, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsLatencyOffsetDesc, Mode=OneWay, FallbackValue=''}">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <NumberBox x:Name="LatencyOffsetNumberBox" Style="{StaticResource FluentNumberBoxStyle}" Width="124" Minimum="-500" Maximum="500" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding LatencyOffsetMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="LatencyOffsetNumberBox" AutomationProperties.Name="Latency offset milliseconds" />
-                        <Button x:Name="LaunchCalibrationButton" Style="{StaticResource FluentAccentTouchButtonStyle}" AutomationProperties.AutomationId="LaunchCalibrationButton" AutomationProperties.Name="Launch tap-along latency calibration" Command="{Binding OpenCalibrationCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsCalibrate, Mode=OneWay}" />
-                        <Button Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="ResetLatencyButton" AutomationProperties.Name="Reset latency offset to zero" Command="{Binding ResetLatencyCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsReset, Mode=OneWay}" />
+                        <NumberBox x:Name="LatencyOffsetNumberBox" Style="{StaticResource FluentNumberBoxStyle}" MinWidth="124" Minimum="-500" Maximum="500" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding LatencyOffsetMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="LatencyOffsetNumberBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yLatencyOffsetMs, Mode=OneWay, FallbackValue=''}" />
+                        <Button x:Name="LaunchCalibrationButton" Style="{StaticResource FluentAccentTouchButtonStyle}" AutomationProperties.AutomationId="LaunchCalibrationButton" Command="{Binding OpenCalibrationCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsCalibrate, Mode=OneWay, FallbackValue=''}" />
+                        <Button Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="ResetLatencyButton" Command="{Binding ResetLatencyCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsReset, Mode=OneWay, FallbackValue=''}" />
                     </StackPanel>
                 </controls:SettingsCard>
 
@@ -89,136 +107,157 @@
                     <StackPanel Spacing="12">
                         <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Spacing="2">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingWindows, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingWindowsDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingWindows, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingWindowsDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
-                        <Grid ColumnSpacing="14" Padding="34,0,0,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingPerfectMs, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                                <NumberBox x:Name="PerfectMsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" HorizontalAlignment="Stretch" Minimum="1" Maximum="500" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding PerfectMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="PerfectMsNumberBox" AutomationProperties.Name="Perfect timing window milliseconds" />
+                        <Grid x:Name="TimingWindowsGrid" ColumnSpacing="12" RowSpacing="8" Padding="36,0,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="TimingGoodCol" Width="*" />
+                                <ColumnDefinition x:Name="TimingOkCol" Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel x:Name="TimingPerfectPanel" Grid.Row="0" Grid.Column="0" Spacing="4">
+                                <TextBlock x:Name="PerfectMsLabel" Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingPerfectMs, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                                <NumberBox x:Name="PerfectMsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" HorizontalAlignment="Stretch" Minimum="1" Maximum="500" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding PerfectMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="PerfectMsNumberBox" AutomationProperties.LabeledBy="{x:Bind PerfectMsLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPerfectWindowMs, Mode=OneWay, FallbackValue=''}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingGoodMs, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                                <NumberBox x:Name="GoodMsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" HorizontalAlignment="Stretch" Minimum="1" Maximum="1000" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding GoodMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="GoodMsNumberBox" AutomationProperties.Name="Good timing window milliseconds" />
+                            <StackPanel x:Name="TimingGoodPanel" Grid.Row="0" Grid.Column="1" Spacing="4">
+                                <TextBlock x:Name="GoodMsLabel" Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingGoodMs, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                                <NumberBox x:Name="GoodMsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" HorizontalAlignment="Stretch" Minimum="1" Maximum="1000" SmallChange="5" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding GoodMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="GoodMsNumberBox" AutomationProperties.LabeledBy="{x:Bind GoodMsLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yGoodWindowMs, Mode=OneWay, FallbackValue=''}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="2" Spacing="4">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingOkMs, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                                <NumberBox x:Name="OkMsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" HorizontalAlignment="Stretch" Minimum="1" Maximum="2000" SmallChange="10" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding OkMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="OkMsNumberBox" AutomationProperties.Name="OK timing window milliseconds" />
+                            <StackPanel x:Name="TimingOkPanel" Grid.Row="0" Grid.Column="2" Spacing="4">
+                                <TextBlock x:Name="OkMsLabel" Text="{x:Bind loc:LocalizationService.Instance.SettingsTimingOkMs, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                                <NumberBox x:Name="OkMsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" HorizontalAlignment="Stretch" Minimum="1" Maximum="2000" SmallChange="10" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" Value="{Binding OkMs, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="OkMsNumberBox" AutomationProperties.LabeledBy="{x:Bind OkMsLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yOkWindowMs, Mode=OneWay, FallbackValue=''}" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource FluentSettingsCardStyle}">
-                    <Grid RowSpacing="10">
+                    <Grid RowSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition x:Name="PlayModeReadinessCtrlCol" Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <FontIcon Grid.Row="0" Grid.Column="0" Glyph="&#xE768;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="16,0,0,0" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeStartReadiness, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeStartReadinessDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <FontIcon Grid.Row="0" Grid.Column="0" Glyph="&#xE768;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Margin="16,0,0,0" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock x:Name="PlayModeReadinessHeading" Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeStartReadiness, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeStartReadinessDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <controls:WrapPanel x:Name="PlayModeReadinessActionsPanel" Grid.Row="0" Grid.Column="2" Margin="16,0,0,0" HorizontalSpacing="8" VerticalSpacing="8" VerticalAlignment="Center">
-                            <ComboBox x:Name="PlayModeStartReadinessComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="200" ItemsSource="{Binding PlayModeStartReadinessOptions}" SelectedItem="{Binding SelectedPlayModeStartReadiness, Mode=TwoWay}" AutomationProperties.AutomationId="PlayModeStartReadinessComboBox" AutomationProperties.Name="Play-mode start readiness">
+                            <ComboBox x:Name="PlayModeStartReadinessComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="180" ItemsSource="{Binding PlayModeStartReadinessOptions}" SelectedItem="{Binding SelectedPlayModeStartReadiness, Mode=TwoWay}" AutomationProperties.AutomationId="PlayModeStartReadinessComboBox" AutomationProperties.LabeledBy="{x:Bind PlayModeReadinessHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPlayModeStartReadiness, Mode=OneWay, FallbackValue=''}">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate><TextBlock Text="{Binding Converter={StaticResource PlayModeStartReadinessDisplay}}" /></DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
-                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeCountdownSeconds, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                                <NumberBox x:Name="PlayModeCountdownSecondsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" Width="104" Minimum="0" Maximum="10" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" IsEnabled="{Binding IsPlayModeCountdownEnabled}" Value="{Binding PlayModeCountdownSeconds, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="PlayModeCountdownSecondsNumberBox" AutomationProperties.Name="Play-mode ready countdown seconds" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock x:Name="PlayModeCountdownLabel" Text="{x:Bind loc:LocalizationService.Instance.SettingsPlayModeCountdownSeconds, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <NumberBox x:Name="PlayModeCountdownSecondsNumberBox" Style="{StaticResource FluentNumberBoxStyle}" MinWidth="112" Minimum="0" Maximum="10" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" IsEnabled="{Binding IsPlayModeCountdownEnabled}" Value="{Binding PlayModeCountdownSeconds, Mode=TwoWay, Converter={StaticResource DecimalToDouble}}" AutomationProperties.AutomationId="PlayModeCountdownSecondsNumberBox" AutomationProperties.LabeledBy="{x:Bind PlayModeCountdownLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPlayModeCountdownSeconds, Mode=OneWay, FallbackValue=''}" />
                             </StackPanel>
                         </controls:WrapPanel>
                     </Grid>
                 </Border>
 
                 <!-- SECTION 3: Appearance & Practice Display -->
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionAppearance, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionAppearance, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSectionHeaderStyle}" />
 
-                <controls:SettingsCard IconGlyph="&#xE790;" Header="{x:Bind loc:LocalizationService.Instance.SettingsAppTheme, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsAppThemeDesc, Mode=OneWay}">
-                    <ComboBox x:Name="SettingsThemeComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="220" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsThemeComboBox" AutomationProperties.Name="Application theme">
+                <controls:SettingsCard IconGlyph="&#xE790;" Header="{x:Bind loc:LocalizationService.Instance.SettingsAppTheme, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsAppThemeDesc, Mode=OneWay, FallbackValue=''}">
+                    <ComboBox x:Name="SettingsThemeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsThemeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yAppTheme, Mode=OneWay, FallbackValue=''}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate><TextBlock Text="{Binding Converter={StaticResource ThemeDisplay}}" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE8E9;" Header="{x:Bind loc:LocalizationService.Instance.SettingsInterfaceTextSize, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsInterfaceTextSizeDesc, Mode=OneWay}">
-                    <ComboBox x:Name="SettingsTextSizeComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="220" ItemsSource="{Binding TextSizeOptions}" SelectedItem="{Binding SelectedTextSize, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsTextSizeComboBox" AutomationProperties.Name="Interface text size" />
+                <controls:SettingsCard IconGlyph="&#xE8E9;" Header="{x:Bind loc:LocalizationService.Instance.SettingsInterfaceTextSize, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsInterfaceTextSizeDesc, Mode=OneWay, FallbackValue=''}">
+                    <ComboBox x:Name="SettingsTextSizeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding TextSizeOptions}" SelectedItem="{Binding SelectedTextSize, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsTextSizeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yInterfaceTextSize, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xF2B7;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDisplayLanguage, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDisplayLanguageDesc, Mode=OneWay}">
-                    <ComboBox x:Name="SettingsLanguageComboBox" Style="{StaticResource FluentComboBoxStyle}" Width="220" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsLanguageComboBox" AutomationProperties.Name="Display language" />
+                <controls:SettingsCard IconGlyph="&#xF2B7;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDisplayLanguage, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDisplayLanguageDesc, Mode=OneWay, FallbackValue=''}">
+                    <ComboBox x:Name="SettingsLanguageComboBox" Style="{StaticResource FluentComboBoxStyle}" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsLanguageComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yDisplayLanguage, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xEC4A;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFallSpeed, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFallSpeedDesc, Mode=OneWay}">
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Slider Width="168" Minimum="0.25" Maximum="4.0" StepFrequency="0.05" VerticalAlignment="Center" Value="{Binding FallSpeed, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsFallSpeedSlider" AutomationProperties.Name="Default falling note speed" />
-                        <TextBlock Text="{Binding FallSpeedText}" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center" />
+                <controls:SettingsCard IconGlyph="&#xEC4A;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFallSpeed, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFallSpeedDesc, Mode=OneWay, FallbackValue=''}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Slider Width="168" Minimum="0.25" Maximum="4.0" StepFrequency="0.05" VerticalAlignment="Center" Value="{Binding FallSpeed, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsFallSpeedSlider" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yDefaultFallSpeed, Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Text="{Binding FallSpeedText}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center" />
                     </StackPanel>
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE8D6;" IsResponsive="False" Header="{x:Bind loc:LocalizationService.Instance.SettingsNoteNamesOnKeys, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsNoteNamesOnKeysDesc, Mode=OneWay}">
-                    <ToggleSwitch MinWidth="0" OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay}" OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay}" VerticalAlignment="Center" IsOn="{Binding ShowNoteNames, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsShowNoteNamesToggle" AutomationProperties.Name="Show note names on keys and falling notes" />
+                <controls:SettingsCard IconGlyph="&#xE8D6;" IsResponsive="False" Header="{x:Bind loc:LocalizationService.Instance.SettingsNoteNamesOnKeys, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsNoteNamesOnKeysDesc, Mode=OneWay, FallbackValue=''}">
+                    <ToggleSwitch MinWidth="0" OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay, FallbackValue=''}" OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" IsOn="{Binding ShowNoteNames, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsShowNoteNamesToggle" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yShowNoteNamesToggle, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE765;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultSplitPoint, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultSplitPointDesc, Mode=OneWay}">
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Slider Width="168" Minimum="21" Maximum="108" StepFrequency="1" VerticalAlignment="Center" Value="{Binding DefaultSplitPoint, Mode=TwoWay, Converter={StaticResource IntToDouble}}" AutomationProperties.AutomationId="SettingsDefaultSplitPointSlider" AutomationProperties.Name="Default single-track pitch split point" />
-                        <TextBlock Text="{Binding DefaultSplitPointLabel}" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" MinWidth="84" TextAlignment="Right" VerticalAlignment="Center" />
+                <controls:SettingsCard IconGlyph="&#xE765;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultSplitPoint, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultSplitPointDesc, Mode=OneWay, FallbackValue=''}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Slider Width="168" Minimum="21" Maximum="108" StepFrequency="1" VerticalAlignment="Center" Value="{Binding DefaultSplitPoint, Mode=TwoWay, Converter={StaticResource IntToDouble}}" AutomationProperties.AutomationId="SettingsDefaultSplitPointSlider" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yDefaultSplitPoint, Mode=OneWay, FallbackValue=''}" />
+                        <TextBlock Text="{Binding DefaultSplitPointLabel}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" MinWidth="84" TextAlignment="Right" VerticalAlignment="Center" />
                     </StackPanel>
                 </controls:SettingsCard>
 
                 <!-- SECTION 3B: Auto Fingering -->
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionAutoFingering, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionAutoFingering, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSectionHeaderStyle}" />
 
-                <controls:SettingsCard IconGlyph="&#xE815;" IsResponsive="False" Header="{x:Bind loc:LocalizationService.Instance.SettingsShowFingerings, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsShowFingeringsDesc, Mode=OneWay}">
-                    <ToggleSwitch x:Name="SettingsShowFingeringsToggle" MinWidth="0" OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay}" OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay}" VerticalAlignment="Center" IsOn="{Binding ShowFingerings, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsShowFingeringsToggle" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsShowFingeringsAutomationName, Mode=OneWay}" />
+                <controls:SettingsCard IconGlyph="&#xE815;" IsResponsive="False" Header="{x:Bind loc:LocalizationService.Instance.SettingsShowFingerings, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsShowFingeringsDesc, Mode=OneWay, FallbackValue=''}">
+                    <ToggleSwitch x:Name="SettingsShowFingeringsToggle" MinWidth="0" OnContent="{x:Bind loc:LocalizationService.Instance.CommonOn, Mode=OneWay, FallbackValue=''}" OffContent="{x:Bind loc:LocalizationService.Instance.CommonOff, Mode=OneWay, FallbackValue=''}" VerticalAlignment="Center" IsOn="{Binding ShowFingerings, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsShowFingeringsToggle" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsShowFingeringsAutomationName, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE7C9;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSize, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSizeDesc, Mode=OneWay}" AccentCaption="{Binding DefaultHandSizeSpanText}">
-                    <ComboBox x:Name="SettingsDefaultHandSizeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinHeight="36" Height="Auto" MinWidth="200" MaxWidth="260" ItemsSource="{Binding HandSizeOptions}" SelectedItem="{Binding SelectedDefaultHandSize, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsDefaultHandSizeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSizeAutomationName, Mode=OneWay}" />
+                <controls:SettingsCard IconGlyph="&#xE7C9;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSize, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSizeDesc, Mode=OneWay, FallbackValue=''}" AccentCaption="{Binding DefaultHandSizeSpanText}">
+                    <ComboBox x:Name="SettingsDefaultHandSizeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinHeight="36" Height="Auto" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding HandSizeOptions}" SelectedItem="{Binding SelectedDefaultHandSize, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsDefaultHandSizeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandSizeAutomationName, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE9E9;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepth, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepthDesc, Mode=OneWay}">
-                    <ComboBox x:Name="SettingsDefaultFingeringDepthComboBox" Style="{StaticResource FluentComboBoxStyle}" MinHeight="36" Height="Auto" MinWidth="200" MaxWidth="260" ItemsSource="{Binding FingeringDepthOptions}" SelectedItem="{Binding SelectedDefaultFingeringDepth, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsDefaultFingeringDepthComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepthAutomationName, Mode=OneWay}" />
+                <controls:SettingsCard IconGlyph="&#xE9E9;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepth, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepthDesc, Mode=OneWay, FallbackValue=''}">
+                    <ComboBox x:Name="SettingsDefaultFingeringDepthComboBox" Style="{StaticResource FluentComboBoxStyle}" MinHeight="36" Height="Auto" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding FingeringDepthOptions}" SelectedItem="{Binding SelectedDefaultFingeringDepth, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsDefaultFingeringDepthComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultFingeringDepthAutomationName, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
-                <controls:SettingsCard IconGlyph="&#xE77B;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandScope, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandScopeDesc, Mode=OneWay}">
-                    <ComboBox x:Name="SettingsDefaultHandScopeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinHeight="36" Height="Auto" MinWidth="200" MaxWidth="260" ItemsSource="{Binding FingeringHandScopeOptions}" SelectedItem="{Binding SelectedDefaultFingeringHandScope, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsDefaultHandScopeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandScopeAutomationName, Mode=OneWay}" />
+                <controls:SettingsCard IconGlyph="&#xE77B;" Header="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandScope, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandScopeDesc, Mode=OneWay, FallbackValue=''}">
+                    <ComboBox x:Name="SettingsDefaultHandScopeComboBox" Style="{StaticResource FluentComboBoxStyle}" MinHeight="36" Height="Auto" MinWidth="200" MaxWidth="260" HorizontalAlignment="Stretch" ItemsSource="{Binding FingeringHandScopeOptions}" SelectedItem="{Binding SelectedDefaultFingeringHandScope, Mode=TwoWay}" AutomationProperties.AutomationId="SettingsDefaultHandScopeComboBox" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.SettingsDefaultHandScopeAutomationName, Mode=OneWay, FallbackValue=''}" />
                 </controls:SettingsCard>
 
                 <!-- SECTION 4: Hand Colors -->
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionHandColors, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionHandColors, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSectionHeaderStyle}" />
 
                 <Border Style="{StaticResource FluentSettingsCardStyle}">
                     <StackPanel Spacing="12">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{StaticResource FluentControlRadius}" BorderThickness="1" BorderBrush="{ThemeResource FluentCardStrokeBrush}" Background="{Binding RightHandPreviewArgb, Converter={StaticResource ArgbToBrush}}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsRightHandColor, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                <TextBlock Visibility="{Binding IsRightHandColorValid, Converter={StaticResource BoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.SettingsRightHandColorDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
-                                <TextBlock Visibility="{Binding IsRightHandColorValid, Converter={StaticResource InverseBoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.SettingsRightHandColorError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="RightHandHexCtrlCol" Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Grid.Column="0" Width="28" Height="28" CornerRadius="{ThemeResource ControlCornerRadius}" BorderThickness="1" BorderBrush="{ThemeResource FluentCardStrokeBrush}" Background="{Binding RightHandPreviewArgb, Converter={StaticResource ArgbToBrush}}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <TextBlock x:Name="RightHandColorHeading" Text="{x:Bind loc:LocalizationService.Instance.SettingsRightHandColor, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" TextWrapping="Wrap" />
+                                <TextBlock Visibility="{Binding IsRightHandColorValid, Converter={StaticResource BoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.SettingsRightHandColorDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{Binding IsRightHandColorValid, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <FontIcon Glyph="&#xEA39;" FontSize="12" Foreground="{ThemeResource FluentDangerTextBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsRightHandColorError, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                </StackPanel>
                             </StackPanel>
-                            <TextBox x:Name="RightHandHexTextBox" Grid.Column="2" Style="{StaticResource FluentTextBoxStyle}" Width="128" Text="{Binding RightHandColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="#2563EB" AutomationProperties.AutomationId="RightHandHexTextBox" AutomationProperties.Name="Right hand hex color" />
+                            <TextBox x:Name="RightHandHexTextBox" Grid.Row="0" Grid.Column="2" FlowDirection="LeftToRight" Style="{StaticResource FluentTextBoxStyle}" MinWidth="136" Text="{Binding RightHandColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="#2563EB" AutomationProperties.AutomationId="RightHandHexTextBox" AutomationProperties.LabeledBy="{x:Bind RightHandColorHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yRightHandHexColor, Mode=OneWay, FallbackValue=''}" />
                         </Grid>
-                        <ItemsControl ItemsSource="{Binding RightHandPresetChips}" Padding="44,0,0,0">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><controls:WrapPanel HorizontalSpacing="6" VerticalSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl x:Name="RightHandPresetList" ItemsSource="{Binding RightHandPresetChips}" Padding="44,0,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource FluentTouchButtonStyle}" Padding="10,0" Tag="{Binding HexColor}" Click="OnRightHandPresetClick" AutomationProperties.Name="{Binding Name}" ToolTipService.ToolTip="{Binding HexColor}">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding SwatchColorArgb, Converter={StaticResource ArgbToBrush}}" />
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource FluentTouchButtonStyle}" Padding="12,4" Tag="{Binding HexColor}" Click="OnRightHandPresetClick" AutomationProperties.AutomationId="RightHandPresetButton" AutomationProperties.Name="{Binding Name}" ToolTipService.ToolTip="{Binding HexColor}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Width="14" Height="14" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{Binding SwatchColorArgb, Converter={StaticResource ArgbToBrush}}" />
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource FluentCaptionTextStyle}" VerticalAlignment="Center" />
+                                            <FontIcon Glyph="&#xE73E;" FontSize="11" Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>
@@ -229,24 +268,36 @@
 
                 <Border Style="{StaticResource FluentSettingsCardStyle}">
                     <StackPanel Spacing="12">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="{StaticResource FluentControlRadius}" BorderThickness="1" BorderBrush="{ThemeResource FluentCardStrokeBrush}" Background="{Binding LeftHandPreviewArgb, Converter={StaticResource ArgbToBrush}}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsLeftHandColor, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                <TextBlock Visibility="{Binding IsLeftHandColorValid, Converter={StaticResource BoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.SettingsLeftHandColorDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
-                                <TextBlock Visibility="{Binding IsLeftHandColorValid, Converter={StaticResource InverseBoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.SettingsLeftHandColorError, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="LeftHandHexCtrlCol" Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Grid.Column="0" Width="28" Height="28" CornerRadius="{ThemeResource ControlCornerRadius}" BorderThickness="1" BorderBrush="{ThemeResource FluentCardStrokeBrush}" Background="{Binding LeftHandPreviewArgb, Converter={StaticResource ArgbToBrush}}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <TextBlock x:Name="LeftHandColorHeading" Text="{x:Bind loc:LocalizationService.Instance.SettingsLeftHandColor, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" TextWrapping="Wrap" />
+                                <TextBlock Visibility="{Binding IsLeftHandColorValid, Converter={StaticResource BoolToVisibility}}" Text="{x:Bind loc:LocalizationService.Instance.SettingsLeftHandColorDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Visibility="{Binding IsLeftHandColorValid, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <FontIcon Glyph="&#xEA39;" FontSize="12" Foreground="{ThemeResource FluentDangerTextBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsLeftHandColorError, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                </StackPanel>
                             </StackPanel>
-                            <TextBox x:Name="LeftHandHexTextBox" Grid.Column="2" Style="{StaticResource FluentTextBoxStyle}" Width="128" Text="{Binding LeftHandColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="#16A34A" AutomationProperties.AutomationId="LeftHandHexTextBox" AutomationProperties.Name="Left hand hex color" />
+                            <TextBox x:Name="LeftHandHexTextBox" Grid.Row="0" Grid.Column="2" FlowDirection="LeftToRight" Style="{StaticResource FluentTextBoxStyle}" MinWidth="136" Text="{Binding LeftHandColor, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="#16A34A" AutomationProperties.AutomationId="LeftHandHexTextBox" AutomationProperties.LabeledBy="{x:Bind LeftHandColorHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yLeftHandHexColor, Mode=OneWay, FallbackValue=''}" />
                         </Grid>
-                        <ItemsControl ItemsSource="{Binding LeftHandPresetChips}" Padding="44,0,0,0">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><controls:WrapPanel HorizontalSpacing="6" VerticalSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl x:Name="LeftHandPresetList" ItemsSource="{Binding LeftHandPresetChips}" Padding="44,0,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource FluentTouchButtonStyle}" Padding="10,0" Tag="{Binding HexColor}" Click="OnLeftHandPresetClick" AutomationProperties.Name="{Binding Name}" ToolTipService.ToolTip="{Binding HexColor}">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding SwatchColorArgb, Converter={StaticResource ArgbToBrush}}" />
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource FluentTouchButtonStyle}" Padding="12,4" Tag="{Binding HexColor}" Click="OnLeftHandPresetClick" AutomationProperties.AutomationId="LeftHandPresetButton" AutomationProperties.Name="{Binding Name}" ToolTipService.ToolTip="{Binding HexColor}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Width="14" Height="14" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{Binding SwatchColorArgb, Converter={StaticResource ArgbToBrush}}" />
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource FluentCaptionTextStyle}" VerticalAlignment="Center" />
+                                            <FontIcon Glyph="&#xE73E;" FontSize="11" Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                                         </StackPanel>
                                     </Button>
                                 </DataTemplate>
@@ -256,37 +307,37 @@
                 </Border>
 
                 <!-- SECTION 5: Data, Diagnostics & About -->
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionDataAbout, Mode=OneWay}" Style="{StaticResource FluentSectionHeaderStyle}" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsSectionDataAbout, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSectionHeaderStyle}" />
 
-                <controls:SettingsCard IconGlyph="&#xE74E;" Header="{x:Bind loc:LocalizationService.Instance.SettingsLibraryBackup, Mode=OneWay}" Description="{x:Bind loc:LocalizationService.Instance.SettingsLibraryBackupDesc, Mode=OneWay}">
+                <controls:SettingsCard x:Name="LibraryBackupCard" IconGlyph="&#xE74E;" Header="{x:Bind loc:LocalizationService.Instance.SettingsLibraryBackup, Mode=OneWay, FallbackValue=''}" Description="{x:Bind loc:LocalizationService.Instance.SettingsLibraryBackupDesc, Mode=OneWay, FallbackValue=''}">
                     <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" VerticalAlignment="Center">
-                        <Button x:Name="BackupDataButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="BackupDataButton" AutomationProperties.Name="Export library and history backup zip" Click="OnBackupDataClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsExportBackup, Mode=OneWay}" />
-                        <Button x:Name="RestoreBackupButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RestoreBackupButton" AutomationProperties.Name="Restore library and history from backup zip" Click="OnRestoreBackupClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsRestoreBackup, Mode=OneWay}" />
-                        <Button x:Name="OpenLogFolderButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="OpenLogFolderButton" AutomationProperties.Name="Open diagnostic log folder" Click="OnOpenLogFolderClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsOpenLogs, Mode=OneWay}" />
-                        <Button x:Name="ResetDefaultsButton" Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="ResetDefaultsButton" AutomationProperties.Name="Reset all settings to defaults" Command="{Binding ResetToDefaultsCommand}" Content="{x:Bind loc:LocalizationService.Instance.SettingsResetDefaults, Mode=OneWay}" />
+                        <Button x:Name="BackupDataButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="BackupDataButton" Click="OnBackupDataClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsExportBackup, Mode=OneWay, FallbackValue=''}" />
+                        <Button x:Name="RestoreBackupButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="RestoreBackupButton" Click="OnRestoreBackupClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsRestoreBackup, Mode=OneWay, FallbackValue=''}" />
+                        <Button x:Name="OpenLogFolderButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="OpenLogFolderButton" Click="OnOpenLogFolderClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsOpenLogs, Mode=OneWay, FallbackValue=''}" />
+                        <Button x:Name="ResetDefaultsButton" Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="ResetDefaultsButton" Click="OnResetDefaultsClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsResetDefaults, Mode=OneWay, FallbackValue=''}" />
                     </controls:WrapPanel>
                 </controls:SettingsCard>
 
                 <Border Style="{StaticResource FluentSettingsCardStyle}">
-                    <Grid ColumnSpacing="16" RowSpacing="10">
+                    <Grid ColumnSpacing="16" RowSpacing="8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <FontIcon Grid.Row="0" Grid.Column="0" Glyph="&#xE946;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
-                        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsAboutStavefall, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBlock x:Name="AppVersionText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                        <FontIcon Grid.Row="0" Grid.Column="0" Glyph="&#xE946;" FontSize="18" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SettingsAboutStavefall, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" />
+                            <TextBlock x:Name="AppVersionText" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <controls:WrapPanel Grid.Row="1" Grid.Column="1" HorizontalSpacing="8" VerticalSpacing="8">
-                            <Button x:Name="PrivacyPolicyLinkButton" Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="PrivacyPolicyLinkButton" AutomationProperties.Name="Open Privacy Policy" Click="OnPrivacyPolicyClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsPrivacyPolicy, Mode=OneWay}" />
-                            <Button x:Name="SupportLinkButton" Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="SupportLinkButton" AutomationProperties.Name="Open Help and Support" Click="OnSupportLinkClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsHelpSupport, Mode=OneWay}" />
-                            <Button x:Name="RepositoryLinkButton" Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="RepositoryLinkButton" AutomationProperties.Name="Open GitHub Repository" Click="OnRepositoryLinkClick" Content="{x:Bind loc:LocalizationService.Instance.SettingsGitHubRepo, Mode=OneWay}" />
+                        <controls:WrapPanel Grid.Row="1" Grid.Column="1" HorizontalSpacing="12" VerticalSpacing="8">
+                            <HyperlinkButton x:Name="PrivacyPolicyLinkButton" MinHeight="36" NavigateUri="https://dalaboompa.github.io/stavefall/privacy/" AutomationProperties.AutomationId="PrivacyPolicyLinkButton" Content="{x:Bind loc:LocalizationService.Instance.SettingsPrivacyPolicy, Mode=OneWay, FallbackValue=''}" />
+                            <HyperlinkButton x:Name="SupportLinkButton" MinHeight="36" NavigateUri="https://dalaboompa.github.io/stavefall/support/" AutomationProperties.AutomationId="SupportLinkButton" Content="{x:Bind loc:LocalizationService.Instance.SettingsHelpSupport, Mode=OneWay, FallbackValue=''}" />
+                            <HyperlinkButton x:Name="RepositoryLinkButton" MinHeight="36" NavigateUri="https://github.com/dalaboompa/stavefall" AutomationProperties.AutomationId="RepositoryLinkButton" Content="{x:Bind loc:LocalizationService.Instance.SettingsGitHubRepo, Mode=OneWay, FallbackValue=''}" />
                         </controls:WrapPanel>
                     </Grid>
                 </Border>
 
-                <Expander Header="{x:Bind loc:LocalizationService.Instance.SettingsThirdPartyNotices, Mode=OneWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Expanding="OnNoticesExpanding">
+                <Expander x:Name="ThirdPartyNoticesExpander" Header="{x:Bind loc:LocalizationService.Instance.SettingsThirdPartyNotices, Mode=OneWay, FallbackValue=''}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.AutomationId="ThirdPartyNoticesExpander" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yThirdPartyNotices, Mode=OneWay, FallbackValue=''}" Expanding="OnNoticesExpanding">
                     <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
-                        <TextBlock x:Name="ThirdPartyNoticesText" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                        <TextBlock x:Name="ThirdPartyNoticesText" FlowDirection="LeftToRight" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
                     </ScrollViewer>
                 </Expander>
                 </StackPanel>

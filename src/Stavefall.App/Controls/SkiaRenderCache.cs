@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using SkiaSharp;
+using Stavefall.App.Localization;
 
 namespace Stavefall.App.Controls;
 
@@ -165,25 +167,150 @@ internal static class SkiaRenderCache
 
     public static CachedTextBlob CreateTextBlob(string text, SKFont font, int stackallocLimit = 128)
     {
-        SKTextBlob? blob = SKTextBlob.Create(text, font);
-        if (blob is null)
+        if (string.IsNullOrEmpty(text))
         {
             return default;
         }
-        int glyphCount = font.CountGlyphs(text);
-        if (glyphCount <= 0)
+
+        string visualText = SkiaTextShaper.RequiresShapingOrBidi(text)
+            ? SkiaTextShaper.PrepareForSkia(text)
+            : text;
+
+        if (AllGlyphsPresent(visualText, font))
         {
-            SKRect fb = blob.Bounds;
-            return new CachedTextBlob { Blob = blob, Bounds = fb, MidX = fb.MidX, MidY = fb.MidY, Width = fb.Width, AdvanceX = fb.Width };
+            SKTextBlob? blob = SKTextBlob.Create(visualText, font);
+            if (blob is null)
+            {
+                return default;
+            }
+            int glyphCount = font.CountGlyphs(visualText);
+            if (glyphCount <= 0)
+            {
+                SKRect fb = blob.Bounds;
+                return new CachedTextBlob { Blob = blob, Bounds = fb, MidX = fb.MidX, MidY = fb.MidY, Width = fb.Width, AdvanceX = fb.Width };
+            }
+
+            Span<ushort> glyphs = glyphCount <= stackallocLimit ? stackalloc ushort[glyphCount] : new ushort[glyphCount];
+            font.GetGlyphs(visualText, glyphs);
+            float advance = font.MeasureText(glyphs, out SKRect tight);
+            float width = tight.Width > 0f ? tight.Width : advance;
+            SKRect bounds = tight.Width > 0f ? tight : blob.Bounds;
+            return new CachedTextBlob { Blob = blob, Bounds = bounds, MidX = tight.MidX, MidY = tight.MidY, Width = width, AdvanceX = advance > 0f ? advance : width };
         }
 
-        Span<ushort> glyphs = glyphCount <= stackallocLimit ? stackalloc ushort[glyphCount] : new ushort[glyphCount];
-        font.GetGlyphs(text, glyphs);
-        float advance = font.MeasureText(glyphs, out SKRect tight);
-        float width = tight.Width > 0f ? tight.Width : advance;
-        SKRect bounds = tight.Width > 0f ? tight : blob.Bounds;
-        return new CachedTextBlob { Blob = blob, Bounds = bounds, MidX = tight.MidX, MidY = tight.MidY, Width = width, AdvanceX = advance > 0f ? advance : width };
+        return CreateFallbackMultiRunBlob(visualText, font);
     }
+
+    private static bool AllGlyphsPresent(string text, SKFont font)
+    {
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if (font.GetGlyph(rune.Value) == 0)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static CachedTextBlob CreateFallbackMultiRunBlob(string visualText, SKFont baseFont)
+    {
+        string? langTag = LocalizationService.Instance.CurrentCulture.Name;
+        SKTypeface baseTypeface = baseFont.Typeface ?? FluentSkiaTypography.SharedUiTypeface;
+
+        using var builder = new SKTextBlobBuilder();
+        var runGlyphs = new List<ushort>(visualText.Length);
+        SKTypeface? currentTypeface = null;
+        float cursorX = 0f;
+        SKRect unionTight = SKRect.Empty;
+        bool hasTight = false;
+
+        void FlushRun()
+        {
+            if (runGlyphs.Count == 0 || currentTypeface is null)
+            {
+                return;
+            }
+
+            bool isBase = ReferenceEquals(currentTypeface, baseTypeface);
+            SKFont runFont = isBase ? baseFont : CloneFontWithTypeface(baseFont, currentTypeface);
+            try
+            {
+                ushort[] glyphArray = runGlyphs.ToArray();
+                SKRunBuffer runBuffer = builder.AllocateRun(runFont, glyphArray.Length, cursorX, 0f);
+                runBuffer.SetGlyphs(glyphArray);
+
+                float runAdvance = runFont.MeasureText(glyphArray, out SKRect runTight);
+                if (runTight.Width > 0f || runTight.Height > 0f)
+                {
+                    var shifted = new SKRect(runTight.Left + cursorX, runTight.Top, runTight.Right + cursorX, runTight.Bottom);
+                    unionTight = hasTight ? SKRect.Union(unionTight, shifted) : shifted;
+                    hasTight = true;
+                }
+                cursorX += runAdvance > 0f ? runAdvance : runTight.Width;
+            }
+            finally
+            {
+                if (!isBase)
+                {
+                    runFont.Dispose();
+                }
+            }
+            runGlyphs.Clear();
+        }
+
+        foreach (Rune rune in visualText.EnumerateRunes())
+        {
+            int cp = rune.Value;
+            ushort g = baseFont.GetGlyph(cp);
+            SKTypeface tf;
+            if (g != 0)
+            {
+                tf = baseTypeface;
+            }
+            else
+            {
+                tf = FluentSkiaTypography.ResolveFallbackTypeface(cp, langTag);
+                g = FluentSkiaTypography.GetGlyph(tf, cp);
+            }
+
+            if (currentTypeface is not null && !ReferenceEquals(tf, currentTypeface))
+            {
+                FlushRun();
+            }
+            currentTypeface = tf;
+            runGlyphs.Add(g);
+        }
+        FlushRun();
+
+        SKTextBlob? built = builder.Build();
+        if (built is null)
+        {
+            return default;
+        }
+        SKRect bounds = hasTight ? unionTight : built.Bounds;
+        float width = bounds.Width > 0f ? bounds.Width : cursorX;
+        return new CachedTextBlob
+        {
+            Blob = built,
+            Bounds = bounds,
+            MidX = bounds.MidX,
+            MidY = bounds.MidY,
+            Width = width,
+            AdvanceX = cursorX > 0f ? cursorX : width
+        };
+    }
+
+    private static SKFont CloneFontWithTypeface(SKFont source, SKTypeface typeface) =>
+        new(typeface, source.Size)
+        {
+            Edging = source.Edging,
+            Subpixel = source.Subpixel,
+            Embolden = source.Embolden,
+            Hinting = source.Hinting,
+            ScaleX = source.ScaleX,
+            SkewX = source.SkewX
+        };
 
     public static CachedTextBlob[] CreateDigitBlobs(SKFont font)
     {
@@ -394,6 +521,29 @@ internal static class SkiaRenderCache
         float lum = (0.2126f * SrgbToLinearLut[c.Red]) + (0.7152f * SrgbToLinearLut[c.Green]) + (0.0722f * SrgbToLinearLut[c.Blue]);
         return lum > 0.17912878f ? new SKColor(0x00, 0x00, 0x00, inkAlpha) : new SKColor(0xFF, 0xFF, 0xFF, inkAlpha);
     }
+
+    public static string FormatWrongNoteLabel(int pitch, bool flat = false)
+    {
+        int clamped = Math.Clamp(pitch, 0, 127);
+        return LocalizationService.Format("Canvas_WrongNoteFormat", (flat ? FlatNoteNames : NoteNames)[clamped]);
+    }
+
+    public static string FormatReadyCountdown(int remainingSeconds)
+    {
+        int clamped = Math.Clamp(remainingSeconds, 0, MaxCachedCountdownSeconds);
+        return LocalizationService.Format("Practice_ReadyCountdownFormat", clamped);
+    }
+
+    public static string FormatWaitStartKey(int pitch)
+    {
+        int clamped = Math.Clamp(pitch, 0, 127);
+        return LocalizationService.Format("Practice_WaitingForKeyFormat", NoteNames[clamped]);
+    }
+
+    public static string FormatCountIn(int beatIndex, int totalBeats) =>
+        totalBeats > 0
+            ? LocalizationService.Format("Canvas_CountInFormat", beatIndex, totalBeats)
+            : LocalizationService.Instance.CanvasCountIn;
 
     private static bool[] CreateBlackKeyTable()
     {

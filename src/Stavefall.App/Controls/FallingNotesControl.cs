@@ -1,5 +1,6 @@
 using System.Numerics;
 using SkiaSharp;
+using Stavefall.App.Localization;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
 
@@ -22,11 +23,16 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
 
     internal const float LabelFontSize = 12f;
     internal const float CompactLabelFontSize = 10f;
+    internal const double LongNoteThresholdMs = 4000.0;
+    private const float BaseBannerFontSize = 13f;
+    private const float MaxBannerFontSize = 22f;
+    private const float MaxLabelFontSize = 16f;
+    private const float MaxCompactLabelFontSize = 13f;
+    private const float MaxBarFontSize = 18f;
+    private const float MaxFingeringFontSize = 15f;
     private const double BaseLookaheadMs = 2500.0;
     private const int MaxCachedCountInBeats = 16;
     private const int MaxTouchSlots = 16;
-
-    private static readonly string[,] CountInStrings = CreateCountInStrings();
 
     private readonly record struct KeyGeometry(float X, float Width, float Height, int WhiteIndex, bool IsBlack, bool IsValid);
     private struct ActiveTouchSlot(uint pointerId, int pitch)
@@ -54,6 +60,9 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
     private readonly SkiaRenderCache.CachedTextBlob[] _blockNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
     private readonly SkiaRenderCache.CachedTextBlob[] _compactPitchClassBlobs = new SkiaRenderCache.CachedTextBlob[12];
+    private readonly SkiaRenderCache.CachedTextBlob[] _flatBlockNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
+    private readonly SkiaRenderCache.CachedTextBlob[] _flatCompactNoteBlobs = new SkiaRenderCache.CachedTextBlob[128];
+    private readonly SkiaRenderCache.CachedTextBlob[] _flatCompactPitchClassBlobs = new SkiaRenderCache.CachedTextBlob[12];
     private readonly SkiaRenderCache.CachedTextBlob[,] _countInBlobs = new SkiaRenderCache.CachedTextBlob[MaxCachedCountInBeats + 1, MaxCachedCountInBeats + 1];
 
     private int _activeTouchCount;
@@ -61,6 +70,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
     private int _syncedFingeringVersion = -1;
     private SkiaRenderCache.CachedTextBlob[] _barDigitBlobs = [];
     private SkiaRenderCache.CachedTextBlob _sustainActiveBlob;
+    private SkiaRenderCache.CachedTextBlob _sustainHalfBlob;
     private SkiaRenderCache.CachedTextBlob _sustainIdleBlob;
     private FallingBlockPalette _palette;
 
@@ -70,9 +80,13 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
     private IReadOnlyDictionary<int, byte>? _pendingEffectiveFingerings;
     private ulong _songPitchMaskLo;
     private ulong _songPitchMaskHi;
+    private bool _songHasFlatKeys;
     private bool _songBlobsWarmed;
     private bool _isKeyboardOnly;
-    private double _maxNoteDurationMs = 500.0;
+    private double _maxNormalNoteDurationMs = 500.0;
+    private int[] _longNoteIndices = [];
+    private int _longNoteCount;
+    private int _lastScannedNoteCount;
     private double _fallSpeed = 1.0;
     private float _cachedWidth = -1f;
     private float _cachedHeight = -1f;
@@ -335,6 +349,9 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             SkiaRenderCache.DisposeBlobArray(_blockNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_compactNoteBlobs, clearInPlace: true);
             SkiaRenderCache.DisposeBlobArray(_compactPitchClassBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatBlockNoteBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatCompactNoteBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatCompactPitchClassBlobs, clearInPlace: true);
             for (int t = 0; t <= MaxCachedCountInBeats; t++)
             {
                 for (int b = 0; b <= MaxCachedCountInBeats; b++)
@@ -344,6 +361,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             }
             DisposeSharedPracticeBlobs();
             SkiaRenderCache.DisposeBlob(ref _sustainActiveBlob);
+            SkiaRenderCache.DisposeBlob(ref _sustainHalfBlob);
             SkiaRenderCache.DisposeBlob(ref _sustainIdleBlob);
             SkiaRenderCache.DisposeAndNull(ref _keyFont);
             SkiaRenderCache.DisposeAndNull(ref _compactFont);
@@ -485,12 +503,29 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         InvalidateVisual();
     }
 
+    internal int LastDrawScannedNoteCountForTest => GetLocked(ref _lastScannedNoteCount);
+    internal int LongNoteBucketCountForTest => GetLocked(ref _longNoteCount);
+
+    internal float BannerFontSizeForTest
+    {
+        get
+        {
+            lock (_drawSync)
+            {
+                EnsureResources();
+                SyncTypographyAndLanguageLocked();
+                return _bannerFont?.Size ?? BaseBannerFontSize;
+            }
+        }
+    }
+
     internal float GetCachedBlockNoteLabelWidth(int pitch)
     {
         lock (_drawSync)
         {
             EnsureResources();
-            return GetOrCreateNoteBlob(_blockNoteBlobs, pitch, _blockFont).Width;
+            SyncTypographyAndLanguageLocked();
+            return GetOrCreateNoteBlob(_blockNoteBlobs, pitch, _blockFont, useFlat: false).Width;
         }
     }
 
@@ -537,9 +572,40 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         SKColor missBorder = _theme.Color(0xFFFF99A4, 0xFFC42B1C);
         SKColor rhBase = _theme.Hand(_rightHandColor, isLeft: false);
         SKColor lhBase = _theme.Hand(_leftHandColor, isLeft: true);
-        SKColor borderBase = _theme.Color(0xFFFFFFFF, 0xFF000000);
 
         BlockColorPair MakePair(SKColor fill, byte inkAlpha) => new(fill, SkiaRenderCache.SelectContrastingInk(fill, bg, inkAlpha));
+
+        if (_theme.IsHighContrast)
+        {
+            // Bypass Darken() and translucent alpha mutations in Windows High Contrast themes:
+            // active blocks stay solid opaque system colours; inactive-hand blocks render hollow on Window fill.
+            SKColor hcText = _theme.HighContrastWindowText;
+            SKColor hcRh = rhBase.WithAlpha(255);
+            SKColor hcLh = lhBase.WithAlpha(255);
+            SKColor hcMiss = missBorder.WithAlpha(255);
+            BlockColorPair inactiveHollow = new(bg.WithAlpha(255), hcText);
+
+            _palette = new FallingBlockPalette(
+                bg.WithAlpha(255),
+                hcMiss,
+                _theme.HighContrastHotLight,
+                _theme.HighContrastHighlight,
+                hcText,
+                _theme.HighContrastGrayText,
+                MakePair(hcMiss, 255),
+                inactiveHollow,
+                MakePair(hcRh, 255),
+                inactiveHollow,
+                MakePair(hcRh, 255),
+                inactiveHollow,
+                MakePair(hcLh, 255),
+                inactiveHollow,
+                MakePair(hcLh, 255),
+                inactiveHollow);
+            return;
+        }
+
+        SKColor borderBase = _theme.Color(0xFFFFFFFF, 0xFF000000);
         static SKColor Darken(SKColor c, byte alpha) => new((byte)Math.Max(0, c.Red - 22), (byte)Math.Max(0, c.Green - 22), (byte)Math.Max(0, c.Blue - 22), alpha);
 
         _palette = new FallingBlockPalette(
@@ -646,10 +712,12 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         bool hadSong = _cachedSong is not null;
         _cachedSong = song;
         _songPitchMaskLo = _songPitchMaskHi = 0;
+        _songHasFlatKeys = false;
         _songBlobsWarmed = false;
+        _longNoteCount = 0;
         if (song is null)
         {
-            _maxNoteDurationMs = 500.0;
+            _maxNormalNoteDurationMs = 500.0;
             _effectiveNoteFingerings = [];
             _hasPendingEffectiveFingerings = false;
             _pendingEffectiveFingerings = null;
@@ -663,23 +731,56 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         _effectiveNoteFingerings = BakeNoteFingerings(song, fingeringSource);
         _syncedFingeringVersion = _engine is not null && ReferenceEquals(song, _engine.CurrentSong) ? _engine.FingeringVersion : -1;
 
-        double maxDur = 100.0;
+        ReadOnlySpan<KeySignatureChange> keySigs = song.KeySignaturesSpan;
+        for (int k = 0; k < keySigs.Length; k++)
+        {
+            if (keySigs[k].Fifths < 0)
+            {
+                _songHasFlatKeys = true;
+                break;
+            }
+        }
+
+        double maxNormalDur = 100.0;
+        int longCount = 0;
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
         for (int i = 0; i < notes.Length; i++)
         {
-            if (notes[i].DurationMs > maxDur)
+            double dur = notes[i].DurationMs;
+            if (dur > LongNoteThresholdMs)
             {
-                maxDur = notes[i].DurationMs;
+                longCount++;
+            }
+            else if (dur > maxNormalDur)
+            {
+                maxNormalDur = dur;
             }
             SetPitchBit(ref _songPitchMaskLo, ref _songPitchMaskHi, notes[i].NoteNumber);
         }
-        _maxNoteDurationMs = maxDur;
+        _maxNormalNoteDurationMs = maxNormalDur;
+        if (longCount > 0)
+        {
+            if (_longNoteIndices.Length < longCount)
+            {
+                _longNoteIndices = new int[longCount];
+            }
+            int write = 0;
+            for (int i = 0; i < notes.Length; i++)
+            {
+                if (notes[i].DurationMs > LongNoteThresholdMs)
+                {
+                    _longNoteIndices[write++] = i;
+                }
+            }
+            _longNoteCount = write;
+        }
         return true;
     }
 
     private void DrawFrameCore(SKCanvas canvas, float width, float height)
     {
         EnsureResources();
+        SyncTypographyAndLanguageLocked();
         EnsureLayout(width, height);
         SongModel? song = _engine?.CurrentSong;
         if (!ReferenceEquals(song, _cachedSong))
@@ -706,6 +807,20 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
 
         if (!_isKeyboardOnly)
         {
+            if (!_theme.IsHighContrast)
+            {
+                // Subtle vertical black-key lane guides help pianists track the 2-group / 3-group keyboard pattern.
+                p.FillSharp.Color = _theme.Color(0xFF171717, 0xFFEBEEF3);
+                for (int pitch = MinPianoPitch; pitch <= MaxPianoPitch; pitch++)
+                {
+                    KeyGeometry k = _keys[pitch];
+                    if (k.IsValid && k.IsBlack)
+                    {
+                        canvas.DrawRect(k.X, 0f, k.Width, hitLineY, p.FillSharp);
+                    }
+                }
+            }
+
             p.FillSharp.Color = _theme.Color(0xFF2A2A2A, 0xFFE2E5EC);
             for (int pitch = MinPianoPitch; pitch <= MaxPianoPitch; pitch++)
             {
@@ -722,7 +837,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             canvas.ClipRect(new SKRect(0f, 0f, width, hitLineY));
             if (song is not null)
             {
-                DrawBarLinesAndNumbers(canvas, song, width, hitLineY, currentMs, lookaheadMs, pixelsPerMs);
+                DrawBarLinesAndNumbers(canvas, song, snapshot, width, hitLineY, currentMs, lookaheadMs, pixelsPerMs);
                 if (snapshot is not null)
                 {
                     DrawFallingNoteBlocks(canvas, song, snapshot, width, hitLineY, currentMs, lookaheadMs, pixelsPerMs);
@@ -730,7 +845,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             }
             else if (_noSongBlob.Blob is not null)
             {
-                p.FillAa.Color = _theme.Color(0xFFC5C5C5, 0xFF616161);
+                p.FillAa.Color = _theme.IsHighContrast ? _theme.HighContrastWindowText : _theme.Color(0xFFC5C5C5, 0xFF616161);
                 canvas.DrawText(_noSongBlob.Blob, (width * 0.5f) - _noSongBlob.MidX, (hitLineY * 0.5f) - _noSongBlob.MidY, p.FillAa);
             }
             if (snapshot is not null)
@@ -777,31 +892,69 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
                 mask &= mask - 1;
                 if (p < MinPianoPitch || p > MaxPianoPitch)
                 {
-                    _ = GetOrCreateNoteBlob(_blockNoteBlobs, p, _blockFont);
-                    _ = GetOrCreateNoteBlob(_whiteKeyBlobs, p, _keyFont);
+                    _ = GetOrCreateNoteBlob(_blockNoteBlobs, p, _blockFont, useFlat: false);
+                    _ = GetOrCreateNoteBlob(_whiteKeyBlobs, p, _keyFont, useFlat: false);
+                    if (_songHasFlatKeys)
+                    {
+                        _ = GetOrCreateNoteBlob(_flatBlockNoteBlobs, p, _blockFont, useFlat: true);
+                    }
                 }
                 else if (_showNoteNames)
                 {
-                    _ = GetOrCreateNoteBlob(_blockNoteBlobs, p, _blockFont);
-                    _ = GetOrCreateNoteBlob(_compactNoteBlobs, p, _compactFont);
-                    _ = GetOrCreatePitchClassBlob(p % 12);
+                    _ = GetOrCreateNoteBlob(_blockNoteBlobs, p, _blockFont, useFlat: false);
+                    _ = GetOrCreateNoteBlob(_compactNoteBlobs, p, _compactFont, useFlat: false);
+                    _ = GetOrCreatePitchClassBlob(p % 12, useFlat: false);
+                    if (_songHasFlatKeys)
+                    {
+                        _ = GetOrCreateNoteBlob(_flatBlockNoteBlobs, p, _blockFont, useFlat: true);
+                        _ = GetOrCreateNoteBlob(_flatCompactNoteBlobs, p, _compactFont, useFlat: true);
+                        _ = GetOrCreatePitchClassBlob(p % 12, useFlat: true);
+                    }
                 }
             }
         }
         _songBlobsWarmed = true;
     }
 
-    private void DrawBarLinesAndNumbers(SKCanvas canvas, SongModel song, float width, float hitLineY, double currentMs, double lookaheadMs, float pixelsPerMs)
+    private void DrawBarLinesAndNumbers(SKCanvas canvas, SongModel song, PracticeRenderSnapshot? snapshot, float width, float hitLineY, double currentMs, double lookaheadMs, float pixelsPerMs)
     {
+        SkiaRenderCache.SkiaPaintBundle p = _paints!;
+        bool loopActive = snapshot is { IsLoopEnabled: true, LoopStartBar: >= 1 } && snapshot.LoopEndMs > snapshot.LoopStartMs;
+        if (loopActive && snapshot is not null)
+        {
+            float loopBottomY = hitLineY - (float)((snapshot.LoopStartMs - currentMs) * pixelsPerMs);
+            float loopTopY = hitLineY - (float)((snapshot.LoopEndMs - currentMs) * pixelsPerMs);
+            float clampedTop = Math.Clamp(loopTopY, 0f, hitLineY);
+            float clampedBottom = Math.Clamp(loopBottomY, 0f, hitLineY);
+            if (clampedBottom > clampedTop)
+            {
+                if (!_theme.IsHighContrast)
+                {
+                    p.FillSharp.Color = _theme.Color(0x166CCB5F, 0x120F7B0F);
+                    canvas.DrawRect(0f, clampedTop, width, clampedBottom - clampedTop, p.FillSharp);
+                }
+                p.StrokeSharp.Color = _palette.GoodOkBorder;
+                p.StrokeSharp.StrokeWidth = 2f;
+                if (loopBottomY is >= 0f && loopBottomY <= hitLineY)
+                {
+                    canvas.DrawLine(0f, loopBottomY, width, loopBottomY, p.StrokeSharp);
+                }
+                if (loopTopY is >= 0f && loopTopY <= hitLineY)
+                {
+                    canvas.DrawLine(0f, loopTopY, width, loopTopY, p.StrokeSharp);
+                }
+            }
+        }
+
         ReadOnlySpan<BarMarker> bars = song.BarsSpan;
         if (bars.IsEmpty)
         {
             return;
         }
-        SkiaRenderCache.SkiaPaintBundle p = _paints!;
-        p.StrokeSharp.Color = _theme.Color(0xFF363636, 0xFFD0D5DF);
+        SKColor barLineColor = _theme.Color(0xFF363636, 0xFFD0D5DF);
+        SKColor barTextColor = _theme.IsHighContrast ? _theme.HighContrastWindowText : _theme.Color(0xFF9E9E9E, 0xFF616161);
+        p.StrokeSharp.Color = barLineColor;
         p.StrokeSharp.StrokeWidth = 1f;
-        p.FillAa.Color = _theme.Color(0xFF9E9E9E, 0xFF616161);
 
         double maxVisibleMs = currentMs + lookaheadMs;
         for (int i = FindFirstBarIndex(bars, currentMs - 50.0); i < bars.Length && bars[i].StartTimeMs <= maxVisibleMs; i++)
@@ -809,7 +962,11 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             float y = hitLineY - (float)((bars[i].StartTimeMs - currentMs) * pixelsPerMs);
             if (y is >= 0f && y <= hitLineY)
             {
+                bool isLoopEdgeBar = loopActive && snapshot is not null && (bars[i].BarNumber == snapshot.LoopStartBar || bars[i].BarNumber == snapshot.LoopEndBar);
+                p.StrokeSharp.Color = isLoopEdgeBar ? _palette.GoodOkBorder : barLineColor;
+                p.StrokeSharp.StrokeWidth = isLoopEdgeBar ? 1.5f : 1f;
                 canvas.DrawLine(0f, y, width, y, p.StrokeSharp);
+                p.FillAa.Color = isLoopEdgeBar ? _palette.GoodOkBorder : barTextColor;
                 SkiaRenderCache.DrawIntDigits(canvas, bars[i].BarNumber, 8f, y - 4f, _barDigitBlobs, p.FillAa);
             }
         }
@@ -820,93 +977,182 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         ReadOnlySpan<SongNote> notes = song.NotesSpan;
         if (notes.IsEmpty)
         {
+            _lastScannedNoteCount = 0;
             return;
         }
         ReadOnlySpan<HandAssignment> noteHands = snapshot.NoteHands;
         ReadOnlySpan<NoteGrade> noteGrades = snapshot.NoteGrades;
         ReadOnlySpan<byte> noteFingerings = _showFingerings ? _effectiveNoteFingerings : default;
+        ReadOnlySpan<KeySignatureChange> keySigs = song.KeySignaturesSpan;
         PracticeHand activeHandFilter = snapshot.Hand;
         bool isGradedMode = snapshot.Mode != PracticeMode.Listen;
         double maxStartMs = currentMs + lookaheadMs;
         double minHeightTailMs = pixelsPerMs > 1e-6f ? (6.0 / pixelsPerMs) + 10.0 : 100.0;
-        double lowerBoundMs = currentMs - _maxNoteDurationMs - Math.Max(100.0, minHeightTailMs);
+        double lowerBoundMs = currentMs - _maxNormalNoteDurationMs - Math.Max(100.0, minHeightTailMs);
+        int firstNormalIdx = FindFirstNoteIndexAtOrAfterMs(notes, lowerBoundMs);
         float edgeBlockW = Math.Clamp(Math.Max(28f, _cachedWhiteKeyWidth * 1.8f), 24f, Math.Max(28f, width * 0.12f));
-        SkiaRenderCache.SkiaPaintBundle p = _paints!;
+        int scanned = 0;
 
-        for (int i = FindFirstNoteIndexAtOrAfterMs(notes, lowerBoundMs); i < notes.Length; i++)
+        // Two-pass z-order: Pass 0 renders white-key (and out-of-range) blocks; Pass 1 renders black-key blocks on top
+        // matching the physical piano keyboard so simultaneous black notes are never occluded by adjacent white blocks.
+        for (int pass = 0; pass < 2; pass++)
         {
-            SongNote note = notes[i];
-            if (note.StartTimeMs > maxStartMs)
+            bool wantBlackPass = pass == 1;
+            int longKeyCursor = 0;
+            for (int li = 0; li < _longNoteCount; li++)
             {
-                break;
-            }
-            if ((uint)note.NoteNumber >= 128u)
-            {
-                continue;
-            }
-            bool isBelow = note.NoteNumber < MinPianoPitch;
-            bool isAbove = note.NoteNumber > MaxPianoPitch;
-            bool isOutOfRange = isBelow || isAbove;
-            KeyGeometry key = _keys[note.NoteNumber];
-            HandAssignment hand = (uint)i < (uint)noteHands.Length ? noteHands[i] : note.DefaultHand;
-            if ((!isOutOfRange && !key.IsValid) || hand == HandAssignment.Ignored)
-            {
-                continue;
-            }
-
-            float bottomY = hitLineY - (float)((note.StartTimeMs - currentMs) * pixelsPerMs);
-            float blockH = Math.Max(6f, (float)(Math.Max(note.DurationMs, 30.0) * pixelsPerMs));
-            float topY = bottomY - blockH;
-            if (bottomY < 0f || topY > hitLineY)
-            {
-                continue;
-            }
-
-            float blockX = isBelow ? 4f : isAbove ? Math.Max(4f, width - edgeBlockW - 4f) : key.X + 1f;
-            float blockW = isOutOfRange ? edgeBlockW : Math.Max(3f, key.Width - 2f);
-            bool isActiveHand = HandSplitter.IsHandActive(hand, activeHandFilter);
-            NoteGrade grade = (uint)i < (uint)noteGrades.Length ? noteGrades[i] : NoteGrade.Pending;
-            bool isBlack = isOutOfRange ? SkiaRenderCache.IsBlackKeyTable[note.NoteNumber] : key.IsBlack;
-            ResolveBlockStyle(hand, grade, isActiveHand, isGradedMode, isBlack, out BlockColorPair pair, out SKColor borderColor);
-
-            var rect = new SKRect(blockX, topY, blockX + blockW, bottomY);
-            p.FillAa.Color = pair.Fill;
-            canvas.DrawRoundRect(rect, 4f, 4f, p.FillAa);
-            p.StrokeAa.Color = borderColor;
-            p.StrokeAa.StrokeWidth = grade is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK ? 1.8f : 1.0f;
-            canvas.DrawRoundRect(rect, 4f, 4f, p.StrokeAa);
-
-            float visibleBottomY = Math.Min(bottomY, hitLineY);
-            float visibleH = visibleBottomY - topY;
-            bool showMissMark = isGradedMode && grade == NoteGrade.Miss && !isOutOfRange && blockW >= 6f && visibleH >= 8f;
-            float missMarkSide = Math.Min(blockW, Math.Min(visibleH, 18f));
-            if (showMissMark)
-            {
-                SkiaRenderCache.DrawCrossMark(canvas, p, blockX + (blockW * 0.5f), visibleBottomY - (missMarkSide * 0.5f), missMarkSide * 0.28f, pair.Ink, 1.6f);
-            }
-
-            if (isOutOfRange)
-            {
-                float midY = topY + (blockH * 0.5f);
-                if (blockH >= 10f)
+                int i = _longNoteIndices[li];
+                SongNote note = notes[i];
+                if (note.StartTimeMs > maxStartMs)
                 {
-                    DrawEdgeArrow(canvas, isBelow ? blockX + 4f : blockX + blockW - 4f, midY, isBelow, pair.Ink);
+                    break;
                 }
-                if (blockH >= 14f)
+                if (pass == 0)
                 {
-                    SkiaRenderCache.CachedTextBlob blob = GetOrCreateNoteBlob(_blockNoteBlobs, note.NoteNumber, _blockFont);
-                    if (blob.Blob is not null && blob.Width <= blockW - 10f)
-                    {
-                        p.FillAa.Color = pair.Ink;
-                        canvas.DrawText(blob.Blob, (isBelow ? blockX + 8f : blockX + 2f) + ((blockW - 10f) * 0.5f) - blob.MidX, midY - blob.MidY, p.FillAa);
-                    }
+                    scanned++;
+                }
+                DrawSingleFallingNoteBlock(
+                    canvas, note, i, wantBlackPass, noteHands, noteGrades, noteFingerings, keySigs,
+                    ref longKeyCursor, activeHandFilter, isGradedMode, width, hitLineY, currentMs, pixelsPerMs, edgeBlockW);
+            }
+
+            int normalKeyCursor = 0;
+            for (int i = firstNormalIdx; i < notes.Length; i++)
+            {
+                SongNote note = notes[i];
+                if (note.StartTimeMs > maxStartMs)
+                {
+                    break;
+                }
+                if (note.DurationMs > LongNoteThresholdMs)
+                {
+                    continue;
+                }
+                if (pass == 0)
+                {
+                    scanned++;
+                }
+                DrawSingleFallingNoteBlock(
+                    canvas, note, i, wantBlackPass, noteHands, noteGrades, noteFingerings, keySigs,
+                    ref normalKeyCursor, activeHandFilter, isGradedMode, width, hitLineY, currentMs, pixelsPerMs, edgeBlockW);
+            }
+        }
+
+        _lastScannedNoteCount = scanned;
+    }
+
+    private void DrawSingleFallingNoteBlock(
+        SKCanvas canvas,
+        in SongNote note,
+        int noteIndex,
+        bool wantBlackPass,
+        ReadOnlySpan<HandAssignment> noteHands,
+        ReadOnlySpan<NoteGrade> noteGrades,
+        ReadOnlySpan<byte> noteFingerings,
+        ReadOnlySpan<KeySignatureChange> keySigs,
+        ref int keyCursor,
+        PracticeHand activeHandFilter,
+        bool isGradedMode,
+        float width,
+        float hitLineY,
+        double currentMs,
+        float pixelsPerMs,
+        float edgeBlockW)
+    {
+        if ((uint)note.NoteNumber >= 128u)
+        {
+            return;
+        }
+        bool isBelow = note.NoteNumber < MinPianoPitch;
+        bool isAbove = note.NoteNumber > MaxPianoPitch;
+        bool isOutOfRange = isBelow || isAbove;
+        KeyGeometry key = _keys[note.NoteNumber];
+        bool isBlackBlock = !isOutOfRange && key.IsBlack;
+        if (isBlackBlock != wantBlackPass)
+        {
+            return;
+        }
+
+        HandAssignment hand = (uint)noteIndex < (uint)noteHands.Length ? noteHands[noteIndex] : note.DefaultHand;
+        if ((!isOutOfRange && !key.IsValid) || hand == HandAssignment.Ignored)
+        {
+            return;
+        }
+
+        float bottomY = hitLineY - (float)((note.StartTimeMs - currentMs) * pixelsPerMs);
+        float blockH = Math.Max(6f, (float)(Math.Max(note.DurationMs, 30.0) * pixelsPerMs));
+        float topY = bottomY - blockH;
+        if (bottomY < 0f || topY > hitLineY)
+        {
+            return;
+        }
+
+        bool useFlatSpelling = false;
+        if (_songHasFlatKeys && !keySigs.IsEmpty)
+        {
+            while (keyCursor + 1 < keySigs.Length && keySigs[keyCursor + 1].Tick <= note.StartTick)
+            {
+                keyCursor++;
+            }
+            useFlatSpelling = keySigs[keyCursor].Tick <= note.StartTick && keySigs[keyCursor].Fifths < 0;
+        }
+
+        float blockX = isBelow ? 4f : isAbove ? Math.Max(4f, width - edgeBlockW - 4f) : key.X + 1f;
+        float blockW = isOutOfRange ? edgeBlockW : Math.Max(3f, key.Width - 2f);
+        bool isActiveHand = HandSplitter.IsHandActive(hand, activeHandFilter);
+        NoteGrade grade = (uint)noteIndex < (uint)noteGrades.Length ? noteGrades[noteIndex] : NoteGrade.Pending;
+        bool isBlackPitch = isOutOfRange ? SkiaRenderCache.IsBlackKeyTable[note.NoteNumber] : key.IsBlack;
+        ResolveBlockStyle(hand, grade, isActiveHand, isGradedMode, isBlackPitch, out BlockColorPair pair, out SKColor borderColor);
+
+        SkiaRenderCache.SkiaPaintBundle p = _paints!;
+        var rect = new SKRect(blockX, topY, blockX + blockW, bottomY);
+        p.FillAa.Color = pair.Fill;
+        canvas.DrawRoundRect(rect, 4f, 4f, p.FillAa);
+        p.StrokeAa.Color = borderColor;
+        float borderStroke = grade is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK
+            ? 1.8f
+            : (_theme.IsHighContrast ? (isBlackPitch || !isActiveHand ? 1.6f : 1.2f) : 1.0f);
+        p.StrokeAa.StrokeWidth = borderStroke;
+        canvas.DrawRoundRect(rect, 4f, 4f, p.StrokeAa);
+
+        float visibleBottomY = Math.Min(bottomY, hitLineY);
+        float visibleH = visibleBottomY - topY;
+
+        // In High Contrast themes where system colors may narrow hue separation, keep a left-edge bar on Left-Hand blocks.
+        if (_theme.IsHighContrast && hand == HandAssignment.Left && !isOutOfRange && blockW >= 8f && blockH >= 10f)
+        {
+            p.FillSharp.Color = pair.Ink;
+            canvas.DrawRect(blockX + 1.5f, topY + 2.5f, 2f, Math.Max(2f, blockH - 5f), p.FillSharp);
+        }
+
+        bool showMissMark = isGradedMode && grade == NoteGrade.Miss && !isOutOfRange && blockW >= 6f && visibleH >= 8f;
+        float missMarkSide = Math.Min(blockW, Math.Min(visibleH, 18f));
+        if (showMissMark)
+        {
+            SkiaRenderCache.DrawCrossMark(canvas, p, blockX + (blockW * 0.5f), visibleBottomY - (missMarkSide * 0.5f), missMarkSide * 0.28f, pair.Ink, 1.6f);
+        }
+
+        if (isOutOfRange)
+        {
+            float midY = topY + (blockH * 0.5f);
+            if (blockH >= 10f)
+            {
+                DrawEdgeArrow(canvas, isBelow ? blockX + 4f : blockX + blockW - 4f, midY, isBelow, pair.Ink);
+            }
+            if (blockH >= 14f)
+            {
+                SkiaRenderCache.CachedTextBlob blob = GetOrCreateNoteBlob(useFlatSpelling ? _flatBlockNoteBlobs : _blockNoteBlobs, note.NoteNumber, _blockFont, useFlatSpelling);
+                if (blob.Blob is not null && blob.Width <= blockW - 10f)
+                {
+                    p.FillAa.Color = pair.Ink;
+                    canvas.DrawText(blob.Blob, (isBelow ? blockX + 8f : blockX + 2f) + ((blockW - 10f) * 0.5f) - blob.MidX, midY - blob.MidY, p.FillAa);
                 }
             }
-            else
-            {
-                byte finger = (uint)i < (uint)noteFingerings.Length ? noteFingerings[i] : (byte)0;
-                DrawBlockFingeringAndLabel(canvas, note.NoteNumber, finger, pair.Ink, blockX, topY, blockW, blockH, visibleBottomY, showMissMark, missMarkSide);
-            }
+        }
+        else
+        {
+            byte finger = (uint)noteIndex < (uint)noteFingerings.Length ? noteFingerings[noteIndex] : (byte)0;
+            DrawBlockFingeringAndLabel(canvas, note.NoteNumber, finger, useFlatSpelling, pair.Ink, blockX, topY, blockW, blockH, visibleBottomY, showMissMark, missMarkSide);
         }
     }
 
@@ -933,14 +1179,14 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         }
     }
 
-    private void DrawBlockFingeringAndLabel(SKCanvas canvas, int pitch, byte finger, SKColor ink, float blockX, float topY, float blockW, float blockH, float visibleBottomY, bool showMissMark, float missMarkSide)
+    private void DrawBlockFingeringAndLabel(SKCanvas canvas, int pitch, byte finger, bool useFlatSpelling, SKColor ink, float blockX, float topY, float blockW, float blockH, float visibleBottomY, bool showMissMark, float missMarkSide)
     {
         SkiaRenderCache.CachedTextBlob fingerBlob = finger is >= 1 and <= 5 ? _fingeringBlobs[finger] : default;
         if (fingerBlob.Blob is null || blockW < Math.Max(8f, fingerBlob.Width + 2f))
         {
             if (_showNoteNames && blockH >= 12f && blockW >= 8f && (!showMissMark || blockH >= (missMarkSide * 2f) + 12f))
             {
-                SkiaRenderCache.CachedTextBlob blob = SelectBlockLabelBlob(pitch, blockW, blockH);
+                SkiaRenderCache.CachedTextBlob blob = SelectBlockLabelBlob(pitch, blockW, blockH, useFlatSpelling);
                 if (blob.Blob is not null)
                 {
                     _paints!.FillAa.Color = ink;
@@ -957,7 +1203,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             return;
         }
         float centerX = blockX + (blockW * 0.5f);
-        if (_showNoteNames && usableH >= 28f && SelectBlockLabelBlob(pitch, blockW, usableH * 0.5f) is { Blob: not null } nameBlob)
+        if (_showNoteNames && usableH >= 28f && SelectBlockLabelBlob(pitch, blockW, usableH * 0.5f, useFlatSpelling) is { Blob: not null } nameBlob)
         {
             bool drawBadge = blockW >= 18f && usableH >= 36f;
             float pad = drawBadge ? Math.Clamp(usableH * 0.26f, 9.5f, 12f) : 7.5f;
@@ -1300,7 +1546,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             {
                 continue;
             }
-            SkiaRenderCache.CachedTextBlob blob = GetOrCreateNoteBlob(_whiteKeyBlobs, p, _keyFont);
+            SkiaRenderCache.CachedTextBlob blob = GetOrCreateNoteBlob(_whiteKeyBlobs, p, _keyFont, useFlat: false);
             float pillW = Math.Max(36f, blob.Width + 20f);
             float pillX = isLeftEdge ? 6f : Math.Max(6f, width - pillW - 6f);
             SKColor fill = ResolveKeyFillColor(p, isBlack: false, snapshot);
@@ -1448,7 +1694,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         }
     }
 
-    private static SkiaRenderCache.CachedTextBlob GetOrCreateNoteBlob(SkiaRenderCache.CachedTextBlob[] table, int pitch, SKFont? font)
+    private static SkiaRenderCache.CachedTextBlob GetOrCreateNoteBlob(SkiaRenderCache.CachedTextBlob[] table, int pitch, SKFont? font, bool useFlat)
     {
         if ((uint)pitch >= (uint)table.Length || font is null)
         {
@@ -1457,38 +1703,41 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         ref SkiaRenderCache.CachedTextBlob entry = ref table[pitch];
         if (entry.Blob is null)
         {
-            entry = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.NoteNames[pitch], font);
+            entry = SkiaRenderCache.CreateTextBlob(useFlat ? SkiaRenderCache.FlatNoteNames[pitch] : SkiaRenderCache.NoteNames[pitch], font);
         }
         return entry;
     }
 
-    private SkiaRenderCache.CachedTextBlob GetOrCreatePitchClassBlob(int pc)
+    private SkiaRenderCache.CachedTextBlob GetOrCreatePitchClassBlob(int pc, bool useFlat)
     {
-        if ((uint)pc >= (uint)_compactPitchClassBlobs.Length || _compactFont is null)
+        SkiaRenderCache.CachedTextBlob[] table = useFlat ? _flatCompactPitchClassBlobs : _compactPitchClassBlobs;
+        if ((uint)pc >= (uint)table.Length || _compactFont is null)
         {
             return default;
         }
-        ref SkiaRenderCache.CachedTextBlob entry = ref _compactPitchClassBlobs[pc];
+        ref SkiaRenderCache.CachedTextBlob entry = ref table[pc];
         if (entry.Blob is null)
         {
-            entry = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.PitchClassNames[pc], _compactFont);
+            entry = SkiaRenderCache.CreateTextBlob(useFlat ? SkiaRenderCache.FlatPitchClassNames[pc] : SkiaRenderCache.PitchClassNames[pc], _compactFont);
         }
         return entry;
     }
 
     private SkiaRenderCache.CachedTextBlob SelectWhiteKeyLabelBlob(int pitch, float keyWidth) =>
         _labelTiers.FullNatural <= keyWidth - 3f
-            ? GetOrCreateNoteBlob(_whiteKeyBlobs, pitch, _keyFont)
+            ? GetOrCreateNoteBlob(_whiteKeyBlobs, pitch, _keyFont, useFlat: false)
             : _labelTiers.CompactNatural <= keyWidth - 2f
-                ? GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont)
-                : _labelTiers.PitchClassNatural <= keyWidth - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12) : default;
+                ? GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont, useFlat: false)
+                : _labelTiers.PitchClassNatural <= keyWidth - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12, useFlat: false) : default;
 
-    private SkiaRenderCache.CachedTextBlob SelectBlockLabelBlob(int pitch, float blockW, float blockH)
+    private SkiaRenderCache.CachedTextBlob SelectBlockLabelBlob(int pitch, float blockW, float blockH, bool useFlat)
     {
         bool isSharp = SkiaRenderCache.IsBlackKeyTable[pitch];
+        SkiaRenderCache.CachedTextBlob[] fullTable = useFlat ? _flatBlockNoteBlobs : _blockNoteBlobs;
+        SkiaRenderCache.CachedTextBlob[] compactTable = useFlat ? _flatCompactNoteBlobs : _compactNoteBlobs;
         if (blockH >= 18f && (isSharp ? _labelTiers.FullSharp : _labelTiers.FullNatural) <= blockW - 2f)
         {
-            return GetOrCreateNoteBlob(_blockNoteBlobs, pitch, _blockFont);
+            return GetOrCreateNoteBlob(fullTable, pitch, _blockFont, useFlat);
         }
         if (blockH < 13f)
         {
@@ -1496,9 +1745,9 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         }
         if ((isSharp ? _labelTiers.CompactSharp : _labelTiers.CompactNatural) <= blockW - 2f)
         {
-            return GetOrCreateNoteBlob(_compactNoteBlobs, pitch, _compactFont);
+            return GetOrCreateNoteBlob(compactTable, pitch, _compactFont, useFlat);
         }
-        return (isSharp ? _labelTiers.PitchClassSharp : _labelTiers.PitchClassNatural) <= blockW - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12) : default;
+        return (isSharp ? _labelTiers.PitchClassSharp : _labelTiers.PitchClassNatural) <= blockW - 1.5f ? GetOrCreatePitchClassBlob(pitch % 12, useFlat) : default;
     }
 
     internal readonly record struct LabelTierWidths(float FullNatural, float FullSharp, float CompactNatural, float CompactSharp, float PitchClassNatural, float PitchClassSharp)
@@ -1623,7 +1872,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
                 NoteGrade g = snapshot.KeyLastGrade[pitch];
                 if (g == NoteGrade.Miss)
                 {
-                    return _palette.MissBorder;
+                    return _theme.WrongKeyFill(isBlack, 0xFFFF99A4, 0xFFC42B1C);
                 }
                 if (g is NoteGrade.Perfect or NoteGrade.Good or NoteGrade.OK)
                 {
@@ -1652,6 +1901,10 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
 
     private static SKColor ResolveKeyFlashOverlay(PracticeRenderSnapshot snapshot, int pitch, CanvasTheme theme)
     {
+        if (theme.IsHighContrast)
+        {
+            return SKColors.Transparent;
+        }
         byte alpha = (byte)Math.Clamp((int)(120 * snapshot.KeyHitFlash[pitch]), 0, 120);
         return SkiaRenderCache.WithAlpha(snapshot.KeyLastGrade[pitch] == NoteGrade.Miss ? theme.Color(0xFFFF99A4, 0xFFC42B1C) : theme.Color(0xFF6CCB5F, 0xFF0F7B0F), alpha);
     }
@@ -1661,7 +1914,9 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         if (snapshot.MetronomeEnabled || snapshot.IsCountingIn)
         {
             float intensity = snapshot.MetronomeFlashIntensity;
-            byte alpha = (byte)(snapshot.IsMetronomeDownbeat ? 120 + (135 * intensity) : 110 + (145 * intensity));
+            byte alpha = _theme.IsHighContrast
+                ? (byte)255
+                : (byte)(snapshot.IsMetronomeDownbeat ? 120 + (135 * intensity) : 110 + (145 * intensity));
             SKColor c = snapshot.IsMetronomeDownbeat ? _palette.PerfectBorder : _theme.Color(0xFF60CDFF, 0xFF005FB8);
             _paints!.FillAa.Color = SkiaRenderCache.WithAlpha(c, alpha);
             float barH = 14f + (4f * intensity);
@@ -1671,14 +1926,29 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
 
         if (hitLineY >= 38f)
         {
-            SkiaRenderCache.CachedTextBlob sustainBlob = snapshot.IsSustainPressed ? _sustainActiveBlob : _sustainIdleBlob;
+            bool fullSustain = snapshot.IsSustainPressed;
+            bool halfSustain = !fullSustain && snapshot.IsHalfPedalActive;
+            SkiaRenderCache.CachedTextBlob sustainBlob = fullSustain
+                ? _sustainActiveBlob
+                : halfSustain ? _sustainHalfBlob : _sustainIdleBlob;
             if (sustainBlob.Blob is not null)
             {
-                float pillW = sustainBlob.Width + 18f;
-                SKColor fg = snapshot.IsSustainPressed ? _palette.PerfectBorder : _theme.Color(0xFFC5C5C5, 0xFF52525B);
-                SKColor border = snapshot.IsSustainPressed ? fg : _theme.Color(0xFF464646, 0xFFC8CDD5);
-                SKColor bg = snapshot.IsSustainPressed ? _theme.Color(0xF2433519, 0xF2FFF4CE) : _theme.Color(0xD22C2C2C, 0xDCF3F3F3);
-                SkiaRenderCache.DrawPillWithText(canvas, _paints!, new SKRect(width - pillW - 12f, 10f, width - 12f, 34f), 4f, bg, border, fg, sustainBlob);
+                float pillH = Math.Clamp(MathF.Ceiling(sustainBlob.Bounds.Height) + 12f, 24f, Math.Max(24f, hitLineY - 14f));
+                float pillW = Math.Min(Math.Max(40f, width - 24f), sustainBlob.Width + 18f);
+                SKColor fg = fullSustain
+                    ? _theme.PillForeground(0xFFFCE100, 0xFF9D5D00)
+                    : halfSustain
+                        ? _theme.PillForeground(0xFF60CDFF, 0xFF005FB8)
+                        : _theme.PillForeground(0xFFC5C5C5, 0xFF52525B);
+                SKColor border = fullSustain
+                    ? _theme.PillBorder(0xFFFCE100, 0xFF9D5D00)
+                    : halfSustain
+                        ? _theme.PillBorder(0xFF60CDFF, 0xFF005FB8)
+                        : _theme.PillBorder(0xFF464646, 0xFFC8CDD5);
+                SKColor bg = fullSustain || halfSustain
+                    ? _theme.PillBackground(0xF2433519, 0xF2FFF4CE)
+                    : _theme.PillBackground(0xD22C2C2C, 0xDCF3F3F3);
+                SkiaRenderCache.DrawPillWithText(canvas, _paints!, new SKRect(width - pillW - 12f, 10f, width - 12f, 10f + pillH), 4f, bg, border, fg, sustainBlob);
             }
         }
 
@@ -1689,10 +1959,19 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
                 : GetOrCreateReadyCountdownBlob(snapshot.ReadyCountdownRemainingSeconds);
             if (blob.Blob is not null)
             {
-                float pillW = blob.Width + 40f;
+                float pillH = Math.Clamp(MathF.Ceiling(blob.Bounds.Height) + 22f, 44f, Math.Max(44f, hitLineY - 16f));
+                float pillW = Math.Min(Math.Max(60f, width - 24f), blob.Width + 40f);
                 float px = (width * 0.5f) - (pillW * 0.5f);
-                float py = (hitLineY * 0.45f) - 22f;
-                SkiaRenderCache.DrawPillWithText(canvas, _paints!, new SKRect(px, py, px + pillW, py + 44f), 6f, _theme.Color(0xF42C2C2C, 0xF4FFFFFF), _theme.Color(0xFF60CDFF, 0xFF005FB8), _theme.Color(0xFFFFFFFF, 0xE4000000), blob);
+                float py = Math.Clamp((hitLineY * 0.45f) - (pillH * 0.5f), 6f, Math.Max(6f, hitLineY - pillH - 6f));
+                SkiaRenderCache.DrawPillWithText(
+                    canvas,
+                    _paints!,
+                    new SKRect(px, py, px + pillW, py + pillH),
+                    6f,
+                    _theme.PillBackground(0xF42C2C2C, 0xF4FFFFFF),
+                    _theme.PillBorder(0xFF60CDFF, 0xFF005FB8),
+                    _theme.PillForeground(0xFFFFFFFF, 0xE4000000),
+                    blob);
             }
         }
         else if ((snapshot.IsWaitingForStartKey || snapshot.IsWaitingForChord) && hitLineY >= 40f)
@@ -1701,8 +1980,18 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             if (blob.Blob is not null)
             {
                 float leftX = snapshot.MetronomeEnabled || snapshot.IsCountingIn ? 28f : 12f;
-                SKColor amber = _palette.PerfectBorder;
-                SkiaRenderCache.DrawPillWithText(canvas, _paints!, new SKRect(leftX, 10f, leftX + blob.Width + 22f, 34f), 4f, _theme.Color(0xF2433519, 0xF2FFF4CE), amber, amber, blob);
+                float pillH = Math.Clamp(MathF.Ceiling(blob.Bounds.Height) + 12f, 24f, Math.Max(24f, hitLineY - 14f));
+                float maxW = Math.Max(60f, width - leftX - 12f);
+                float pillW = Math.Min(maxW, blob.Width + 22f);
+                SkiaRenderCache.DrawPillWithText(
+                    canvas,
+                    _paints!,
+                    new SKRect(leftX, 10f, leftX + pillW, 10f + pillH),
+                    4f,
+                    _theme.PillBackground(0xF2433519, 0xF2FFF4CE),
+                    _theme.PillBorder(0xFFFCE100, 0xFF9D5D00),
+                    _theme.PillForeground(0xFFFCE100, 0xFF9D5D00),
+                    blob);
             }
         }
     }
@@ -1714,7 +2003,7 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
         ref SkiaRenderCache.CachedTextBlob entry = ref _countInBlobs[total, beat];
         if (entry.Blob is null && _bannerFont is not null)
         {
-            entry = SkiaRenderCache.CreateTextBlob(CountInStrings[total, beat], _bannerFont);
+            entry = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.FormatCountIn(beat, total), _bannerFont);
         }
         return entry;
     }
@@ -1762,15 +2051,100 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             Embolden = true,
             Hinting = SKFontHinting.Full
         };
+        _bannerFont = bannerFont;
+        _fingeringFont = fingeringFont;
+        ApplyUiScaleToFontsLocked();
         _labelTiers = LabelTierWidths.Measure(_keyFont, _compactFont);
         _paints = new SkiaRenderCache.SkiaPaintBundle();
         _leftArrowPath = BuildArrowPath(4f);
         _rightArrowPath = BuildArrowPath(-4f);
         _barDigitBlobs = SkiaRenderCache.CreateDigitBlobs(_barFont);
-        InitSharedPracticeBlobs(bannerFont, fingeringFont, "Select a song from the Library to start practicing");
-        _sustainActiveBlob = SkiaRenderCache.CreateTextBlob("SUSTAIN (CC64)", bannerFont);
-        _sustainIdleBlob = SkiaRenderCache.CreateTextBlob("Sustain Off", _barFont);
+        InitSharedPracticeBlobs(bannerFont, fingeringFont, LocalizationService.Instance.CanvasNoSongFallingNotes);
+        RebuildSustainBlobsLocked();
         _resourcesReady = true;
+        MarkTypographyAndLanguageSyncedLocked();
+    }
+
+    private void SyncTypographyAndLanguageLocked()
+    {
+        if (!NeedsTypographyOrLanguageRefreshLocked(out bool uiScaleChanged, out _))
+        {
+            return;
+        }
+        if (uiScaleChanged)
+        {
+            ApplyUiScaleToFontsLocked();
+            if (_keyFont is not null && _compactFont is not null)
+            {
+                _labelTiers = LabelTierWidths.Measure(_keyFont, _compactFont);
+            }
+            SkiaRenderCache.DisposeBlobArray(_barDigitBlobs);
+            _barDigitBlobs = _barFont is not null ? SkiaRenderCache.CreateDigitBlobs(_barFont) : [];
+            SkiaRenderCache.DisposeBlobArray(_whiteKeyBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_blockNoteBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_compactNoteBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_compactPitchClassBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatBlockNoteBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatCompactNoteBlobs, clearInPlace: true);
+            SkiaRenderCache.DisposeBlobArray(_flatCompactPitchClassBlobs, clearInPlace: true);
+            _kbLabeledCache.InvalidateImageOnly();
+            _songBlobsWarmed = false;
+        }
+
+        for (int t = 0; t <= MaxCachedCountInBeats; t++)
+        {
+            for (int b = 0; b <= MaxCachedCountInBeats; b++)
+            {
+                SkiaRenderCache.DisposeBlob(ref _countInBlobs[t, b]);
+            }
+        }
+        RebuildSharedPracticeBlobsLocked(LocalizationService.Instance.CanvasNoSongFallingNotes, rebuildFingerings: uiScaleChanged);
+        RebuildSustainBlobsLocked();
+        MarkTypographyAndLanguageSyncedLocked();
+    }
+
+    private void ApplyUiScaleToFontsLocked()
+    {
+        if (_keyFont is not null)
+        {
+            _keyFont.Size = FluentSkiaTypography.ScaleFontSize(LabelFontSize, MaxLabelFontSize);
+        }
+        if (_compactFont is not null)
+        {
+            _compactFont.Size = FluentSkiaTypography.ScaleFontSize(CompactLabelFontSize, MaxCompactLabelFontSize);
+        }
+        if (_blockFont is not null)
+        {
+            _blockFont.Size = FluentSkiaTypography.ScaleFontSize(LabelFontSize, MaxLabelFontSize);
+        }
+        if (_barFont is not null)
+        {
+            _barFont.Size = FluentSkiaTypography.ScaleFontSize(LabelFontSize, MaxBarFontSize);
+        }
+        if (_bannerFont is not null)
+        {
+            _bannerFont.Size = FluentSkiaTypography.ScaleFontSize(BaseBannerFontSize, MaxBannerFontSize);
+        }
+        if (_fingeringFont is not null)
+        {
+            _fingeringFont.Size = FluentSkiaTypography.ScaleFontSize(LabelFontSize, MaxFingeringFontSize);
+        }
+    }
+
+    private void RebuildSustainBlobsLocked()
+    {
+        SkiaRenderCache.DisposeBlob(ref _sustainActiveBlob);
+        SkiaRenderCache.DisposeBlob(ref _sustainHalfBlob);
+        SkiaRenderCache.DisposeBlob(ref _sustainIdleBlob);
+        if (_bannerFont is not null)
+        {
+            _sustainActiveBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.Instance.CanvasSustainActive, _bannerFont);
+            _sustainHalfBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.Instance.CanvasSustain, _bannerFont);
+        }
+        if (_barFont is not null)
+        {
+            _sustainIdleBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.Instance.CanvasSustainOff, _barFont);
+        }
     }
 
     private static SKPath BuildArrowPath(float dir)
@@ -1823,18 +2197,5 @@ public sealed class FallingNotesRenderer : PracticeSkiaRendererBase
             }
         }
         return result;
-    }
-
-    private static string[,] CreateCountInStrings()
-    {
-        var table = new string[MaxCachedCountInBeats + 1, MaxCachedCountInBeats + 1];
-        for (int total = 0; total <= MaxCachedCountInBeats; total++)
-        {
-            for (int beat = 0; beat <= MaxCachedCountInBeats; beat++)
-            {
-                table[total, beat] = total > 0 ? $"Count-In: {beat} / {total}" : "Count-In";
-            }
-        }
-        return table;
     }
 }

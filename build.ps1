@@ -18,6 +18,8 @@
       9. Optionally (-VerifyArm64) runs scripts/verify-arm64.ps1 inside an ARM64 VM.
 #>
 param(
+    [switch]$SkipRestore,
+    [switch]$SkipBuild,
     [switch]$SkipPublish,
     [switch]$SkipTests,
     [switch]$SkipE2E,
@@ -284,6 +286,8 @@ function Get-E2ETestFilter {
     )
 
     $clauses = New-Object System.Collections.Generic.List[string]
+    $clauses.Add("Category!=StoreScreenshots")
+    $clauses.Add("Category!=LocalizedStoreShowcase")
     $hasArm64Telemetry = -not [string]::IsNullOrWhiteSpace($RepoRoot) -and (Test-Path (Join-Path $RepoRoot "dist\arm64_smoke_telemetry.json"))
     if (-not $IncludeArm64VmTests -and -not $VerifyArm64 -and -not $hasArm64Telemetry -and -not (Test-Arm64VmAvailable)) {
         Write-Warning "No ARM64 host, QEMU ARM64 VM, or dist\arm64_smoke_telemetry.json detected: excluding Category=$Arm64VmTestCategory."
@@ -310,15 +314,17 @@ try {
     $hostPlatform = if (Test-IsArm64Host) { "ARM64" } else { "x64" }
 
     # --- Restore -------------------------------------------------------------
-    $restoreArgs = @("restore", "Stavefall.sln", "-m:1", "--disable-build-servers")
-    $projectFiles = @(Get-ChildItem -Path (Join-Path $repoRoot "src"), (Join-Path $repoRoot "tests"), (Join-Path $repoRoot "benchmarks") -Recurse -Filter "*.csproj" -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
-    $allProjectsHaveLockFiles = ($projectFiles.Count -gt 0) -and
-        ((@($projectFiles | Where-Object { -not (Test-Path (Join-Path $_.DirectoryName "packages.lock.json")) })).Count -eq 0)
-    if ($allProjectsHaveLockFiles) {
-        $restoreArgs += "--locked-mode"
+    if (-not $SkipRestore) {
+        $restoreArgs = @("restore", "Stavefall.sln", "-m:1", "--disable-build-servers")
+        $projectFiles = @(Get-ChildItem -Path (Join-Path $repoRoot "src"), (Join-Path $repoRoot "tests"), (Join-Path $repoRoot "benchmarks") -Recurse -Filter "*.csproj" -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+        $allProjectsHaveLockFiles = ($projectFiles.Count -gt 0) -and
+            ((@($projectFiles | Where-Object { -not (Test-Path (Join-Path $_.DirectoryName "packages.lock.json")) })).Count -eq 0)
+        if ($allProjectsHaveLockFiles) {
+            $restoreArgs += "--locked-mode"
+        }
+        Invoke-DotNet -Description "Restoring Stavefall.sln$(if ($allProjectsHaveLockFiles) { ' (locked mode)' })" -Arguments $restoreArgs
     }
-    Invoke-DotNet -Description "Restoring Stavefall.sln$(if ($allProjectsHaveLockFiles) { ' (locked mode)' })" -Arguments $restoreArgs
 
     Write-Host ""
     Write-Host "=== Verifying project.assets.json (win-x64 & win-arm64) ===" -ForegroundColor Cyan
@@ -330,9 +336,15 @@ try {
             "format", "Stavefall.sln", "--verify-no-changes", "--no-restore", "--verbosity", "minimal")
     }
 
-    Invoke-DotNet -Description "Building Stavefall.sln (Release|$hostPlatform, warnings as errors, AnalysisMode=Recommended)" -Arguments @(
-        "build", "Stavefall.sln", "-c", "Release", "-p:Platform=$hostPlatform", "--no-restore", "-m:1", "--disable-build-servers",
-        "-p:TreatWarningsAsErrors=true", "-p:AnalysisMode=Recommended", "-p:EnforceCodeStyleInBuild=true")
+    if (-not $SkipBuild) {
+        $buildArgs = @(
+            "build", "Stavefall.sln", "-c", "Release", "-p:Platform=$hostPlatform", "--no-restore", "-m:1", "--disable-build-servers",
+            "-p:TreatWarningsAsErrors=true", "-p:AnalysisMode=Recommended", "-p:EnforceCodeStyleInBuild=true")
+        if ($env:CI -eq "true") {
+            $buildArgs += "-p:ContinuousIntegrationBuild=true"
+        }
+        Invoke-DotNet -Description "Building Stavefall.sln (Release|$hostPlatform, warnings as errors, AnalysisMode=Recommended)" -Arguments $buildArgs
+    }
 
     # --- Unit tests --------------------------------------------------------------
     if (-not $SkipTests) {
@@ -359,6 +371,7 @@ try {
         New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
         $maxSizeBytes = 157286400L # 150 MiB (WinUI 3 + Windows App SDK + SkiaSharp + .NET 10 R2R self-contained folder zip)
+        $sha256Lines = New-Object System.Collections.Generic.List[string]
 
         foreach ($rid in @("win-x64", "win-arm64")) {
             $archPlatform = if ($rid -eq "win-arm64") { "ARM64" } else { "x64" }
@@ -385,6 +398,7 @@ try {
                     "-p:PublishReadyToRunComposite=false",
                     "-p:PublishTrimmed=false",
                     "-p:EnableBenchmarkHook=$benchmarkHookValue",
+                    "-p:ContinuousIntegrationBuild=true",
                     "-p:DebugType=none",
                     "-p:DebugSymbols=false",
                     "-m:1",
@@ -403,12 +417,42 @@ try {
                 if (-not (Test-Path $depsJsonPath)) {
                     throw "[$rid] Missing Stavefall.App.deps.json in '$pubDir'."
                 }
-                if ((Get-Content -Raw -Path $depsJsonPath) -match 'Melanchall\.DryWetMidi') {
+                $depsRaw = Get-Content -Raw -Path $depsJsonPath
+                if ($depsRaw -match 'Melanchall\.DryWetMidi') {
                     throw "[$rid] Release hygiene violation: Melanchall.DryWetMidi found in '$depsJsonPath'."
                 }
 
                 # Strip large native/managed debug symbols and XML docs before archiving
                 Get-ChildItem -Path $pubDir -Include *.pdb, *.xml -Recurse -File | Remove-Item -Force
+
+                # Strip leftover Windows App SDK .winmd metadata files not referenced in Stavefall.App.deps.json
+                $depsJson = $depsRaw | ConvertFrom-Json
+                $referencedWinmds = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+                if ($depsJson.PSObject.Properties['targets'] -and $depsJson.targets) {
+                    foreach ($targetProp in $depsJson.targets.PSObject.Properties) {
+                        if (-not $targetProp.Value) { continue }
+                        foreach ($pkgProp in $targetProp.Value.PSObject.Properties) {
+                            if (-not $pkgProp.Value) { continue }
+                            foreach ($section in @('runtime', 'native', 'resources', 'runtimeTargets')) {
+                                if ($pkgProp.Value.PSObject.Properties[$section] -and $pkgProp.Value.$section) {
+                                    foreach ($assetProp in $pkgProp.Value.$section.PSObject.Properties) {
+                                        if ($assetProp.Name -like '*.winmd') {
+                                            [void]$referencedWinmds.Add([System.IO.Path]::GetFileName($assetProp.Name))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                $removedWinmds = @()
+                foreach ($winmdFile in @(Get-ChildItem -Path $pubDir -Filter "*.winmd" -Recurse -File)) {
+                    if (-not $referencedWinmds.Contains($winmdFile.Name)) {
+                        Remove-Item -Force $winmdFile.FullName
+                        $removedWinmds += $winmdFile.Name
+                    }
+                }
+                Write-Host "[$rid] Stripped $($removedWinmds.Count) unreferenced .winmd file(s) from portable payload."
 
                 foreach ($required in @("Stavefall.App.exe", "Stavefall.App.dll", "resources.pri", "THIRD_PARTY_NOTICES.md", "LICENSE.txt", "Assets\Fonts\Bravura.otf")) {
                     $reqPath = Join-Path $pubDir $required
@@ -436,11 +480,18 @@ try {
 
                 $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
                 Write-Host "[$rid] SHA256: $hash"
+                $sha256Lines.Add("$hash  Stavefall-$rid.zip")
             } finally {
                 if (Test-Path $pubDir) {
                     Remove-Item -Recurse -Force $pubDir
                 }
             }
+        }
+
+        if ($sha256Lines.Count -gt 0) {
+            $shaSumsPath = Join-Path $distDir "SHA256SUMS.txt"
+            [System.IO.File]::WriteAllLines($shaSumsPath, [string[]]$sha256Lines, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Host "Wrote checksums to: $shaSumsPath"
         }
     }
 

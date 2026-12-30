@@ -257,7 +257,9 @@ public sealed class MidiFileImporter
     }
 
     private string BuildFileTooLargeMessage(long actualBytes)
-        => $"This MIDI file is too large ({SongTimelineBuilder.FormatBytes(actualBytes)}; the maximum supported size is {SongTimelineBuilder.FormatBytes(_limits.MaxFileSizeBytes)}). The file is rejected to protect application memory.";
+        => actualBytes <= _limits.MaxFileSizeBytes + 1
+            ? $"This MIDI file is too large (exceeds the maximum supported size of {SongTimelineBuilder.FormatBytes(_limits.MaxFileSizeBytes)}). The file is rejected to protect application memory."
+            : $"This MIDI file is too large ({SongTimelineBuilder.FormatBytes(actualBytes)}; the maximum supported size is {SongTimelineBuilder.FormatBytes(_limits.MaxFileSizeBytes)}). The file is rejected to protect application memory.";
 
     private bool TryParseSmfHeaderAndTracks(ReadOnlySpan<byte> data, out int midiFormat, out int ppqn, out TrackSlice[] trackSlices, out int trackCount, out long totalTrackBytes, out SongImportResult? error)
     {
@@ -278,9 +280,12 @@ public sealed class MidiFileImporter
         midiFormat = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(8, 2));
         if (midiFormat is not (0 or 1))
         {
-            error = SongImportResult.Failure("MIDI Format 2 (multi-sequence) is not supported. Please use a Type 0 or Type 1 MIDI file.");
+            error = SongImportResult.Failure(midiFormat == 2
+                ? "MIDI Format 2 (multi-sequence) is not supported. Please use a Type 0 or Type 1 MIDI file."
+                : string.Create(CultureInfo.InvariantCulture, $"MIDI Format {midiFormat} is not supported. Please use a Type 0 or Type 1 MIDI file."));
             return false;
         }
+        ushort declaredTracks = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(10, 2));
         ushort division = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(12, 2));
         if ((division & 0x8000) != 0 || division == 0)
         {
@@ -291,6 +296,10 @@ public sealed class MidiFileImporter
         ppqn = division;
         for (int pos = 8 + (int)headerLen; pos < data.Length;)
         {
+            if (declaredTracks > 0 && trackCount >= declaredTracks && IsAllZeroBytes(data[pos..]))
+            {
+                break;
+            }
             if (pos + 8 > data.Length)
             {
                 error = SongImportResult.Failure("Invalid or unreadable MIDI file: Truncated chunk header.");
@@ -405,11 +414,7 @@ public sealed class MidiFileImporter
                         throw new InvalidDataException("Invalid TimeSignature meta event length.");
                     }
                     int num = payload[0] > 0 ? payload[0] : throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"Time signature numerator is zero or negative ({payload[0]})."));
-                    int den = payload[1] < 31 ? (1 << payload[1]) : 0;
-                    if (den <= 0 || (den & (den - 1)) != 0)
-                    {
-                        (num, den) = (4, 4);
-                    }
+                    int den = payload[1] <= 7 ? (1 << payload[1]) : 4;
                     (timeSigs ??= new List<RawMetaEvent>(4)).Add(new RawMetaEvent(tick, trackIndex, seq, num, den));
                 }
                 else if (metaType == 0x59)
@@ -506,6 +511,18 @@ public sealed class MidiFileImporter
 
         double median = trackNotes > 0 ? SongTimelineBuilder.ComputeMedianFromHistogram(pitchHist, trackNotes) : 0.0;
         return new RawTrackData(trackIndex, trackName ?? string.Create(CultureInfo.InvariantCulture, $"Track {trackIndex + 1}"), trackNotes, trackDrums, trackNotes > 0 ? (double)pitchSum / trackNotes : 0.0, median, trackNotes > 0 ? minP : 0, trackNotes > 0 ? maxP : 0);
+    }
+
+    private static bool IsAllZeroBytes(ReadOnlySpan<byte> span)
+    {
+        for (int i = 0; i < span.Length; i++)
+        {
+            if (span[i] != 0)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static string DecodeMidiText(ReadOnlySpan<byte> payload)

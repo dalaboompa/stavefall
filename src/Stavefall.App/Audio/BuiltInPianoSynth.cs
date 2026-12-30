@@ -7,8 +7,9 @@ namespace Stavefall.App.Audio;
 
 /// <summary>
 /// Pure-managed, zero-allocation polyphonic piano synthesizer with velocity-sensitive harmonic
-/// timbre, pitch-dependent string decay, CC64 sustain pedal modeling, smooth same-note re-strike
-/// crossfading, deterministic voice stealing, SIMD quadrature synthesis, and soft-clipped stereo output.
+/// timbre, pitch-dependent string decay, continuous half-pedal CC64 sustain, CC66 sostenuto,
+/// CC67 soft pedal, de-clicked loudness-sorted voice stealing, SIMD quadrature synthesis, and
+/// soft-clipped stereo output.
 /// </summary>
 public sealed class BuiltInPianoSynth
 {
@@ -18,25 +19,43 @@ public sealed class BuiltInPianoSynth
     public const int DefaultSampleRate = 48000;
     /// <summary>Minimum supported output sample rate in Hz.</summary>
     public const int MinSampleRate = 8000;
-    /// <summary>Maximum supported output sample rate in Hz.</summary>
-    public const int MaxSampleRate = 192000;
+    /// <summary>Maximum supported output sample rate in Hz (supports hi-res USB DACs up to 384 kHz).</summary>
+    public const int MaxSampleRate = 384000;
 
     private const int MidiChannelCount = 16, MidiNoteCount = 128, PartialCount = 5;
     private const int ZeroVoicePartialIdx = MaxVoices * PartialCount, ZeroNotePartialIdx = MidiNoteCount * PartialCount;
     private const int HammerNoiseSize = 1024, HammerNoiseMask = HammerNoiseSize - 1, DspChunkFrames = 512;
-    private const int CommandRingSize = 1024, CommandRingMask = CommandRingSize - 1;
+    private const int CommandRingSize = 4096, CommandRingMask = CommandRingSize - 1;
+    private const int HalfPedalRampCount = 64;
     private const float AttackTimeSeconds = 0.0020f, DamperReleaseTimeSeconds = 0.080f, CrossfadeStealSeconds = 0.0035f;
     private const float Decay60DbFactor = 6.907755f, BaseHeadroomGain = 0.38f, VoiceCutoffThreshold = 1e-5f;
-    private const byte VoiceFree = 0, VoiceActive = 1, VoiceFastRelease = 2, VoiceCrossfadeSteal = 3;
+    private const byte VoiceFree = 0, VoiceActive = 1, VoiceFastRelease = 2, VoiceCrossfadeSteal = 3, VoiceHalfPedalRelease = 4;
     private const uint CmdNoteOn = 1u << 24, CmdNoteOff = 2u << 24, CmdControlChange = 3u << 24, CmdAllNotesOff = 4u << 24;
 
     private readonly record struct ExpRamp(float Mul, float StepW, float ChunkMul, Vector<float> Lane);
     private readonly record struct NotePartial(bool Active, float StepC, float StepS, Vector<float> LaneC, Vector<float> LaneS);
 
+    private sealed class RateCoefficients(
+        int sampleRate, NotePartial[] notePartials, ExpRamp[] noteDecay, ExpRamp[] noteUpper,
+        ExpRamp[] halfPedalRamps, float[] hammerLpTable, float attackStep,
+        ExpRamp releaseRamp, ExpRamp stealRamp, ExpRamp hammerRamp)
+    {
+        public readonly int SampleRate = sampleRate;
+        public readonly NotePartial[] NotePartials = notePartials;
+        public readonly ExpRamp[] NoteDecay = noteDecay;
+        public readonly ExpRamp[] NoteUpper = noteUpper;
+        public readonly ExpRamp[] HalfPedalRamps = halfPedalRamps;
+        public readonly float[] HammerLpTable = hammerLpTable;
+        public readonly float AttackStep = attackStep;
+        public readonly ExpRamp ReleaseRamp = releaseRamp;
+        public readonly ExpRamp StealRamp = stealRamp;
+        public readonly ExpRamp HammerRamp = hammerRamp;
+    }
+
     private struct Voice
     {
-        public byte Channel, Note, State;
-        public bool IsKeyDown, IsSustained;
+        public byte Channel, Note, State, SustainDepth;
+        public bool IsKeyDown, IsSustained, IsSostenuto;
         public uint Age;
         public float Amplitude, Env, AttackProgress, UpperHarmonicEnv, HammerEnv, PanLeft, PanRight;
         public int HammerNoiseIndex;
@@ -48,29 +67,31 @@ public sealed class BuiltInPianoSynth
     private readonly Lock _consumerLock = new();
     private readonly long[] _cmdSeq = Enumerable.Range(0, CommandRingSize).Select(static i => (long)i).ToArray();
     private readonly uint[] _cmdData = new uint[CommandRingSize];
-    private readonly NotePartial[] _notePartials = new NotePartial[ZeroNotePartialIdx + 1];
-    private readonly ExpRamp[] _noteDecay = new ExpRamp[MidiNoteCount], _noteUpper = new ExpRamp[MidiNoteCount];
-    private readonly float[] _hammerLpTable = new float[HammerNoiseSize + DspChunkFrames];
     private readonly Voice[] _voices = new Voice[MaxVoices];
     private readonly float[] _oscC = new float[ZeroVoicePartialIdx + 1], _oscS = new float[ZeroVoicePartialIdx + 1];
     private readonly float[] _baseGain = new float[ZeroVoicePartialIdx], _gain = new float[ZeroVoicePartialIdx];
     private readonly Vector<float>[] _laneC = new Vector<float>[ZeroVoicePartialIdx + 1], _laneS = new Vector<float>[ZeroVoicePartialIdx + 1];
-    private readonly bool[] _sustainPedalDown = new bool[MidiChannelCount], _sustainShadow = new bool[MidiChannelCount];
+    private readonly byte[] _sustainLevel = new byte[MidiChannelCount];
+    private readonly int[] _sustainLevelSnapshot = new int[MidiChannelCount];
+    private readonly bool[] _sostenutoPedalDown = new bool[MidiChannelCount];
+    private readonly int[] _sostenutoSnapshot = new int[MidiChannelCount];
+    private readonly byte[] _softPedalLevel = new byte[MidiChannelCount];
+    private readonly int[] _softPedalSnapshot = new int[MidiChannelCount];
 
+    private RateCoefficients _rates;
     private long _enqueuePos, _dequeuePos, _clipEvents;
     private ulong _activeMask;
-    private int _sampleRate;
-    private float _masterVolume = 0.85f, _attackStep;
-    private ExpRamp _releaseRamp, _stealRamp, _hammerRamp;
+    private int _sampleRate, _activeVoiceCountSnapshot, _hasDeclickEnergy;
+    private float _masterVolume = 0.85f, _declickL, _declickR;
     private uint _voiceAgeCounter;
+    private Action? _activityCallback;
 
     /// <summary>Initializes a new <see cref="BuiltInPianoSynth"/> at the specified <paramref name="sampleRate"/>.</summary>
     public BuiltInPianoSynth(int sampleRate = DefaultSampleRate)
     {
         ValidateSampleRate(sampleRate);
         _sampleRate = sampleRate;
-        _notePartials[ZeroNotePartialIdx] = new NotePartial(false, 1.0f, 0.0f, Vector<float>.Zero, Vector<float>.Zero);
-        RecomputeRateCoefficients();
+        _rates = BuildRateCoefficients(sampleRate);
     }
 
     /// <summary>Gets the current output sample rate in Hz.</summary>
@@ -84,80 +105,105 @@ public sealed class BuiltInPianoSynth
         set => Volatile.Write(ref _masterVolume, float.IsFinite(value) ? Math.Clamp(value, 0.0f, 1.5f) : 0.85f);
     }
 
-    /// <summary>Gets the number of voices currently sounding or releasing.</summary>
+    /// <summary>Gets the number of voices currently sounding or releasing without blocking an active audio render.</summary>
     public int ActiveVoiceCount
     {
         get
         {
-            lock (_consumerLock)
-            {
-                DrainCommandsLocked();
-                return BitOperations.PopCount(_activeMask);
-            }
+            TryDrainCommandsNonBlocking();
+            return Volatile.Read(ref _activeVoiceCountSnapshot);
         }
     }
 
-    /// <summary>Updates the synthesizer sample rate and recalculates active voice phase increments without dropping held notes.</summary>
+    internal bool HasAudioActivity =>
+        Volatile.Read(ref _activeVoiceCountSnapshot) > 0
+        || Volatile.Read(ref _hasDeclickEnergy) != 0
+        || Volatile.Read(ref _enqueuePos) != Volatile.Read(ref _dequeuePos);
+
+    internal void SetActivityCallback(Action? callback) => Volatile.Write(ref _activityCallback, callback);
+
+    /// <summary>Updates the synthesizer sample rate and recalculates active voice phase increments without holding the audio lock during table construction.</summary>
     public void SetSampleRate(int sampleRate)
     {
         ValidateSampleRate(sampleRate);
+        if (Volatile.Read(ref _sampleRate) == sampleRate)
+            return;
+
+        RateCoefficients nextRates = BuildRateCoefficients(sampleRate);
         lock (_consumerLock)
         {
             DrainCommandsLocked();
-            if (_sampleRate == sampleRate)
+            if (_rates.SampleRate == sampleRate)
                 return;
+            _rates = nextRates;
             Volatile.Write(ref _sampleRate, sampleRate);
-            RecomputeRateCoefficients();
             for (ulong m = _activeMask; m != 0; m &= m - 1)
             {
                 int v = BitOperations.TrailingZeroCount(m);
-                BindVoicePartialGains(v, _voices[v].Note);
+                BindVoicePartialGains(v, _voices[v].Note, nextRates);
             }
         }
     }
 
-    /// <summary>Returns whether CC64 sustain pedal is currently held down on <paramref name="channel"/>.</summary>
-    public bool IsSustainDown(int channel) => Volatile.Read(ref _sustainShadow[Math.Clamp(channel, 0, MidiChannelCount - 1)]);
+    /// <summary>Returns whether CC64 sustain pedal is currently held at full sustain (&gt;= 64) on <paramref name="channel"/>.</summary>
+    public bool IsSustainDown(int channel) => GetSustainLevel(channel) >= 64;
+
+    /// <summary>Returns the current CC64 damper pedal position (0–127) on <paramref name="channel"/>.</summary>
+    public int GetSustainLevel(int channel)
+    {
+        TryDrainCommandsNonBlocking();
+        return Volatile.Read(ref _sustainLevelSnapshot[Math.Clamp(channel, 0, MidiChannelCount - 1)]);
+    }
+
+    /// <summary>Returns whether CC66 sostenuto pedal is currently held down on <paramref name="channel"/>.</summary>
+    public bool IsSostenutoDown(int channel)
+    {
+        TryDrainCommandsNonBlocking();
+        return Volatile.Read(ref _sostenutoSnapshot[Math.Clamp(channel, 0, MidiChannelCount - 1)]) != 0;
+    }
+
+    /// <summary>Returns whether CC67 soft (una corda) pedal is currently held down (&gt;= 64) on <paramref name="channel"/>.</summary>
+    public bool IsSoftPedalDown(int channel)
+    {
+        TryDrainCommandsNonBlocking();
+        return Volatile.Read(ref _softPedalSnapshot[Math.Clamp(channel, 0, MidiChannelCount - 1)]) >= 64;
+    }
 
     /// <summary>Triggers a piano note onset, or releases the note when <paramref name="velocity"/> is 0 or less.</summary>
     public void NoteOn(int channel, int note, int velocity)
     {
         int ch = Math.Clamp(channel, 0, MidiChannelCount - 1), n = Math.Clamp(note, 0, MidiNoteCount - 1), vel = Math.Clamp(velocity, 0, 127);
-        EnqueueOrApply((vel <= 0 ? CmdNoteOff : CmdNoteOn) | ((uint)ch << 16) | ((uint)n << 8) | (uint)vel);
+        EnqueueCommand((vel <= 0 ? CmdNoteOff : CmdNoteOn) | ((uint)ch << 16) | ((uint)n << 8) | (uint)vel);
+        if (vel > 0)
+            Volatile.Read(ref _activityCallback)?.Invoke();
     }
 
-    /// <summary>Releases a held key on <paramref name="channel"/>, holding in slow sustain decay if CC64 is active.</summary>
+    /// <summary>Releases a held key on <paramref name="channel"/>, holding in sustain/half-pedal/sostenuto decay as appropriate.</summary>
     public void NoteOff(int channel, int note) =>
-        EnqueueOrApply(CmdNoteOff | ((uint)Math.Clamp(channel, 0, MidiChannelCount - 1) << 16) | ((uint)Math.Clamp(note, 0, MidiNoteCount - 1) << 8));
+        EnqueueCommand(CmdNoteOff | ((uint)Math.Clamp(channel, 0, MidiChannelCount - 1) << 16) | ((uint)Math.Clamp(note, 0, MidiNoteCount - 1) << 8));
 
-    /// <summary>Processes a MIDI Control Change message (CC64 damper sustain, CC120/123 silence, CC121 reset).</summary>
+    /// <summary>Processes a MIDI Control Change message (CC64 continuous sustain, CC66 sostenuto, CC67 soft pedal, CC120/123 silence, CC121 reset).</summary>
     public void ControlChange(int channel, int controller, int value)
     {
         int ch = Math.Clamp(channel, 0, MidiChannelCount - 1), cc = Math.Clamp(controller, 0, 127), val = Math.Clamp(value, 0, 127);
-        if (cc == 64)
-            Volatile.Write(ref _sustainShadow[ch], val >= 64);
-        else if (cc is 120 or 121 or 123)
-            Volatile.Write(ref _sustainShadow[ch], false);
-        EnqueueOrApply(CmdControlChange | ((uint)ch << 16) | ((uint)cc << 8) | (uint)val);
+        EnqueueCommand(CmdControlChange | ((uint)ch << 16) | ((uint)cc << 8) | (uint)val);
     }
 
-    /// <summary>Transitions all active voices across all channels to fast damper release and clears sustain pedals.</summary>
-    public void SendAllNotesOff()
-    {
-        ClearSustainShadow();
-        EnqueueOrApply(CmdAllNotesOff);
-    }
+    /// <summary>Transitions all active voices across all channels to fast damper release and clears all pedals.</summary>
+    public void SendAllNotesOff() => EnqueueCommand(CmdAllNotesOff);
 
-    /// <summary>Immediately clears all voices, sustain state, and diagnostic counters.</summary>
+    /// <summary>Immediately clears all voices, pedal states, de-click accumulators, and diagnostic counters.</summary>
     public void Reset()
     {
         lock (_consumerLock)
         {
             DrainCommandsLocked();
             _activeMask = 0;
+            Volatile.Write(ref _activeVoiceCountSnapshot, 0);
             Array.Clear(_voices);
-            Array.Clear(_sustainPedalDown);
-            ClearSustainShadow();
+            ClearAllPedalsLocked();
+            _declickL = _declickR = 0.0f;
+            Volatile.Write(ref _hasDeclickEnergy, 0);
             _voiceAgeCounter = 0;
         }
         Interlocked.Exchange(ref _clipEvents, 0);
@@ -174,30 +220,32 @@ public sealed class BuiltInPianoSynth
         lock (_consumerLock)
         {
             DrainCommandsLocked();
-            if (_activeMask == 0)
+            if (_activeMask == 0 && Volatile.Read(ref _hasDeclickEnergy) == 0)
             {
                 interleavedStereo.Slice(0, sampleCount).Clear();
                 return;
             }
 
+            RateCoefficients rates = _rates;
             float masterGain = BaseHeadroomGain * Volatile.Read(ref _masterVolume);
             long localClips = 0;
             for (int offset = 0; offset < frameCount;)
             {
                 int chunk = Math.Min(DspChunkFrames, frameCount - offset);
                 Span<float> dst = interleavedStereo.Slice(offset * 2, chunk * 2);
-                if (_activeMask == 0)
+                if (_activeMask == 0 && Volatile.Read(ref _hasDeclickEnergy) == 0)
                     dst.Clear();
                 else
                 {
                     Span<float> chunkL = mixL.Slice(0, chunk), chunkR = mixR.Slice(0, chunk);
                     chunkL.Clear();
                     chunkR.Clear();
-                    RenderChunkLocked(chunkL, chunkR, upperBuf.Slice(0, chunk), chunk);
+                    RenderChunkLocked(chunkL, chunkR, upperBuf.Slice(0, chunk), chunk, rates);
                     localClips += SoftClipAndInterleave(chunkL, chunkR, dst, masterGain);
                 }
                 offset += chunk;
             }
+            Volatile.Write(ref _activeVoiceCountSnapshot, BitOperations.PopCount(_activeMask));
             if (localClips > 0)
                 Interlocked.Add(ref _clipEvents, localClips);
         }
@@ -258,14 +306,84 @@ public sealed class BuiltInPianoSynth
         }
     }
 
-    private void ClearSustainShadow()
+    private void TryDrainCommandsNonBlocking()
     {
-        for (int ch = 0; ch < MidiChannelCount; ch++)
-            Volatile.Write(ref _sustainShadow[ch], false);
+        if (_consumerLock.TryEnter())
+        {
+            try
+            {
+                DrainCommandsLocked();
+            }
+            finally
+            {
+                _consumerLock.Exit();
+            }
+        }
     }
 
-    private void EnqueueOrApply(uint cmd)
+    private void ClearChannelPedalsLocked(int ch)
     {
+        _sustainLevel[ch] = 0;
+        Volatile.Write(ref _sustainLevelSnapshot[ch], 0);
+        _sostenutoPedalDown[ch] = false;
+        Volatile.Write(ref _sostenutoSnapshot[ch], 0);
+        _softPedalLevel[ch] = 0;
+        Volatile.Write(ref _softPedalSnapshot[ch], 0);
+    }
+
+    private void ClearAllPedalsLocked()
+    {
+        for (int ch = 0; ch < MidiChannelCount; ch++)
+            ClearChannelPedalsLocked(ch);
+    }
+
+    private void EnqueueCommand(uint cmd)
+    {
+        var spin = default(SpinWait);
+        for (int attempt = 0; attempt < 64; attempt++)
+        {
+            long pos = Volatile.Read(ref _enqueuePos);
+            int idx = (int)(pos & CommandRingMask);
+            long diff = Volatile.Read(ref _cmdSeq[idx]) - pos;
+            if (diff == 0)
+            {
+                if (Interlocked.CompareExchange(ref _enqueuePos, pos + 1, pos) == pos)
+                {
+                    _cmdData[idx] = cmd;
+                    Volatile.Write(ref _cmdSeq[idx], pos + 1);
+                    return;
+                }
+            }
+            else if (diff < 0)
+            {
+                // Ring is full: drop redundant non-critical continuous CCs rather than blocking or reordering!
+                uint kind = cmd & 0xFF000000u;
+                int cc = (int)((cmd >> 8) & 0x7Fu);
+                int val = (int)(cmd & 0x7Fu);
+                if (kind == CmdControlChange && cc != 120 && cc != 121 && cc != 123 && !(cc == 64 && val == 0))
+                    return;
+                if (attempt >= 8 && _consumerLock.TryEnter())
+                {
+                    try
+                    {
+                        DrainCommandsLocked();
+                    }
+                    finally
+                    {
+                        _consumerLock.Exit();
+                    }
+                    continue;
+                }
+                spin.SpinOnce();
+            }
+            else
+            {
+                spin.SpinOnce();
+            }
+        }
+
+        // Fallback for extreme burst (>4096 critical commands without Render): drain strictly in FIFO order,
+        // then enqueue through the ring so commands NEVER apply out-of-order ahead of uncommitted slots.
         while (true)
         {
             long pos = Volatile.Read(ref _enqueuePos);
@@ -283,28 +401,32 @@ public sealed class BuiltInPianoSynth
             else if (diff < 0)
             {
                 lock (_consumerLock)
-                {
                     DrainCommandsLocked();
-                    ApplyCommandLocked(cmd);
-                }
-                return;
+            }
+            else
+            {
+                spin.SpinOnce();
             }
         }
     }
 
     private void DrainCommandsLocked()
     {
+        bool appliedAny = false;
         while (true)
         {
-            long pos = _dequeuePos;
+            long pos = Volatile.Read(ref _dequeuePos);
             int idx = (int)(pos & CommandRingMask);
             if (Volatile.Read(ref _cmdSeq[idx]) != pos + 1)
-                return;
+                break;
             uint cmd = _cmdData[idx];
             Volatile.Write(ref _cmdSeq[idx], pos + CommandRingSize);
-            _dequeuePos = pos + 1;
+            Volatile.Write(ref _dequeuePos, pos + 1);
             ApplyCommandLocked(cmd);
+            appliedAny = true;
         }
+        if (appliedAny)
+            Volatile.Write(ref _activeVoiceCountSnapshot, BitOperations.PopCount(_activeMask));
     }
 
     private void ApplyCommandLocked(uint cmd)
@@ -318,40 +440,138 @@ public sealed class BuiltInPianoSynth
         }
         else if (kind == CmdNoteOff)
         {
-            bool pedalDown = _sustainPedalDown[ch];
+            byte sustainLevel = _sustainLevel[ch];
             for (ulong m = _activeMask; m != 0; m &= m - 1)
             {
                 ref Voice v = ref _voices[BitOperations.TrailingZeroCount(m)];
                 if (v.State == VoiceActive && v.Channel == ch && v.Note == d1 && v.IsKeyDown)
                 {
-                    (v.IsKeyDown, v.IsSustained) = (false, pedalDown);
-                    if (!pedalDown)
+                    v.IsKeyDown = false;
+                    if (v.IsSostenuto)
+                        continue;
+                    if (sustainLevel >= 64)
+                    {
+                        v.IsSustained = true;
+                        v.SustainDepth = sustainLevel;
+                    }
+                    else if (sustainLevel > 0)
+                    {
+                        v.IsSustained = true;
+                        v.SustainDepth = sustainLevel;
+                        v.State = VoiceHalfPedalRelease;
+                    }
+                    else
+                    {
+                        v.IsSustained = false;
+                        v.SustainDepth = 0;
                         v.State = VoiceFastRelease;
+                    }
                 }
             }
         }
         else if (kind == CmdControlChange)
         {
-            if (d1 == 64 && _sustainPedalDown[ch] != (d2 >= 64))
+            if (d1 == 64)
             {
-                _sustainPedalDown[ch] = d2 >= 64;
-                if (!_sustainPedalDown[ch])
-                    TransitionVoicesLocked(VoiceFastRelease, chFilter: ch, sustainedOnly: true);
+                byte newLevel = (byte)d2;
+                if (_sustainLevel[ch] != newLevel)
+                {
+                    _sustainLevel[ch] = newLevel;
+                    Volatile.Write(ref _sustainLevelSnapshot[ch], newLevel);
+                    for (ulong m = _activeMask; m != 0; m &= m - 1)
+                    {
+                        ref Voice v = ref _voices[BitOperations.TrailingZeroCount(m)];
+                        if (v.Channel != ch || v.IsKeyDown || v.IsSostenuto || v.State == VoiceCrossfadeSteal)
+                            continue;
+                        if (newLevel >= 64)
+                        {
+                            v.IsSustained = true;
+                            v.SustainDepth = newLevel;
+                            v.State = VoiceActive;
+                        }
+                        else if (newLevel > 0)
+                        {
+                            v.IsSustained = true;
+                            v.SustainDepth = newLevel;
+                            v.State = VoiceHalfPedalRelease;
+                        }
+                        else if (v.IsSustained || v.State == VoiceHalfPedalRelease)
+                        {
+                            v.IsSustained = false;
+                            v.SustainDepth = 0;
+                            v.State = VoiceFastRelease;
+                        }
+                    }
+                }
+            }
+            else if (d1 == 66)
+            {
+                bool down = d2 >= 64;
+                if (_sostenutoPedalDown[ch] != down)
+                {
+                    _sostenutoPedalDown[ch] = down;
+                    Volatile.Write(ref _sostenutoSnapshot[ch], down ? 1 : 0);
+                    if (down)
+                    {
+                        for (ulong m = _activeMask; m != 0; m &= m - 1)
+                        {
+                            ref Voice v = ref _voices[BitOperations.TrailingZeroCount(m)];
+                            if (v.Channel == ch && v.State == VoiceActive && v.IsKeyDown)
+                                v.IsSostenuto = true;
+                        }
+                    }
+                    else
+                    {
+                        byte sustainLevel = _sustainLevel[ch];
+                        for (ulong m = _activeMask; m != 0; m &= m - 1)
+                        {
+                            ref Voice v = ref _voices[BitOperations.TrailingZeroCount(m)];
+                            if (v.Channel != ch || !v.IsSostenuto)
+                                continue;
+                            v.IsSostenuto = false;
+                            if (v.IsKeyDown || v.State == VoiceCrossfadeSteal)
+                                continue;
+                            if (sustainLevel >= 64)
+                            {
+                                v.IsSustained = true;
+                                v.SustainDepth = sustainLevel;
+                                v.State = VoiceActive;
+                            }
+                            else if (sustainLevel > 0)
+                            {
+                                v.IsSustained = true;
+                                v.SustainDepth = sustainLevel;
+                                v.State = VoiceHalfPedalRelease;
+                            }
+                            else
+                            {
+                                v.IsSustained = false;
+                                v.SustainDepth = 0;
+                                v.State = VoiceFastRelease;
+                            }
+                        }
+                    }
+                }
+            }
+            else if (d1 == 67)
+            {
+                _softPedalLevel[ch] = (byte)d2;
+                Volatile.Write(ref _softPedalSnapshot[ch], d2);
             }
             else if (d1 is 120 or 123)
             {
-                _sustainPedalDown[ch] = false;
+                ClearChannelPedalsLocked(ch);
                 TransitionVoicesLocked(d1 == 120 ? VoiceCrossfadeSteal : VoiceFastRelease, chFilter: ch);
             }
             else if (d1 == 121)
             {
-                _sustainPedalDown[ch] = false;
+                ClearChannelPedalsLocked(ch);
                 TransitionVoicesLocked(VoiceFastRelease, chFilter: ch, sustainedOnly: true);
             }
         }
         else if (kind == CmdAllNotesOff)
         {
-            Array.Clear(_sustainPedalDown);
+            ClearAllPedalsLocked();
             TransitionVoicesLocked(VoiceFastRelease, activeOnly: true);
         }
     }
@@ -362,20 +582,44 @@ public sealed class BuiltInPianoSynth
         {
             ref Voice v = ref _voices[BitOperations.TrailingZeroCount(m)];
             if ((chFilter >= 0 && v.Channel != chFilter) || (noteFilter >= 0 && v.Note != noteFilter)
-                || (activeOnly && v.State != VoiceActive) || (sustainedOnly && (v.State != VoiceActive || v.IsKeyDown || !v.IsSustained)))
+                || (activeOnly && v.State is not (VoiceActive or VoiceHalfPedalRelease))
+                || (sustainedOnly && (v.State is not (VoiceActive or VoiceHalfPedalRelease) || v.IsKeyDown || (!v.IsSustained && !v.IsSostenuto))))
                 continue;
-            (v.IsKeyDown, v.IsSustained, v.State) = (false, false, targetState);
+            (v.IsKeyDown, v.IsSustained, v.IsSostenuto, v.SustainDepth, v.State) = (false, false, false, 0, targetState);
         }
     }
 
-    private void RenderChunkLocked(Span<float> mixL, Span<float> mixR, Span<float> upperBuf, int chunkFrames)
+    private void RenderChunkLocked(Span<float> mixL, Span<float> mixR, Span<float> upperBuf, int chunkFrames, RateCoefficients rates)
     {
-        float attackStep = _attackStep;
+        float dcL = _declickL, dcR = _declickR;
+        if (MathF.Abs(dcL) > VoiceCutoffThreshold || MathF.Abs(dcR) > VoiceCutoffThreshold)
+        {
+            float mul = rates.StealRamp.Mul;
+            for (int f = 0; f < chunkFrames; f++)
+            {
+                mixL[f] += dcL;
+                mixR[f] += dcR;
+                dcL *= mul;
+                dcR *= mul;
+            }
+            if (MathF.Abs(dcL) <= VoiceCutoffThreshold && MathF.Abs(dcR) <= VoiceCutoffThreshold)
+            {
+                dcL = dcR = 0.0f;
+                Volatile.Write(ref _hasDeclickEnergy, 0);
+            }
+            (_declickL, _declickR) = (dcL, dcR);
+        }
+
+        float attackStep = rates.AttackStep;
         for (ulong mask = _activeMask; mask != 0; mask &= mask - 1)
         {
             int vi = BitOperations.TrailingZeroCount(mask);
             ref Voice v = ref _voices[vi];
-            ref readonly ExpRamp envRamp = ref (v.State == VoiceActive ? ref _noteDecay[v.Note] : ref (v.State == VoiceFastRelease ? ref _releaseRamp : ref _stealRamp));
+            ref readonly ExpRamp envRamp = ref (v.State == VoiceActive
+                ? ref rates.NoteDecay[v.Note]
+                : ref (v.State == VoiceHalfPedalRelease
+                    ? ref rates.HalfPedalRamps[Math.Clamp((int)v.SustainDepth, 1, HalfPedalRampCount - 1)]
+                    : ref (v.State == VoiceFastRelease ? ref rates.ReleaseRamp : ref rates.StealRamp)));
 
             int renderFrames = chunkFrames;
             bool killVoice = false;
@@ -399,8 +643,8 @@ public sealed class BuiltInPianoSynth
             }
 
             int pBase = vi * PartialCount, nBase = v.Note * PartialCount;
-            bool hasUpper = SynthesizeUpperPartials(pBase, nBase, upperBuf, renderFrames, !killVoice);
-            SynthesizeFundamentalAndMix(ref v, pBase, nBase, mixL, mixR, upperBuf, renderFrames, hasUpper, !killVoice, in envRamp, attackStep);
+            bool hasUpper = SynthesizeUpperPartials(pBase, nBase, upperBuf, renderFrames, !killVoice, rates.NotePartials);
+            SynthesizeFundamentalAndMix(ref v, pBase, nBase, mixL, mixR, upperBuf, renderFrames, hasUpper, !killVoice, in envRamp, attackStep, rates);
             if (killVoice)
                 FreeVoiceLocked(vi);
             else if (v.AttackProgress < 1.0f)
@@ -409,27 +653,27 @@ public sealed class BuiltInPianoSynth
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool SynthesizeUpperPartials(int pBase, int nBase, Span<float> upperBuf, int frames, bool saveState)
+    private bool SynthesizeUpperPartials(int pBase, int nBase, Span<float> upperBuf, int frames, bool saveState, NotePartial[] notePartials)
     {
         if (_gain[pBase + 1] == 0.0f)
             return false;
         upperBuf.Clear();
         bool has3 = _gain[pBase + 2] != 0.0f;
-        AccumulatePartialPair(pBase + 1, nBase + 1, has3 ? pBase + 2 : ZeroVoicePartialIdx, has3 ? nBase + 2 : ZeroNotePartialIdx, upperBuf, frames, saveState);
+        AccumulatePartialPair(pBase + 1, nBase + 1, has3 ? pBase + 2 : ZeroVoicePartialIdx, has3 ? nBase + 2 : ZeroNotePartialIdx, upperBuf, frames, saveState, notePartials);
         if (_gain[pBase + 3] != 0.0f)
         {
             bool has5 = _gain[pBase + 4] != 0.0f;
-            AccumulatePartialPair(pBase + 3, nBase + 3, has5 ? pBase + 4 : ZeroVoicePartialIdx, has5 ? nBase + 4 : ZeroNotePartialIdx, upperBuf, frames, saveState);
+            AccumulatePartialPair(pBase + 3, nBase + 3, has5 ? pBase + 4 : ZeroVoicePartialIdx, has5 ? nBase + 4 : ZeroNotePartialIdx, upperBuf, frames, saveState, notePartials);
         }
         return true;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void AccumulatePartialPair(int idxA, int nIdxA, int idxB, int nIdxB, Span<float> dst, int frames, bool saveState)
+    private void AccumulatePartialPair(int idxA, int nIdxA, int idxB, int nIdxB, Span<float> dst, int frames, bool saveState, NotePartial[] notePartials)
     {
         int w = Vector<float>.Count, f = 0;
-        InitPartialOsc(idxA, nIdxA, out Vector<float> cA, out Vector<float> sA, out Vector<float> scA, out Vector<float> ssA);
-        InitPartialOsc(idxB, nIdxB, out Vector<float> cB, out Vector<float> sB, out Vector<float> scB, out Vector<float> ssB);
+        InitPartialOsc(idxA, nIdxA, notePartials, out Vector<float> cA, out Vector<float> sA, out Vector<float> scA, out Vector<float> ssA);
+        InitPartialOsc(idxB, nIdxB, notePartials, out Vector<float> cB, out Vector<float> sB, out Vector<float> scB, out Vector<float> ssB);
         for (int simdEnd = frames - w; f <= simdEnd; f += w)
         {
             (new Vector<float>(dst.Slice(f, w)) + sA + sB).CopyTo(dst.Slice(f, w));
@@ -450,23 +694,23 @@ public sealed class BuiltInPianoSynth
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void SynthesizeFundamentalAndMix(
         ref Voice v, int pBase, int nBase, Span<float> mixL, Span<float> mixR, ReadOnlySpan<float> upperBuf,
-        int frames, bool hasUpper, bool saveState, in ExpRamp envRamp, float attackStep)
+        int frames, bool hasUpper, bool saveState, in ExpRamp envRamp, float attackStep, RateCoefficients rates)
     {
         int w = Vector<float>.Count, f = 0, simdEnd = frames - w;
         bool has1 = _gain[pBase] != 0.0f, hasHammer = v.HammerEnv > 1e-4f, hasAttack = v.AttackProgress < 1.0f;
         Vector<float> c1 = default, s1 = default, sc1 = default, ss1 = default;
         if (has1)
-            InitPartialOsc(pBase, nBase, out c1, out s1, out sc1, out ss1);
+            InitPartialOsc(pBase, nBase, rates.NotePartials, out c1, out s1, out sc1, out ss1);
 
-        ref readonly ExpRamp upperRamp = ref _noteUpper[v.Note];
+        ref readonly ExpRamp upperRamp = ref rates.NoteUpper[v.Note];
         Vector<float> envVec = new Vector<float>(v.Env) * envRamp.Lane, envStepVec = new(envRamp.StepW);
         Vector<float> upperVec = new Vector<float>(v.UpperHarmonicEnv) * upperRamp.Lane, upperStepVec = new(upperRamp.StepW);
         Vector<float> ampPanL = new(v.Amplitude * v.PanLeft), ampPanR = new(v.Amplitude * v.PanRight);
         Vector<float> attackVec = hasAttack ? new Vector<float>(v.AttackProgress) + (LaneIndices1Based * new Vector<float>(attackStep)) : Vector<float>.One;
-        Vector<float> attackStepVec = new(attackStep * w), hammerStepVec = new(_hammerRamp.StepW);
+        Vector<float> attackStepVec = new(attackStep * w), hammerStepVec = new(rates.HammerRamp.StepW);
         int noiseIdx = v.HammerNoiseIndex & HammerNoiseMask;
-        ReadOnlySpan<float> hammerSrc = _hammerLpTable.AsSpan(noiseIdx, frames);
-        Vector<float> hammerVec = hasHammer ? new Vector<float>(v.HammerEnv) * _hammerRamp.Lane : Vector<float>.Zero;
+        ReadOnlySpan<float> hammerSrc = rates.HammerLpTable.AsSpan(noiseIdx, frames);
+        Vector<float> hammerVec = hasHammer ? new Vector<float>(v.HammerEnv) * rates.HammerRamp.Lane : Vector<float>.Zero;
 
         if (!hasAttack && !hasHammer && hasUpper && has1)
         {
@@ -525,7 +769,7 @@ public sealed class BuiltInPianoSynth
             v.UpperHarmonicEnv = rem > 0 ? upperVec[rem - 1] : (upperVec[0] / upperRamp.Mul);
             if (hasHammer)
             {
-                float hEnd = rem > 0 ? hammerVec[rem - 1] : (hammerVec[0] / _hammerRamp.Mul);
+                float hEnd = rem > 0 ? hammerVec[rem - 1] : (hammerVec[0] / rates.HammerRamp.Mul);
                 v.HammerEnv = hEnd > 1e-4f ? hEnd : 0.0f;
                 v.HammerNoiseIndex = (noiseIdx + frames) & HammerNoiseMask;
             }
@@ -533,11 +777,11 @@ public sealed class BuiltInPianoSynth
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void InitPartialOsc(int idx, int nIdx, out Vector<float> cVec, out Vector<float> sVec, out Vector<float> scVec, out Vector<float> ssVec)
+    private void InitPartialOsc(int idx, int nIdx, NotePartial[] notePartials, out Vector<float> cVec, out Vector<float> sVec, out Vector<float> scVec, out Vector<float> ssVec)
     {
         Vector<float> c0 = new(_oscC[idx]), s0 = new(_oscS[idx]), lc = _laneC[idx], ls = _laneS[idx];
         (cVec, sVec) = ((c0 * lc) - (s0 * ls), (s0 * lc) + (c0 * ls));
-        ref readonly NotePartial np = ref _notePartials[nIdx];
+        ref readonly NotePartial np = ref notePartials[nIdx];
         (scVec, ssVec) = (new Vector<float>(np.StepC), new Vector<float>(np.StepS));
     }
 
@@ -574,10 +818,9 @@ public sealed class BuiltInPianoSynth
         for (int simdEnd = frames - w; f <= simdEnd; f += w)
         {
             Vector<float> rawL = new Vector<float>(mixL.Slice(f, w)) * gainVec, rawR = new Vector<float>(mixR.Slice(f, w)) * gainVec;
-            Vector<float> absL = Vector.Abs(rawL), absR = Vector.Abs(rawR);
-            rawL = Vector.ConditionalSelect(Vector.LessThan(absL, infVec), rawL, Vector<float>.Zero);
-            rawR = Vector.ConditionalSelect(Vector.LessThan(absR, infVec), rawR, Vector<float>.Zero);
-            clipAcc -= Vector.BitwiseOr(Vector.GreaterThan(absL, oneVec), Vector.GreaterThan(absR, oneVec));
+            rawL = Vector.ConditionalSelect(Vector.LessThan(Vector.Abs(rawL), infVec), rawL, Vector<float>.Zero);
+            rawR = Vector.ConditionalSelect(Vector.LessThan(Vector.Abs(rawR), infVec), rawR, Vector<float>.Zero);
+            clipAcc -= Vector.BitwiseOr(Vector.GreaterThan(Vector.Abs(rawL), oneVec), Vector.GreaterThan(Vector.Abs(rawR), oneVec));
 
             Vector<float> outL = FastTanhSimd(rawL), outR = FastTanhSimd(rawR);
             if (Avx.IsSupported && w == 8)
@@ -597,24 +840,36 @@ public sealed class BuiltInPianoSynth
         for (; f < frames; f++)
         {
             float rawL = mixL[f] * masterGain, rawR = mixR[f] * masterGain;
-            if (MathF.Abs(rawL) > 1.0f || MathF.Abs(rawR) > 1.0f)
+            bool finiteL = float.IsFinite(rawL), finiteR = float.IsFinite(rawR);
+            if ((finiteL && MathF.Abs(rawL) > 1.0f) || (finiteR && MathF.Abs(rawR) > 1.0f))
                 clips++;
-            dst[f * 2] = float.IsFinite(rawL) ? Math.Clamp(MathF.Tanh(rawL), -1.0f, 1.0f) : 0.0f;
-            dst[(f * 2) + 1] = float.IsFinite(rawR) ? Math.Clamp(MathF.Tanh(rawR), -1.0f, 1.0f) : 0.0f;
+            dst[f * 2] = finiteL ? Math.Clamp(MathF.Tanh(rawL), -1.0f, 1.0f) : 0.0f;
+            dst[(f * 2) + 1] = finiteR ? Math.Clamp(MathF.Tanh(rawR), -1.0f, 1.0f) : 0.0f;
         }
         return clips;
     }
 
     private void FreeVoiceLocked(int vi) => (_voices[vi], _activeMask) = (default, _activeMask & ~(1UL << vi));
 
-    private void RecomputeRateCoefficients()
+    private static RateCoefficients BuildRateCoefficients(int sr)
     {
-        int sr = _sampleRate, w = Vector<float>.Count;
-        _releaseRamp = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (DamperReleaseTimeSeconds * sr)));
-        _stealRamp = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (CrossfadeStealSeconds * sr)));
-        _hammerRamp = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (0.009f * sr)));
-        _attackStep = 1.0f / Math.Max(1.0f, AttackTimeSeconds * sr);
+        int w = Vector<float>.Count;
+        ExpRamp releaseRamp = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (DamperReleaseTimeSeconds * sr)));
+        ExpRamp stealRamp = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (CrossfadeStealSeconds * sr)));
+        ExpRamp hammerRamp = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (0.009f * sr)));
+        float attackStep = 1.0f / Math.Max(1.0f, AttackTimeSeconds * sr);
 
+        var halfPedalRamps = new ExpRamp[HalfPedalRampCount];
+        halfPedalRamps[0] = releaseRamp;
+        for (int depth = 1; depth < HalfPedalRampCount; depth++)
+        {
+            // Log-linear interpolation from 0.095s (depth=1) to 1.60s (depth=63) for realistic continuous half-pedal damping.
+            float frac = (depth - 1) / (float)(HalfPedalRampCount - 2);
+            float decaySec = 0.095f * MathF.Pow(1.60f / 0.095f, frac);
+            halfPedalRamps[depth] = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (decaySec * sr)));
+        }
+
+        var hammerLpTable = new float[HammerNoiseSize + DspChunkFrames];
         float alpha = Math.Clamp(2.0f * MathF.PI * 1800.0f / sr, 0.05f, 0.85f), lp = 0.0f;
         for (int pass = 0; pass < 2; pass++)
         {
@@ -622,10 +877,15 @@ public sealed class BuiltInPianoSynth
             {
                 lp += alpha * (HammerNoiseTable[i] - lp);
                 if (pass == 1)
-                    _hammerLpTable[i] = lp;
+                    hammerLpTable[i] = lp;
             }
         }
-        Array.Copy(_hammerLpTable, 0, _hammerLpTable, HammerNoiseSize, DspChunkFrames);
+        Array.Copy(hammerLpTable, 0, hammerLpTable, HammerNoiseSize, DspChunkFrames);
+
+        var notePartials = new NotePartial[ZeroNotePartialIdx + 1];
+        notePartials[ZeroNotePartialIdx] = new NotePartial(false, 1.0f, 0.0f, Vector<float>.Zero, Vector<float>.Zero);
+        var noteDecay = new ExpRamp[MidiNoteCount];
+        var noteUpper = new ExpRamp[MidiNoteCount];
 
         float nyquistGuard = sr * 0.46f, decaySlope = MathF.Log(0.1f) / 60.0f;
         Span<float> lc = stackalloc float[w], ls = stackalloc float[w];
@@ -644,15 +904,17 @@ public sealed class BuiltInPianoSynth
                         (lc[lane], ls[lane]) = (c, s);
                         (c, s) = ((c * rc) - (s * rs), (s * rc) + (c * rs));
                     }
-                    _notePartials[(note * PartialCount) + h - 1] = new NotePartial(true, c, s, new Vector<float>(lc), new Vector<float>(ls));
+                    notePartials[(note * PartialCount) + h - 1] = new NotePartial(true, c, s, new Vector<float>(lc), new Vector<float>(ls));
                 }
                 else
-                    _notePartials[(note * PartialCount) + h - 1] = new NotePartial(false, 1.0f, 0.0f, Vector<float>.Zero, Vector<float>.Zero);
+                    notePartials[(note * PartialCount) + h - 1] = new NotePartial(false, 1.0f, 0.0f, Vector<float>.Zero, Vector<float>.Zero);
             }
             float decaySeconds = Math.Clamp(4.5f * MathF.Exp((note - 36) * decaySlope), 0.25f, 6.5f);
-            _noteDecay[note] = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (decaySeconds * sr)));
-            _noteUpper[note] = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (Math.Max(0.12f, decaySeconds * 0.42f) * sr)));
+            noteDecay[note] = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (decaySeconds * sr)));
+            noteUpper[note] = BuildExpRamp(MathF.Exp(-Decay60DbFactor / (Math.Max(0.12f, decaySeconds * 0.42f) * sr)));
         }
+
+        return new RateCoefficients(sr, notePartials, noteDecay, noteUpper, halfPedalRamps, hammerLpTable, attackStep, releaseRamp, stealRamp, hammerRamp);
     }
 
     private static ExpRamp BuildExpRamp(float mul)
@@ -670,20 +932,50 @@ public sealed class BuiltInPianoSynth
             return BitOperations.TrailingZeroCount(~_activeMask);
         int bestSlot = 0, bestTier = 3;
         double bestScore = double.MaxValue;
+        uint bestAge = uint.MaxValue;
         for (int i = 0; i < MaxVoices; i++)
         {
             ref readonly Voice v = ref _voices[i];
-            int tier = !v.IsKeyDown ? (v.IsSustained ? 1 : 0) : 2;
-            double score = tier == 0 ? v.Age : (double)v.Env * v.Amplitude;
-            if (tier < bestTier || (tier == bestTier && (tier == 0 ? score <= bestScore : score < bestScore)))
-                (bestSlot, bestTier, bestScore) = (i, tier, score);
+            int tier = !v.IsKeyDown ? ((v.IsSustained || v.IsSostenuto) ? 1 : 0) : 2;
+            double score = (double)v.Env * v.Amplitude;
+            if (tier < bestTier || (tier == bestTier && (score < bestScore || (score == bestScore && v.Age < bestAge))))
+                (bestSlot, bestTier, bestScore, bestAge) = (i, tier, score, v.Age);
         }
         return bestSlot;
     }
 
+    private void AccumulateVictimDeclickLocked(int vi)
+    {
+        ref readonly Voice victim = ref _voices[vi];
+        int pBase = vi * PartialCount;
+        float fundamental = _oscS[pBase] * _gain[pBase];
+        float upper = (_oscS[pBase + 1] * _gain[pBase + 1])
+            + (_oscS[pBase + 2] * _gain[pBase + 2])
+            + (_oscS[pBase + 3] * _gain[pBase + 3])
+            + (_oscS[pBase + 4] * _gain[pBase + 4]);
+        float hammer = victim.HammerEnv > 1e-4f
+            ? _rates.HammerLpTable[victim.HammerNoiseIndex & HammerNoiseMask] * victim.HammerEnv
+            : 0.0f;
+        float att = victim.AttackProgress < 1.0f ? victim.AttackProgress : 1.0f;
+        float sample = (fundamental + (upper * victim.UpperHarmonicEnv) + hammer) * victim.Env * att * victim.Amplitude;
+        if (float.IsFinite(sample))
+        {
+            _declickL += sample * victim.PanLeft;
+            _declickR += sample * victim.PanRight;
+            if (MathF.Abs(_declickL) > VoiceCutoffThreshold || MathF.Abs(_declickR) > VoiceCutoffThreshold)
+                Volatile.Write(ref _hasDeclickEnergy, 1);
+        }
+    }
+
     private void InitializeVoiceLocked(int vi, byte channel, byte note, byte velocity)
     {
-        float velNorm = velocity / 127.0f, brightness = 0.20f + (0.80f * velNorm);
+        if ((_activeMask & (1UL << vi)) != 0)
+            AccumulateVictimDeclickLocked(vi);
+
+        float velNorm = velocity / 127.0f;
+        float softNorm = _softPedalLevel[channel] / 127.0f;
+        float softAmpScale = 1.0f - (0.28f * softNorm);
+        float brightness = (0.20f + (0.80f * velNorm)) * (1.0f - (0.35f * softNorm));
         float registerBright = Math.Clamp(1.0f - ((note - 36) / 96.0f), 0.25f, 1.0f);
         (float panR, float panL) = MathF.SinCos((Math.Clamp((note - 60) / 110.0f, -0.35f, 0.35f) + 1.0f) * (MathF.PI * 0.25f));
 
@@ -691,7 +983,7 @@ public sealed class BuiltInPianoSynth
         v = default;
         (v.Channel, v.Note, v.State, v.IsKeyDown, v.Age) = (channel, note, VoiceActive, true, ++_voiceAgeCounter);
         (v.Amplitude, v.Env, v.UpperHarmonicEnv, v.HammerEnv, v.HammerNoiseIndex, v.PanLeft, v.PanRight) =
-            (MathF.Pow(velNorm, 1.6f), 1.0f, 1.0f, 0.22f * velNorm, (note * 31 + velocity * 17) & HammerNoiseMask, panL, panR);
+            (MathF.Pow(velNorm, 1.6f) * softAmpScale, 1.0f, 1.0f, 0.22f * velNorm * softAmpScale, (note * 31 + velocity * 17) & HammerNoiseMask, panL, panR);
 
         int pBase = vi * PartialCount;
         for (int h = 0; h < PartialCount; h++)
@@ -702,17 +994,17 @@ public sealed class BuiltInPianoSynth
         _baseGain[pBase + 3] = 0.14f * brightness * brightness * registerBright;
         _baseGain[pBase + 4] = 0.08f * brightness * brightness * registerBright;
 
-        BindVoicePartialGains(vi, note);
+        BindVoicePartialGains(vi, note, _rates);
         _activeMask |= 1UL << vi;
     }
 
-    private void BindVoicePartialGains(int vi, int note)
+    private void BindVoicePartialGains(int vi, int note, RateCoefficients rates)
     {
         int pBase = vi * PartialCount, nBase = note * PartialCount;
         for (int h = 0; h < PartialCount; h++)
         {
             int pIdx = pBase + h;
-            ref readonly NotePartial np = ref _notePartials[nBase + h];
+            ref readonly NotePartial np = ref rates.NotePartials[nBase + h];
             if (np.Active)
             {
                 // CE-22b: always restore gain from _baseGain when sampleRate rises back above Nyquist.

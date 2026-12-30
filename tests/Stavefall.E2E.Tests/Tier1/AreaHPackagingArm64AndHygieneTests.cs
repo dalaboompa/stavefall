@@ -67,6 +67,10 @@ public sealed class AreaHPackagingArm64AndHygieneTests
         IReadOnlyList<string> disallowedDeps = PackagingProbe.GetDisallowedBenchmarkEntriesInDepsFile(appDepsPath!);
         Assert.Empty(disallowedDeps);
 
+        string appDllPath = Path.Combine(Path.GetDirectoryName(appDepsPath!)!, "Stavefall.App.dll");
+        Assert.True(File.Exists(appDllPath), $"Expected Stavefall.App.dll beside deps.json at '{appDllPath}'.");
+        Assert.Empty(PackagingProbe.FindBenchmarkHookMarkersInFile(appDllPath));
+
         string[] hygieneScanDirs = ["src", "tests", "benchmarks", "docs", "scripts", "packaging"];
         string[] forbiddenHygieneTokens = ["HandsFree", "C:\\Users\\zhaor"];
         foreach (string dirName in hygieneScanDirs)
@@ -154,6 +158,8 @@ public sealed class AreaHPackagingArm64AndHygieneTests
         Assert.Equal(PackagingProbe.LicenceCompanionFiles.Order(), arm64.LicenceCompanionEntries.Order());
         Assert.Empty(x64.BenchmarkPackagesInDeps);
         Assert.Empty(arm64.BenchmarkPackagesInDeps);
+        Assert.Empty(x64.BenchmarkHookMarkersInAppAssembly);
+        Assert.Empty(arm64.BenchmarkHookMarkersInAppAssembly);
         Assert.Empty(x64.AvaloniaPackagesInDeps);
         Assert.Empty(arm64.AvaloniaPackagesInDeps);
     }

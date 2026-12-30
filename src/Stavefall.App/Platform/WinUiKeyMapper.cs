@@ -70,6 +70,10 @@ public static class WinUiKeyMapper
     public static bool IsInteractiveControlFocused(object? focusedElement) =>
         HasAncestor(focusedElement, static cur => cur is ButtonBase or ToggleSwitch or Slider or ComboBox or NavigationViewItem or SplitButton or Expander);
 
+    /// <summary>Returns <see langword="true"/> when <paramref name="focusedElement"/> is a <see cref="Slider"/> (so PageUp/PageDown step the slider).</summary>
+    public static bool IsSliderFocused(object? focusedElement) =>
+        HasAncestor(focusedElement, static cur => cur is Slider);
+
     private static bool HasAncestor(object? focusedElement, Func<DependencyObject, bool> predicate)
     {
         for (DependencyObject? cur = focusedElement as DependencyObject; cur is not null; cur = VisualTreeHelper.GetParent(cur))

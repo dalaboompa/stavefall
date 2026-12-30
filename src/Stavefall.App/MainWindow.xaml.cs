@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Stavefall.App.Controls;
 using Stavefall.App.Diagnostics;
 using Stavefall.App.Input;
 using Stavefall.App.Localization;
@@ -14,6 +15,9 @@ using Stavefall.App.Platform;
 using Stavefall.App.Theming;
 using Stavefall.App.ViewModels;
 using Stavefall.App.Views;
+using Stavefall.Core.Diagnostics;
+using Stavefall.Core.Engine;
+using Stavefall.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.UI;
 
@@ -23,6 +27,8 @@ namespace Stavefall.App;
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "WinUI Window lifetime is managed by the Closed event, which deterministically disposes _windowSubclass and view models.")]
 public sealed partial class MainWindow : Window
 {
+    private const string LogCategory = "MainWindow";
+
     private readonly MainViewModel _viewModel;
     private readonly WinUiThemeService _themeService;
     private readonly Win32WindowSubclass _windowSubclass;
@@ -33,6 +39,12 @@ public sealed partial class MainWindow : Window
     private bool _isMinimized;
     private bool _deferredStartupDone;
     private bool _closed;
+    private bool _wasAnyModalOpen;
+    private bool _suppressActualThemeChanged;
+    private double _lastAppliedXamlScale = 1.0;
+    private PracticeState _lastRenderedPracticeState = PracticeState.Stopped;
+    private int _lastRenderedReadyCountdownSeconds = -1;
+    private Control? _focusBeforeModal;
     private ContrastColors? _activeContrast;
     private XamlRoot? _subscribedXamlRoot;
 
@@ -57,6 +69,8 @@ public sealed partial class MainWindow : Window
         _windowSubclass = new Win32WindowSubclass(this, OnWin32MidiDeviceChanged, () => _themeService.RefreshFromSystemNotification());
 
         _themeService.AttachRootElement(WindowCaptureHost);
+        _themeService.AttachWindow(AppWindow.Id);
+        RootLayoutGrid.FlowDirection = LocalizationService.Instance.CurrentFlowDirection;
         RootLayoutGrid.DataContext = _viewModel;
         RootNavView.SelectedItem = NavLibraryItem;
 
@@ -83,9 +97,10 @@ public sealed partial class MainWindow : Window
         RootLayoutGrid.SizeChanged += OnRootSizeChanged;
 
         _activeContrast = _themeService.ReadCurrentContrast();
+        _viewModel.ApplyContrastColors(_activeContrast);
         ApplyThemeAndContrast();
+        ApplyUiScale();
         UpdateTitleBarInsets();
-        UpdateContentBorderForFlowDirection();
     }
 
     /// <summary>Gets the root <see cref="MainViewModel"/> for this window.</summary>
@@ -114,6 +129,24 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Brings the existing main window to foreground and optionally imports and opens a redirected song file.</summary>
+    internal void HandleRedirectedActivation(string? filePath)
+    {
+        EnqueueIfOpen(() =>
+        {
+            if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } overlapped)
+            {
+                overlapped.Restore();
+            }
+            AppWindow.Show();
+            Activate();
+            if (!string.IsNullOrWhiteSpace(filePath))
+            {
+                _ = OpenExternalSongFileSafeAsync(filePath);
+            }
+        });
+    }
+
     private void EnqueueIfOpen(Action action, DispatcherQueuePriority priority = DispatcherQueuePriority.Normal)
     {
         if (!_closed)
@@ -131,16 +164,18 @@ public sealed partial class MainWindow : Window
     private void OnRootLoaded(object sender, RoutedEventArgs e)
     {
         RootLayoutGrid.Loaded -= OnRootLoaded;
+        Program.ConfigureSkiaCachesOnce();
         if (RootLayoutGrid.XamlRoot is { } xamlRoot && !ReferenceEquals(_subscribedXamlRoot, xamlRoot))
         {
             _subscribedXamlRoot = xamlRoot;
             _subscribedXamlRoot.Changed += OnXamlRootChanged;
         }
+        RootLayoutGrid.FlowDirection = LocalizationService.Instance.CurrentFlowDirection;
         ApplyThemeAndContrast();
+        ApplyUiScale();
         UpdateTitleBarInsets();
-        UpdateContentBorderForFlowDirection();
         DisableSplitViewPaneTransitions();
-        _ = RootNavView.Focus(FocusState.Pointer);
+        _ = RootNavView.Focus(FocusState.Programmatic);
 
 #if STAVEFALL_BENCHMARK_HOOK
         BenchmarkHook.RecordWindowLoaded();
@@ -155,27 +190,38 @@ public sealed partial class MainWindow : Window
                 _viewModel.CompleteDeferredStartupOnUiThread();
                 if (!string.IsNullOrWhiteSpace(_initialOpenFilePath))
                 {
-                    _ = _viewModel.OpenExternalSongFileAsync(_initialOpenFilePath);
+                    _ = OpenExternalSongFileSafeAsync(_initialOpenFilePath);
                 }
                 UpdateRenderLoopState();
             }, DispatcherQueuePriority.Low);
         }
     }
 
+    private async Task OpenExternalSongFileSafeAsync(string filePath)
+    {
+        try
+        {
+            await _viewModel.OpenExternalSongFileAsync(filePath);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, $"Opening external song file '{AppLog.RedactSensitivePaths(filePath)}' failed.", ex);
+            if (!_closed)
+            {
+                _viewModel.Library.ReportImportError(LocalizationService.Format("Library_ImportErrorDropFormat", ex.Message));
+            }
+        }
+    }
+
     private void OnWin32MidiDeviceChanged() => EnqueueIfOpen(_viewModel.NotifyMidiDeviceChanged);
 
+    // AUD-P0-01: ALWAYS enqueue asynchronously so WakeRequested fired inside StepFrame/PracticeEngine.Update never re-enters StepFrame synchronously.
     private void OnWakeRequested()
     {
-        if (_closed)
+        if (!_closed)
         {
-            return;
+            EnqueueIfOpen(PulseRenderLoop);
         }
-        if (_dispatcherQueue.HasThreadAccess)
-        {
-            PulseRenderLoop();
-            return;
-        }
-        EnqueueIfOpen(PulseRenderLoop);
     }
 
     private void OnCompositionRendering(object? sender, object e)
@@ -201,10 +247,24 @@ public sealed partial class MainWindow : Window
     private void StepAndRenderFrame()
     {
         _viewModel.StepFrame(_viewModel.Clock.NowTicks);
-        if (_viewModel.IsPracticeActive && !_isMinimized)
+        if (!_viewModel.IsPracticeActive || _isMinimized || _viewModel.IsAnyModalOpen || UiDialogGate.Shared.IsDialogOpen)
         {
-            PracticeViewControl.InvalidateCanvases();
+            return;
         }
+
+        PracticeRenderSnapshot snap = _viewModel.Engine.Snapshot;
+        if (snap.State == PracticeState.ReadyCountdown
+            && _lastRenderedPracticeState == PracticeState.ReadyCountdown
+            && snap.ReadyCountdownRemainingSeconds == _lastRenderedReadyCountdownSeconds
+            && _viewModel.DeviceManager.InputQueue.IsEmpty
+            && !_viewModel.HasPassiveKeyActivity)
+        {
+            return;
+        }
+
+        _lastRenderedPracticeState = snap.State;
+        _lastRenderedReadyCountdownSeconds = snap.ReadyCountdownRemainingSeconds;
+        PracticeViewControl.InvalidateCanvases();
     }
 
     private void UpdateRenderLoopState()
@@ -268,14 +328,111 @@ public sealed partial class MainWindow : Window
         {
             Title = _viewModel.Title;
         }
+        else if (e.PropertyName == nameof(MainViewModel.UiScale))
+        {
+            ApplyUiScale();
+        }
         else if (e.PropertyName is nameof(MainViewModel.IsCalibrationOpen) or nameof(MainViewModel.IsPostRunSummaryOpen) or nameof(MainViewModel.IsHelpOverlayOpen))
         {
-            if (_viewModel.IsAnyModalOpen)
+            bool anyOpen = _viewModel.IsAnyModalOpen;
+            if (anyOpen)
             {
+                if (!_wasAnyModalOpen && RootLayoutGrid.XamlRoot is { } xamlRoot
+                    && FocusManager.GetFocusedElement(xamlRoot) is Control focusedControl
+                    && !IsInsideModalOverlay(focusedControl))
+                {
+                    _focusBeforeModal = focusedControl;
+                }
                 PracticeViewControl.ReleaseTouchKeys();
                 FocusActiveModalOverlay();
             }
+            else if (_wasAnyModalOpen)
+            {
+                RestoreFocusAfterModalClose();
+                if (_viewModel.IsPracticeActive && !_isMinimized)
+                {
+                    _lastRenderedPracticeState = (PracticeState)(-1);
+                    PracticeViewControl.InvalidateCanvases();
+                }
+            }
+            _wasAnyModalOpen = anyOpen;
             UpdateRenderLoopState();
+        }
+    }
+
+    private void ApplyUiScale()
+    {
+        if (_closed)
+        {
+            return;
+        }
+        double scale = Math.Clamp(_viewModel.UiScale, 0.75, 2.25);
+        // When following Windows text size (Percent == 0), WinUI's IsTextScaleFactorEnabled already scales XAML text; avoid double-scaling XAML while keeping Skia in sync.
+        bool isExplicitOverride = (_viewModel.Settings.SelectedTextSize?.Percent ?? 0) > 0;
+        double xamlScale = isExplicitOverride ? scale : 1.0;
+
+        ApplyFontSizeResources(RootLayoutGrid.Resources, xamlScale);
+        if (Application.Current?.Resources is { } appResources)
+        {
+            ApplyFontSizeResources(appResources, xamlScale);
+        }
+
+        if (RootLayoutGrid.IsLoaded && Math.Abs(xamlScale - _lastAppliedXamlScale) > 1e-4)
+        {
+            _lastAppliedXamlScale = xamlScale;
+            RefreshLiveThemeResources();
+        }
+        else
+        {
+            _lastAppliedXamlScale = xamlScale;
+        }
+
+        double systemScale = _themeService.SystemTextScaleFactor;
+        double skiaScale = isExplicitOverride ? scale * systemScale : scale;
+        FluentSkiaTypography.UiScale = Math.Clamp(skiaScale, FluentSkiaTypography.MinUiScale, FluentSkiaTypography.MaxUiScale);
+
+        if (_viewModel.IsPracticeActive && !_isMinimized)
+        {
+            PracticeViewControl.InvalidateCanvases();
+        }
+        else if (_viewModel.IsProgressActive && !_isMinimized)
+        {
+            ProgressViewControl.InvalidateChart();
+        }
+    }
+
+    private static void ApplyFontSizeResources(ResourceDictionary res, double scale)
+    {
+        res["AppFontSizeCaption"] = Math.Round(12.0 * scale, 1);
+        res["AppFontSizeBody"] = Math.Round(14.0 * scale, 1);
+        res["AppFontSizeBodyLarge"] = Math.Round(16.0 * scale, 1);
+        res["AppFontSizeSubtitle"] = Math.Round(20.0 * scale, 1);
+        res["AppFontSizeTitle"] = Math.Round(24.0 * scale, 1);
+        res["AppFontSizeDisplay"] = Math.Round(36.0 * scale, 1);
+        res["ControlContentThemeFontSize"] = Math.Round(14.0 * scale, 1);
+        res["CaptionTextBlockFontSize"] = Math.Round(12.0 * scale, 1);
+        res["BodyTextBlockFontSize"] = Math.Round(14.0 * scale, 1);
+        res["SubtitleTextBlockFontSize"] = Math.Round(20.0 * scale, 1);
+        res["TitleTextBlockFontSize"] = Math.Round(24.0 * scale, 1);
+        res["DisplayTextBlockFontSize"] = Math.Round(36.0 * scale, 1);
+    }
+
+    private void RefreshLiveThemeResources()
+    {
+        if (_suppressActualThemeChanged)
+        {
+            return;
+        }
+        _suppressActualThemeChanged = true;
+        try
+        {
+            ElementTheme current = RootLayoutGrid.RequestedTheme;
+            RootLayoutGrid.RequestedTheme = current == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            RootLayoutGrid.RequestedTheme = current;
+        }
+        finally
+        {
+            _suppressActualThemeChanged = false;
         }
     }
 
@@ -299,6 +456,10 @@ public sealed partial class MainWindow : Window
         if (!_viewModel.IsPracticeActive)
         {
             PracticeViewControl.ReleaseTouchKeys();
+        }
+        else
+        {
+            _lastRenderedPracticeState = (PracticeState)(-1);
         }
         if (_viewModel.IsProgressActive)
         {
@@ -329,17 +490,29 @@ public sealed partial class MainWindow : Window
 
     private void OnAutoFingeringDialogRequested()
     {
-        if (_closed || _viewModel.IsAnyModalOpen)
+        if (_closed || _viewModel.IsAnyModalOpen || UiDialogGate.Shared.IsDialogOpen)
         {
             return;
         }
         if (_viewModel.IsPracticeActive && _viewModel.Practice.CanRunAutoFingering)
         {
-            _ = PracticeViewControl.OpenAutoFingeringDialogAsync();
+            _ = RunDialogActionSafeAsync(PracticeViewControl.OpenAutoFingeringDialogAsync);
         }
         else if (_viewModel.IsLibraryActive && _viewModel.Library.HasSelectedSong)
         {
-            _ = LibraryViewControl.OpenAutoFingeringDialogAsync();
+            _ = RunDialogActionSafeAsync(LibraryViewControl.OpenAutoFingeringDialogAsync);
+        }
+    }
+
+    private static async Task RunDialogActionSafeAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn(LogCategory, "Auto Fingering dialog request failed.", ex);
         }
     }
 
@@ -371,13 +544,26 @@ public sealed partial class MainWindow : Window
     }
 
     private void OnViewModelThemeChanged() => ApplyThemeAndContrast();
-    private void OnRootActualThemeChanged(FrameworkElement sender, object args) => ApplyThemeAndContrast();
-    private void OnSystemTextScaleChanged(double scaleFactor) => _viewModel.OnSystemTextScaleChanged(scaleFactor);
+    private void OnRootActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (!_suppressActualThemeChanged)
+        {
+            ApplyThemeAndContrast();
+        }
+    }
+
+    private void OnSystemTextScaleChanged(double scaleFactor)
+    {
+        _viewModel.OnSystemTextScaleChanged(scaleFactor);
+        ApplyUiScale();
+    }
+
     private void OnSystemColorsChanged() => ApplyThemeAndContrast();
 
     private void OnSystemContrastChanged(ContrastColors? contrast)
     {
         _activeContrast = contrast;
+        _viewModel.ApplyContrastColors(contrast);
         ApplyThemeAndContrast();
     }
 
@@ -432,30 +618,33 @@ public sealed partial class MainWindow : Window
         if (captionH >= 32.0)
         {
             TitleBarRow.Height = new GridLength(captionH);
-            InputBadgeBorder.Height = InputBadgeBorder.MinHeight = captionH < 40.0 ? 28.0 : 32.0;
+            InputBadgeBorder.Height = double.NaN;
+            InputBadgeBorder.MinHeight = captionH < 40.0 ? 28.0 : 32.0;
         }
 
-        double rightInset = AppWindow.TitleBar.RightInset > 0 ? (AppWindow.TitleBar.RightInset / scale) + 8.0 : 146.0;
-        double leftInset = AppWindow.TitleBar.LeftInset > 0 ? (AppWindow.TitleBar.LeftInset / scale) + 6.0 : 0.0;
+        // AUD-P1-07: detect native RTL Windows caption buttons (LeftInset > 0 && RightInset == 0) so we do not apply the LTR 146px right fallback.
+        int rawLeft = AppWindow.TitleBar.LeftInset;
+        int rawRight = AppWindow.TitleBar.RightInset;
+        bool nativeRtlTitleBar = rawLeft > 0 && rawRight == 0;
+        double rightInset = rawRight > 0 ? (rawRight / scale) + 8.0 : (nativeRtlTitleBar ? 0.0 : 146.0);
+        double leftInset = rawLeft > 0 ? (rawLeft / scale) + 8.0 : 0.0;
         bool rtl = LocalizationService.Instance.IsRightToLeft;
-        AppTitleBar.Padding = new Thickness(rtl ? Math.Round(rightInset) + 8.0 : 14.0 + Math.Round(leftInset), 0, 12, 0);
-        TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(rtl ? (leftInset > 0.0 ? leftInset : 14.0) : rightInset), 0);
+        if (rtl)
+        {
+            AppTitleBar.Padding = new Thickness(rightInset > 0.0 ? Math.Round(rightInset) + 8.0 : 14.0, 0, 12, 0);
+            TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(leftInset > 0.0 ? leftInset : 14.0), 0);
+        }
+        else
+        {
+            AppTitleBar.Padding = new Thickness(14.0 + Math.Round(leftInset), 0, 12, 0);
+            TitleBarActionsPanel.Margin = new Thickness(0, 0, Math.Round(rightInset > 0.0 ? rightInset : 14.0), 0);
+        }
     }
 
     private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateTitleBarInsets();
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBarInsets();
     private void OnStatusNoticeCloseClick(InfoBar sender, object args) => _viewModel.DismissStatusNoticeCommand.Execute(null);
-
-    private void UpdateContentBorderForFlowDirection()
-    {
-        if (_closed)
-        {
-            return;
-        }
-        bool rtl = LocalizationService.Instance.IsRightToLeft;
-        NavContentBorder.CornerRadius = rtl ? new CornerRadius(0, 8, 0, 0) : new CornerRadius(8, 0, 0, 0);
-        NavContentBorder.BorderThickness = rtl ? new Thickness(0, 1, 1, 0) : new Thickness(1, 1, 0, 0);
-    }
+    private void OnOutputWarningCloseClick(InfoBar sender, object args) => _viewModel.DismissOutputWarningCommand.Execute(null);
 
     private void DisableSplitViewPaneTransitions()
     {
@@ -503,19 +692,20 @@ public sealed partial class MainWindow : Window
             return;
         }
         Title = _viewModel.Title;
+        RootLayoutGrid.FlowDirection = LocalizationService.Instance.CurrentFlowDirection;
         UpdateTitleBarInsets();
-        UpdateContentBorderForFlowDirection();
         ViewLayoutHelpers.RefreshComboBoxItemTemplate(HeaderOutputModeComboBox);
     }
 
+    // AUD-P1-05 / MS-06: HelpOverlay has highest visual Z-order so check it FIRST and focus via Programmatic/Keyboard (never Pointer).
     private void FocusActiveModalOverlay()
     {
-        (FrameworkElement Overlay, string PrimaryButtonName)? modal = _viewModel.IsCalibrationOpen
-            ? (CalibrationOverlay, "StartCalibrationButton")
-            : _viewModel.IsPostRunSummaryOpen
-                ? (PostRunSummaryOverlay, "SummaryPracticeAgainButton")
-                : _viewModel.IsHelpOverlayOpen
-                    ? (HelpOverlay, "CloseHelpOverlayButton")
+        (FrameworkElement Overlay, string PrimaryButtonName)? modal = _viewModel.IsHelpOverlayOpen
+            ? (HelpOverlay, "CloseHelpOverlayButton")
+            : _viewModel.IsCalibrationOpen
+                ? (CalibrationOverlay, "StartCalibrationButton")
+                : _viewModel.IsPostRunSummaryOpen
+                    ? (PostRunSummaryOverlay, "SummaryPracticeAgainButton")
                     : null;
         if (modal is not { } activeModal)
         {
@@ -526,20 +716,42 @@ public sealed partial class MainWindow : Window
             if (activeModal.Overlay.Visibility == Visibility.Visible)
             {
                 Control? focusTarget = activeModal.Overlay.FindName(activeModal.PrimaryButtonName) as Control ?? activeModal.Overlay as Control;
-                _ = focusTarget?.Focus(FocusState.Pointer);
+                _ = focusTarget?.Focus(FocusState.Programmatic);
             }
         }, DispatcherQueuePriority.Low);
     }
 
+    private void RestoreFocusAfterModalClose()
+    {
+        Control? target = _focusBeforeModal;
+        _focusBeforeModal = null;
+        EnqueueIfOpen(() =>
+        {
+            if (_viewModel.IsAnyModalOpen)
+            {
+                return;
+            }
+            bool restored = target is { IsLoaded: true, IsEnabled: true } && target.Focus(FocusState.Programmatic);
+            if (!restored && RootNavView is { IsLoaded: true, IsEnabled: true })
+            {
+                _ = RootNavView.Focus(FocusState.Programmatic);
+            }
+        }, DispatcherQueuePriority.Low);
+    }
+
+    private bool IsInsideModalOverlay(DependencyObject element) =>
+        HasVisualAncestor(element, d => ReferenceEquals(d, HelpOverlay) || ReferenceEquals(d, CalibrationOverlay) || ReferenceEquals(d, PostRunSummaryOverlay));
+
     private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        // AUD-P1-06 / MS-04: resolve physical scan code BEFORE early-returning on AppKey.None so German Ö, French !, UK #, and CJK IME ProcessKey work.
         AppKey key = WinUiKeyMapper.ToAppKey(e.Key);
-        if (key == AppKey.None)
+        AppPhysicalKey physical = WinUiKeyMapper.ToPhysicalKey(e);
+        if (key == AppKey.None && physical == AppPhysicalKey.None)
         {
             return;
         }
         AppKeyModifiers mods = WinUiKeyMapper.ReadCurrentModifiers();
-        AppPhysicalKey physical = WinUiKeyMapper.ToPhysicalKey(e);
         object? focused = RootLayoutGrid.XamlRoot is { } xamlRoot ? FocusManager.GetFocusedElement(xamlRoot) : null;
 
         if (_viewModel.IsAnyModalOpen && !IsModalScrollExcludedControlFocused(focused) && TryScrollActiveModalOverlay(key, mods))
@@ -554,7 +766,8 @@ public sealed partial class MainWindow : Window
             WinUiKeyMapper.IsTextInputFocused(focused),
             physical,
             WinUiKeyMapper.IsInteractiveControlFocused(focused),
-            IsCalibrationCancelOrSaveFocused(focused)))
+            IsCalibrationCancelOrSaveFocused(focused),
+            WinUiKeyMapper.IsSliderFocused(focused)))
         {
             e.Handled = true;
             UpdateRenderLoopState();
@@ -604,15 +817,17 @@ public sealed partial class MainWindow : Window
         return HasVisualAncestor(focused, d => ReferenceEquals(d, cancelBtn) || ReferenceEquals(d, saveBtn));
     }
 
+    // Compatible with PreviewKeyUp="OnRootKeyUp" on RootLayoutGrid.
     private void OnRootKeyUp(object sender, KeyRoutedEventArgs e)
     {
         AppKey key = WinUiKeyMapper.ToAppKey(e.Key);
-        if (key == AppKey.None)
+        AppPhysicalKey physical = WinUiKeyMapper.ToPhysicalKey(e);
+        if (key == AppKey.None && physical == AppPhysicalKey.None)
         {
             return;
         }
         object? focused = RootLayoutGrid.XamlRoot is { } xamlRoot ? FocusManager.GetFocusedElement(xamlRoot) : null;
-        if (_viewModel.HandleKeyUp(key, WinUiKeyMapper.IsTextInputFocused(focused), WinUiKeyMapper.ToPhysicalKey(e)))
+        if (_viewModel.HandleKeyUp(key, WinUiKeyMapper.IsTextInputFocused(focused), physical))
         {
             e.Handled = true;
             UpdateRenderLoopState();
@@ -653,13 +868,14 @@ public sealed partial class MainWindow : Window
         }
         else if (_viewModel.IsPracticeActive)
         {
+            _lastRenderedPracticeState = (PracticeState)(-1);
             PracticeViewControl.InvalidateCanvases();
         }
         UpdateRenderLoopState();
     }
 
     private void OnRootDragOver(object sender, DragEventArgs e)
-        => ViewLayoutHelpers.HandleSongDragOver(e, "Import MIDI or MusicXML to Stavefall Library");
+        => ViewLayoutHelpers.HandleSongDragOver(e, LocalizationService.GetString("Library_DragDropCaption"));
 
     private async void OnRootDrop(object sender, DragEventArgs e)
     {
@@ -668,10 +884,11 @@ public sealed partial class MainWindow : Window
             return;
         }
         e.Handled = true;
+        DragOperationDeferral deferral = e.GetDeferral();
         try
         {
             string[] paths = await ViewLayoutHelpers.ExtractDroppedPathsAsync(e);
-            if (paths.Length > 0)
+            if (!_closed && paths.Length > 0)
             {
                 _viewModel.NavigateToLibraryCommand.Execute(null);
                 await _viewModel.Library.ImportFilesAsync(paths);
@@ -679,7 +896,14 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _viewModel.Library.ReportImportError($"Could not import dropped file(s): {ex.Message}");
+            if (!_closed)
+            {
+                _viewModel.Library.ReportImportError(LocalizationService.Format("Library_ImportErrorDropFormat", ex.Message));
+            }
+        }
+        finally
+        {
+            deferral.Complete();
         }
     }
 
@@ -690,6 +914,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         _closed = true;
+        _focusBeforeModal = null;
         SetRenderLoopAttached(false);
         _minimizedPlaybackTimer.Stop();
         _minimizedPlaybackTimer.Tick -= OnMinimizedPlaybackTimerTick;
@@ -716,8 +941,8 @@ public sealed partial class MainWindow : Window
         LocalizationService.Instance.LanguageChanged -= OnLocalizationLanguageChanged;
 
         PracticeViewControl.ReleaseTouchKeys();
-        PracticeViewControl.ReleaseOffscreenCaches();
-        ProgressViewControl.ReleaseOffscreenCaches();
+        PracticeViewControl.DisposeSkiaControls();
+        ProgressViewControl.DisposeSkiaControls();
 
         _windowSubclass.Dispose();
         AppDiagnostics.SetPersistenceFlushCallback(null);

@@ -14,7 +14,7 @@ namespace Stavefall.Core.Notation;
 /// <summary>Streaming, zero-DOM MusicXML (<c>.musicxml</c>, <c>.xml</c>) and compressed MusicXML (<c>.mxl</c>) parser producing <see cref="SongModel"/>.</summary>
 public sealed class MusicXmlImporter
 {
-    private const int DefaultPpqn = 480, DefaultVelocity = 80, MaxZipEntries = 2048;
+    private const int DefaultPpqn = 480, DefaultVelocity = 80, MaxZipEntries = 2048, MaxStaffClefsPerPart = 32, MaxRepeatPasses = 4;
     private const long DefaultMaxInputBytes = 16L * 1024 * 1024, MaxContainerXmlBytes = 1024L * 1024;
     private const double MaxSingleDurationQuarters = 4096.0;
     private const long MaxTotalTicks = (long)SongTimelineBuilder.MaxBarCount * 4L * DefaultPpqn * 4L;
@@ -23,6 +23,7 @@ public sealed class MusicXmlImporter
 
     private readonly MidiImportLimits _limits;
     private readonly long _maxUncompressedXmlBytes;
+    private readonly int _maxXmlElementCount;
 
     /// <summary>Initializes a new instance of <see cref="MusicXmlImporter"/>.</summary>
     public MusicXmlImporter(MidiImportLimits? limits = null)
@@ -30,6 +31,7 @@ public sealed class MusicXmlImporter
         _limits = limits ?? new MidiImportLimits { MaxFileSizeBytes = DefaultMaxInputBytes };
         _limits.Validate();
         _maxUncompressedXmlBytes = Math.Clamp(_limits.MaxFileSizeBytes * 8L, _limits.MaxFileSizeBytes, 32L * 1024 * 1024);
+        _maxXmlElementCount = (int)Math.Min(int.MaxValue, Math.Max(250_000L, _limits.MaxTrackEventCount * 8L));
     }
 
     /// <summary>Gets the resource limits enforced by this importer.</summary>
@@ -72,7 +74,7 @@ public sealed class MusicXmlImporter
             }
             if (xmlLen <= _maxUncompressedXmlBytes)
             {
-                using var fastCtx = new ParseContext(_limits);
+                using var fastCtx = new ParseContext(_limits, _maxXmlElementCount);
                 if (TryParseScoreUtf8(xmlBuf.AsSpan(0, xmlLen), false, fastCtx, out string? domainErr))
                 {
                     return domainErr is not null ? SongImportResult.Failure(domainErr) : FinalizeSong(fastCtx, safeName, songId);
@@ -83,7 +85,7 @@ public sealed class MusicXmlImporter
             {
                 return SongImportResult.Failure("MusicXML document has no root element.");
             }
-            using var fallbackCtx = new ParseContext(_limits);
+            using var fallbackCtx = new ParseContext(_limits, _maxXmlElementCount);
             return TryParseScoreUtf8(normalized, true, fallbackCtx, out string? err)
                 ? (err is not null ? SongImportResult.Failure(err) : FinalizeSong(fallbackCtx, safeName, songId))
                 : SongImportResult.Failure("Invalid or unreadable MusicXML file: unexpected XML structure.");
@@ -125,13 +127,18 @@ public sealed class MusicXmlImporter
         {
             return [];
         }
-        using var dst = new MemoryStream(Math.Min(xmlLen, 65536));
+        using var dst = new BoundedMemoryStream(Math.Min(xmlLen, 65536), _maxUncompressedXmlBytes);
+        int elements = 0;
         using (var w = XmlWriter.Create(dst, new XmlWriterSettings { Encoding = Utf8NoBom, OmitXmlDeclaration = true, CheckCharacters = false }))
         {
             do
             {
                 if (r.NodeType == XmlNodeType.Element)
                 {
+                    if (++elements > _maxXmlElementCount)
+                    {
+                        throw new InvalidDataException($"This MusicXML file contains too many XML elements (more than {_maxXmlElementCount:N0}).");
+                    }
                     bool empty = r.IsEmptyElement;
                     w.WriteStartElement(r.LocalName);
                     if (r.MoveToFirstAttribute())
@@ -162,6 +169,35 @@ public sealed class MusicXmlImporter
             while (r.Read());
         }
         return dst.ToArray();
+    }
+
+    private sealed class BoundedMemoryStream(int capacity, long maxBytes) : MemoryStream(capacity)
+    {
+        private void EnsureWithinBound(int count)
+        {
+            if (Position + count > maxBytes)
+            {
+                throw new InvalidDataException(BuildTooLargeMsg(Position + count, maxBytes));
+            }
+        }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            EnsureWithinBound(count);
+            base.Write(buffer, offset, count);
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            EnsureWithinBound(buffer.Length);
+            base.Write(buffer);
+        }
+
+        public override void WriteByte(byte value)
+        {
+            EnsureWithinBound(1);
+            base.WriteByte(value);
+        }
     }
 
     private bool TryExtractScoreFromMxl(byte[] zipBytes, int zipLen, out byte[]? scoreBuf, out int scoreLen, out string? error)
@@ -207,12 +243,12 @@ public sealed class MusicXmlImporter
                 ArrayPool<byte>.Shared.Return(containerBuf, clearArray: false);
             }
         }
-        if (string.IsNullOrWhiteSpace(rootFilePath) || !IsSafeArchivePath(rootFilePath))
+        if (string.IsNullOrWhiteSpace(rootFilePath) || !TryNormalizeArchivePath(rootFilePath, out string normalizedRootPath))
         {
             error = string.IsNullOrWhiteSpace(rootFilePath) ? "Invalid MXL container.xml: missing <rootfile full-path=\"...\">." : $"Unsafe rootfile path in MXL container.xml: '{rootFilePath}'.";
             return false;
         }
-        return FindArchiveEntry(archive, rootFilePath) is { } scoreEntry
+        return FindArchiveEntry(archive, normalizedRootPath) is { } scoreEntry
             ? TryReadArchiveEntryPooled(scoreEntry, _maxUncompressedXmlBytes, out scoreBuf, out scoreLen, out error)
             : Fail($"Invalid MXL archive: rootfile '{rootFilePath}' was not found.", out error);
         static bool Fail(string msg, out string? err)
@@ -224,15 +260,16 @@ public sealed class MusicXmlImporter
 
     private enum Region : byte
     {
-        None, Measure, Note, Pitch, Notations, Technical, Attrs, Time, Key, Clef, Dir, Metro, Backup, Forward
+        None, Measure, Note, Pitch, Notations, Technical, Attrs, Time, Key, Clef, Dir, Metro, Backup, Forward, Barline
     }
 
     private enum Tag : byte
     {
         Other, ScorePartwise, ScoreTimewise, WorkTitle, MovementTitle, ScorePart, PartName, Part, Measure,
-        Note, Grace, Chord, Rest, Unpitched, Duration, Staff, Tie, Pitch, Step, Octave, Alter, Notations, Tied, Technical, Fingering,
+        Note, Grace, Chord, Rest, Unpitched, Duration, Staff, Voice, Tie, Pitch, Step, Octave, Alter, Notations, Tied, Technical, Fingering,
         Attributes, Divisions, Staves, Time, Beats, BeatType, Key, Fifths, Mode, Clef, Sign,
-        Direction, Offset, Sound, Metronome, PerMinute, BeatUnit, BeatUnitDot, Backup, Forward
+        Direction, Offset, Sound, Metronome, PerMinute, BeatUnit, BeatUnitDot, Pedal, Backup, Forward,
+        Barline, Repeat, Ending
     }
 
     private static Tag ClassifyTag(ReadOnlySpan<byte> n) => n.Length switch
@@ -254,8 +291,10 @@ public sealed class MusicXmlImporter
         5 => n[0] switch
         {
             (byte)'p' when n.SequenceEqual("pitch"u8) => Tag.Pitch,
+            (byte)'p' when n.SequenceEqual("pedal"u8) => Tag.Pedal,
             (byte)'s' when n.SequenceEqual("staff"u8) => Tag.Staff,
             (byte)'s' when n.SequenceEqual("sound"u8) => Tag.Sound,
+            (byte)'v' when n.SequenceEqual("voice"u8) => Tag.Voice,
             (byte)'c' when n.SequenceEqual("chord"u8) => Tag.Chord,
             (byte)'g' when n.SequenceEqual("grace"u8) => Tag.Grace,
             (byte)'a' when n.SequenceEqual("alter"u8) => Tag.Alter,
@@ -269,9 +308,11 @@ public sealed class MusicXmlImporter
             (byte)'b' when n.SequenceEqual("backup"u8) => Tag.Backup,
             (byte)'s' when n.SequenceEqual("staves"u8) => Tag.Staves,
             (byte)'f' when n.SequenceEqual("fifths"u8) => Tag.Fifths,
+            (byte)'r' when n.SequenceEqual("repeat"u8) => Tag.Repeat,
+            (byte)'e' when n.SequenceEqual("ending"u8) => Tag.Ending,
             _ => Tag.Other
         },
-        7 => n.SequenceEqual("measure"u8) ? Tag.Measure : n.SequenceEqual("forward"u8) ? Tag.Forward : Tag.Other,
+        7 => n.SequenceEqual("measure"u8) ? Tag.Measure : n.SequenceEqual("forward"u8) ? Tag.Forward : n.SequenceEqual("barline"u8) ? Tag.Barline : Tag.Other,
         8 => n.SequenceEqual("duration"u8) ? Tag.Duration : Tag.Other,
         9 => n[0] switch
         {
@@ -309,18 +350,20 @@ public sealed class MusicXmlImporter
             return false;
         }
 
-        int pos = 0, depth = 0;
+        int pos = 0, depth = 0, elementCount = 0;
         Span<int> tagStarts = stackalloc int[48], tagLens = stackalloc int[48];
-        bool rootOpened = false, rootClosed = false, isTimewise = false, curImplicit = false;
+        bool rootOpened = false, rootClosed = false, isTimewise = false, curImplicit = false, curRepeatFwd = false, curRepeatBack = false;
+        int curRepeatTimes = 2;
+        uint curMeasureEndingMask = 0;
         string? curScorePartId = null, dUnit = null;
         PartState? curPart = null;
         Region reg = Region.None;
         double cursorQ = 0, lastNonChordQ = 0, maxCursorQ = 0, nDurDivs = 0, dOffDivs = 0;
-        bool nGrace = false, nChord = false, nRest = false, nHasPitch = false, nHasOct = false, nTieS = false, nTieE = false, nNTieS = false, nNTieE = false, aMinor = false, dMetroDot = false;
+        bool nGrace = false, nChord = false, nRest = false, nHasPitch = false, nHasOct = false, nTieS = false, nTieE = false, nNTieS = false, nNTieE = false, aMinor = false;
         char nStep = '\0';
-        int nOct = 0, nAlt = 0, nStaff = 1, aClefStaff = 1;
-        byte nFing = 0;
-        int? aBeats = null, aBeatType = null, aFifths = null, dSoundVel = null;
+        int nOct = 0, nAlt = 0, nStaff = 1, nVoice = 1, aClefStaff = 1, dMetroDots = 0;
+        byte nFing = 0, dPedalKind = 0;
+        int? aBeats = null, aBeatType = null, aFifths = null, dSoundVel = null, dSoundPedalVal = null;
         long? dSoundUs = null, dMetroUs = null;
         double? dPerMin = null;
 
@@ -344,6 +387,11 @@ public sealed class MusicXmlImporter
             byte next = utf8[pos];
             if (next is (byte)'?' or (byte)'!')
             {
+                // If non-whitespace text precedes a comment inside an element, fall back to XmlReader so text is never truncated.
+                if (rootOpened && !utf8.Slice(textStart, textLen).Trim(" \t\r\n"u8).IsEmpty)
+                {
+                    return false;
+                }
                 if (!SkipPrologOrComment(utf8, ref pos))
                 {
                     return false;
@@ -394,7 +442,7 @@ public sealed class MusicXmlImporter
                     if (depth == 3)
                     {
                         reg = Region.Measure;
-                        if (!CommitNote(curPart!, ref cursorQ, ref lastNonChordQ, ref maxCursorQ, nGrace, nChord, nRest, nHasPitch, nHasOct, nStep, nOct, nAlt, nStaff, nDurDivs, nFing, nTieS, nTieE, nNTieS, nNTieE, ctx, out domainError))
+                        if (!CommitNote(curPart!, ref cursorQ, ref lastNonChordQ, ref maxCursorQ, nGrace, nChord, nRest, nHasPitch, nHasOct, nStep, nOct, nAlt, nStaff, nVoice, nDurDivs, nFing, nTieS, nTieE, nNTieS, nNTieE, ctx, out domainError))
                         {
                             return true;
                         }
@@ -417,7 +465,11 @@ public sealed class MusicXmlImporter
                     }
                     else if (reg == Region.Note && depth == 4 && tag == Tag.Staff && TryParseUtf8PosInt(txt, out int sv))
                     {
-                        nStaff = sv;
+                        nStaff = Math.Min(sv, MaxStaffClefsPerPart);
+                    }
+                    else if (reg == Region.Note && depth == 4 && tag == Tag.Voice && txt.Length > 0)
+                    {
+                        nVoice = TryParseUtf8PosInt(txt, out int vv) ? vv : StringComparer.Ordinal.GetHashCode(DecodeUtf8Text(txt));
                     }
                 }
                 else if (reg is Region.Attrs or Region.Time or Region.Key or Region.Clef)
@@ -431,18 +483,18 @@ public sealed class MusicXmlImporter
                         if (reg == Region.Time && aBeats is > 0 && aBeatType is > 0)
                         {
                             (curPart!.CurrentBeats, curPart.CurrentBeatType) = (aBeats.Value, aBeatType.Value);
-                            if (curPart.PartIndex == 0)
+                            if (curPart.PartIndex == 0 && ctx.TimeSigs.Count < ctx.Limits.MaxTrackEventCount)
                             {
                                 ctx.TimeSigs.Add(new RawMetaEvent(curPart.MeasureStartTick, 0, ctx.TimeSigs.Count, aBeats.Value, aBeatType.Value));
                             }
                         }
-                        else if (reg == Region.Key && aFifths.HasValue && curPart!.PartIndex == 0)
+                        else if (reg == Region.Key && aFifths.HasValue && curPart!.PartIndex == 0 && ctx.KeySigs.Count < ctx.Limits.MaxTrackEventCount)
                         {
                             ctx.KeySigs.Add(new RawMetaEvent(curPart.MeasureStartTick, 0, ctx.KeySigs.Count, Math.Clamp(aFifths.Value, -7, 7), aMinor ? 1 : 0));
                         }
                         reg = Region.Attrs;
                     }
-                    else if (reg == Region.Time && tag == Tag.Beats && TryParseUtf8PosInt(txt, out int b))
+                    else if (reg == Region.Time && tag == Tag.Beats && TryParseUtf8Beats(txt, out int b))
                     {
                         aBeats = b;
                     }
@@ -460,7 +512,10 @@ public sealed class MusicXmlImporter
                     }
                     else if (reg == Region.Clef && tag == Tag.Sign && txt.Length > 0)
                     {
-                        curPart!.StaffClefs[aClefStaff] = DecodeUtf8Text(txt).ToUpperInvariant();
+                        if (curPart!.StaffClefs.Count < MaxStaffClefsPerPart || curPart.StaffClefs.ContainsKey(aClefStaff))
+                        {
+                            curPart.StaffClefs[aClefStaff] = DecodeUtf8Text(txt).ToUpperInvariant();
+                        }
                     }
                     else if (reg == Region.Attrs && depth == 4 && tag == Tag.Divisions && TryParseUtf8PosInt(txt, out int div))
                     {
@@ -468,7 +523,7 @@ public sealed class MusicXmlImporter
                     }
                     else if (reg == Region.Attrs && depth == 4 && tag == Tag.Staves && TryParseUtf8PosInt(txt, out int st))
                     {
-                        curPart!.DeclaredStaves = Math.Max(curPart.DeclaredStaves, st);
+                        curPart!.DeclaredStaves = Math.Clamp(Math.Max(curPart.DeclaredStaves, st), 1, MaxStaffClefsPerPart);
                     }
                 }
                 else if (reg is Region.Dir or Region.Metro)
@@ -476,12 +531,13 @@ public sealed class MusicXmlImporter
                     if (depth == 3)
                     {
                         reg = Region.Measure;
-                        CommitDirection(curPart!, cursorQ, dOffDivs, dSoundVel, dSoundUs, dMetroUs, ctx);
+                        CommitDirection(curPart!, cursorQ, dOffDivs, dSoundVel, dSoundUs, dMetroUs, dPedalKind, dSoundPedalVal, ctx);
                     }
                     else if (reg == Region.Metro && depth == 5)
                     {
                         reg = Region.Dir;
-                        if (dPerMin is > 0.0 && dPerMin.Value * BeatUnitToQuarterFactor(dUnit) * (dMetroDot ? 1.5 : 1.0) is double qBpm && double.IsFinite(qBpm) && qBpm > 0.0)
+                        double dotFactor = dMetroDots <= 0 ? 1.0 : 2.0 - Math.Pow(0.5, Math.Min(dMetroDots, 4));
+                        if (dPerMin is > 0.0 && dPerMin.Value * BeatUnitToQuarterFactor(dUnit) * dotFactor is double qBpm && double.IsFinite(qBpm) && qBpm > 0.0)
                         {
                             dMetroUs = Math.Clamp((long)Math.Round(60_000_000.0 / qBpm), 1_000L, 10_000_000L);
                         }
@@ -497,6 +553,13 @@ public sealed class MusicXmlImporter
                     else if (reg == Region.Dir && depth == 4 && tag == Tag.Offset && TryParseUtf8Double(txt, out double ov))
                     {
                         dOffDivs = ov;
+                    }
+                }
+                else if (reg == Region.Barline)
+                {
+                    if (depth == 3)
+                    {
+                        reg = Region.Measure;
                     }
                 }
                 else if (reg is Region.Backup or Region.Forward)
@@ -526,7 +589,7 @@ public sealed class MusicXmlImporter
                 else if (reg == Region.Measure && depth == 2)
                 {
                     reg = Region.None;
-                    if (!CommitMeasure(curPart!, curImplicit, maxCursorQ, ctx, out domainError))
+                    if (!CommitMeasure(curPart!, curImplicit, maxCursorQ, curRepeatFwd, curRepeatBack, curRepeatTimes, curMeasureEndingMask, ctx, out domainError))
                     {
                         return true;
                     }
@@ -541,19 +604,19 @@ public sealed class MusicXmlImporter
                 }
                 else if (depth == 1 && tag == Tag.MovementTitle)
                 {
-                    ctx.MovementTitle ??= DecodeUtf8Text(rawTxt);
+                    ctx.MovementTitle ??= SongTimelineBuilder.SanitizeDisplayText(DecodeUtf8Text(rawTxt));
                 }
                 else if (depth == 2 && tag == Tag.WorkTitle)
                 {
-                    ctx.WorkTitle = DecodeUtf8Text(txt);
+                    ctx.WorkTitle = SongTimelineBuilder.SanitizeDisplayText(DecodeUtf8Text(txt));
                 }
                 else if (depth == 2 && tag == Tag.ScorePart)
                 {
                     curScorePartId = null;
                 }
-                else if (depth == 3 && curScorePartId is not null && tag == Tag.PartName && txt.Length > 0)
+                else if (depth == 3 && curScorePartId is not null && tag == Tag.PartName && txt.Length > 0 && ctx.PartNamesById.Count < ctx.Limits.MaxTrackCount * 4)
                 {
-                    ctx.PartNamesById[curScorePartId] = DecodeUtf8Text(txt);
+                    ctx.PartNamesById[curScorePartId] = SongTimelineBuilder.SanitizeDisplayText(DecodeUtf8Text(txt));
                 }
                 continue;
             }
@@ -561,6 +624,11 @@ public sealed class MusicXmlImporter
             if (rootClosed)
             {
                 return false;
+            }
+            if (++elementCount > ctx.MaxXmlElementCount)
+            {
+                domainError = string.Create(CultureInfo.InvariantCulture, $"This MusicXML file contains too many XML elements (more than {ctx.MaxXmlElementCount:N0}).");
+                return true;
             }
             int tagStart = pos, gtIdx = FindTagEnd(utf8, pos);
             if (gtIdx < 0)
@@ -655,13 +723,16 @@ public sealed class MusicXmlImporter
                 switch (openTag)
                 {
                     case Tag.Note when !selfClosing:
-                        (reg, nGrace, nChord, nRest, nHasPitch, nHasOct, nTieS, nTieE, nNTieS, nNTieE, nStep, nOct, nAlt, nStaff, nDurDivs, nFing) = (Region.Note, false, false, false, false, false, false, false, false, false, '\0', 0, 0, 1, 0.0, 0);
+                        (reg, nGrace, nChord, nRest, nHasPitch, nHasOct, nTieS, nTieE, nNTieS, nNTieE, nStep, nOct, nAlt, nStaff, nVoice, nDurDivs, nFing) = (Region.Note, false, false, false, false, false, false, false, false, false, '\0', 0, 0, 1, 1, 0.0, 0);
                         break;
                     case Tag.Attributes when !selfClosing:
                         reg = Region.Attrs;
                         break;
                     case Tag.Direction when !selfClosing:
-                        (reg, dOffDivs, dSoundVel, dSoundUs, dMetroUs) = (Region.Dir, 0.0, null, null, null);
+                        (reg, dOffDivs, dSoundVel, dSoundUs, dMetroUs, dPedalKind, dSoundPedalVal) = (Region.Dir, 0.0, null, null, null, 0, null);
+                        break;
+                    case Tag.Barline when !selfClosing:
+                        reg = Region.Barline;
                         break;
                     case Tag.Backup when !selfClosing:
                         reg = Region.Backup;
@@ -675,8 +746,40 @@ public sealed class MusicXmlImporter
                             domainError = OutOfRangeDurationError;
                             return true;
                         }
-                        ParseUtf8SoundAttrs(attrs, Math.Max(0L, curPart!.MeasureStartTick + offTicks), ref curPart.CurrentVelocity, ctx.Tempos);
+                        ParseUtf8SoundAttrs(attrs, Math.Max(0L, curPart!.MeasureStartTick + offTicks), curPart, ctx);
                         break;
+                }
+            }
+            else if (reg == Region.Barline && d == 4 && curPart is { PartIndex: 0 })
+            {
+                if (openTag == Tag.Repeat && TryGetUtf8Attr(attrs, "direction"u8, out ReadOnlySpan<byte> dir))
+                {
+                    if (EqualsAsciiIgnoreCase(dir, "forward"u8))
+                    {
+                        curRepeatFwd = true;
+                    }
+                    else if (EqualsAsciiIgnoreCase(dir, "backward"u8))
+                    {
+                        curRepeatBack = true;
+                        if (TryGetUtf8Attr(attrs, "times"u8, out ReadOnlySpan<byte> tv) && TryParseUtf8PosInt(tv, out int times))
+                        {
+                            curRepeatTimes = Math.Clamp(times, 2, MaxRepeatPasses);
+                        }
+                    }
+                }
+                else if (openTag == Tag.Ending && TryGetUtf8Attr(attrs, "type"u8, out ReadOnlySpan<byte> et))
+                {
+                    uint parsedMask = TryGetUtf8Attr(attrs, "number"u8, out ReadOnlySpan<byte> en) ? ParseEndingMask(en) : 0u;
+                    if (EqualsAsciiIgnoreCase(et, "start"u8))
+                    {
+                        curPart.ActiveEndingMask = parsedMask;
+                        curMeasureEndingMask |= parsedMask;
+                    }
+                    else if (EqualsAsciiIgnoreCase(et, "stop"u8) || EqualsAsciiIgnoreCase(et, "discontinue"u8))
+                    {
+                        curMeasureEndingMask |= parsedMask;
+                        curPart.ActiveEndingMask = 0;
+                    }
                 }
             }
             else if (reg == Region.Attrs && d == 4 && !selfClosing)
@@ -691,7 +794,7 @@ public sealed class MusicXmlImporter
                         break;
                     case Tag.Clef:
                         reg = Region.Clef;
-                        aClefStaff = TryGetUtf8Attr(attrs, "number"u8, out ReadOnlySpan<byte> cn) && TryParseUtf8PosInt(cn, out int n) ? n : 1;
+                        aClefStaff = TryGetUtf8Attr(attrs, "number"u8, out ReadOnlySpan<byte> cn) && TryParseUtf8PosInt(cn, out int n) ? Math.Min(n, MaxStaffClefsPerPart) : 1;
                         break;
                 }
             }
@@ -707,44 +810,74 @@ public sealed class MusicXmlImporter
                     {
                         dSoundVel = Math.Clamp((int)Math.Round(dyn * 0.9), 1, 127);
                     }
+                    if (TryGetUtf8Attr(attrs, "damper-pedal"u8, out ReadOnlySpan<byte> dp) && TryParseDamperPedalAttr(dp, out int dpVal))
+                    {
+                        dSoundPedalVal = dpVal;
+                    }
+                }
+                else if (openTag == Tag.Pedal && TryGetUtf8Attr(attrs, "type"u8, out ReadOnlySpan<byte> pt))
+                {
+                    if (EqualsAsciiIgnoreCase(pt, "start"u8) || EqualsAsciiIgnoreCase(pt, "sustain"u8) || EqualsAsciiIgnoreCase(pt, "resume"u8))
+                    {
+                        dPedalKind = 1;
+                    }
+                    else if (EqualsAsciiIgnoreCase(pt, "stop"u8))
+                    {
+                        dPedalKind = 2;
+                    }
+                    else if (EqualsAsciiIgnoreCase(pt, "change"u8))
+                    {
+                        dPedalKind = 3;
+                    }
                 }
                 else if (d == 5 && openTag == Tag.Metronome && !selfClosing)
                 {
-                    (reg, dPerMin, dUnit, dMetroDot) = (Region.Metro, null, null, false);
+                    (reg, dPerMin, dUnit, dMetroDots) = (Region.Metro, null, null, 0);
                 }
                 else if (reg == Region.Metro && openTag == Tag.BeatUnitDot)
                 {
-                    dMetroDot = true;
+                    dMetroDots++;
                 }
             }
             else if (d == 1 && !isTimewise && openTag == Tag.Part && !selfClosing)
             {
-                curPart = ctx.GetOrCreatePart(TryGetUtf8Attr(attrs, "id"u8, out ReadOnlySpan<byte> pid) ? DecodeUtf8Text(pid) : null);
+                if (!ctx.TryGetOrCreatePart(TryGetUtf8Attr(attrs, "id"u8, out ReadOnlySpan<byte> pid) ? DecodeUtf8Text(pid) : null, out curPart, out domainError))
+                {
+                    return true;
+                }
             }
             else if (d == 1 && isTimewise && openTag == Tag.Measure && !selfClosing)
             {
-                curImplicit = TryGetUtf8Attr(attrs, "implicit"u8, out ReadOnlySpan<byte> imp) && EqualsAsciiIgnoreCase(imp, "yes"u8);
+                curImplicit = IsPickupMeasureAttrs(attrs);
             }
             else if (d == 2 && ((!isTimewise && curPart is not null && openTag == Tag.Measure) || (isTimewise && openTag == Tag.Part)))
             {
                 if (isTimewise)
                 {
-                    curPart = ctx.GetOrCreatePart(TryGetUtf8Attr(attrs, "id"u8, out ReadOnlySpan<byte> pid) ? DecodeUtf8Text(pid) : null);
+                    if (!ctx.TryGetOrCreatePart(TryGetUtf8Attr(attrs, "id"u8, out ReadOnlySpan<byte> pid) ? DecodeUtf8Text(pid) : null, out curPart, out domainError))
+                    {
+                        return true;
+                    }
                 }
                 else
                 {
-                    curImplicit = TryGetUtf8Attr(attrs, "implicit"u8, out ReadOnlySpan<byte> imp) && EqualsAsciiIgnoreCase(imp, "yes"u8);
+                    curImplicit = IsPickupMeasureAttrs(attrs);
                 }
                 int mIdx = curPart!.MeasureIndex++;
+                if (curPart.MeasureIndex > SongTimelineBuilder.MaxBarCount)
+                {
+                    domainError = string.Create(CultureInfo.InvariantCulture, $"This MusicXML file exceeds the maximum supported bar count ({SongTimelineBuilder.MaxBarCount:N0} bars).");
+                    return true;
+                }
                 ctx.MeasureCount = Math.Max(ctx.MeasureCount, curPart.MeasureIndex);
                 if (curPart.PartIndex > 0 && mIdx < ctx.Measures.Count)
                 {
                     curPart.MeasureStartTick = ctx.Measures[mIdx].StartTick;
                 }
-                (cursorQ, lastNonChordQ, maxCursorQ) = (0.0, 0.0, 0.0);
+                (cursorQ, lastNonChordQ, maxCursorQ, curRepeatFwd, curRepeatBack, curRepeatTimes, curMeasureEndingMask) = (0.0, 0.0, 0.0, false, false, 2, curPart.ActiveEndingMask);
                 if (selfClosing)
                 {
-                    if (!CommitMeasure(curPart, curImplicit, 0.0, ctx, out domainError))
+                    if (!CommitMeasure(curPart, curImplicit, 0.0, false, false, 2, curMeasureEndingMask, ctx, out domainError))
                     {
                         return true;
                     }
@@ -764,6 +897,96 @@ public sealed class MusicXmlImporter
             }
         }
         return rootClosed && depth == 0;
+    }
+
+    private static bool IsPickupMeasureAttrs(ReadOnlySpan<byte> attrs)
+        => (TryGetUtf8Attr(attrs, "implicit"u8, out ReadOnlySpan<byte> imp) && EqualsAsciiIgnoreCase(imp, "yes"u8))
+            || (TryGetUtf8Attr(attrs, "number"u8, out ReadOnlySpan<byte> num) && num.Trim(" \t\r\n"u8).SequenceEqual("0"u8));
+
+    private static bool TryParseUtf8Beats(ReadOnlySpan<byte> s, out int beats)
+    {
+        s = s.Trim(" \t\r\n"u8);
+        if (TryParseUtf8PosInt(s, out beats))
+        {
+            return true;
+        }
+        int plus = s.IndexOf((byte)'+');
+        if (plus < 0)
+        {
+            beats = 0;
+            return false;
+        }
+        long sum = 0;
+        ReadOnlySpan<byte> rem = s;
+        while (!rem.IsEmpty)
+        {
+            int nextPlus = rem.IndexOf((byte)'+');
+            ReadOnlySpan<byte> part = nextPlus >= 0 ? rem[..nextPlus] : rem;
+            if (!TryParseUtf8PosInt(part, out int v))
+            {
+                beats = 0;
+                return false;
+            }
+            sum += v;
+            if (sum > 64)
+            {
+                beats = 0;
+                return false;
+            }
+            rem = nextPlus >= 0 ? rem[(nextPlus + 1)..] : ReadOnlySpan<byte>.Empty;
+        }
+        beats = (int)sum;
+        return beats > 0;
+    }
+
+    private static uint ParseEndingMask(ReadOnlySpan<byte> s)
+    {
+        uint mask = 0;
+        int i = 0;
+        while (i < s.Length)
+        {
+            while (i < s.Length && s[i] is not (>= (byte)'0' and <= (byte)'9'))
+            {
+                i++;
+            }
+            int num = 0, digits = 0;
+            while (i < s.Length && s[i] is >= (byte)'0' and <= (byte)'9')
+            {
+                if (digits < 2)
+                {
+                    num = (num * 10) + (s[i] - (byte)'0');
+                }
+                digits++;
+                i++;
+            }
+            if (digits > 0 && num is >= 1 and <= 16)
+            {
+                mask |= 1u << num;
+            }
+        }
+        return mask;
+    }
+
+    private static bool TryParseDamperPedalAttr(ReadOnlySpan<byte> s, out int value)
+    {
+        s = s.Trim(" \t\r\n"u8);
+        if (EqualsAsciiIgnoreCase(s, "yes"u8))
+        {
+            value = 127;
+            return true;
+        }
+        if (EqualsAsciiIgnoreCase(s, "no"u8))
+        {
+            value = 0;
+            return true;
+        }
+        if (TryParseUtf8Double(s, out double numeric))
+        {
+            value = Math.Clamp((int)Math.Round(numeric), 0, 127);
+            return true;
+        }
+        value = 0;
+        return false;
     }
 
     private static bool SkipPrologOrComment(ReadOnlySpan<byte> utf8, ref int pos)
@@ -907,15 +1130,19 @@ public sealed class MusicXmlImporter
         return Utf8Parser.TryParse(s, out v, out int c) && c == s.Length && double.IsFinite(v);
     }
 
-    private static void ParseUtf8SoundAttrs(ReadOnlySpan<byte> attrs, long tick, ref int vel, List<RawMetaEvent> tempos)
+    private static void ParseUtf8SoundAttrs(ReadOnlySpan<byte> attrs, long tick, PartState part, ParseContext ctx)
     {
-        if (TryGetUtf8Attr(attrs, "tempo"u8, out ReadOnlySpan<byte> tv) && TryParseUtf8Double(tv, out double tempo) && tempo > 0.0)
+        if (TryGetUtf8Attr(attrs, "tempo"u8, out ReadOnlySpan<byte> tv) && TryParseUtf8Double(tv, out double tempo) && tempo > 0.0 && ctx.Tempos.Count < ctx.Limits.MaxTrackEventCount)
         {
-            tempos.Add(new RawMetaEvent(tick, 0, tempos.Count, Math.Clamp((long)Math.Round(60_000_000.0 / tempo), 1_000L, 10_000_000L), 0));
+            ctx.Tempos.Add(new RawMetaEvent(tick, 0, ctx.Tempos.Count, Math.Clamp((long)Math.Round(60_000_000.0 / tempo), 1_000L, 10_000_000L), 0));
         }
         if (TryGetUtf8Attr(attrs, "dynamics"u8, out ReadOnlySpan<byte> dv) && TryParseUtf8Double(dv, out double dyn) && dyn > 0.0)
         {
-            vel = Math.Clamp((int)Math.Round(dyn * 0.9), 1, 127);
+            part.CurrentVelocity = Math.Clamp((int)Math.Round(dyn * 0.9), 1, 127);
+        }
+        if (TryGetUtf8Attr(attrs, "damper-pedal"u8, out ReadOnlySpan<byte> dp) && TryParseDamperPedalAttr(dp, out int dpVal) && ctx.ControlChanges.Count < ctx.Limits.MaxTrackEventCount)
+        {
+            ctx.ControlChanges.Add(new RawXmlControlChange(tick, part.PartIndex, ctx.ControlChanges.Count, 64, (byte)dpVal, Math.Max(0, part.MeasureIndex - 1)));
         }
     }
 
@@ -925,11 +1152,17 @@ public sealed class MusicXmlImporter
         {
             return SongImportResult.Failure(ctx.PartCount == 0 || ctx.MeasureCount == 0 ? "This MusicXML file contains no parts or measures." : "This MusicXML file contains no playable notes.");
         }
+        if (!TryUnrollRepeats(ctx, out string? unrollErr))
+        {
+            return SongImportResult.Failure(unrollErr!);
+        }
+
         TempoChange[] tempoChanges = SongTimelineBuilder.BuildTempoChanges(ctx.Tempos, DefaultPpqn);
         TimeSignatureChange[] timeSignatures = SongTimelineBuilder.BuildTimeSignatures(ctx.TimeSigs, DefaultPpqn, tempoChanges);
         KeySignatureChange[] keySignatures = SongTimelineBuilder.BuildKeySignatures(ctx.KeySigs, DefaultPpqn, tempoChanges);
         NormalizeTrackOrder(ctx.TrackSpecs, ctx.Notes, ctx.NoteCount);
         SongTrack[] tracks = BuildTracks(ctx.TrackSpecs, ctx.Notes, ctx.NoteCount);
+        SongControlChange[] controlChanges = BuildControlChanges(ctx.ControlChanges, ctx.TrackSpecs, tempoChanges);
 
         Array.Sort(ctx.Notes, 0, ctx.NoteCount, RawXmlNoteComparer.Instance);
         var sortedNotes = new SongNote[ctx.NoteCount];
@@ -937,6 +1170,7 @@ public sealed class MusicXmlImporter
         long maxNoteEndTick = 0;
         int tempoCursor = 0;
         double ppqnMsFactor = DefaultPpqn * 1000.0;
+        bool singleNonClefTrack = tracks.Length == 1 && !tracks[0].HasExplicitClefHand;
 
         for (int i = 0; i < ctx.NoteCount; i++)
         {
@@ -945,7 +1179,7 @@ public sealed class MusicXmlImporter
             maxNoteEndTick = Math.Max(maxNoteEndTick, endTick);
             double startMs = SongTimelineBuilder.AdvanceTempoCursorMs(tempoChanges, ref tempoCursor, n.StartTick, ppqnMsFactor);
             double endMs = SongTimelineBuilder.ComputeNoteEndMs(tempoChanges, tempoCursor, endTick, n.DurationTicks, startMs, ppqnMsFactor);
-            HandAssignment hand = tracks.Length == 1 ? (n.NoteNumber >= SongTimelineBuilder.MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left) : tracks[n.TrackIndex].DefaultHand;
+            HandAssignment hand = singleNonClefTrack ? (n.NoteNumber >= SongTimelineBuilder.MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left) : tracks[n.TrackIndex].DefaultHand;
             int ch = n.TrackIndex % 15;
             if (ch >= 9)
             {
@@ -963,10 +1197,231 @@ public sealed class MusicXmlImporter
         {
             return SongImportResult.Failure(string.Create(CultureInfo.InvariantCulture, $"This MusicXML file exceeds the maximum supported bar count ({SongTimelineBuilder.MaxBarCount:N0} bars)."));
         }
-        return SongImportResult.Success(new SongModel(songId, SongTimelineBuilder.ResolveTitle(ctx.WorkTitle ?? ctx.MovementTitle, Path.GetFileNameWithoutExtension(fileNameOrPath), tracks), fileNameOrPath, 1, DefaultPpqn, SongTimelineBuilder.TickToTimeMs(totalTicks, DefaultPpqn, tempoChanges), totalTicks, 0, tracks, sortedNotes, tempoChanges, timeSignatures, keySignatures, bars) { NoteFingerings = noteFingerings });
+        return SongImportResult.Success(new SongModel(songId, SongTimelineBuilder.ResolveTitle(ctx.WorkTitle ?? ctx.MovementTitle, Path.GetFileNameWithoutExtension(fileNameOrPath), tracks), fileNameOrPath, 1, DefaultPpqn, SongTimelineBuilder.TickToTimeMs(totalTicks, DefaultPpqn, tempoChanges), totalTicks, 0, tracks, sortedNotes, tempoChanges, timeSignatures, keySignatures, bars)
+        {
+            NoteFingerings = noteFingerings,
+            ControlChanges = controlChanges
+        });
     }
 
-    private static bool CommitMeasure(PartState part, bool isImplicit, double maxCursorQ, ParseContext ctx, out string? error)
+    private static bool TryUnrollRepeats(ParseContext ctx, out string? error)
+    {
+        error = null;
+        int mCount = ctx.Measures.Count;
+        if (mCount == 0)
+        {
+            return true;
+        }
+        bool hasAnyRepeatOrEnding = false;
+        for (int i = 0; i < mCount; i++)
+        {
+            RawXmlMeasure m = ctx.Measures[i];
+            if (m.RepeatForward || m.RepeatBackward || m.EndingMask != 0)
+            {
+                hasAnyRepeatOrEnding = true;
+                break;
+            }
+        }
+        if (!hasAnyRepeatOrEnding)
+        {
+            return true;
+        }
+
+        int maxUnrolledBars = Math.Min(SongTimelineBuilder.MaxBarCount, Math.Max(mCount * MaxRepeatPasses, 256));
+        var playOrder = new List<int>(Math.Min(maxUnrolledBars, mCount * 2));
+        var repeatVisits = new int[mCount];
+        int repeatStart = 0, passNumber = 1;
+
+        for (int mIdx = 0; mIdx < mCount && playOrder.Count < maxUnrolledBars; mIdx++)
+        {
+            RawXmlMeasure m = ctx.Measures[mIdx];
+            if (m.RepeatForward && mIdx > repeatStart)
+            {
+                repeatStart = mIdx;
+                passNumber = 1;
+            }
+            if (m.EndingMask != 0 && (m.EndingMask & (1u << Math.Min(passNumber, 16))) == 0)
+            {
+                continue;
+            }
+            playOrder.Add(mIdx);
+            if (m.RepeatBackward)
+            {
+                int allowedRepeats = Math.Clamp(m.RepeatTimes - 1, 1, MaxRepeatPasses - 1);
+                if (repeatVisits[mIdx] < allowedRepeats)
+                {
+                    repeatVisits[mIdx]++;
+                    passNumber++;
+                    mIdx = repeatStart - 1;
+                    continue;
+                }
+                passNumber = 1;
+                repeatStart = mIdx + 1;
+            }
+            else if (m.EndingMask != 0 && passNumber > 1 && (mIdx + 1 >= mCount || (ctx.Measures[mIdx + 1].EndingMask & (1u << Math.Min(passNumber, 16))) == 0))
+            {
+                passNumber = 1;
+                repeatStart = mIdx + 1;
+            }
+        }
+
+        if (playOrder.Count == 0)
+        {
+            return true;
+        }
+
+        var notesByMeasure = new List<int>[mCount];
+        for (int i = 0; i < ctx.NoteCount; i++)
+        {
+            int mi = Math.Clamp(ctx.Notes[i].MeasureIndex, 0, mCount - 1);
+            (notesByMeasure[mi] ??= []).Add(i);
+        }
+        var ccsByMeasure = new List<int>[mCount];
+        for (int i = 0; i < ctx.ControlChanges.Count; i++)
+        {
+            int mi = Math.Clamp(ctx.ControlChanges[i].MeasureIndex, 0, mCount - 1);
+            (ccsByMeasure[mi] ??= []).Add(i);
+        }
+
+        var newMeasures = new List<RawXmlMeasure>(playOrder.Count);
+        var newTempos = new List<RawMetaEvent>(ctx.Tempos.Count);
+        var newTimeSigs = new List<RawMetaEvent>(ctx.TimeSigs.Count);
+        var newKeySigs = new List<RawMetaEvent>(ctx.KeySigs.Count);
+        var newCcs = new List<RawXmlControlChange>(ctx.ControlChanges.Count);
+        RawXmlNote[] newNotes = ArrayPool<RawXmlNote>.Shared.Rent(Math.Min(ctx.Limits.MaxNoteCount, Math.Max(512, ctx.NoteCount * 2)));
+        int newNoteCount = 0;
+        long outTick = 0;
+        bool transferred = false;
+
+        try
+        {
+            for (int p = 0; p < playOrder.Count; p++)
+            {
+                int srcIdx = playOrder[p];
+                RawXmlMeasure src = ctx.Measures[srcIdx];
+                if (outTick > MaxTotalTicks - src.LengthTicks)
+                {
+                    error = OutOfRangeDurationError;
+                    return false;
+                }
+                long tickDelta = outTick - src.StartTick;
+                long srcEnd = src.StartTick + src.LengthTicks;
+                newMeasures.Add(new RawXmlMeasure(p + 1, outTick, src.LengthTicks, src.Numerator, src.Denominator, false, false, 2, 0));
+
+                CopyMetaSlice(ctx.Tempos, src.StartTick, srcEnd, tickDelta, newTempos, ctx.Limits.MaxTrackEventCount);
+                CopyMetaSlice(ctx.TimeSigs, src.StartTick, srcEnd, tickDelta, newTimeSigs, ctx.Limits.MaxTrackEventCount);
+                CopyMetaSlice(ctx.KeySigs, src.StartTick, srcEnd, tickDelta, newKeySigs, ctx.Limits.MaxTrackEventCount);
+
+                if (notesByMeasure[srcIdx] is { } srcNoteIndices)
+                {
+                    for (int k = 0; k < srcNoteIndices.Count; k++)
+                    {
+                        if (newNoteCount >= ctx.Limits.MaxNoteCount)
+                        {
+                            error = string.Create(CultureInfo.InvariantCulture, $"This MusicXML file contains too many notes after unrolling repeats (more than {ctx.Limits.MaxNoteCount:N0}).");
+                            return false;
+                        }
+                        if (newNoteCount == newNotes.Length)
+                        {
+                            SongTimelineBuilder.GrowPooled(ref newNotes, newNoteCount, ctx.Limits.MaxNoteCount);
+                        }
+                        RawXmlNote orig = ctx.Notes[srcNoteIndices[k]];
+                        orig.StartTick = Math.Max(0L, orig.StartTick + tickDelta);
+                        orig.Sequence = newNoteCount;
+                        orig.MeasureIndex = p;
+                        newNotes[newNoteCount++] = orig;
+                    }
+                }
+                if (ccsByMeasure[srcIdx] is { } srcCcIndices)
+                {
+                    for (int k = 0; k < srcCcIndices.Count && newCcs.Count < ctx.Limits.MaxTrackEventCount; k++)
+                    {
+                        RawXmlControlChange cc = ctx.ControlChanges[srcCcIndices[k]];
+                        newCcs.Add(cc with
+                        {
+                            Tick = Math.Max(0L, cc.Tick + tickDelta),
+                            Sequence = newCcs.Count,
+                            MeasureIndex = p
+                        });
+                    }
+                }
+                outTick += src.LengthTicks;
+            }
+
+            ArrayPool<RawXmlNote>.Shared.Return(ctx.Notes, clearArray: false);
+            ctx.Notes = newNotes;
+            ctx.NoteCount = newNoteCount;
+            transferred = true;
+        }
+        finally
+        {
+            if (!transferred)
+            {
+                ArrayPool<RawXmlNote>.Shared.Return(newNotes, clearArray: false);
+            }
+        }
+        ctx.Measures.Clear();
+        ctx.Measures.AddRange(newMeasures);
+        ctx.Tempos.Clear();
+        ctx.Tempos.AddRange(newTempos);
+        ctx.TimeSigs.Clear();
+        ctx.TimeSigs.AddRange(newTimeSigs);
+        ctx.KeySigs.Clear();
+        ctx.KeySigs.AddRange(newKeySigs);
+        ctx.ControlChanges.Clear();
+        ctx.ControlChanges.AddRange(newCcs);
+        return true;
+
+        static void CopyMetaSlice(List<RawMetaEvent> srcEvents, long startTick, long endTick, long delta, List<RawMetaEvent> dest, int maxEvents)
+        {
+            for (int i = 0; i < srcEvents.Count && dest.Count < maxEvents; i++)
+            {
+                RawMetaEvent ev = srcEvents[i];
+                if (ev.Tick >= startTick && ev.Tick < endTick)
+                {
+                    dest.Add(new RawMetaEvent(Math.Max(0L, ev.Tick + delta), ev.TrackIndex, dest.Count, ev.ArgA, ev.ArgB));
+                }
+            }
+        }
+    }
+
+    private static SongControlChange[] BuildControlChanges(List<RawXmlControlChange> rawCcs, List<RawTrackSpec> trackSpecs, TempoChange[] tempoChanges)
+    {
+        if (rawCcs.Count == 0)
+        {
+            return [];
+        }
+        rawCcs.Sort(static (a, b) => a.Tick.CompareTo(b.Tick) is int c1 && c1 != 0 ? c1 : a.Sequence.CompareTo(b.Sequence));
+        var result = new List<SongControlChange>(rawCcs.Count);
+        int cursor = 0;
+        double ppqnMsFactor = DefaultPpqn * 1000.0;
+        for (int i = 0; i < rawCcs.Count; i++)
+        {
+            RawXmlControlChange cc = rawCcs[i];
+            double ms = SongTimelineBuilder.AdvanceTempoCursorMs(tempoChanges, ref cursor, cc.Tick, ppqnMsFactor);
+            bool matchedTrack = false;
+            for (int t = 0; t < trackSpecs.Count; t++)
+            {
+                if (trackSpecs[t].PartIndex == cc.PartIndex)
+                {
+                    int ch = t % 15;
+                    if (ch >= 9)
+                    {
+                        ch++;
+                    }
+                    result.Add(new SongControlChange(cc.Tick, ms, ch, cc.Controller, cc.Value));
+                    matchedTrack = true;
+                }
+            }
+            if (!matchedTrack)
+            {
+                result.Add(new SongControlChange(cc.Tick, ms, 0, cc.Controller, cc.Value));
+            }
+        }
+        return result.ToArray();
+    }
+
+    private static bool CommitMeasure(PartState part, bool isImplicit, double maxCursorQ, bool repeatFwd, bool repeatBack, int repeatTimes, uint endingMask, ParseContext ctx, out string? error)
     {
         error = null;
         if (!TryQuartersToTicks(maxCursorQ, out long actualTicks))
@@ -988,7 +1443,7 @@ public sealed class MusicXmlImporter
                 error = string.Create(CultureInfo.InvariantCulture, $"This MusicXML file exceeds the maximum supported bar count ({SongTimelineBuilder.MaxBarCount:N0} bars).");
                 return false;
             }
-            ctx.Measures.Add(new RawXmlMeasure(part.MeasureIndex, part.MeasureStartTick, barLenTicks, part.CurrentBeats, part.CurrentBeatType));
+            ctx.Measures.Add(new RawXmlMeasure(part.MeasureIndex, part.MeasureStartTick, barLenTicks, part.CurrentBeats, part.CurrentBeatType, repeatFwd, repeatBack, repeatTimes, endingMask));
         }
         part.MeasureStartTick += barLenTicks;
         return true;
@@ -997,7 +1452,7 @@ public sealed class MusicXmlImporter
     private static bool CommitNote(
         PartState part, ref double cursorQ, ref double lastNonChordQ, ref double maxCursorQ,
         bool isGrace, bool isChord, bool isRest, bool hasPitch, bool hasOctave, char step, int octave, int alter,
-        int staffNum, double durDivs, byte fingering, bool tieStart, bool tieStop, bool notTieStart, bool notTieStop,
+        int staffNum, int voiceNum, double durDivs, byte fingering, bool tieStart, bool tieStop, bool notTieStart, bool notTieStop,
         ParseContext ctx, out string? error)
     {
         error = null;
@@ -1048,7 +1503,7 @@ public sealed class MusicXmlImporter
             return false;
         }
         long startTick = part.MeasureStartTick + startOff, endTick = part.MeasureStartTick + endOff;
-        if (tieStop && ctx.TryMergeAdjacentTie(part.PartIndex, staffNum, midiNote, startTick, endTick, fingering, tieStart))
+        if (tieStop && ctx.TryMergeAdjacentTie(part.PartIndex, voiceNum, midiNote, startTick, endTick, fingering, tieStart))
         {
             return true;
         }
@@ -1061,28 +1516,50 @@ public sealed class MusicXmlImporter
         {
             return false;
         }
-        int rawIdx = ctx.AddNote(new RawXmlNote(startTick, Math.Max(0L, endTick - startTick), trackIdx, midiNote, part.CurrentVelocity, ctx.NoteCount, fingering));
+        int rawIdx = ctx.AddNote(new RawXmlNote(startTick, Math.Max(0L, endTick - startTick), trackIdx, midiNote, part.CurrentVelocity, ctx.NoteCount, fingering, Math.Max(0, part.MeasureIndex - 1)));
         if (tieStart)
         {
-            ctx.OpenTies[(part.PartIndex, staffNum, midiNote)] = new OpenTieEntry(rawIdx, endTick);
+            ctx.OpenTies[(part.PartIndex, voiceNum, midiNote)] = new OpenTieEntry(rawIdx, endTick);
         }
         return true;
     }
 
-    private static void CommitDirection(PartState part, double cursorQ, double offsetDivs, int? soundVel, long? soundTempoUs, long? metroTempoUs, ParseContext ctx)
+    private static void CommitDirection(PartState part, double cursorQ, double offsetDivs, int? soundVel, long? soundTempoUs, long? metroTempoUs, byte pedalKind, int? soundPedalVal, ParseContext ctx)
     {
         long dirTick = TryQuartersToTicks(Math.Max(0.0, cursorQ + (offsetDivs / Math.Max(1, part.Divisions))), out long off) ? Math.Max(0L, part.MeasureStartTick + off) : part.MeasureStartTick;
         if (soundVel.HasValue)
         {
             part.CurrentVelocity = soundVel.Value;
         }
-        if (soundTempoUs.HasValue)
+        // Prefer explicit <sound tempo> over <metronome> when both appear in the same <direction>.
+        long? chosenTempoUs = soundTempoUs ?? metroTempoUs;
+        if (chosenTempoUs.HasValue && ctx.Tempos.Count < ctx.Limits.MaxTrackEventCount)
         {
-            ctx.Tempos.Add(new RawMetaEvent(dirTick, 0, ctx.Tempos.Count, soundTempoUs.Value, 0));
+            ctx.Tempos.Add(new RawMetaEvent(dirTick, 0, ctx.Tempos.Count, chosenTempoUs.Value, 0));
         }
-        if (metroTempoUs.HasValue)
+        int mIdx = Math.Max(0, part.MeasureIndex - 1);
+        if (pedalKind != 0 && ctx.ControlChanges.Count < ctx.Limits.MaxTrackEventCount)
         {
-            ctx.Tempos.Add(new RawMetaEvent(dirTick, 0, ctx.Tempos.Count, metroTempoUs.Value, 0));
+            if (pedalKind == 1)
+            {
+                ctx.ControlChanges.Add(new RawXmlControlChange(dirTick, part.PartIndex, ctx.ControlChanges.Count, 64, 127, mIdx));
+            }
+            else if (pedalKind == 2)
+            {
+                ctx.ControlChanges.Add(new RawXmlControlChange(dirTick, part.PartIndex, ctx.ControlChanges.Count, 64, 0, mIdx));
+            }
+            else if (pedalKind == 3)
+            {
+                ctx.ControlChanges.Add(new RawXmlControlChange(dirTick, part.PartIndex, ctx.ControlChanges.Count, 64, 0, mIdx));
+                if (ctx.ControlChanges.Count < ctx.Limits.MaxTrackEventCount)
+                {
+                    ctx.ControlChanges.Add(new RawXmlControlChange(dirTick, part.PartIndex, ctx.ControlChanges.Count, 64, 127, mIdx));
+                }
+            }
+        }
+        else if (soundPedalVal.HasValue && ctx.ControlChanges.Count < ctx.Limits.MaxTrackEventCount)
+        {
+            ctx.ControlChanges.Add(new RawXmlControlChange(dirTick, part.PartIndex, ctx.ControlChanges.Count, 64, (byte)soundPedalVal.Value, mIdx));
         }
     }
 
@@ -1143,12 +1620,18 @@ public sealed class MusicXmlImporter
             int c = counts[i];
             double avg = c > 0 ? (double)sums[i] / c : 0.0;
             RawTrackSpec s = specs[i];
+            bool hasExplicitClef = (s.DeclaredStaves >= 2 && s.StaffNumber is 1 or 2)
+                || string.Equals(s.ClefSign, "F", StringComparison.Ordinal)
+                || string.Equals(s.ClefSign, "G", StringComparison.Ordinal);
             HandAssignment hand = c == 0 ? HandAssignment.Ignored
                 : s.DeclaredStaves >= 2 && s.StaffNumber is 1 or 2 ? (s.StaffNumber == 1 ? HandAssignment.Right : HandAssignment.Left)
                 : string.Equals(s.ClefSign, "F", StringComparison.Ordinal) ? HandAssignment.Left
                 : string.Equals(s.ClefSign, "G", StringComparison.Ordinal) ? HandAssignment.Right
                 : avg >= SongTimelineBuilder.MiddleCMidiNote ? HandAssignment.Right : HandAssignment.Left;
-            tracks[i] = new SongTrack(i, s.Name, c, 0, avg, c > 0 ? minP[i] : 0, c > 0 ? maxP[i] : 0, hand);
+            tracks[i] = new SongTrack(i, s.Name, c, 0, avg, c > 0 ? minP[i] : 0, c > 0 ? maxP[i] : 0, hand)
+            {
+                HasExplicitClefHand = hasExplicitClef && c > 0
+            };
         }
         return tracks;
     }
@@ -1231,16 +1714,60 @@ public sealed class MusicXmlImporter
         return true;
     }
 
+    private static bool TryNormalizeArchivePath(string path, out string normalized)
+    {
+        normalized = string.Empty;
+        if (!IsSafeArchivePath(path))
+        {
+            return false;
+        }
+        string unescaped;
+        try
+        {
+            unescaped = Uri.UnescapeDataString(path);
+        }
+        catch (UriFormatException)
+        {
+            return false;
+        }
+        if (!IsSafeArchivePath(unescaped))
+        {
+            return false;
+        }
+        string cleaned = unescaped.Replace('\\', '/');
+        while (cleaned.StartsWith("./", StringComparison.Ordinal))
+        {
+            cleaned = cleaned[2..];
+        }
+        cleaned = cleaned.TrimStart('/');
+        if (cleaned.Length == 0 || !IsSafeArchivePath(cleaned))
+        {
+            return false;
+        }
+        normalized = cleaned;
+        return true;
+    }
+
     private static bool IsSafeArchivePath(string path)
         => !string.IsNullOrWhiteSpace(path) && !path.StartsWith('/') && !path.StartsWith('\\') && !path.Contains(':', StringComparison.Ordinal) && !path.Contains('\0') && !path.Replace('\\', '/').Split('/').Contains("..");
 
     private static ZipArchiveEntry? FindArchiveEntry(ZipArchive archive, string targetPath)
     {
-        string norm = targetPath.Replace('\\', '/').TrimStart('/');
+        string norm = targetPath.Replace('\\', '/');
+        while (norm.StartsWith("./", StringComparison.Ordinal))
+        {
+            norm = norm[2..];
+        }
+        norm = norm.TrimStart('/');
         ZipArchiveEntry? ci = null;
         foreach (ZipArchiveEntry entry in archive.Entries)
         {
-            string eNorm = entry.FullName.Replace('\\', '/').TrimStart('/');
+            string eNorm = entry.FullName.Replace('\\', '/');
+            while (eNorm.StartsWith("./", StringComparison.Ordinal))
+            {
+                eNorm = eNorm[2..];
+            }
+            eNorm = eNorm.TrimStart('/');
             if (string.Equals(eNorm, norm, StringComparison.Ordinal))
             {
                 return entry;
@@ -1250,7 +1777,18 @@ public sealed class MusicXmlImporter
         return ci;
     }
 
-    private static double BeatUnitToQuarterFactor(string? unit) => unit?.ToLowerInvariant() switch { "whole" => 4.0, "half" => 2.0, "eighth" => 0.5, "16th" => 0.25, "32nd" => 0.125, _ => 1.0 };
+    private static double BeatUnitToQuarterFactor(string? unit) => unit?.ToLowerInvariant() switch
+    {
+        "breve" => 8.0,
+        "whole" => 4.0,
+        "half" => 2.0,
+        "eighth" => 0.5,
+        "16th" => 0.25,
+        "32nd" => 0.125,
+        "64th" => 0.0625,
+        "128th" => 0.03125,
+        _ => 1.0
+    };
 
     private static bool TryQuartersToTicks(double quarters, out long ticks)
     {
@@ -1263,7 +1801,10 @@ public sealed class MusicXmlImporter
         return true;
     }
 
-    private static string BuildTooLargeMsg(long actualBytes, long maxBytes) => $"This MusicXML file is too large ({SongTimelineBuilder.FormatBytes(actualBytes)}; the maximum supported size is {SongTimelineBuilder.FormatBytes(maxBytes)}).";
+    private static string BuildTooLargeMsg(long actualBytes, long maxBytes)
+        => actualBytes <= maxBytes + 1
+            ? $"This MusicXML file exceeds the maximum supported size ({SongTimelineBuilder.FormatBytes(maxBytes)})."
+            : $"This MusicXML file is too large ({SongTimelineBuilder.FormatBytes(actualBytes)}; the maximum supported size is {SongTimelineBuilder.FormatBytes(maxBytes)}).";
 
     private sealed class PartState(int partIndex, string name)
     {
@@ -1272,32 +1813,43 @@ public sealed class MusicXmlImporter
         public readonly Dictionary<int, string> StaffClefs = [];
         public int Divisions = 1, CurrentBeats = 4, CurrentBeatType = 4, DeclaredStaves = 1, CurrentVelocity = DefaultVelocity, MeasureIndex;
         public long MeasureStartTick;
+        public uint ActiveEndingMask;
     }
 
-    private sealed class ParseContext(MidiImportLimits limits) : IDisposable
+    private sealed class ParseContext(MidiImportLimits limits, int maxXmlElementCount) : IDisposable
     {
+        private const long MaxTieGapTicks = 8;
+
         public readonly MidiImportLimits Limits = limits;
+        public readonly int MaxXmlElementCount = maxXmlElementCount;
         public readonly Dictionary<string, string> PartNamesById = new(StringComparer.Ordinal);
         public readonly Dictionary<string, PartState> PartsById = new(StringComparer.Ordinal);
         public readonly List<RawMetaEvent> Tempos = new(4), TimeSigs = new(4), KeySigs = new(4);
+        public readonly List<RawXmlControlChange> ControlChanges = new(16);
         public readonly List<RawXmlMeasure> Measures = new(64);
         public readonly List<RawTrackSpec> TrackSpecs = new(4);
         public readonly Dictionary<(int PartIndex, int StaffNumber), int> TrackIndexMap = [];
-        public readonly Dictionary<(int PartIndex, int StaffNumber, int MidiNote), OpenTieEntry> OpenTies = [];
+        public readonly Dictionary<(int PartIndex, int Voice, int MidiNote), OpenTieEntry> OpenTies = [];
         public RawXmlNote[] Notes = ArrayPool<RawXmlNote>.Shared.Rent(512);
         public int NoteCount, PartCount, MeasureCount;
         public string? WorkTitle, MovementTitle;
         private int _anonPartSeq;
 
-        public PartState GetOrCreatePart(string? id)
+        public bool TryGetOrCreatePart(string? id, out PartState? part, out string? error)
         {
+            error = null;
             string key = string.IsNullOrWhiteSpace(id) ? string.Create(CultureInfo.InvariantCulture, $"__part_{++_anonPartSeq}") : id;
-            if (!PartsById.TryGetValue(key, out PartState? part))
+            if (!PartsById.TryGetValue(key, out part))
             {
+                if (PartsById.Count >= Limits.MaxTrackCount)
+                {
+                    error = string.Create(CultureInfo.InvariantCulture, $"This MusicXML file contains too many parts (more than {Limits.MaxTrackCount:N0}).");
+                    return false;
+                }
                 int idx = PartCount++;
                 PartsById[key] = part = new PartState(idx, PartNamesById.TryGetValue(key, out string? n) ? n : string.Create(CultureInfo.InvariantCulture, $"Part {idx + 1}"));
             }
-            return part;
+            return true;
         }
 
         public int AddNote(RawXmlNote note)
@@ -1310,14 +1862,29 @@ public sealed class MusicXmlImporter
             return NoteCount++;
         }
 
-        public bool TryMergeAdjacentTie(int partIdx, int staffNum, int midiNote, long startTick, long endTick, byte fingering, bool continuesTie)
+        public bool TryMergeAdjacentTie(int partIdx, int voice, int midiNote, long startTick, long endTick, byte fingering, bool continuesTie)
         {
-            var key = (partIdx, staffNum, midiNote);
-            if (!OpenTies.TryGetValue(key, out OpenTieEntry tie))
+            var key = (partIdx, voice, midiNote);
+            bool found = OpenTies.TryGetValue(key, out OpenTieEntry tie);
+            if (!found)
+            {
+                // Cross-staff tie fallback when the receiving staff switched <voice>.
+                foreach (KeyValuePair<(int PartIndex, int Voice, int MidiNote), OpenTieEntry> kvp in OpenTies)
+                {
+                    if (kvp.Key.PartIndex == partIdx && kvp.Key.MidiNote == midiNote && Math.Abs(kvp.Value.EndTick - startTick) <= MaxTieGapTicks)
+                    {
+                        key = kvp.Key;
+                        tie = kvp.Value;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            if (!found)
             {
                 return false;
             }
-            if (Math.Abs(tie.EndTick - startTick) > 1)
+            if (Math.Abs(tie.EndTick - startTick) > MaxTieGapTicks)
             {
                 OpenTies.Remove(key);
                 return false;
@@ -1329,13 +1896,10 @@ public sealed class MusicXmlImporter
             {
                 existing.Fingering = fingering;
             }
+            OpenTies.Remove(key);
             if (continuesTie)
             {
-                OpenTies[key] = new OpenTieEntry(tie.RawNoteIndex, newEnd);
-            }
-            else
-            {
-                OpenTies.Remove(key);
+                OpenTies[(partIdx, voice, midiNote)] = new OpenTieEntry(tie.RawNoteIndex, newEnd);
             }
             return true;
         }
@@ -1384,12 +1948,13 @@ public sealed class MusicXmlImporter
     }
 
     private readonly record struct RawTrackSpec(int TrackIndex, int PartIndex, string Name, int StaffNumber, int DeclaredStaves, string? ClefSign);
-    private readonly record struct RawXmlMeasure(int BarNumber, long StartTick, long LengthTicks, int Numerator, int Denominator);
+    private readonly record struct RawXmlMeasure(int BarNumber, long StartTick, long LengthTicks, int Numerator, int Denominator, bool RepeatForward, bool RepeatBackward, int RepeatTimes, uint EndingMask);
+    private readonly record struct RawXmlControlChange(long Tick, int PartIndex, int Sequence, byte Controller, byte Value, int MeasureIndex);
     private readonly record struct OpenTieEntry(int RawNoteIndex, long EndTick);
-    private struct RawXmlNote(long startTick, long durationTicks, int trackIndex, int noteNumber, int velocity, int sequence, byte fingering)
+    private struct RawXmlNote(long startTick, long durationTicks, int trackIndex, int noteNumber, int velocity, int sequence, byte fingering, int measureIndex)
     {
         public long StartTick = startTick, DurationTicks = durationTicks;
-        public int TrackIndex = trackIndex, NoteNumber = noteNumber, Velocity = velocity, Sequence = sequence;
+        public int TrackIndex = trackIndex, NoteNumber = noteNumber, Velocity = velocity, Sequence = sequence, MeasureIndex = measureIndex;
         public byte Fingering = fingering;
     }
 

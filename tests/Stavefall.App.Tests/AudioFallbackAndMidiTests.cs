@@ -141,7 +141,8 @@ public sealed class AudioFallbackAndMidiTests : IDisposable
         Assert.Equal("Kawai ES120 BLE", ble.DeviceInfo.Name);
 
         AggregatedMidiPort secondSameName = aggregated[2];
-        Assert.Equal(0, secondSameName.DeviceInfo.DuplicateOrdinal); // Different HW IDs than first (which inherited WinMM HW IDs).
+        Assert.Equal(1, secondSameName.DeviceInfo.DuplicateOrdinal); // AUD-P2-06: duplicate display names always disambiguate with (#2).
+        Assert.Equal("Digital Piano Pro USB-MIDI Port A (#2)", secondSameName.DeviceInfo.DisambiguatedName);
 
         AggregatedMidiPort legacy = aggregated[3];
         Assert.Equal(MidiBackendKind.WinMm, legacy.PrimaryPort.BackendKind);

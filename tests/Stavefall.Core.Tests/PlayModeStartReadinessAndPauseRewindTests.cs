@@ -307,11 +307,11 @@ public sealed class PlayModeStartReadinessAndPauseRewindTests : IDisposable
         Assert.Equal(PracticeState.Stopped, engine.Snapshot.State);
         Assert.False(engine.Snapshot.IsReadyCountdown);
 
-        // SeekToMs during ReadyCountdown -> Playing at target ms.
+        // SeekToMs during ReadyCountdown preserves ReadyCountdown at target ms instead of escaping directly to Playing.
         engine.Play();
         Assert.Equal(PracticeState.ReadyCountdown, engine.Snapshot.State);
         engine.SeekToMs(600.0);
-        Assert.Equal(PracticeState.Playing, engine.Snapshot.State);
+        Assert.Equal(PracticeState.ReadyCountdown, engine.Snapshot.State);
         Assert.Equal(600.0, engine.Snapshot.CurrentSongMs, precision: 4);
 
         // Restart re-enters ReadyCountdown from 0ms.

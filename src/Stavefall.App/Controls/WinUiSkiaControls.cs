@@ -1,27 +1,34 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using SkiaSharp;
 using Stavefall.App.Input;
+using Stavefall.App.Localization;
 using Stavefall.App.Platform;
 using Stavefall.App.Theming;
 using Stavefall.Core.Engine;
 using Stavefall.Core.Models;
 using Stavefall.Core.Notation;
+using Windows.System;
 
 namespace Stavefall.App.Controls;
 
-/// <summary>Shared WinUI 3 wrapper base for Skia-rendered controls forwarding theme, contrast, and lifecycle cleanup.</summary>
+/// <summary>Shared WinUI 3 wrapper base for Skia-rendered controls forwarding theme, contrast, localization invalidation, and lifecycle cleanup.</summary>
 public abstract class SkiaCanvasControl<TRenderer> : SkiaCanvasHost, IDisposable where TRenderer : SkiaRendererBase
 {
     private protected readonly TRenderer Renderer;
+    private bool _languageSubscribed;
+    private bool _disposed;
 
-    private protected SkiaCanvasControl(Func<Action, TRenderer> createRenderer)
+    private protected SkiaCanvasControl(Func<Action, TRenderer> createRenderer, bool isTabStop = true)
     {
         Renderer = createRenderer(InvalidateVisual);
-        IsTabStop = false;
+        IsTabStop = isTabStop;
+        UseSystemFocusVisuals = true;
+        Loaded += OnCanvasControlLoaded;
+        Unloaded += OnCanvasControlUnloaded;
     }
 
     /// <summary>Gets or sets a value indicating whether the control renders using dark theme colors.</summary>
@@ -44,16 +51,59 @@ public abstract class SkiaCanvasControl<TRenderer> : SkiaCanvasHost, IDisposable
     /// <inheritdoc />
     public virtual void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        Loaded -= OnCanvasControlLoaded;
+        Unloaded -= OnCanvasControlUnloaded;
+        UnsubscribeLanguageChanged();
         DisposeHost();
         Renderer.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    private protected bool IsTextInputFocused(object? originalSource) =>
+        IsTextInputElement(originalSource)
+        || (XamlRoot is { } root && IsTextInputElement(FocusManager.GetFocusedElement(root)));
+
+    internal static bool IsTextInputElement(object? element) =>
+        element is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox;
+
+    private void OnCanvasControlLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_disposed && !_languageSubscribed)
+        {
+            _languageSubscribed = true;
+            LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
+        }
+    }
+
+    private void OnCanvasControlUnloaded(object sender, RoutedEventArgs e) => UnsubscribeLanguageChanged();
+
+    private void UnsubscribeLanguageChanged()
+    {
+        if (_languageSubscribed)
+        {
+            _languageSubscribed = false;
+            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        }
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (!_disposed)
+        {
+            InvalidateVisual();
+        }
     }
 }
 
 /// <summary>Shared WinUI 3 wrapper base for practice Skia controls exposing hand colors, note-name display, and engine binding.</summary>
 public abstract class PracticeSkiaCanvasControl<TRenderer> : SkiaCanvasControl<TRenderer> where TRenderer : PracticeSkiaRendererBase
 {
-    private protected PracticeSkiaCanvasControl(Func<Action, TRenderer> createRenderer) : base(createRenderer)
+    private protected PracticeSkiaCanvasControl(Func<Action, TRenderer> createRenderer) : base(createRenderer, isTabStop: true)
     {
     }
 
@@ -98,7 +148,7 @@ public sealed class AccuracyChartControl : SkiaCanvasControl<AccuracyChartRender
     private AccuracyChartAccessibilitySnapshot _uiaSnapshot;
 
     /// <summary>Initializes a new instance of <see cref="AccuracyChartControl"/>.</summary>
-    public AccuracyChartControl() : base(inv => new AccuracyChartRenderer(inv))
+    public AccuracyChartControl() : base(inv => new AccuracyChartRenderer(inv), isTabStop: true)
     {
     }
 
@@ -147,23 +197,30 @@ public sealed class AccuracyChartControl : SkiaCanvasControl<AccuracyChartRender
         Renderer.DrawFrame(canvas, logicalWidth, logicalHeight);
 }
 
-/// <summary>WinUI 3 Skia canvas overview timeline control with mouse, touch, and pen seek and loop-selection gestures.</summary>
+/// <summary>WinUI 3 Skia canvas overview timeline control with keyboard, mouse, touch, and pen seek and loop-selection gestures.</summary>
 public sealed class TopTimelineControl : SkiaCanvasControl<TopTimelineRenderer>
 {
+    private const double KeyboardSmallSeekStepMs = 1000.0;
+    private const double KeyboardLargeSeekStepMs = 5000.0;
+
     private readonly Lock _uiaSync = new();
     private PracticeEngine? _uiaEngine;
     private SongModel? _uiaSong;
-    private DispatcherQueueTimer? _holdTimer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _holdTimer;
+    private Action<double>? _seekRequested;
 
     /// <summary>Initializes a new instance of <see cref="TopTimelineControl"/>.</summary>
-    public TopTimelineControl() : base(inv => new TopTimelineRenderer(inv)) =>
+    public TopTimelineControl() : base(inv => new TopTimelineRenderer(inv), isTabStop: true)
+    {
         Renderer.SetHoldTimerCallbacks(StartHoldTimer, StopHoldTimer);
+        Renderer.SeekRequested += OnRendererSeekRequested;
+    }
 
-    /// <summary>Raised when the user clicks or drags on the timeline to seek to a song position in milliseconds.</summary>
+    /// <summary>Raised when the user clicks, drags, uses keyboard arrows, or invokes UI Automation to seek to a song position in milliseconds.</summary>
     public event Action<double>? SeekRequested
     {
-        add => Renderer.SeekRequested += value;
-        remove => Renderer.SeekRequested -= value;
+        add => _seekRequested += value;
+        remove => _seekRequested -= value;
     }
 
     /// <summary>Raised when the user selects a bar range <c>(startBar, endBar)</c>.</summary>
@@ -211,6 +268,50 @@ public sealed class TopTimelineControl : SkiaCanvasControl<TopTimelineRenderer>
             snap?.LoopStartBar ?? 0, snap?.LoopEndBar ?? 0);
     }
 
+    internal void RequestSeekMs(double songMs)
+    {
+        double durationMs = GetAccessibilitySnapshot().DurationMs;
+        if (!double.IsFinite(songMs) || durationMs <= 0.0)
+        {
+            return;
+        }
+        _seekRequested?.Invoke(Math.Clamp(songMs, 0.0, durationMs));
+        InvalidateVisual();
+    }
+
+    internal static bool TryComputeKeyboardSeekMs(VirtualKey key, bool isShiftDown, double currentMs, double durationMs, out double targetMs)
+    {
+        targetMs = currentMs;
+        if (!double.IsFinite(durationMs) || durationMs <= 0.0)
+        {
+            return false;
+        }
+        double step = isShiftDown ? KeyboardLargeSeekStepMs : KeyboardSmallSeekStepMs;
+        switch (key)
+        {
+            case VirtualKey.Left:
+                targetMs = Math.Clamp(currentMs - step, 0.0, durationMs);
+                return true;
+            case VirtualKey.Right:
+                targetMs = Math.Clamp(currentMs + step, 0.0, durationMs);
+                return true;
+            case VirtualKey.PageDown:
+                targetMs = Math.Clamp(currentMs - KeyboardLargeSeekStepMs, 0.0, durationMs);
+                return true;
+            case VirtualKey.PageUp:
+                targetMs = Math.Clamp(currentMs + KeyboardLargeSeekStepMs, 0.0, durationMs);
+                return true;
+            case VirtualKey.Home:
+                targetMs = 0.0;
+                return true;
+            case VirtualKey.End:
+                targetMs = durationMs;
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <inheritdoc />
     protected override AutomationPeer OnCreateAutomationPeer() => new TopTimelineAutomationPeer(this);
 
@@ -220,6 +321,30 @@ public sealed class TopTimelineControl : SkiaCanvasControl<TopTimelineRenderer>
     /// <inheritdoc />
     protected override void OnDrawSkiaFrame(SKCanvas canvas, float logicalWidth, float logicalHeight, GRContext? grContext) =>
         Renderer.DrawFrame(canvas, logicalWidth, logicalHeight);
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyRoutedEventArgs e)
+    {
+        if (IsTextInputFocused(e.OriginalSource))
+        {
+            base.OnKeyDown(e);
+            return;
+        }
+        TopTimelineAccessibilitySnapshot s = GetAccessibilitySnapshot();
+        if (s.HasSong
+            && TryComputeKeyboardSeekMs(
+                e.Key,
+                (WinUiKeyMapper.ReadCurrentModifiers() & AppKeyModifiers.Shift) != 0,
+                s.CurrentSongMs,
+                s.DurationMs,
+                out double targetMs))
+        {
+            RequestSeekMs(targetMs);
+            e.Handled = true;
+            return;
+        }
+        base.OnKeyDown(e);
+    }
 
     /// <inheritdoc />
     protected override void OnHostCleanup()
@@ -232,9 +357,12 @@ public sealed class TopTimelineControl : SkiaCanvasControl<TopTimelineRenderer>
     /// <inheritdoc />
     public override void Dispose()
     {
+        Renderer.SeekRequested -= OnRendererSeekRequested;
         StopHoldTimer();
         base.Dispose();
     }
+
+    private void OnRendererSeekRequested(double songMs) => _seekRequested?.Invoke(songMs);
 
     private void StartHoldTimer()
     {
@@ -261,7 +389,7 @@ public sealed class TopTimelineControl : SkiaCanvasControl<TopTimelineRenderer>
         _holdTimer = null;
     }
 
-    private void OnHoldTimerTick(DispatcherQueueTimer sender, object args)
+    private void OnHoldTimerTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
     {
         StopHoldTimer();
         Renderer.HandleTouchHoldElapsed(ActualWidth);
@@ -452,9 +580,12 @@ public sealed class FallingNotesControl : PracticeSkiaCanvasControl<FallingNotes
     protected override void OnPointerCanceled(PointerRoutedEventArgs e) => Renderer.HandlePointerCaptureLost(e.Pointer.PointerId);
 }
 
-/// <summary>WinUI 3 Skia canvas control rendering grand-staff SMuFL (Bravura) sheet music with pan and pinch-zoom.</summary>
+/// <summary>WinUI 3 Skia canvas control rendering grand-staff SMuFL (Bravura) sheet music with keyboard, pointer pan, and pinch-zoom.</summary>
 public sealed class SheetMusicControl : PracticeSkiaCanvasControl<SheetMusicRenderer>
 {
+    private const float KeyboardPanStepDip = 60f;
+    private const float KeyboardLargePanStepDip = 180f;
+
     /// <summary>Identifies the <see cref="ShowFingerings"/> dependency property.</summary>
     public static readonly DependencyProperty ShowFingeringsProperty = DependencyProperty.Register(
         nameof(ShowFingerings), typeof(bool), typeof(SheetMusicControl), new PropertyMetadata(true, SyncShowFingerings));
@@ -487,10 +618,50 @@ public sealed class SheetMusicControl : PracticeSkiaCanvasControl<SheetMusicRend
     /// <summary>Resets any manual horizontal scroll offset back to the live playhead.</summary>
     public void ResetUserPan() => Renderer.ResetUserPan();
 
-    /// <summary>Schedules a GPU cache purge on the next render frame.</summary>
-    public void RequestGpuCachePurge() => Renderer.RequestGpuCachePurge();
+    /// <summary>Schedules a passive GPU cache purge on the next visible GPU frame; no-op in software canvas mode.</summary>
+    public void RequestGpuCachePurge()
+    {
+        if (IsHardwareAccelerated)
+        {
+            Renderer.RequestGpuCachePurge();
+        }
+    }
 
     internal SheetMusicRenderer.SheetMusicAccessibilitySnapshot GetAccessibilitySnapshot() => Renderer.GetAccessibilitySnapshot();
+
+    internal static bool TryHandleKeyboardNavigation(SheetMusicRenderer renderer, VirtualKey key, bool isCtrlDown, bool isShiftDown)
+    {
+        ArgumentNullException.ThrowIfNull(renderer);
+        if (isCtrlDown)
+        {
+            switch (key)
+            {
+                case VirtualKey.Add:
+                case (VirtualKey)187:
+                    return renderer.ZoomByFactor(1.1f);
+                case VirtualKey.Subtract:
+                case (VirtualKey)189:
+                    return renderer.ZoomByFactor(1f / 1.1f);
+                case VirtualKey.Number0:
+                case VirtualKey.NumberPad0:
+                    return renderer.ResetZoom();
+            }
+        }
+
+        float panStep = isShiftDown ? KeyboardLargePanStepDip : KeyboardPanStepDip;
+        switch (key)
+        {
+            case VirtualKey.Left:
+                return renderer.PanByLogicalDelta(-panStep);
+            case VirtualKey.Right:
+                return renderer.PanByLogicalDelta(panStep);
+            case VirtualKey.Home:
+                renderer.ResetUserPan();
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /// <inheritdoc />
     protected override AutomationPeer OnCreateAutomationPeer() => new SheetMusicAutomationPeer(this);
@@ -498,6 +669,27 @@ public sealed class SheetMusicControl : PracticeSkiaCanvasControl<SheetMusicRend
     /// <inheritdoc />
     protected override void OnDrawSkiaFrame(SKCanvas canvas, float logicalWidth, float logicalHeight, GRContext? grContext) =>
         Renderer.DrawFrame(canvas, logicalWidth, logicalHeight, grContext);
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyRoutedEventArgs e)
+    {
+        if (IsTextInputFocused(e.OriginalSource))
+        {
+            base.OnKeyDown(e);
+            return;
+        }
+        AppKeyModifiers mods = WinUiKeyMapper.ReadCurrentModifiers();
+        if (TryHandleKeyboardNavigation(
+            Renderer,
+            e.Key,
+            (mods & AppKeyModifiers.Control) != 0,
+            (mods & AppKeyModifiers.Shift) != 0))
+        {
+            e.Handled = true;
+            return;
+        }
+        base.OnKeyDown(e);
+    }
 
     /// <inheritdoc />
     protected override void OnPointerPressed(PointerRoutedEventArgs e)

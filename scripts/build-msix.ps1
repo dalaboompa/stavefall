@@ -44,23 +44,58 @@ function Test-IsArm64Host {
     }
 }
 
+function Get-RequiredSdkVersion {
+    param([string]$RepoRoot)
+
+    $globalJsonPath = Join-Path $RepoRoot "global.json"
+    if (-not (Test-Path $globalJsonPath)) {
+        return [version]"10.0.100"
+    }
+
+    $globalJson = Get-Content -Raw -Path $globalJsonPath | ConvertFrom-Json
+    return [version]$globalJson.sdk.version
+}
+
 function Resolve-DotNet10 {
+    param([string]$RepoRoot)
+
+    $required = Get-RequiredSdkVersion -RepoRoot $RepoRoot
     $candidates = @()
     $pathDotnet = Get-Command dotnet -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($pathDotnet) { $candidates += $pathDotnet.Source }
     if (-not [string]::IsNullOrWhiteSpace($env:DOTNET_ROOT)) { $candidates += (Join-Path $env:DOTNET_ROOT "dotnet.exe") }
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { $candidates += (Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe") }
     if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) { $candidates += (Join-Path $env:ProgramFiles "dotnet\dotnet.exe") }
+    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) { $candidates += (Join-Path $env:USERPROFILE ".dotnet\dotnet.exe") }
 
     foreach ($c in ($candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique)) {
         $sdks = & $c --list-sdks 2>$null
-        if ($LASTEXITCODE -eq 0 -and (@($sdks) | Where-Object { $_ -match '^10\.' })) {
-            $env:DOTNET_ROOT = Split-Path -Parent $c
+        if ($LASTEXITCODE -ne 0) { continue }
+
+        $compatible = @()
+        foreach ($line in @($sdks)) {
+            if ($line -match '^(\d+)\.(\d+)\.(\d+)') {
+                $v = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
+                if ($v.Major -eq $required.Major -and $v.Minor -eq $required.Minor -and $v.Build -ge $required.Build) {
+                    $compatible += $v
+                }
+            }
+        }
+
+        if ($compatible.Count -gt 0) {
+            $best = $compatible | Sort-Object -Descending | Select-Object -First 1
+            $dotnetDir = Split-Path -Parent $c
+            $env:DOTNET_ROOT = $dotnetDir
+            $env:DOTNET_MULTILEVEL_LOOKUP = "0"
+            $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+            $env:DOTNET_NOLOGO = "1"
+            $env:PATH = "$dotnetDir;$env:PATH"
+            Write-Host "Using .NET SDK $best via: $c"
             return $c
         }
     }
 
-    throw "A .NET 10 SDK is required to build Stavefall MSIX packages."
+    throw "A .NET SDK compatible with global.json ($required) is required to build Stavefall MSIX packages."
 }
 
 function Find-WindowsSdkTool {
@@ -211,7 +246,7 @@ if (-not ($semver -match '^(\d+)\.(\d+)\.(\d+)$')) { throw "Directory.Build.prop
 $packageVersion = "$semver.0"
 Write-Host "Packaging WinUI 3 Stavefall $packageVersion as '$($identity.name)' ($($identity.publisher))"
 
-$dotnetExe = Resolve-DotNet10
+$dotnetExe = Resolve-DotNet10 -RepoRoot $repoRoot
 $makeappx = Find-WindowsSdkTool -Name "makeappx.exe"
 $makepri = Find-WindowsSdkTool -Name "makepri.exe"
 $signtool = if ($SignForLocalTest) { Find-WindowsSdkTool -Name "signtool.exe" } else { $null }
@@ -235,7 +270,9 @@ foreach ($rid in $Runtime) {
         "-c", "Release", "-r", $rid, "-p:Platform=$plat", "--self-contained", "true",
         "-p:WindowsPackageType=None", "-p:WindowsAppSDKSelfContained=true",
         "-p:PublishSingleFile=false", "-p:PublishReadyToRun=true", "-p:PublishReadyToRunComposite=false",
-        "-p:PublishTrimmed=false", "-p:EnableBenchmarkHook=false", "-p:DebugType=none", "-p:DebugSymbols=false",
+        "-p:PublishTrimmed=false", "-p:EnableBenchmarkHook=false",
+        "-p:ContinuousIntegrationBuild=true",
+        "-p:DebugType=portable", "-p:DebugSymbols=true",
         "-p:AllowedReferenceRelatedFileExtensions=none",
         "-m:1", "--disable-build-servers",
         "-o", $layout)
@@ -252,6 +289,15 @@ foreach ($rid in $Runtime) {
     }
     if ((Get-Content -Raw -Path $depsPath) -match 'Melanchall\.DryWetMidi') {
         throw "[$rid] Forbidden Melanchall.DryWetMidi entry found in packaged Stavefall.App.deps.json."
+    }
+
+    # Archive Stavefall release Portable PDBs outside the MSIX layout before stripping symbols from user payloads.
+    $stavefallPdbs = @(Get-ChildItem -Path $layout -Filter "Stavefall.*.pdb" -File)
+    if ($stavefallPdbs.Count -gt 0) {
+        $symbolsZip = Join-Path $outDir "Stavefall_$($packageVersion)_$arch.symbols.zip"
+        if (Test-Path $symbolsZip) { Remove-Item -Force $symbolsZip }
+        Compress-Archive -Path ($stavefallPdbs | ForEach-Object { $_.FullName }) -DestinationPath $symbolsZip
+        Write-Host "[$rid] Archived $($stavefallPdbs.Count) release Portable PDB(s) to '$symbolsZip'."
     }
 
     Get-ChildItem -Path $layout -Include *.pdb, *.xml -Recurse -File | Remove-Item -Force
@@ -320,7 +366,7 @@ foreach ($rid in $Runtime) {
     $manifest = $manifest.Replace('$IDENTITY_NAME$', $identity.name).Replace('$PUBLISHER$', $identity.publisher).
         Replace('$PUBLISHER_DISPLAY_NAME$', $identity.publisherDisplayName).Replace('$VERSION$', $packageVersion).Replace('$ARCH$', $arch)
     if ($manifest -match '\$[A-Z_]+\$') { throw "Unreplaced token '$($Matches[0])' in AppxManifest.xml." }
-    Set-Content -Path (Join-Path $layout "AppxManifest.xml") -Value $manifest -Encoding UTF8
+    [System.IO.File]::WriteAllText((Join-Path $layout "AppxManifest.xml"), $manifest, (New-Object System.Text.UTF8Encoding($false)))
 
     # Merge existing WinUI 3 MRT Core resources.pri (if present) and Images\ scale-qualified assets into a single non-split resources.pri.
     $priConfig = Join-Path $workDir "priconfig-$arch.xml"
@@ -417,11 +463,22 @@ Write-Host "Stavefall_$packageVersion.msixbundle: $bundleBytes bytes ($bundleMiB
 if ($bundleBytes -ge $maxBundleBytes) {
     throw "MSIX bundle '$bundlePath' is $bundleBytes bytes ($bundleMiB MiB), exceeding 350 MiB ($maxBundleBytes bytes) sanity gate."
 }
-Copy-Item -Force (Join-Path $bundleInput "*.msix") $outDir
+if (-not $SignForLocalTest) {
+    Copy-Item -Force (Join-Path $bundleInput "*.msix") $outDir
+}
 
 if ($SignForLocalTest) {
     if ($ForStore) { throw "-SignForLocalTest and -ForStore are exclusive: Store uploads must be unsigned." }
-    $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq $identity.publisher -and $_.HasPrivateKey } | Select-Object -First 1
+    $minValidUntil = (Get-Date).AddDays(1)
+    $cert = Get-ChildItem Cert:\CurrentUser\My |
+        Where-Object {
+            $_.Subject -eq $identity.publisher -and
+            $_.HasPrivateKey -and
+            $_.NotAfter -gt $minValidUntil -and
+            (@($_.EnhancedKeyUsageList) | Where-Object { $null -ne $_ -and $_.ObjectId -eq "1.3.6.1.5.5.7.3.3" })
+        } |
+        Sort-Object NotAfter -Descending |
+        Select-Object -First 1
     if (-not $cert) {
         $cert = New-SelfSignedCertificate -Type Custom -Subject $identity.publisher -KeyUsage DigitalSignature -FriendlyName "Stavefall local test signing" `
             -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
@@ -429,7 +486,7 @@ if ($SignForLocalTest) {
     $cerPath = Join-Path $outDir "Stavefall-local-test.cer"
     Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
     Invoke-Checked -FilePath $signtool -Description "Signing bundle for local testing" -Arguments @("sign", "/fd", "SHA256", "/sha1", $cert.Thumbprint, $bundlePath)
-    Write-Host "Trust '$cerPath' once (Local Machine > Trusted People), then double-click the bundle to install." -ForegroundColor Yellow
+    Write-Host "Trust '$cerPath' once (Local Machine > Trusted People), then double-click '$bundlePath' to install." -ForegroundColor Yellow
 }
 
 if ($RunWack) {

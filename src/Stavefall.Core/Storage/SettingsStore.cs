@@ -236,7 +236,7 @@ public sealed class SettingsStore
     private readonly string _settingsDirectory, _settingsFilePath;
     private readonly StoragePathCoordinator _coordinator;
     private readonly Lock _coalesceLock = new();
-    private bool _hasQueuedSave, _flushScheduled;
+    private bool _hasQueuedSave, _flushScheduled, _hasDeferredRetry;
     private AppSettings? _queuedBase;
     private List<Func<AppSettings, AppSettings>>? _queuedMutators;
 
@@ -252,6 +252,23 @@ public sealed class SettingsStore
     public string SettingsDirectory => _settingsDirectory;
     /// <summary>Gets the full path to <c>settings.json</c>.</summary>
     public string SettingsFilePath => _settingsFilePath;
+    /// <summary>Gets the most recent corrupt-file recovery notice recorded for <c>settings.json</c>, if any.</summary>
+    public StorageRecoveryNotice? LastRecoveryNotice => _coordinator.LastRecoveryNotice;
+    /// <summary>Clears <see cref="LastRecoveryNotice"/> after the UI has acknowledged it.</summary>
+    public void ClearRecoveryNotice() => _coordinator.LastRecoveryNotice = null;
+    /// <summary>Raised when a background coalesced settings write fails due to a transient I/O or access error.</summary>
+    public event Action<Exception>? PersistenceFailed;
+    /// <summary>Gets the number of coalesced settings updates currently queued or awaiting retry.</summary>
+    public int PendingUpdateCount
+    {
+        get
+        {
+            lock (_coalesceLock)
+            {
+                return (_hasQueuedSave ? 1 : 0) + (_queuedMutators?.Count ?? 0);
+            }
+        }
+    }
 
     /// <summary>Loads persisted settings from disk, recovering gracefully with defaults if missing or corrupt.</summary>
     public AppSettings Load() => _coordinator.ExecuteSync(this, static s => s.LoadCore());
@@ -282,14 +299,30 @@ public sealed class SettingsStore
         ArgumentNullException.ThrowIfNull(mutator);
         return _coordinator.EnqueueAsync(() => UpdateCore(mutator), cancellationToken);
     }
-    /// <summary>Resets settings to defaults and persists them to disk.</summary>
-    public AppSettings Reset() => Save(new AppSettings());
+    /// <summary>Resets user preferences to defaults while preserving one-time onboarding flags (<see cref="AppSettings.StarterSongsOffered"/> and <see cref="AppSettings.HasSeenAutoFingeringTip"/>).</summary>
+    public AppSettings Reset() => Update(static current => new AppSettings
+    {
+        StarterSongsOffered = current.StarterSongsOffered,
+        HasSeenAutoFingeringTip = current.HasSeenAutoFingeringTip
+    });
     /// <summary>Blocks until all previously queued background settings writes complete.</summary>
-    public void Flush() => _coordinator.Flush();
+    public void Flush()
+    {
+        TryScheduleDeferredRetry();
+        _coordinator.Flush();
+    }
     /// <summary>Asynchronously waits until all previously queued background settings writes complete.</summary>
-    public Task FlushAsync(CancellationToken cancellationToken = default) => _coordinator.FlushAsync(cancellationToken);
+    public Task FlushAsync(CancellationToken cancellationToken = default)
+    {
+        TryScheduleDeferredRetry();
+        return _coordinator.FlushAsync(cancellationToken);
+    }
     /// <summary>Blocks until all previously queued background settings writes complete or <paramref name="timeout"/> elapses.</summary>
-    public bool Flush(TimeSpan timeout) => _coordinator.Flush(timeout);
+    public bool Flush(TimeSpan timeout)
+    {
+        TryScheduleDeferredRetry();
+        return _coordinator.Flush(timeout);
+    }
 
     /// <summary>Normalizes <paramref name="settings"/> synchronously and queues a coalesced background write.</summary>
     public AppSettings EnqueueSave(AppSettings settings)
@@ -301,6 +334,7 @@ public sealed class SettingsStore
             _hasQueuedSave = true;
             _queuedBase = normalized;
             _queuedMutators?.Clear();
+            _hasDeferredRetry = false;
             ScheduleCoalescedFlushLocked();
         }
         return normalized;
@@ -313,7 +347,20 @@ public sealed class SettingsStore
         lock (_coalesceLock)
         {
             (_queuedMutators ??= []).Add(mutator);
+            _hasDeferredRetry = false;
             ScheduleCoalescedFlushLocked();
+        }
+    }
+
+    private void TryScheduleDeferredRetry()
+    {
+        lock (_coalesceLock)
+        {
+            if (_hasDeferredRetry && !_flushScheduled && (_hasQueuedSave || _queuedMutators is { Count: > 0 }))
+            {
+                _hasDeferredRetry = false;
+                ScheduleCoalescedFlushLocked();
+            }
         }
     }
 
@@ -339,7 +386,7 @@ public sealed class SettingsStore
                 mutators = new List<Func<AppSettings, AppSettings>>(_queuedMutators);
                 _queuedMutators.Clear();
             }
-            _hasQueuedSave = _flushScheduled = false;
+            _hasQueuedSave = _flushScheduled = _hasDeferredRetry = false;
             _queuedBase = null;
         }
         if (!hasSave && mutators is null)
@@ -356,16 +403,102 @@ public sealed class SettingsStore
                     target = (mutators[i](target) ?? throw new InvalidOperationException("Settings mutator must not return null.")).Normalize();
                 }
             }
-            _ = SaveCore(target);
+            _ = SaveCore(target, clearPendingQueue: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AppLog.Error(LogCategory, "Background settings persistence failed; saved settings were preserved.", ex);
+            lock (_coalesceLock)
+            {
+                if (!_hasQueuedSave)
+                {
+                    if (hasSave)
+                    {
+                        _hasQueuedSave = true;
+                        _queuedBase = baseSettings;
+                    }
+                    if (mutators is { Count: > 0 })
+                    {
+                        _queuedMutators ??= [];
+                        _queuedMutators.InsertRange(0, mutators);
+                    }
+                    _hasDeferredRetry = !_flushScheduled;
+                }
+            }
+            AppLog.Error(LogCategory, "Background settings persistence failed; update was re-queued and saved settings were preserved.", ex);
+            NotifyPersistenceFailed(ex);
+        }
+    }
+
+    private void NotifyPersistenceFailed(Exception ex)
+    {
+        Action<Exception>? handler = PersistenceFailed;
+        if (handler is null)
+        {
+            return;
+        }
+        try
+        {
+            handler(ex);
+        }
+        catch (Exception callbackEx) when (callbackEx is not OutOfMemoryException)
+        {
+            AppLog.Warn(LogCategory, "Settings persistence failure callback threw an exception.", callbackEx);
         }
     }
 
     private AppSettings UpdateCore(Func<AppSettings, AppSettings> mutator)
-        => SaveCore((mutator(LoadForUpdateCore()) ?? throw new InvalidOperationException("Settings mutator must not return null.")).Normalize());
+    {
+        bool hasSave;
+        AppSettings? baseSettings;
+        List<Func<AppSettings, AppSettings>>? deferred = null;
+        lock (_coalesceLock)
+        {
+            (hasSave, baseSettings) = (_hasQueuedSave, _queuedBase);
+            if (_queuedMutators is { Count: > 0 })
+            {
+                deferred = new List<Func<AppSettings, AppSettings>>(_queuedMutators);
+                _queuedMutators.Clear();
+            }
+            _hasQueuedSave = _hasDeferredRetry = false;
+            _queuedBase = null;
+        }
+        try
+        {
+            AppSettings target = hasSave ? baseSettings! : LoadForUpdateCore();
+            if (deferred is not null)
+            {
+                for (int i = 0; i < deferred.Count; i++)
+                {
+                    target = (deferred[i](target) ?? throw new InvalidOperationException("Settings mutator must not return null.")).Normalize();
+                }
+            }
+            return SaveCore((mutator(target) ?? throw new InvalidOperationException("Settings mutator must not return null.")).Normalize(), clearPendingQueue: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (hasSave || deferred is { Count: > 0 })
+            {
+                lock (_coalesceLock)
+                {
+                    if (!_hasQueuedSave)
+                    {
+                        if (hasSave)
+                        {
+                            _hasQueuedSave = true;
+                            _queuedBase = baseSettings;
+                        }
+                        if (deferred is { Count: > 0 })
+                        {
+                            _queuedMutators ??= [];
+                            _queuedMutators.InsertRange(0, deferred);
+                        }
+                        _hasDeferredRetry = !_flushScheduled;
+                    }
+                }
+            }
+            throw;
+        }
+    }
 
     private AppSettings LoadCore()
     {
@@ -441,18 +574,29 @@ public sealed class SettingsStore
                 settings = Remember(parsed.Normalize(), stamp);
                 return true;
             }
-            AtomicFileHelper.TryQuarantineCorruptFile(_settingsFilePath);
+            string? bakNull = AtomicFileHelper.TryQuarantineCorruptFile(_settingsFilePath);
+            _coordinator.LastRecoveryNotice = new StorageRecoveryNotice(SettingsFileName, bakNull, "Null settings.json quarantined and reset to defaults.", DateTime.UtcNow);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            AtomicFileHelper.TryQuarantineCorruptFile(_settingsFilePath, ex);
+            string? bakPath = AtomicFileHelper.TryQuarantineCorruptFile(_settingsFilePath, ex);
+            _coordinator.LastRecoveryNotice = new StorageRecoveryNotice(SettingsFileName, bakPath, "Corrupt settings.json quarantined and reset to defaults.", DateTime.UtcNow);
         }
         settings = Remember(new AppSettings().Normalize(), default);
         return true;
     }
 
-    private AppSettings SaveCore(AppSettings normalized)
+    private AppSettings SaveCore(AppSettings normalized, bool clearPendingQueue = true)
     {
+        if (clearPendingQueue)
+        {
+            lock (_coalesceLock)
+            {
+                _hasQueuedSave = _hasDeferredRetry = false;
+                _queuedBase = null;
+                _queuedMutators?.Clear();
+            }
+        }
         AtomicFileHelper.WriteAllTextAtomic(_settingsFilePath, JsonSerializer.Serialize(normalized, StavefallJsonContext.Default.AppSettings));
         _ = JsonIndexStore.TryProbeFastStat(_settingsFilePath, out FileStamp stamp);
         return Remember(normalized, stamp);

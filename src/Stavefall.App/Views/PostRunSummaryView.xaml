@@ -4,10 +4,16 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:controls="using:Stavefall.App.Controls"
-  xmlns:loc="using:Stavefall.App.Localization">
+  xmlns:loc="using:Stavefall.App.Localization"
+  xmlns:vm="using:Stavefall.App.ViewModels">
 
-  <Grid Background="{ThemeResource FluentSmokeOverlayBrush}">
-    <Border TabFocusNavigation="Cycle" Style="{StaticResource FluentDialogBorderStyle}" Shadow="{StaticResource FluentDialogShadow}" Translation="0,0,32" MaxWidth="650" MaxHeight="680" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
+  <UserControl.Resources>
+    <ThemeShadow x:Key="LocalDialogShadow" />
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid x:Name="SmokeBackdropGrid" Background="{ThemeResource FluentSmokeOverlayBrush}" />
+    <Border x:Name="SummaryDialogCard" TabFocusNavigation="Cycle" Style="{StaticResource FluentDialogBorderStyle}" Shadow="{StaticResource LocalDialogShadow}" Translation="0,0,128" MaxWidth="650" MaxHeight="680" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="*" />
@@ -17,9 +23,9 @@
         <ScrollViewer x:Name="SummaryScrollViewer" Grid.Row="0" VerticalScrollBarVisibility="Auto">
           <StackPanel Padding="24,20" Spacing="16">
             <StackPanel Spacing="4">
-              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryRunComplete, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding SongTitle}" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding SubtitleText}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryRunComplete, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding SongTitle}" Style="{StaticResource FluentTitleTextStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+              <TextBlock Text="{Binding SubtitleText}" Style="{StaticResource FluentBodyTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
 
             <Border Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="16">
@@ -28,70 +34,75 @@
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Spacing="2">
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryOverallAccuracy, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                  <TextBlock Text="{Binding AccuracyText}" FontSize="36" FontWeight="SemiBold" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Grid.Column="0" Spacing="4">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryOverallAccuracy, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding AccuracyText}" Style="{StaticResource FluentDisplayTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryMaxCombo, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" HorizontalAlignment="Right" />
-                  <TextBlock Text="{Binding MaxComboText}" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Right" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryMaxCombo, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" HorizontalAlignment="Right" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding MaxComboText}" Style="{StaticResource FluentSubtitleTextStyle}" HorizontalAlignment="Right" />
                 </StackPanel>
               </Grid>
             </Border>
 
-            <Grid ColumnSpacing="8">
+            <Grid x:Name="GradeTilesGrid" ColumnSpacing="8" RowSpacing="8">
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="GradeCol0" Width="*" />
+                <ColumnDefinition x:Name="GradeCol1" Width="*" />
+                <ColumnDefinition x:Name="GradeCol2" Width="*" />
+                <ColumnDefinition x:Name="GradeCol3" Width="*" />
+                <ColumnDefinition x:Name="GradeCol4" Width="*" />
               </Grid.ColumnDefinitions>
-              <Border Grid.Column="0" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="10,8">
-                <StackPanel>
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryPerfect, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentWarningTextBrush}" />
-                  <TextBlock Text="{Binding PerfectCount}" Style="{StaticResource SubtitleTextBlockStyle}" />
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Border x:Name="GradePerfectTile" Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryPerfect, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentWarningTextBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding PerfectCount}" Style="{StaticResource FluentSubtitleTextStyle}" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="1" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="10,8">
-                <StackPanel>
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryGood, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentSuccessTextBrush}" />
-                  <TextBlock Text="{Binding GoodCount}" Style="{StaticResource SubtitleTextBlockStyle}" />
+              <Border x:Name="GradeGoodTile" Grid.Row="0" Grid.Column="1" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryGood, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentSuccessTextBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding GoodCount}" Style="{StaticResource FluentSubtitleTextStyle}" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="2" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="10,8">
-                <StackPanel>
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryOk, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentInfoTextBrush}" />
-                  <TextBlock Text="{Binding OkCount}" Style="{StaticResource SubtitleTextBlockStyle}" />
+              <Border x:Name="GradeOkTile" Grid.Row="0" Grid.Column="2" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryOk, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentInfoTextBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding OkCount}" Style="{StaticResource FluentSubtitleTextStyle}" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="3" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="10,8">
-                <StackPanel>
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryMissed, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" />
-                  <TextBlock Text="{Binding MissCount}" Style="{StaticResource SubtitleTextBlockStyle}" />
+              <Border x:Name="GradeMissedTile" Grid.Row="0" Grid.Column="3" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryMissed, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding MissCount}" Style="{StaticResource FluentSubtitleTextStyle}" />
                 </StackPanel>
               </Border>
-              <Border Grid.Column="4" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="10,8">
-                <StackPanel>
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryWrong, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" />
-                  <TextBlock Text="{Binding WrongNoteCount}" Style="{StaticResource SubtitleTextBlockStyle}" />
+              <Border x:Name="GradeWrongTile" Grid.Row="0" Grid.Column="4" Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,8">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryWrong, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding WrongNoteCount}" Style="{StaticResource FluentSubtitleTextStyle}" />
                 </StackPanel>
               </Border>
             </Grid>
 
             <StackPanel Visibility="{Binding HasMistakeBars, Converter={StaticResource BoolToVisibility}}" Spacing="8">
-              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryBarsToPracticeNext, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.SummaryBarsToPracticeNext, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level2" />
               <ItemsControl ItemsSource="{Binding TopMistakeBars}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="10,8" Margin="0,0,0,6">
-                      <Grid>
+                  <DataTemplate x:DataType="vm:BarMistakeItemViewModel">
+                    <Border Style="{StaticResource FluentCardSecondaryBorderStyle}" Padding="12,8" Margin="0,0,0,8">
+                      <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="*" />
                           <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding BarLabel}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Grid.Column="1" Text="{Binding MistakeCountText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" />
+                        <TextBlock Grid.Column="0" Text="{x:Bind BarLabel, Mode=OneTime}" Style="{StaticResource FluentBodyStrongTextStyle}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind MistakeCountText, Mode=OneTime}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentDangerTextBrush}" />
                       </Grid>
                     </Border>
                   </DataTemplate>
@@ -102,12 +113,12 @@
         </ScrollViewer>
 
         <Border Grid.Row="1" Style="{StaticResource FluentDialogFooterStyle}">
-          <controls:WrapPanel HorizontalSpacing="6" VerticalSpacing="8" HorizontalAlignment="Right">
-            <Button x:Name="LoopWorstBarButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="LoopWorstBarButton" AutomationProperties.Name="Loop this bar" IsEnabled="{Binding CanLoopWorstBar}" ToolTipService.ToolTip="{Binding LoopWorstBarTooltip}" Command="{Binding LoopWorstBarCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryLoopWorstBar, Mode=OneWay}" />
-            <Button x:Name="SummaryPracticeAgainButton" Style="{StaticResource FluentAccentTouchButtonStyle}" AutomationProperties.AutomationId="SummaryPracticeAgainButton" AutomationProperties.Name="Practice again" Command="{Binding PracticeAgainCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryPracticeAgain, Mode=OneWay}" />
-            <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="SummaryViewProgressButton" AutomationProperties.Name="View progress" Command="{Binding ViewProgressCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryViewProgress, Mode=OneWay}" />
-            <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="SummaryBackToLibraryButton" AutomationProperties.Name="Back to library" Command="{Binding BackToLibraryCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryBackToLibrary, Mode=OneWay}" />
-            <Button Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="SummaryDismissButton" AutomationProperties.Name="Close summary" Command="{Binding DismissCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryClose, Mode=OneWay}" />
+          <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" HorizontalAlignment="Right">
+            <Button x:Name="LoopWorstBarButton" Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="LoopWorstBarButton" IsEnabled="{Binding CanLoopWorstBar}" ToolTipService.ToolTip="{Binding LoopWorstBarTooltip}" Command="{Binding LoopWorstBarCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryLoopWorstBar, Mode=OneWay, FallbackValue=''}" />
+            <Button x:Name="SummaryPracticeAgainButton" Style="{StaticResource FluentAccentTouchButtonStyle}" AutomationProperties.AutomationId="SummaryPracticeAgainButton" Command="{Binding PracticeAgainCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryPracticeAgain, Mode=OneWay, FallbackValue=''}" />
+            <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="SummaryViewProgressButton" Command="{Binding ViewProgressCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryViewProgress, Mode=OneWay, FallbackValue=''}" />
+            <Button Style="{StaticResource FluentTouchButtonStyle}" AutomationProperties.AutomationId="SummaryBackToLibraryButton" Command="{Binding BackToLibraryCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryBackToLibrary, Mode=OneWay, FallbackValue=''}" />
+            <Button Style="{StaticResource FluentSubtleButtonStyle}" AutomationProperties.AutomationId="SummaryDismissButton" Command="{Binding DismissCommand}" Content="{x:Bind loc:LocalizationService.Instance.SummaryClose, Mode=OneWay, FallbackValue=''}" />
           </controls:WrapPanel>
         </Border>
       </Grid>

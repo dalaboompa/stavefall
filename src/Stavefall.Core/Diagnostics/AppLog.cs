@@ -27,6 +27,33 @@ public static class AppLog
     /// <summary>Writes an error diagnostic entry. Never throws.</summary>
     public static void Error(string category, string message, Exception? exception = null) => WriteCore("ERROR", category, message, exception);
 
+    /// <summary>Redacts local user profile and local app-data path prefixes from diagnostic text so usernames are not leaked in logs or crash reports.</summary>
+    public static string RedactSensitivePaths(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return text ?? string.Empty;
+        }
+        string result = text;
+        result = ReplacePathPrefix(result, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "%LOCALAPPDATA%");
+        result = ReplacePathPrefix(result, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "%USERPROFILE%");
+        return result;
+    }
+
+    private static string ReplacePathPrefix(string text, string? sensitiveRoot, string placeholder)
+    {
+        if (string.IsNullOrWhiteSpace(sensitiveRoot))
+        {
+            return text;
+        }
+        string trimmed = sensitiveRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (trimmed.Length < 4 || !text.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+        {
+            return text;
+        }
+        return text.Replace(trimmed, placeholder, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void WriteCore(string level, string category, string message, Exception? exception)
     {
         ILogSink? sink = Volatile.Read(ref s_sink);

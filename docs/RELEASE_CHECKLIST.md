@@ -1,6 +1,6 @@
-# Stavefall v1.0 External Release Checklist
+# Stavefall External Release Checklist
 
-This checklist covers the external Microsoft Partner Center, GitHub Pages, and clean-host Windows App Certification Kit (WACK) steps required to publish Stavefall `1.0.0`. All in-repository code, packaging scripts, notices, and store copy are maintained locally; the steps below require external accounts or tooling not present in the local/headless environment.
+This checklist covers the external Microsoft Partner Center, GitHub Pages, and clean-host Windows App Certification Kit (WACK) steps required to publish a Stavefall release (such as `1.4.0`). All in-repository code, packaging scripts, notices, and 8-language store copy are maintained locally; the steps below require external accounts or tooling not present in the local/headless environment.
 
 ---
 
@@ -21,8 +21,12 @@ Run these commands from the repository root (`Stavefall`) after all Wave 1–3 m
   pwsh -File build.ps1
   ```
   Verify `0` warnings/errors, all `Stavefall.Core.Tests`, `Stavefall.App.Tests`, and `Stavefall.E2E.Tests` pass, `Melanchall.DryWetMidi.Nativeless` is absent from published runtime payloads, and fresh hook-free `dist\Stavefall-win-x64.zip` and `dist\Stavefall-win-arm64.zip` exist under the `< 150 MiB` budget.
-- [x] **WinUI 3 Store screenshots:**
-  Verify `docs/images/practice-falling-notes.png`, `docs/images/practice-split-view.png`, and `docs/images/progress-and-settings.png` (and Partner Center 1920x1080 captures from `Category=StoreScreenshots`) reflect the final WinUI 3 / Fluent 2 UI.
+- [ ] **WinUI 3 Store screenshots & 8-language listing validation:**
+  Verify `docs/images/practice-falling-notes.png`, `docs/images/practice-split-view.png`, `docs/images/practice-auto-fingering.png`, and `docs/images/progress-and-settings.png` (and all 8-language Partner Center 1920x1080 captures from `Category=StoreScreenshots` / `Category=LocalizedStoreShowcase`) reflect the final WinUI 3 / Fluent 2 UI, then run:
+  ```powershell
+  python -B scripts/verify-branding-assets.py
+  python -B scripts/build-store-import.py --validate-only
+  ```
 
 ---
 
@@ -40,7 +44,7 @@ Run these commands from the repository root (`Stavefall`) after all Wave 1–3 m
   ```powershell
   pwsh -File scripts/build-msix.ps1 -ForStore
   ```
-  Confirm `scripts/build-msix.ps1` passes single-PRI `MakePri` merging (`resfiles` image indexing), unreferenced `.winmd` stripping, `Verify-ProjectAssets`, `Assert-NoBenchmarkHook`, and payload size gates (`<= 280 MiB` unpacked per architecture, `< 200 MiB` `.msix`, `< 350 MiB` `.msixbundle`), producing `dist\msix\Stavefall_1.0.0.0.msixbundle`.
+  Confirm `scripts/build-msix.ps1` passes single-PRI `MakePri` merging (`resfiles` image indexing), unreferenced `.winmd` stripping, `Verify-ProjectAssets`, `Assert-NoBenchmarkHook`, and payload size gates (`<= 280 MiB` unpacked per architecture, `< 200 MiB` `.msix`, `< 350 MiB` `.msixbundle`), producing `dist\msix\Stavefall_<version>.0.msixbundle` (e.g., `Stavefall_1.4.0.0.msixbundle`).
 
 ---
 
@@ -55,7 +59,7 @@ Run WACK from an **Administrator PowerShell** window on a Windows 10/11 host wit
   *(Or run manually against the built bundle:)*
   ```powershell
   & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" reset
-  & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath "dist\msix\Stavefall_1.0.0.0.msixbundle" -reportoutputpath "dist\msix\wack-report.xml"
+  & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath "dist\msix\Stavefall_<version>.0.msixbundle" -reportoutputpath "dist\msix\wack-report.xml"
   ```
 - [x] Inspect `dist\msix\wack-report.xml` and confirm `OVERALL_RESULT` is **`PASS`** (`23/24` tests passing including Test 45 `App resources` and Test 58 `General metadata correctness`, with `0` `Stavefall.*.dll` hits in optional Test 88).
 - [ ] Verify `.mid`, `.midi`, `.musicxml`, and `.mxl` file associations, launch-from-Explorer file activation, **Open Logs** (`LocalCache\Local\Stavefall\logs`), **Built-in Piano** audio output, and **Restore Backup** on a clean Windows 10/11 test install (using `-SignForLocalTest` on a non-Store test bundle).
@@ -64,7 +68,7 @@ Run WACK from an **Administrator PowerShell** window on a Windows 10/11 host wit
 
 ## 4. GitHub Pages Verification (`docs/`)
 
-`docs/_config.yml` excludes internal planning/architecture/store files (`STORE_LISTING.md`, `WINUI3_FLUENT2_MIGRATION_PLAN.md`, `ARCHITECTURE.md`, `DEVELOPER_GUIDE.md`, `RELEASE_CHECKLIST.md`) so only user-facing pages (`index`, `USER_GUIDE`, `privacy`, `support`) are published.
+`docs/_config.yml` excludes internal engineering, formal-proof, and store-copy files (`STORE_LISTING.md`, `STORE_LISTING_LOCALIZED.md`, `INVARIANTS_AND_PROOFS.md`, `ARCHITECTURE.md`, `DEVELOPER_GUIDE.md`, `RELEASE_CHECKLIST.md`) so only user-facing pages (`index`, `USER_GUIDE`, `privacy`, `support`) are published.
 
 - [ ] Confirm repository **Settings → Pages** deploys from `main` branch, `/docs` folder.
 - [ ] Verify live HTTPS URLs match `src/Stavefall.App/AppLinks.cs` and return HTTP `200` with rendered content:
@@ -77,8 +81,8 @@ Run WACK from an **Administrator PowerShell** window on a Windows 10/11 host wit
 
 ## 5. Partner Center Submission & Tagging
 
-- [ ] Upload `dist\msix\Stavefall_1.0.0.0.msixbundle` (unsigned; Microsoft Store signs upon certification).
-- [ ] Populate **Store listings → English (United States)** from `docs/STORE_LISTING.md` (Short description, Description, What's new, Product features, 1920x1080 screenshots, Search terms, System requirements, Category, Privacy & Support URLs).
+- [ ] Upload `dist\msix\Stavefall_<version>.0.msixbundle` (unsigned; Microsoft Store signs upon certification).
+- [ ] Build and validate the 8-language Partner Center import package from `docs/STORE_LISTING.md` and `docs/STORE_LISTING_LOCALIZED.md` via `python -B scripts/build-store-import.py` (verifying Short description, Description, What's new ≤ 1,500 chars, 19 Product features, 8 localized 1920x1080 screenshots, 7 Search terms, System requirements, Category, and Privacy & Support URLs across `en-US`, `zh-CN`, `ja-JP`, `ko-KR`, `es-ES`, `fr-FR`, `de-DE`, and `ar-SA`).
 - [ ] Paste the **Restricted Capability Justification (`runFullTrust`)** from `docs/STORE_LISTING.md` into Partner Center's restricted capability justification prompt.
 - [ ] Complete the IARC age rating questionnaire, pricing/markets, and submit for certification.
-- [ ] Once `Directory.Build.props` (`<Version>1.0.0</Version>`) and `CHANGELOG.md` (`[1.0.0]`) are finalized on the release commit, create and push tag `v1.0.0`.
+- [ ] Once `Directory.Build.props` (`<Version>1.4.0</Version>`) and `CHANGELOG.md` (`[1.4.0]`) are finalized on the release commit, create and push tag `v1.4.0`.

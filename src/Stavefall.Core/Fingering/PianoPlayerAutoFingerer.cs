@@ -6,6 +6,7 @@ namespace Stavefall.Core.Fingering;
 public static class PianoPlayerAutoFingerer
 {
     private const int ParallelHandNoteThreshold = 256;
+    private const double HumanizedChordToleranceMs = 15.0;
 
     /// <summary>Generates fingerings for <paramref name="song"/> using each note's <see cref="SongNote.DefaultHand"/>.</summary>
     public static AutoFingeringResult Generate(SongModel song, AutoFingeringOptions? options = null, IProgress<AutoFingeringProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -104,13 +105,17 @@ public static class PianoPlayerAutoFingerer
         }
 
         PianoPlayerNoteOutput[]? rightOutputs = null, leftOutputs = null;
-        bool hasRight = runRight && rightBuild.Notes.Length > 0, hasLeft = runLeft && leftBuild.Notes.Length > 0;
-        if (hasRight && hasLeft && progress is null && (rightBuild.Notes.Length + leftBuild.Notes.Length) >= ParallelHandNoteThreshold)
+        bool hasRight = runRight && rightBuild.TotalInRange > 0, hasLeft = runLeft && leftBuild.TotalInRange > 0;
+        if (hasRight && hasLeft && (rightBuild.Notes.Length + leftBuild.Notes.Length) >= ParallelHandNoteThreshold)
         {
+            int step = Math.Max(1, totalToProcess / 200);
+            ParallelProgressTracker? tracker = progress is not null ? new ParallelProgressTracker(progress, totalToProcess, step) : null;
+            Action<int, int, int>? rhCb = tracker is not null ? tracker.CreateHandCallback(HandAssignment.Right, rightBuild.TotalInRange - rightBuild.InRangeCount) : null;
+            Action<int, int, int>? lhCb = tracker is not null ? tracker.CreateHandCallback(HandAssignment.Left, leftBuild.TotalInRange - leftBuild.InRangeCount) : null;
             Parallel.Invoke(
                 new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = 2 },
-                () => rightOutputs = RunHandOptimizer(HandAssignment.Right, normalized, rightBuild.Notes, null, cancellationToken),
-                () => leftOutputs = RunHandOptimizer(HandAssignment.Left, normalized, leftBuild.Notes, null, cancellationToken));
+                () => rightOutputs = RunHandOptimizer(HandAssignment.Right, normalized, rightBuild.Notes, rhCb, cancellationToken),
+                () => leftOutputs = RunHandOptimizer(HandAssignment.Left, normalized, leftBuild.Notes, lhCb, cancellationToken));
         }
         else
         {
@@ -185,11 +190,28 @@ public static class PianoPlayerAutoFingerer
 
         for (int cursor = 0; cursor < handNoteIndices.Count;)
         {
-            long onsetTick = notes[handNoteIndices[cursor]].StartTick;
+            SongNote firstNote = notes[handNoteIndices[cursor]];
+            long onsetTick = firstNote.StartTick;
+            double onsetMs = firstNote.StartTimeMs;
             int groupEnd = cursor + 1;
-            while (groupEnd < handNoteIndices.Count && notes[handNoteIndices[groupEnd]].StartTick == onsetTick)
+            while (groupEnd < handNoteIndices.Count)
             {
-                groupEnd++;
+                SongNote cand = notes[handNoteIndices[groupEnd]];
+                if (cand.StartTick == onsetTick)
+                {
+                    groupEnd++;
+                    continue;
+                }
+                double dtMs = cand.StartTimeMs - onsetMs;
+                if (dtMs >= 0.0 && dtMs <= HumanizedChordToleranceMs
+                    && cand.NoteNumber != firstNote.NoteNumber
+                    && cand.StartTick < firstNote.EndTick
+                    && firstNote.DurationMs > 0.0 && dtMs < firstNote.DurationMs * 0.5)
+                {
+                    groupEnd++;
+                    continue;
+                }
+                break;
             }
             scratch.Clear();
             if (groupEnd - cursor == 1)
@@ -255,11 +277,13 @@ public static class PianoPlayerAutoFingerer
                 {
                     inRangeCount++;
                 }
+                // Preserve out-of-range existing fingerings as read-only boundary anchors so partial bar ranges connect smoothly at entry and exit barlines.
+                byte anchor = inRange ? GetAnchor(noteIdx, existing, keepAnchors) : GetAnchor(noteIdx, existing, keepAnchors: true);
                 double durBeats = Math.Max(0.0, note.DurationTicks / (double)ppqn);
                 sequence.Add(new PianoPlayerNoteInput(
                     noteIdx, note.NoteNumber, PianoPlayerKeyboard.GetKeyPositionCm(note.NoteNumber), PianoPlayerKeyboard.IsBlackKey(note.NoteNumber),
                     isChord ? onsetBeats - (stagger * (count - j - 1)) : onsetBeats, isChord ? durBeats + (stagger * (count - 1)) : durBeats,
-                    barNum, isChord, chordId, j, count, inRange ? GetAnchor(noteIdx, existing, keepAnchors) : (byte)0));
+                    barNum, isChord, chordId, j, count, anchor));
             }
             cursor = groupEnd;
         }
@@ -297,6 +321,40 @@ public static class PianoPlayerAutoFingerer
                     handCount++;
                 }
             }
+        }
+    }
+
+    private sealed class ParallelProgressTracker(IProgress<AutoFingeringProgress> progress, int total, int step)
+    {
+        private readonly Lock _sync = new();
+        private int _completed;
+        private int _lastReported;
+
+        public Action<int, int, int> CreateHandCallback(HandAssignment hand, int extraDups)
+        {
+            int handPrevDone = 0;
+            return (done, handTotal, bar) =>
+            {
+                int delta = Math.Max(0, done - handPrevDone);
+                handPrevDone = done;
+                if (done == handTotal && extraDups > 0)
+                {
+                    delta += extraDups;
+                }
+                if (delta <= 0)
+                {
+                    return;
+                }
+                lock (_sync)
+                {
+                    int overall = Math.Min(total, _completed += delta);
+                    if (_lastReported == 0 || overall == total || (overall - _lastReported) >= step)
+                    {
+                        _lastReported = overall;
+                        progress.Report(new AutoFingeringProgress(hand, overall, total, bar));
+                    }
+                }
+            };
         }
     }
 

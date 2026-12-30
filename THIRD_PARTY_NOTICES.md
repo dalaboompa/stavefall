@@ -10,7 +10,7 @@ Stavefall ships as a self-contained `.NET 10` WinUI 3 desktop application:
 
 - **`.NET 10` Runtime (`Microsoft.NETCore.App` / `Microsoft.WindowsDesktop.App`):** MIT License — © .NET Foundation and Contributors (`https://github.com/dotnet/runtime`).
 
-The following 21 NuGet packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0-windows10.0.19041.0/win-x64` and `net10.0-windows10.0.19041.0/win-arm64`). `Stavefall.Core` and `Stavefall.Midi` are pure managed IL with zero third-party NuGet dependencies and zero native binaries. Unused optional Windows App SDK leaf payloads (`AI`, `ML`, `Search`, `Widgets`, and native WinML/ONNX Runtime/DirectML binaries) are excluded from self-contained release payloads at build/publish time.
+The following 22 NuGet packages appear in `src/Stavefall.App/obj/project.assets.json` (`net10.0-windows10.0.19041.0/win-x64` and `net10.0-windows10.0.19041.0/win-arm64`). `Stavefall.Core` and `Stavefall.Midi` are pure managed IL with zero third-party NuGet dependencies and zero native binaries. Unused optional Windows App SDK leaf payloads (`AI`, `ML`, `Search`, `Widgets`, native `WebView2Loader.dll`, `System.Numerics.Tensors`, and native WinML/ONNX Runtime/DirectML binaries) are excluded from self-contained release payloads at build/publish time.
 
 | Package | Version | License | Copyright / Author | Project URL |
 |---|---|---|---|---|
@@ -19,6 +19,7 @@ The following 21 NuGet packages appear in `src/Stavefall.App/obj/project.assets.
 | `Microsoft.Windows.AI.MachineLearning` | 2.5.103 | Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/windowsml |
 | `Microsoft.Windows.SDK.BuildTools` | 10.0.26100.4654 | Microsoft Software License (Build Tooling) | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
 | `Microsoft.Windows.SDK.BuildTools.MSIX` | 1.7.251221100 | Microsoft Software License (Build Tooling) | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
+| `Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer` | 0.9.0 | MIT (Build Tooling — `PrivateAssets="all"`, not shipped) | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WinAppCli |
 | `Microsoft.WindowsAppSDK` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
 | `Microsoft.WindowsAppSDK.AI` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |
 | `Microsoft.WindowsAppSDK.Base` | 2.7.2 | MIT / Microsoft Software License | © Microsoft Corporation. All rights reserved. | https://github.com/microsoft/WindowsAppSDK |

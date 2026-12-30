@@ -1,25 +1,33 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Channels;
 using Stavefall.Core.Diagnostics;
 
 namespace Stavefall.Core.Storage;
 
-/// <summary>Single-writer FIFO <see cref="Channel{T}"/> coordinator keyed by canonical storage file path.</summary>
+/// <summary>Single-writer FIFO <see cref="Channel{T}"/> coordinator keyed by canonical storage file path, with cross-process mutex serialization.</summary>
 internal sealed class StoragePathCoordinator
 {
     private const string LogCategory = AtomicFileHelper.LogCategory;
+    private static readonly TimeSpan CrossProcessMutexTimeout = TimeSpan.FromSeconds(10);
     private static readonly Lock TableSync = new();
     private static readonly Dictionary<string, WeakReference<StoragePathCoordinator>> Coordinators = new(StringComparer.OrdinalIgnoreCase);
     private static readonly AsyncLocal<ActiveCoordinatorNode?> ActiveWorkerNodes = new();
     private readonly Channel<Func<Task>> _channel = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false, AllowSynchronousContinuations = false });
     private readonly AsyncGate _execGate = new();
     private readonly Lock _workerLock = new();
-    private readonly string _canonicalPath;
-    private bool _workerRunning;
+    private readonly string _canonicalPath, _crossProcessMutexName;
+    private bool _workerRunning, _crossProcessMutexUnavailable;
     private int _pendingOrActiveCount, _ownerThreadId;
     private object? _lastKnownGood, _indexCache;
+    private StorageRecoveryNotice? _lastRecoveryNotice;
 
-    private StoragePathCoordinator(string canonicalPath) => _canonicalPath = canonicalPath;
+    private StoragePathCoordinator(string canonicalPath)
+    {
+        _canonicalPath = canonicalPath;
+        _crossProcessMutexName = GetCrossProcessMutexName(canonicalPath);
+    }
 
     internal string CanonicalPath => _canonicalPath;
     internal object? LastKnownGood
@@ -29,6 +37,18 @@ internal sealed class StoragePathCoordinator
     internal object? IndexCache
     {
         get => Volatile.Read(ref _indexCache); set => Volatile.Write(ref _indexCache, value);
+    }
+    internal StorageRecoveryNotice? LastRecoveryNotice
+    {
+        get => Volatile.Read(ref _lastRecoveryNotice); set => Volatile.Write(ref _lastRecoveryNotice, value);
+    }
+
+    internal static string GetCrossProcessMutexName(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        string normalized = Path.GetFullPath(filePath).ToUpperInvariant();
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+        return "Local\\Stavefall.Storage." + Convert.ToHexString(hash.AsSpan(0, 8));
     }
 
     internal static int ActiveCoordinatorTableCount
@@ -102,6 +122,40 @@ internal sealed class StoragePathCoordinator
         }
     }
 
+    internal static T ExecuteMultiSync<T>(IReadOnlyList<string> filePaths, Func<T> work)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        ArgumentNullException.ThrowIfNull(work);
+        if (filePaths.Count == 0)
+        {
+            return work();
+        }
+        var unique = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < filePaths.Count; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(filePaths[i]))
+            {
+                unique.Add(Path.GetFullPath(filePaths[i]));
+            }
+        }
+        if (unique.Count == 0)
+        {
+            return work();
+        }
+        var coords = new StoragePathCoordinator[unique.Count];
+        int idx = 0;
+        foreach (string path in unique)
+        {
+            coords[idx++] = ForPath(path);
+        }
+        return ExecuteNested(coords, 0, work);
+    }
+
+    private static T ExecuteNested<T>(StoragePathCoordinator[] coords, int index, Func<T> work)
+        => index >= coords.Length
+            ? work()
+            : coords[index].ExecuteSync(() => ExecuteNested(coords, index + 1, work));
+
     internal void ExecuteSync(Action work) => _ = ExecuteSync(work, static a => { a(); return true; });
     internal T ExecuteSync<T>(Func<T> work) => ExecuteSync(work, static f => f());
 
@@ -127,7 +181,7 @@ internal sealed class StoragePathCoordinator
                     Volatile.Write(ref _ownerThreadId, tid);
                     try
                     {
-                        return work(state);
+                        return RunWithCrossProcessLock(state, work);
                     }
                     finally
                     {
@@ -194,7 +248,7 @@ internal sealed class StoragePathCoordinator
                 await _execGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 acquired = true;
                 Volatile.Write(ref _ownerThreadId, Environment.CurrentManagedThreadId);
-                tcs.TrySetResult(work());
+                tcs.TrySetResult(RunWithCrossProcessLock(work, static f => f()));
             }
             catch (OperationCanceledException oce)
             {
@@ -255,7 +309,7 @@ internal sealed class StoragePathCoordinator
         Volatile.Write(ref _ownerThreadId, Environment.CurrentManagedThreadId);
         try
         {
-            work();
+            _ = RunWithCrossProcessLock(work, static a => { a(); return true; });
         }
         catch (Exception ex)
         {
@@ -265,6 +319,57 @@ internal sealed class StoragePathCoordinator
         {
             Volatile.Write(ref _ownerThreadId, 0);
             _execGate.Release();
+        }
+    }
+
+    private Mutex? TryOpenCrossProcessMutex()
+    {
+        if (Volatile.Read(ref _crossProcessMutexUnavailable))
+        {
+            return null;
+        }
+        try
+        {
+            return new Mutex(initiallyOwned: false, name: _crossProcessMutexName);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException or PlatformNotSupportedException)
+        {
+            Volatile.Write(ref _crossProcessMutexUnavailable, true);
+            AppLog.Warn(LogCategory, $"Cross-process storage mutex '{_crossProcessMutexName}' unavailable; falling back to in-process coordination.", ex);
+            return null;
+        }
+    }
+
+    private TResult RunWithCrossProcessLock<TState, TResult>(TState state, Func<TState, TResult> work)
+    {
+        using Mutex? mutex = TryOpenCrossProcessMutex();
+        bool owned = false;
+        if (mutex is not null)
+        {
+            try
+            {
+                owned = mutex.WaitOne(CrossProcessMutexTimeout);
+            }
+            catch (AbandonedMutexException)
+            {
+                AppLog.Warn(LogCategory, $"Recovered abandoned cross-process storage lock for '{Path.GetFileName(_canonicalPath)}'.");
+                owned = true;
+            }
+            if (!owned)
+            {
+                throw new IOException($"Timed out waiting for cross-process storage lock for '{Path.GetFileName(_canonicalPath)}'.");
+            }
+        }
+        try
+        {
+            return work(state);
+        }
+        finally
+        {
+            if (owned && mutex is not null)
+            {
+                mutex.ReleaseMutex();
+            }
         }
     }
 

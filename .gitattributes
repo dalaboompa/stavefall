@@ -11,11 +11,22 @@
 # Binary assets
 *.mid binary
 *.midi binary
+*.mxl binary
 *.otf binary
 *.ttf binary
 *.png binary
 *.jpg binary
 *.ico binary
 *.zip binary
+*.msix binary
+*.msixbundle binary
+*.msixupload binary
+*.appx binary
+*.appxbundle binary
+*.pri binary
+*.xbf binary
+*.winmd binary
+*.pfx binary
+*.cer binary
 *.dll binary
 *.exe binary

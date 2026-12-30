@@ -1,7 +1,9 @@
 using System.IO;
 using System.Reflection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 using Stavefall.App.Controls;
 using Stavefall.App.Diagnostics;
 using Stavefall.App.Localization;
@@ -9,8 +11,6 @@ using Stavefall.App.Platform;
 using Stavefall.App.ViewModels;
 using Stavefall.Core.Storage;
 using Stavefall.Midi.Devices;
-using Windows.Storage;
-using Windows.Storage.Pickers;
 using Windows.System;
 using WinRT.Interop;
 
@@ -20,16 +20,19 @@ namespace Stavefall.App.Views;
 public sealed partial class SettingsView : UserControl
 {
     private const double CompactCardBreakpointPx = 680.0;
+    private const double ReadinessCompactBreakpointPx = 900.0;
+    private const double BackupCardCompactBreakpointPx = 1040.0;
     private WinUiInputPaneController? _inputPaneController;
-    private bool _noticesLoaded, _languageSubscribed;
+    private bool _noticesLoaded, _languageSubscribed, _isBackupOrRestoreRunning;
     private bool? _isCompactCards;
+    private bool? _isReadinessCompact;
+    private bool? _isBackupCompact;
 
     /// <summary>Initializes a new instance of <see cref="SettingsView"/>.</summary>
     public SettingsView()
     {
         InitializeComponent();
-        Version? v = Assembly.GetExecutingAssembly().GetName().Version;
-        AppVersionText.Text = $"{(v is not null ? $"Stavefall v{v.Major}.{v.Minor}.{v.Build}" : "Stavefall")} · MIDI Backend: {MidiBackendInfo.BackendName}";
+        UpdateVersionCaption();
         Loaded += OnViewLoaded;
         SizeChanged += OnViewSizeChanged;
         Unloaded += OnViewUnloaded;
@@ -42,6 +45,13 @@ public sealed partial class SettingsView : UserControl
     {
         SettingsContrastThemeNotice.Visibility = isHighContrast ? Visibility.Visible : Visibility.Collapsed;
         SettingsContrastThemeNotice.IsOpen = isHighContrast;
+    }
+
+    private void UpdateVersionCaption()
+    {
+        Version? v = Assembly.GetExecutingAssembly().GetName().Version;
+        string versionText = v is not null ? $"Stavefall v{v.Major}.{v.Minor}.{v.Build}" : "Stavefall";
+        AppVersionText.Text = LocalizationService.Format("Midi_BackendCaptionFormat", versionText, MidiBackendInfo.BackendName);
     }
 
     private void OnViewLoaded(object sender, RoutedEventArgs e)
@@ -70,6 +80,7 @@ public sealed partial class SettingsView : UserControl
 
     private void OnLocalizationLanguageChanged()
     {
+        UpdateVersionCaption();
         RefreshComboBoxItemTemplate(SettingsOutputModeComboBox);
         RefreshComboBoxItemTemplate(PlayModeStartReadinessComboBox);
         RefreshComboBoxItemTemplate(SettingsThemeComboBox);
@@ -86,32 +97,48 @@ public sealed partial class SettingsView : UserControl
             return;
         }
         bool compact = e.NewSize.Width < CompactCardBreakpointPx;
-        if (compact == _isCompactCards)
+        bool readinessCompact = e.NewSize.Width < ReadinessCompactBreakpointPx;
+        bool backupCompact = e.NewSize.Width < BackupCardCompactBreakpointPx;
+
+        if (compact != _isCompactCards)
         {
-            return;
-        }
-        _isCompactCards = compact;
-        UpdateAutoFingeringComboBoxSizing(compact);
-        foreach (UIElement child in SettingsCardsPanel.Children)
-        {
-            if (child is SettingsCard card)
+            _isCompactCards = compact;
+            foreach (UIElement child in SettingsCardsPanel.Children)
             {
-                card.SetCompact(compact);
+                if (child is SettingsCard card && !ReferenceEquals(card, LibraryBackupCard))
+                {
+                    card.SetCompact(compact);
+                }
             }
+            ApplyResponsiveCard(RightHandHexCtrlCol, RightHandHexTextBox, compact);
+            ApplyResponsiveCard(LeftHandHexCtrlCol, LeftHandHexTextBox, compact);
+            UpdateTimingWindowsLayout(compact);
+            RightHandPresetList.Padding = LeftHandPresetList.Padding = compact ? new Thickness(0) : new Thickness(44, 0, 0, 0);
         }
-        ApplyResponsiveCard(PlayModeReadinessCtrlCol, PlayModeReadinessActionsPanel, compact);
+
+        if (readinessCompact != _isReadinessCompact)
+        {
+            _isReadinessCompact = readinessCompact;
+            ApplyResponsiveCard(PlayModeReadinessCtrlCol, PlayModeReadinessActionsPanel, readinessCompact);
+        }
+
+        if (backupCompact != _isBackupCompact)
+        {
+            _isBackupCompact = backupCompact;
+            LibraryBackupCard.SetCompact(backupCompact);
+        }
     }
 
-    private void UpdateAutoFingeringComboBoxSizing(bool compact)
+    private void UpdateTimingWindowsLayout(bool compact)
     {
-        double minWidth = compact ? 0.0 : 200.0;
-        double maxWidth = compact ? double.PositiveInfinity : 260.0;
-        SettingsDefaultHandSizeComboBox.MinWidth = minWidth;
-        SettingsDefaultHandSizeComboBox.MaxWidth = maxWidth;
-        SettingsDefaultFingeringDepthComboBox.MinWidth = minWidth;
-        SettingsDefaultFingeringDepthComboBox.MaxWidth = maxWidth;
-        SettingsDefaultHandScopeComboBox.MinWidth = minWidth;
-        SettingsDefaultHandScopeComboBox.MaxWidth = maxWidth;
+        TimingWindowsGrid.Padding = compact ? new Thickness(0) : new Thickness(36, 0, 0, 0);
+        TimingWindowsGrid.ColumnSpacing = compact ? 0.0 : 12.0;
+        TimingGoodCol.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        TimingOkCol.Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        Grid.SetRow(TimingGoodPanel, compact ? 1 : 0);
+        Grid.SetColumn(TimingGoodPanel, compact ? 0 : 1);
+        Grid.SetRow(TimingOkPanel, compact ? 2 : 0);
+        Grid.SetColumn(TimingOkPanel, compact ? 0 : 2);
     }
 
     private static void ApplyResponsiveCard(ColumnDefinition ctrlCol, FrameworkElement control, bool compact) =>
@@ -124,6 +151,7 @@ public sealed partial class SettingsView : UserControl
             vm.SelectRightHandPresetCommand.Execute(hex);
         }
     }
+
     private void OnLeftHandPresetClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string hex } && ViewModel is { } vm)
@@ -134,29 +162,68 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnBackupDataClick(object sender, RoutedEventArgs e)
     {
-        if (((App)Application.Current).MainWindow is not { } window)
+        if (_isBackupOrRestoreRunning || ((App)Application.Current).MainWindow is not { } window)
         {
             return;
         }
+        _isBackupOrRestoreRunning = true;
+        SetDataActionButtonsEnabled(false);
         try
         {
-            StorageFile? file = await ViewLayoutHelpers.CreateSavePicker(window, $"stavefall-backup-{DateTime.Now:yyyyMMdd}", "ZIP archive", ".zip").PickSaveFileAsync();
-            if (file is null)
+            PickFileResult? file = await ViewLayoutHelpers
+                .CreateSavePicker(
+                    window,
+                    $"stavefall-backup-{DateTime.Now:yyyyMMdd}",
+                    LocalizationService.GetString("Settings_BackupZipFileType"),
+                    ".zip")
+                .PickSaveFileAsync();
+            if (file is null || string.IsNullOrWhiteSpace(file.Path))
             {
                 return;
             }
-            int count = await Task.Run(() => { using FileStream fs = File.Create(file.Path); return window.ViewModel.WriteDataBackup(fs); });
-            ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, InfoBarSeverity.Success, $"Saved backup ({count} file(s)) to {file.Name}.");
+            string destinationPath = file.Path;
+            int count = await Task.Run(() => ViewLayoutHelpers.WriteFileAtomically(destinationPath, tempPath =>
+            {
+                using FileStream fs = File.Create(tempPath);
+                int written = window.ViewModel.WriteDataBackup(fs);
+                fs.Flush(flushToDisk: true);
+                return written;
+            }));
+            if (IsLoaded)
+            {
+                ViewLayoutHelpers.ShowInfoBar(
+                    SettingsActionInfoBar,
+                    InfoBarSeverity.Success,
+                    LocalizationService.Format("Settings_BackupSuccessFormat", count, Path.GetFileName(destinationPath)));
+            }
         }
-        catch (Exception ex) { ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, InfoBarSeverity.Error, $"Could not export backup archive: {ex.Message}"); }
+        catch (Exception ex)
+        {
+            if (IsLoaded)
+            {
+                ViewLayoutHelpers.ShowInfoBar(
+                    SettingsActionInfoBar,
+                    InfoBarSeverity.Error,
+                    LocalizationService.Format("Settings_BackupErrorFormat", ex.Message));
+            }
+        }
+        finally
+        {
+            _isBackupOrRestoreRunning = false;
+            if (IsLoaded)
+            {
+                SetDataActionButtonsEnabled(true);
+            }
+        }
     }
 
     private async void OnRestoreBackupClick(object sender, RoutedEventArgs e)
     {
-        if (((App)Application.Current).MainWindow is not { } window)
+        if (_isBackupOrRestoreRunning || ((App)Application.Current).MainWindow is not { } window)
         {
             return;
         }
+        _isBackupOrRestoreRunning = true;
         try
         {
             var confirm = new ContentDialog
@@ -167,55 +234,111 @@ public sealed partial class SettingsView : UserControl
                 CloseButtonText = LocalizationService.GetString("Settings_RestoreConfirmCancel"),
                 DefaultButton = ContentDialogButton.Close
             };
+            AutomationProperties.SetAutomationId(confirm, "RestoreBackupConfirmDialog");
             if (await UiDialogGate.Shared.ShowAsync(confirm, this, RestoreBackupButton) != ContentDialogResult.Primary)
             {
                 return;
             }
-            StorageFile? file = await ViewLayoutHelpers.CreateOpenPicker(window, PickerLocationId.DocumentsLibrary, null, ".zip").PickSingleFileAsync();
-            if (file is null)
+            PickFileResult? file = await ViewLayoutHelpers
+                .CreateOpenPicker(window, PickerLocationId.DocumentsLibrary, null, ".zip")
+                .PickSingleFileAsync();
+            if (file is null || string.IsNullOrWhiteSpace(file.Path))
             {
                 return;
             }
-            RestoreBackupButton.IsEnabled = BackupDataButton.IsEnabled = false;
+            SetDataActionButtonsEnabled(false);
             try
             {
-                RestoreResult result = await Task.Run(() => window.ViewModel.RestoreDataBackupFromZip(file.Path));
+                string backupPath = file.Path;
+                RestoreResult result = await Task.Run(() => window.ViewModel.RestoreDataBackupFromZip(backupPath));
                 await window.ViewModel.ReloadFromRestoredStorageAsync();
-                string suffix = result.SettingsRestored ? LocalizationService.GetString("Settings_RestoreSuccessWithSettings") : string.Empty;
-                string summary = LocalizationService.Format("Settings_RestoreSuccessFormat", result.SongsRestored, result.RunsRestored, suffix);
-                ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, string.IsNullOrWhiteSpace(result.Warning) ? InfoBarSeverity.Success : InfoBarSeverity.Warning, string.IsNullOrWhiteSpace(result.Warning) ? summary : $"{summary} {result.Warning}");
+                if (IsLoaded)
+                {
+                    string suffix = result.SettingsRestored ? LocalizationService.GetString("Settings_RestoreSuccessWithSettings") : string.Empty;
+                    string summary = LocalizationService.Format("Settings_RestoreSuccessFormat", result.SongsRestored, result.RunsRestored, suffix);
+                    ViewLayoutHelpers.ShowInfoBar(
+                        SettingsActionInfoBar,
+                        string.IsNullOrWhiteSpace(result.Warning) ? InfoBarSeverity.Success : InfoBarSeverity.Warning,
+                        string.IsNullOrWhiteSpace(result.Warning) ? summary : $"{summary} {result.Warning}");
+                }
             }
-            finally { RestoreBackupButton.IsEnabled = BackupDataButton.IsEnabled = true; }
+            finally
+            {
+                if (IsLoaded)
+                {
+                    SetDataActionButtonsEnabled(true);
+                }
+            }
         }
-        catch (Exception ex) { ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, InfoBarSeverity.Error, $"Could not restore backup archive: {ex.Message}"); }
+        catch (Exception ex)
+        {
+            if (IsLoaded)
+            {
+                ViewLayoutHelpers.ShowInfoBar(
+                    SettingsActionInfoBar,
+                    InfoBarSeverity.Error,
+                    LocalizationService.Format("Settings_RestoreErrorFormat", ex.Message));
+            }
+        }
+        finally
+        {
+            _isBackupOrRestoreRunning = false;
+        }
     }
+
+    private async void OnResetDefaultsClick(object sender, RoutedEventArgs e)
+    {
+        if (_isBackupOrRestoreRunning || ViewModel is not { } vm)
+        {
+            return;
+        }
+        var confirm = new ContentDialog
+        {
+            Title = LocalizationService.GetString("Dialog_ResetDefaults_Title"),
+            Content = LocalizationService.GetString("Dialog_ResetDefaults_Body"),
+            PrimaryButtonText = LocalizationService.GetString("Dialog_ResetDefaults_Primary"),
+            CloseButtonText = LocalizationService.GetString("Dialog_ResetDefaults_Cancel"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        AutomationProperties.SetAutomationId(confirm, "ResetDefaultsConfirmDialog");
+        if (await UiDialogGate.Shared.ShowAsync(confirm, this, ResetDefaultsButton) == ContentDialogResult.Primary
+            && IsLoaded
+            && ReferenceEquals(ViewModel, vm)
+            && vm.ResetToDefaultsCommand.CanExecute(null))
+        {
+            vm.ResetToDefaultsCommand.Execute(null);
+        }
+    }
+
+    private void SetDataActionButtonsEnabled(bool enabled) =>
+        RestoreBackupButton.IsEnabled = BackupDataButton.IsEnabled = ResetDefaultsButton.IsEnabled = enabled;
 
     private async void OnOpenLogFolderClick(object sender, RoutedEventArgs e)
     {
+        AppDiagnostics.Flush();
         string? logDir = PackagedStoragePaths.ResolveOpenLogFolderPath(AppDiagnostics.Sink?.LogDirectory);
         if (string.IsNullOrWhiteSpace(logDir) || !Directory.Exists(logDir))
         {
-            ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, InfoBarSeverity.Informational, "Diagnostic log folder has not been created yet.");
+            ViewLayoutHelpers.ShowInfoBar(
+                SettingsActionInfoBar,
+                InfoBarSeverity.Informational,
+                LocalizationService.GetString("Settings_LogsNotCreated"));
             return;
         }
         try
         {
-            await Launcher.LaunchFolderPathAsync(logDir);
+            _ = await Launcher.LaunchFolderPathAsync(logDir);
         }
-        catch (Exception ex) { ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, InfoBarSeverity.Error, $"Could not open log folder: {ex.Message}"); }
-    }
-
-    private async void OnPrivacyPolicyClick(object sender, RoutedEventArgs e) => await LaunchExternalUriAsync(AppLinks.PrivacyPolicy);
-    private async void OnSupportLinkClick(object sender, RoutedEventArgs e) => await LaunchExternalUriAsync(AppLinks.Support);
-    private async void OnRepositoryLinkClick(object sender, RoutedEventArgs e) => await LaunchExternalUriAsync(AppLinks.Repository);
-
-    private async Task LaunchExternalUriAsync(Uri uri)
-    {
-        try
+        catch (Exception ex)
         {
-            _ = await Launcher.LaunchUriAsync(uri);
+            if (IsLoaded)
+            {
+                ViewLayoutHelpers.ShowInfoBar(
+                    SettingsActionInfoBar,
+                    InfoBarSeverity.Error,
+                    LocalizationService.Format("Settings_LogsOpenErrorFormat", ex.Message));
+            }
         }
-        catch (Exception ex) { ViewLayoutHelpers.ShowInfoBar(SettingsActionInfoBar, InfoBarSeverity.Error, $"Could not open link: {ex.Message}"); }
     }
 
     private void OnNoticesExpanding(Expander sender, ExpanderExpandingEventArgs args)
@@ -232,6 +355,7 @@ public sealed partial class SettingsView : UserControl
             ThirdPartyNoticesText.Text = reader.ReadToEnd();
             return;
         }
+#if DEBUG
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         for (int depth = 0; depth < 6 && dir is not null; depth++, dir = dir.Parent)
         {
@@ -242,6 +366,7 @@ public sealed partial class SettingsView : UserControl
                 return;
             }
         }
+#endif
         ThirdPartyNoticesText.Text = AppLinks.ReadThirdPartyNotices();
     }
 }

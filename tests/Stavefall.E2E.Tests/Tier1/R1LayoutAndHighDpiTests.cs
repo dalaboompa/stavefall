@@ -68,7 +68,7 @@ public sealed class R1LayoutAndHighDpiTests
         Assert.Contains("HelpOverlayCard", helpXaml, StringComparison.Ordinal);
         Assert.Contains("CloseHelpOverlayButton", helpXaml, StringComparison.Ordinal);
         Assert.Contains("ScrollViewer", helpXaml, StringComparison.Ordinal);
-        Assert.Contains("PC Keyboard Piano", helpXaml, StringComparison.Ordinal);
+        Assert.Contains("HelpSectionPcPiano", helpXaml, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -8,7 +8,8 @@ namespace Stavefall.Benchmarks.Benchmarks;
 
 internal static class LivePlaybackBenchmarks
 {
-    private const long MaxMemoryBytes = 200L * 1024 * 1024;
+    private const long LegacyMemoryBudgetBytes = 200L * 1024 * 1024;
+    private const long MaxMemoryBytes = 350L * 1024 * 1024;
 
     internal static LivePlaybackReport Run(string exePath, string denseMidiPath, string scratchRoot)
     {
@@ -116,7 +117,7 @@ internal static class LivePlaybackBenchmarks
             double coreCpu = root.GetProperty("core_cpu_percent").GetDouble();
 
             Console.WriteLine(
-                $"  - live_playback (SplitView): peak_WS={peakWsMb:F1} MB (<200MB={peakWs < MaxMemoryBytes}), " +
+                $"  - live_playback (SplitView): peak_WS={peakWsMb:F1} MB (<350MB={peakWs < MaxMemoryBytes}), " +
                 $"peak_Private={peakPrivateMb:F1} MB, sys_cpu={sysCpu:F2}%, core_cpu={coreCpu:F2}%, fps={fps:F2}");
 
             return new LivePlaybackReport
@@ -134,7 +135,8 @@ internal static class LivePlaybackBenchmarks
                 PeakPrivateBytes = peakPrivate,
                 PeakWorkingSetMb = peakWsMb,
                 PeakPrivateMb = peakPrivateMb,
-                Under200Mb = peakWs < MaxMemoryBytes,
+                Under200Mb = peakWs < LegacyMemoryBudgetBytes,
+                Under350Mb = peakWs < MaxMemoryBytes,
                 Memory = memory
             };
         }

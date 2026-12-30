@@ -4,9 +4,10 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:loc="using:Stavefall.App.Localization"
-  Title="{x:Bind loc:LocalizationService.Instance.AutoFingeringTitle, Mode=OneWay}"
-  PrimaryButtonText="{x:Bind loc:LocalizationService.Instance.AutoFingeringGenerateButton, Mode=OneWay}"
-  CloseButtonText="{x:Bind loc:LocalizationService.Instance.AutoFingeringCancelButton, Mode=OneWay}"
+  AutomationProperties.AutomationId="AutoFingeringDialog"
+  Title="{x:Bind loc:LocalizationService.Instance.AutoFingeringTitle, Mode=OneWay, FallbackValue=''}"
+  PrimaryButtonText="{x:Bind loc:LocalizationService.Instance.AutoFingeringGenerateButton, Mode=OneWay, FallbackValue=''}"
+  CloseButtonText="{x:Bind loc:LocalizationService.Instance.AutoFingeringCancelButton, Mode=OneWay, FallbackValue=''}"
   DefaultButton="Primary"
   IsPrimaryButtonEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}"
   PrimaryButtonClick="OnPrimaryButtonClick"
@@ -14,52 +15,52 @@
   Closing="OnDialogClosing">
 
   <ScrollViewer x:Name="DialogScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" SizeChanged="OnDialogScrollViewerSizeChanged">
-    <StackPanel x:Name="DialogContentPanel" Spacing="14" HorizontalAlignment="Stretch" MaxWidth="460" Padding="0,2,0,0" SizeChanged="OnContentPanelSizeChanged">
-      <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringSubtitle, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+    <StackPanel x:Name="DialogContentPanel" Spacing="16" HorizontalAlignment="Stretch" MaxWidth="460" Padding="0,4,0,0" SizeChanged="OnContentPanelSizeChanged">
+      <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringSubtitle, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
 
-      <Border x:Name="CurrentStatusBadge" Style="{StaticResource FluentAccentTagBorderStyle}" Visibility="{x:Bind ViewModel.HasCurrentAppliedSummary, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" Padding="10,6" AutomationProperties.AutomationId="AutoFingeringCurrentStatusBadge">
+      <Border x:Name="CurrentStatusBadge" Style="{StaticResource FluentAccentTagBorderStyle}" Visibility="{x:Bind ViewModel.HasCurrentAppliedSummary, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" Padding="12,8" AutomationProperties.AutomationId="AutoFingeringCurrentStatusBadge">
         <Grid ColumnSpacing="8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <FontIcon Grid.Column="0" Glyph="&#xE946;" FontSize="13" Foreground="{ThemeResource FluentAccentBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-          <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.CurrentAppliedSummary, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.CurrentAppliedSummary, Mode=OneWay}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </Grid>
       </Border>
 
       <InfoBar x:Name="DialogErrorInfoBar" Severity="Error" IsClosable="False" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" AutomationProperties.AutomationId="AutoFingeringErrorInfoBar" AutomationProperties.LiveSetting="Polite" />
 
-      <StackPanel Spacing="6">
-        <TextBlock x:Name="HandSizeHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandSizeLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-        <ComboBox x:Name="HandSizeComboBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{StaticResource FluentControlRadius}" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.HandSizeOptions, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedHandSize, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringHandSizeComboBox" AutomationProperties.LabeledBy="{x:Bind HandSizeHeading}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandSizeAutomationName, Mode=OneWay}" />
-        <TextBlock Text="{x:Bind ViewModel.HandSizeSpanText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+      <StackPanel Spacing="8">
+        <TextBlock x:Name="HandSizeHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandSizeLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level2" />
+        <ComboBox x:Name="HandSizeComboBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{ThemeResource ControlCornerRadius}" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.HandSizeOptions, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedHandSize, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringHandSizeComboBox" AutomationProperties.LabeledBy="{x:Bind HandSizeHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandSizeAutomationName, Mode=OneWay, FallbackValue=''}" />
+        <TextBlock Text="{x:Bind ViewModel.HandSizeSpanText, Mode=OneWay}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
       </StackPanel>
 
-      <RadioButtons x:Name="HandScopeRadioButtons" MaxColumns="1" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.SelectedHandScopeIndex, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringHandScopeRadioButtons" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsAutomationName, Mode=OneWay}">
+      <RadioButtons x:Name="HandScopeRadioButtons" MaxColumns="1" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.SelectedHandScopeIndex, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringHandScopeRadioButtons" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsAutomationName, Mode=OneWay, FallbackValue=''}">
         <RadioButtons.Header>
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level2" />
         </RadioButtons.Header>
-        <RadioButton MinHeight="36">
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsBoth, Mode=OneWay}" TextWrapping="Wrap" />
+        <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringHandsBothRadioButton">
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsBoth, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
         </RadioButton>
-        <RadioButton MinHeight="36">
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsRightOnly, Mode=OneWay}" TextWrapping="Wrap" />
+        <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringHandsRightRadioButton">
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsRightOnly, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
         </RadioButton>
-        <RadioButton MinHeight="36">
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsLeftOnly, Mode=OneWay}" TextWrapping="Wrap" />
+        <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringHandsLeftRadioButton">
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringHandsLeftOnly, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
         </RadioButton>
       </RadioButtons>
 
-      <RadioButtons x:Name="ExistingPolicyRadioButtons" MaxColumns="1" Visibility="{x:Bind ViewModel.HasExistingFingerings, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.SelectedExistingPolicyIndex, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringExistingPolicyRadioButtons" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingAutomationName, Mode=OneWay}">
+      <RadioButtons x:Name="ExistingPolicyRadioButtons" MaxColumns="1" Visibility="{x:Bind ViewModel.HasExistingFingerings, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.SelectedExistingPolicyIndex, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringExistingPolicyRadioButtons" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingAutomationName, Mode=OneWay, FallbackValue=''}">
         <RadioButtons.Header>
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level2" />
         </RadioButtons.Header>
-        <RadioButton MinHeight="36">
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingKeepAnchors, Mode=OneWay}" TextWrapping="Wrap" />
+        <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringKeepAnchorsRadioButton">
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingKeepAnchors, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
         </RadioButton>
-        <RadioButton MinHeight="36">
-          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingReplaceAll, Mode=OneWay}" TextWrapping="Wrap" />
+        <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringReplaceAllRadioButton">
+          <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringExistingReplaceAll, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
         </RadioButton>
       </RadioButtons>
 
@@ -71,31 +72,31 @@
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <FontIcon Grid.Column="0" Glyph="&#xE713;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringAdvancedHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringAdvancedHeader, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </Grid>
         </Expander.Header>
 
         <StackPanel Spacing="12">
           <StackPanel Spacing="4">
-            <TextBlock x:Name="SearchDepthHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringDepthLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-            <ComboBox x:Name="SearchDepthComboBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{StaticResource FluentControlRadius}" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.DepthOptions, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedDepth, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringDepthComboBox" AutomationProperties.LabeledBy="{x:Bind SearchDepthHeading}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringDepthAutomationName, Mode=OneWay}" />
-            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringDepthDesc, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            <TextBlock x:Name="SearchDepthHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringDepthLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level3" />
+            <ComboBox x:Name="SearchDepthComboBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{ThemeResource ControlCornerRadius}" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.DepthOptions, Mode=OneWay}" SelectedItem="{x:Bind ViewModel.SelectedDepth, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringDepthComboBox" AutomationProperties.LabeledBy="{x:Bind SearchDepthHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringDepthAutomationName, Mode=OneWay, FallbackValue=''}" />
+            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringDepthDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
           </StackPanel>
 
           <StackPanel Spacing="8">
-            <RadioButtons x:Name="MeasureRangeRadioButtons" MaxColumns="2" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.SelectedRangeModeIndex, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringRangeRadioButtons" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeAutomationName, Mode=OneWay}">
+            <RadioButtons x:Name="MeasureRangeRadioButtons" MaxColumns="2" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.SelectedRangeModeIndex, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringRangeRadioButtons" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeAutomationName, Mode=OneWay, FallbackValue=''}">
               <RadioButtons.Header>
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level3" />
               </RadioButtons.Header>
-              <RadioButton MinHeight="36">
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeWholeSong, Mode=OneWay}" TextWrapping="Wrap" />
+              <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringWholeSongRadioButton">
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeWholeSong, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
               </RadioButton>
-              <RadioButton MinHeight="36">
-                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeBarRange, Mode=OneWay}" TextWrapping="Wrap" />
+              <RadioButton MinHeight="36" AutomationProperties.AutomationId="AutoFingeringBarRangeRadioButton">
+                <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeBarRange, Mode=OneWay, FallbackValue=''}" TextWrapping="Wrap" />
               </RadioButton>
             </RadioButtons>
 
-            <Grid x:Name="BarRangeGrid" ColumnSpacing="10" RowSpacing="8" Visibility="{x:Bind ViewModel.IsBarRangeEnabled, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+            <Grid x:Name="BarRangeGrid" ColumnSpacing="12" RowSpacing="8" Visibility="{x:Bind ViewModel.IsBarRangeEnabled, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="RangeToCol" Width="*" />
@@ -105,12 +106,12 @@
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
               <StackPanel x:Name="RangeFromPanel" Grid.Row="0" Grid.Column="0" Spacing="4">
-                <TextBlock x:Name="RangeFromHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeFrom, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <NumberBox x:Name="RangeStartNumberBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{StaticResource FluentControlRadius}" Minimum="1" Maximum="{x:Bind ViewModel.MaxBarNumberDouble, Mode=OneWay}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" Value="{x:Bind ViewModel.StartBar, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringStartBarNumberBox" AutomationProperties.LabeledBy="{x:Bind RangeFromHeading}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeFrom, Mode=OneWay}" />
+                <TextBlock x:Name="RangeFromHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeFrom, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <NumberBox x:Name="RangeStartNumberBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{ThemeResource ControlCornerRadius}" Minimum="1" Maximum="{x:Bind ViewModel.MaxBarNumberDouble, Mode=OneWay}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" Value="{x:Bind ViewModel.StartBar, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringStartBarNumberBox" AutomationProperties.LabeledBy="{x:Bind RangeFromHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeFrom, Mode=OneWay, FallbackValue=''}" />
               </StackPanel>
               <StackPanel x:Name="RangeToPanel" Grid.Row="0" Grid.Column="1" Spacing="4">
-                <TextBlock x:Name="RangeToHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeTo, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <NumberBox x:Name="RangeEndNumberBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{StaticResource FluentControlRadius}" Minimum="1" Maximum="{x:Bind ViewModel.MaxBarNumberDouble, Mode=OneWay}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" Value="{x:Bind ViewModel.EndBar, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringEndBarNumberBox" AutomationProperties.LabeledBy="{x:Bind RangeToHeading}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeTo, Mode=OneWay}" />
+                <TextBlock x:Name="RangeToHeading" Text="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeTo, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <NumberBox x:Name="RangeEndNumberBox" MinHeight="36" HorizontalAlignment="Stretch" CornerRadius="{ThemeResource ControlCornerRadius}" Minimum="1" Maximum="{x:Bind ViewModel.MaxBarNumberDouble, Mode=OneWay}" SmallChange="1" SpinButtonPlacementMode="Compact" ValidationMode="InvalidInputOverwritten" IsEnabled="{x:Bind ViewModel.IsInputsEnabled, Mode=OneWay}" Value="{x:Bind ViewModel.EndBar, Mode=TwoWay}" AutomationProperties.AutomationId="AutoFingeringEndBarNumberBox" AutomationProperties.LabeledBy="{x:Bind RangeToHeading, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.AutoFingeringRangeTo, Mode=OneWay, FallbackValue=''}" />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -118,13 +119,13 @@
       </Expander>
 
       <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-        <Grid ColumnSpacing="10">
+        <Grid ColumnSpacing="8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <ProgressRing Grid.Column="0" Width="18" Height="18" IsActive="{x:Bind ViewModel.IsRunning, Mode=OneWay}" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProgressStatusText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ProgressStatusText, Mode=OneWay}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
         </Grid>
         <ProgressBar Minimum="0" Maximum="100" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" IsIndeterminate="{x:Bind ViewModel.IsProgressIndeterminate, Mode=OneWay}" AutomationProperties.AutomationId="AutoFingeringProgressBar" AutomationProperties.Name="{x:Bind ViewModel.ProgressStatusText, Mode=OneWay}" />
       </StackPanel>

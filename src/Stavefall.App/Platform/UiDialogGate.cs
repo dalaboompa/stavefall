@@ -35,11 +35,9 @@ internal sealed class UiDialogGate
                 }
                 finally
                 {
-                    if (previousFocus is Control { IsLoaded: true, IsEnabled: true } target)
-                    {
-                        _ = target.Focus(FocusState.Programmatic);
-                    }
-                    else if (fallbackFocusTarget is { IsLoaded: true, IsEnabled: true })
+                    bool restored = previousFocus is Control { IsLoaded: true, IsEnabled: true } target
+                        && target.Focus(FocusState.Programmatic);
+                    if (!restored && fallbackFocusTarget is { IsLoaded: true, IsEnabled: true })
                     {
                         _ = fallbackFocusTarget.Focus(FocusState.Programmatic);
                     }

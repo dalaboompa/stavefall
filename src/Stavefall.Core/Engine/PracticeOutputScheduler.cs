@@ -19,6 +19,10 @@ public interface IPracticeOutputScheduler : IDisposable
     void ScheduleNoteOn(long targetTicks, int channel, int note, int velocity, long generation);
     /// <summary>Schedules a MIDI Note Off message at <paramref name="targetTicks"/> under <paramref name="generation"/>.</summary>
     void ScheduleNoteOff(long targetTicks, int channel, int note, long generation);
+    /// <summary>Schedules a MIDI Control Change message (such as CC64 sustain pedal) at <paramref name="targetTicks"/> under <paramref name="generation"/>.</summary>
+    void ScheduleControlChange(long targetTicks, int channel, int controller, int value, long generation)
+    {
+    }
     /// <summary>Schedules a metronome beat (optional MIDI drum-channel click plus audio callback) at <paramref name="targetTicks"/>.</summary>
     void ScheduleMetronomeBeat(long targetTicks, MetronomeBeatEvent beatEvent, bool triggerMidiClick, bool isDownbeat, long clickDurationTicks, long generation);
     /// <summary>Cancels all previously scheduled future events and returns the new active generation token.</summary>
@@ -114,6 +118,10 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
     /// <inheritdoc />
     public void ScheduleNoteOff(long targetTicks, int channel, int note, long generation)
         => Enqueue(new ScheduledOutputEvent(targetTicks, 0, generation, ScheduledEventKind.NoteOff, channel & 0x0F, note & 0x7F, 0, default, false, false));
+
+    /// <inheritdoc />
+    public void ScheduleControlChange(long targetTicks, int channel, int controller, int value, long generation)
+        => Enqueue(new ScheduledOutputEvent(targetTicks, 0, generation, ScheduledEventKind.ControlChange, channel & 0x0F, controller & 0x7F, Math.Clamp(value, 0, 127), default, false, false));
 
     /// <inheritdoc />
     public void ScheduleMetronomeBeat(long targetTicks, MetronomeBeatEvent beatEvent, bool triggerMidiClick, bool isDownbeat, long clickDurationTicks, long generation)
@@ -327,6 +335,9 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
                 {
                     midi.SendNoteOff(MetronomeScheduler.DrumChannel, item.Note);
                 }
+                break;
+            case ScheduledEventKind.ControlChange:
+                midi?.SendControlChange(item.Channel, item.Note, item.Velocity);
                 break;
         }
     }
@@ -545,11 +556,21 @@ public sealed class StopwatchOutputScheduler : IPracticeOutputScheduler
         _heap[index] = item;
     }
 
-    private static int CompareEvents(in ScheduledOutputEvent a, in ScheduledOutputEvent b) => a.TargetTicks.CompareTo(b.TargetTicks) is int c && c != 0 ? c : a.Sequence.CompareTo(b.Sequence);
+    private static int CompareEvents(in ScheduledOutputEvent a, in ScheduledOutputEvent b)
+    {
+        int cmp = a.TargetTicks.CompareTo(b.TargetTicks);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+        int pa = a.Kind == ScheduledEventKind.ControlChange ? 0 : 1;
+        int pb = b.Kind == ScheduledEventKind.ControlChange ? 0 : 1;
+        return pa != pb ? pa.CompareTo(pb) : a.Sequence.CompareTo(b.Sequence);
+    }
 
     private enum ScheduledEventKind : byte
     {
-        NoteOn = 0, NoteOff = 1, MetronomeBeat = 2, MetronomeClickOff = 3
+        NoteOn = 0, NoteOff = 1, MetronomeBeat = 2, MetronomeClickOff = 3, ControlChange = 4
     }
 
     private readonly record struct ScheduledOutputEvent(

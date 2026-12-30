@@ -614,13 +614,12 @@ public sealed class AutoFingeringViewModelTests : IDisposable
         string libraryXaml = File.ReadAllText(Path.Combine(appRoot, "Views", "LibraryView.xaml"));
         Assert.Contains("IsOpen=\"{Binding HasBanner, Mode=TwoWay}\"", libraryXaml, StringComparison.Ordinal);
 
-        // PracticeView.xaml: SplitButton + AttentionDotInfoBadgeStyle + wrapping status pill with ellipsis + RTL flyout/TeachingTip + TwoWay InfoBar.
+        // PracticeView.xaml: SplitButton + AttentionDotInfoBadgeStyle (no clutter status pill beside SplitButton) + RTL flyout/TeachingTip + TwoWay InfoBar.
         string practiceXaml = File.ReadAllText(Path.Combine(appRoot, "Views", "PracticeView.xaml"));
         Assert.Contains("AutoFingeringSplitButton", practiceXaml, StringComparison.Ordinal);
         Assert.Contains("AutoFingeringActiveBadge", practiceXaml, StringComparison.Ordinal);
         Assert.Contains("AttentionDotInfoBadgeStyle", practiceXaml, StringComparison.Ordinal);
-        Assert.Contains("PracticeAutoFingeringStatusPill", practiceXaml, StringComparison.Ordinal);
-        Assert.Contains("TextTrimming=\"CharacterEllipsis\"", practiceXaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("PracticeAutoFingeringStatusPill", practiceXaml, StringComparison.Ordinal);
         Assert.Contains("AutoFingeringMenuFlyout", practiceXaml, StringComparison.Ordinal);
         Assert.Contains("IsEnabled=\"{Binding CanRunAutoFingering}\"", practiceXaml, StringComparison.Ordinal);
         Assert.Contains("IsOpen=\"{Binding HasFingeringInfoBar, Mode=TwoWay}\"", practiceXaml, StringComparison.Ordinal);
@@ -633,7 +632,7 @@ public sealed class AutoFingeringViewModelTests : IDisposable
 
         XDocument practiceDoc = XDocument.Load(Path.Combine(appRoot, "Views", "PracticeView.xaml"));
         XElement fingeringInfoBar = practiceDoc.Descendants().Single(e => e.Name.LocalName == "InfoBar");
-        Assert.Null(fingeringInfoBar.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", fingeringInfoBar.Attribute("AutomationProperties.LiveSetting")?.Value);
         XElement teachingTip = practiceDoc.Descendants().Single(e => e.Name.LocalName == "TeachingTip");
         Assert.Contains("CurrentFlowDirection", teachingTip.Attribute("FlowDirection")?.Value ?? string.Empty, StringComparison.Ordinal);
         XElement comboText = practiceDoc.Descendants().Single(e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == "{Binding ComboText}");

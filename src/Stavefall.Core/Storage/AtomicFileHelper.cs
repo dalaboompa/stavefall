@@ -66,6 +66,76 @@ internal static class AtomicFileHelper
     internal static void WriteAllBytesAtomic(string destinationPath, ReadOnlyMemory<byte> contents)
         => WriteAtomicCore(destinationPath, contents, static (fs, bytes) => fs.Write(bytes.Span));
 
+    internal static void CopyFileAtomic(string sourcePath, string destinationPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        WriteAtomicCore(destinationPath, sourcePath, static (fs, src) =>
+        {
+            using var source = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            source.CopyTo(fs);
+        });
+    }
+
+    internal static void WriteStreamAtomic(string destinationPath, Stream content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        WriteAtomicCore(destinationPath, content, static (fs, src) => src.CopyTo(fs));
+    }
+
+    internal static string CopyFileToUniqueAtomic(string sourcePath, string directory, Func<int, string> candidateNameFactory, int maxAttempts = 1000)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        return WriteToUniqueAtomicCore(directory, candidateNameFactory, maxAttempts, sourcePath, static (fs, src) =>
+        {
+            using var source = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            source.CopyTo(fs);
+        });
+    }
+
+    internal static string WriteStreamToUniqueAtomic(Stream content, string directory, Func<int, string> candidateNameFactory, int maxAttempts = 1000)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return WriteToUniqueAtomicCore(directory, candidateNameFactory, maxAttempts, content, static (fs, src) => src.CopyTo(fs));
+    }
+
+    private static string WriteToUniqueAtomicCore<TState>(string directory, Func<int, string> candidateNameFactory, int maxAttempts, TState state, Action<FileStream, TState> writeBody)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentNullException.ThrowIfNull(candidateNameFactory);
+        Directory.CreateDirectory(directory);
+        string tempPath = Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $".import.{Guid.NewGuid():N}.tmp"));
+        try
+        {
+            using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                writeBody(fs, state);
+                fs.Flush(flushToDisk: true);
+            }
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                string candidateName = candidateNameFactory(attempt);
+                string destPath = Path.Combine(directory, candidateName);
+                if (File.Exists(destPath))
+                {
+                    continue;
+                }
+                try
+                {
+                    File.Move(tempPath, destPath, overwrite: false);
+                    return candidateName;
+                }
+                catch (IOException) when (File.Exists(destPath))
+                {
+                }
+            }
+            throw new IOException(string.Create(CultureInfo.InvariantCulture, $"Could not allocate a unique file name after {maxAttempts} attempts."));
+        }
+        finally
+        {
+            TryDeleteFileBestEffort(tempPath);
+        }
+    }
+
     private static void WriteAtomicCore<TState>(string destinationPath, TState state, Action<FileStream, TState> writeBody)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);

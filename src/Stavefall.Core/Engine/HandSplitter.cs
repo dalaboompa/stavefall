@@ -53,6 +53,8 @@ public static class HandSplitter
         Dictionary<int, int>? slotMap = null;
         int[]? slotTrackIds = null;
         string?[]? slotNames = null;
+        bool[]? slotExplicitClef = null;
+        HandAssignment[]? slotDefaultHands = null;
         int slotCount = trackCount;
 
         if (!contiguous)
@@ -60,12 +62,16 @@ public static class HandSplitter
             slotMap = new Dictionary<int, int>(trackCount);
             var ids = new List<int>(trackCount);
             var names = new List<string?>(trackCount);
+            var explicitClefs = new List<bool>(trackCount);
+            var defaultHands = new List<HandAssignment>(trackCount);
             for (int i = 0; i < trackCount; i++)
             {
                 if (slotMap.TryAdd(tracks[i].TrackIndex, ids.Count))
                 {
                     ids.Add(tracks[i].TrackIndex);
                     names.Add(tracks[i].Name);
+                    explicitClefs.Add(tracks[i].HasExplicitClefHand);
+                    defaultHands.Add(tracks[i].DefaultHand);
                 }
             }
             for (int i = 0; i < notes.Length; i++)
@@ -74,16 +80,33 @@ public static class HandSplitter
                 {
                     ids.Add(notes[i].TrackIndex);
                     names.Add(null);
+                    explicitClefs.Add(false);
+                    defaultHands.Add(HandAssignment.Right);
                 }
             }
             slotCount = ids.Count;
             slotTrackIds = ids.ToArray();
             slotNames = names.ToArray();
-            Array.Sort(slotTrackIds, slotNames);
+            slotExplicitClef = explicitClefs.ToArray();
+            slotDefaultHands = defaultHands.ToArray();
+            int[] order = new int[slotCount];
             for (int i = 0; i < slotCount; i++)
             {
+                order[i] = i;
+            }
+            Array.Sort(slotTrackIds, order);
+            var sortedNames = new string?[slotCount];
+            var sortedClefs = new bool[slotCount];
+            var sortedDefaults = new HandAssignment[slotCount];
+            for (int i = 0; i < slotCount; i++)
+            {
+                int orig = order[i];
+                sortedNames[i] = slotNames[orig];
+                sortedClefs[i] = slotExplicitClef[orig];
+                sortedDefaults[i] = slotDefaultHands[orig];
                 slotMap[slotTrackIds[i]] = i;
             }
+            (slotNames, slotExplicitClef, slotDefaultHands) = (sortedNames, sortedClefs, sortedDefaults);
         }
 
         int histLen = Math.Max(1, slotCount * 128);
@@ -130,17 +153,40 @@ public static class HandSplitter
                 }
             }
 
+            bool singleTrackHasExplicitClef = false;
             if (melodicCount == 1)
             {
                 int s0 = melodicSlots[0];
-                resolved[s0] = trackHands[contiguous ? s0 : slotTrackIds![s0]] = HandAssignment.Right;
+                bool hasClef = contiguous ? tracks[s0].HasExplicitClefHand : slotExplicitClef![s0];
+                HandAssignment clefHand = contiguous ? tracks[s0].DefaultHand : slotDefaultHands![s0];
+                if (hasClef && clefHand is HandAssignment.Right or HandAssignment.Left)
+                {
+                    singleTrackHasExplicitClef = true;
+                    resolved[s0] = trackHands[contiguous ? s0 : slotTrackIds![s0]] = clefHand;
+                }
+                else
+                {
+                    resolved[s0] = trackHands[contiguous ? s0 : slotTrackIds![s0]] = HandAssignment.Right;
+                }
             }
             else if (melodicCount == 2)
             {
                 int s0 = melodicSlots[0], s1 = melodicSlots[1];
                 HandAssignment? n0 = SongTimelineBuilder.TryParseExplicitHandName(contiguous ? tracks[s0].Name : slotNames![s0]);
                 HandAssignment? n1 = SongTimelineBuilder.TryParseExplicitHandName(contiguous ? tracks[s1].Name : slotNames![s1]);
-                bool firstRight = n0.HasValue && n1.HasValue && n0.Value != n1.Value ? n0.Value == HandAssignment.Right : melodicMedians[0] >= melodicMedians[1];
+                bool clef0 = contiguous ? tracks[s0].HasExplicitClefHand : slotExplicitClef![s0];
+                bool clef1 = contiguous ? tracks[s1].HasExplicitClefHand : slotExplicitClef![s1];
+                HandAssignment def0 = contiguous ? tracks[s0].DefaultHand : slotDefaultHands![s0];
+                HandAssignment def1 = contiguous ? tracks[s1].DefaultHand : slotDefaultHands![s1];
+                bool firstRight = n0.HasValue && n1.HasValue && n0.Value != n1.Value
+                    ? n0.Value == HandAssignment.Right
+                    : n0.HasValue && !n1.HasValue
+                        ? n0.Value == HandAssignment.Right
+                        : !n0.HasValue && n1.HasValue
+                            ? n1.Value != HandAssignment.Right
+                            : clef0 && clef1 && def0 != def1 && def0 is HandAssignment.Right or HandAssignment.Left && def1 is HandAssignment.Right or HandAssignment.Left
+                                ? def0 == HandAssignment.Right
+                                : melodicMedians[0] >= melodicMedians[1];
                 resolved[s0] = trackHands[contiguous ? s0 : slotTrackIds![s0]] = firstRight ? HandAssignment.Right : HandAssignment.Left;
                 resolved[s1] = trackHands[contiguous ? s1 : slotTrackIds![s1]] = firstRight ? HandAssignment.Left : HandAssignment.Right;
             }
@@ -149,8 +195,10 @@ public static class HandSplitter
                 for (int i = 0; i < melodicCount; i++)
                 {
                     int s = melodicSlots[i];
+                    bool hasClef = contiguous ? tracks[s].HasExplicitClefHand : slotExplicitClef![s];
+                    HandAssignment defHand = contiguous ? tracks[s].DefaultHand : slotDefaultHands![s];
                     HandAssignment h = SongTimelineBuilder.TryParseExplicitHandName(contiguous ? tracks[s].Name : slotNames![s])
-                        ?? (melodicMedians[i] >= DefaultSplitPoint ? HandAssignment.Right : HandAssignment.Left);
+                        ?? (hasClef && defHand is HandAssignment.Right or HandAssignment.Left ? defHand : (melodicMedians[i] >= DefaultSplitPoint ? HandAssignment.Right : HandAssignment.Left));
                     resolved[s] = trackHands[contiguous ? s : slotTrackIds![s]] = h;
                 }
             }
@@ -177,7 +225,7 @@ public static class HandSplitter
                 }
             }
 
-            usesPitchSplit = melodicCount == 1 && !singleTrackOverridden;
+            usesPitchSplit = melodicCount == 1 && !singleTrackOverridden && !singleTrackHasExplicitClef;
             for (int i = 0; i < notes.Length; i++)
             {
                 SongNote note = notes[i];

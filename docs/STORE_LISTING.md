@@ -1,4 +1,4 @@
-# Microsoft Store listing: Stavefall 1.3.1
+# Microsoft Store listing: Stavefall 1.4.0
 
 Ready-to-paste plain text for Partner Center (**Store listings > English (United States)**) and **Submission > Properties / Restricted capabilities**. Partner Center does not render Markdown, so all copy below is formatted cleanly as plain text within Microsoft Store character limits.
 
@@ -56,11 +56,11 @@ TRACK PROGRESS & KEEP EVERYTHING PRIVATE
 ## What's new in this version (up to 1,500 characters)
 
 ```text
-Stavefall 1.3.1 polishes Auto Fingering with clearer visual feedback, seamless Settings sync, and responsive layout improvements:
-• Reliable Auto Fingering re-runs: fixed an issue where re-running Auto Fingering with "Keep existing as anchors" could keep prior auto-generated fingerings locked; changing hand size, search depth, or hand scope now updates fingerings cleanly while still preserving original MusicXML anchors.
-• Instant visibility & live status: applying Auto Fingering now automatically enables Show Fingerings (1–5), repaints Sheet Music and Falling Notes right away while paused, shows an active status badge and setting pill on the Practice toolbar, and reports exactly how many notes changed.
-• Synced Settings & Default Hands to Finger: your last-applied Hand Size, Search Depth, and Hand Scope now stay in sync with Settings > Auto Fingering, which adds a new Default Hands to Finger option.
-• Layout, keyboard & RTL polish: improved responsive layouts across the Auto Fingering dialog and Settings cards at narrow window widths, fixed Space key handling on the Auto Fingering SplitButton, and refined Right-to-Left (RTL) menu alignment.
+Stavefall 1.4.0 delivers major upgrades across localization, accessibility, audio/MIDI reliability, musical accuracy, and everyday practice ergonomics:
+• Progress Mistake Hotspots & Volume Controls: inspect your highest-mistake bars across runs in Progress, jump straight in with Practice Bar, filter history by practice mode or full-song runs, and adjust Built-in Piano and Metronome volumes independently in Settings.
+• Complete 8-Language & Accessibility Polish: fully localized Shortcuts Guide, Latency Calibration, screen-reader announcements, and tooltips across all 8 languages, refined Arabic right-to-left (RTL) layout and phrasing, live Windows High Contrast contrast-safe canvases, and responsive interface text scaling.
+• Rock-Solid Audio & MIDI: automatic audio recovery when unplugging or reconnecting headphones and speakers, smooth soft-knee limiting without clipping, non-blocking USB and Bluetooth MIDI discovery, cleaner sustain pedal handling, and single-instance file opening from File Explorer.
+• Musical Accuracy & Safety: richer MusicXML support (repeats, voltas, pedals, pickup bars, and cross-staff ties), beat-level triplet notation, tighter Auto Fingering bar-range continuity, and confirmation prompts before removing songs or resetting settings.
 ```
 
 ## Product features (up to 20, each up to 200 characters)
@@ -106,7 +106,7 @@ Upload the 8 framed slides from `artifacts\store-screenshots\store-showcase\` (r
 | 5 | `store-showcase\05-musicxml-fingerings.png` | `18-musicxml-fingering.png` | Import MusicXML (.musicxml, .mxl) scores with 1–5 fingerings rendered clearly for both hands. |
 | 6 | `store-showcase\06-smart-practice-drills.png` | `11-post-run-summary.png` | Review accuracy and mistake hotspots after every run, then jump straight in with one-click "Loop this bar". |
 | 7 | `store-showcase\07-progress-and-privacy.png` | `05-progress.png` | Track accuracy trends and personal bests locally — 100% offline with CSV export and one-click .zip Backup & Restore. |
-| 8 | `store-showcase\08-auto-fingering.png` | `localized\en-US\08-auto-fingering.png` | Generate offline 1–5 piano fingerings tailored to your hand size (XXS–XXL) with Auto Fingering and view them live on both Sheet Music and Falling Notes. |
+| 8 | `store-showcase\08-auto-fingering.png` | `localized\en-US\26-auto-fingering.png` | Generate offline 1–5 piano fingerings tailored to your hand size (XXS–XXL) with Auto Fingering and view them live on both Sheet Music and Falling Notes. |
 
 ## Store logos and promotional artwork (`branding/store/`)
 

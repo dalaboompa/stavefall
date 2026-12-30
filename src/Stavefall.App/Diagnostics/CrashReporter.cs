@@ -3,12 +3,13 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using Stavefall.Core.Diagnostics;
+using Stavefall.Core.Storage;
 
 namespace Stavefall.App.Diagnostics;
 
 internal sealed class CrashReporter
 {
-    internal const string CrashFilePrefix = "crash-", SeenMarkerFileName = "crash-seen.txt";
+    internal const string CrashFilePrefix = "crash-", UnobservedFilePrefix = "unobserved-", SeenMarkerFileName = "crash-seen.txt";
     internal const int MaxRetainedCrashFiles = 10, MaxReportsPerProcess = 20;
 
     private const string LogCategory = "Crash";
@@ -44,57 +45,88 @@ internal sealed class CrashReporter
     }
 
     internal void OnAppDomainUnhandledException(object sender, UnhandledExceptionEventArgs e) =>
-        Report("AppDomain.CurrentDomain.UnhandledException", e.ExceptionObject as Exception ?? new InvalidOperationException("Non-exception object thrown: " + (e.ExceptionObject?.ToString() ?? "<null>")), e.IsTerminating);
+        Report("AppDomain.CurrentDomain.UnhandledException", e.ExceptionObject as Exception, e.IsTerminating,
+            e.ExceptionObject is Exception ? null : "Non-exception object thrown: " + (e.ExceptionObject?.ToString() ?? "<null>"));
 
     internal void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        Report("TaskScheduler.UnobservedTaskException", e.Exception, isTerminating: false);
         e.SetObserved();
+        Exception? ex = e.Exception;
+        // Offload off the GC Finalizer thread so disk/lock I/O never stalls finalization, and write unobserved-*.log instead of crash-*.log.
+        _ = ThreadPool.UnsafeQueueUserWorkItem(
+            static state => _ = state.Reporter.ReportCore("TaskScheduler.UnobservedTaskException", state.Exception, isTerminating: false, additionalMessage: null, filePrefix: UnobservedFilePrefix),
+            (Reporter: this, Exception: ex),
+            preferLocal: false);
     }
 
-    internal void OnUiUnhandledException(string source, Exception exception, bool isTerminating) => Report(source, exception, isTerminating);
+    internal void OnUiUnhandledException(string source, Exception? exception, bool isTerminating) =>
+        Report(source, exception, isTerminating, additionalMessage: null);
 
-    internal string? Report(string source, Exception exception, bool isTerminating)
+    internal void OnUiUnhandledException(string source, Exception? exception, string? additionalMessage, bool isTerminating) =>
+        Report(source, exception, isTerminating, additionalMessage);
+
+    internal string? Report(string source, Exception? exception, bool isTerminating, string? additionalMessage = null) =>
+        ReportCore(source, exception, isTerminating, additionalMessage, CrashFilePrefix);
+
+    private string? ReportCore(string source, Exception? exception, bool isTerminating, string? additionalMessage, string filePrefix)
     {
         try
         {
-            ArgumentNullException.ThrowIfNull(exception);
+            Exception effectiveException = exception ?? new InvalidOperationException(
+                string.IsNullOrWhiteSpace(additionalMessage)
+                    ? $"{source}: unhandled error without an exception object."
+                    : additionalMessage);
+
             bool duplicate, limitReached = false;
             lock (_sync)
             {
-                duplicate = !_reportedExceptions.Add(exception);
+                duplicate = !_reportedExceptions.Add(effectiveException);
                 if (!duplicate)
                 {
                     if (_reportCount >= MaxReportsPerProcess)
                     {
-                        _reportedExceptions.Remove(exception);
+                        _reportedExceptions.Remove(effectiveException);
                         limitReached = true;
                     }
                     else
+                    {
                         _reportCount++;
+                    }
                 }
             }
 
             if (duplicate)
             {
                 if (isTerminating)
-                    FlushAll();
+                {
+                    FlushPersistenceOnce();
+                    FlushSink();
+                }
                 return null;
             }
+
+            // Flush user persistence BEFORE diagnostic logging on terminating crashes so user data is saved first.
+            if (isTerminating)
+            {
+                FlushPersistenceOnce();
+            }
+
             if (limitReached)
             {
-                AppLog.Error(LogCategory, $"{source}: crash report limit reached; exception logged only.", exception);
+                AppLog.Error(LogCategory, $"{source}: crash report limit reached; exception logged only.", effectiveException);
+                if (isTerminating)
+                {
+                    FlushSink();
+                }
                 return null;
             }
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
-            string? path = WriteReportFile(BuildReport(source, exception, isTerminating, now), now);
-            AppLog.Error(LogCategory, $"{source}: unhandled {exception.GetType().FullName} (terminating={isTerminating}); crash report: {path ?? "<not written>"}", exception);
-            if (isTerminating)
-                FlushAll();
-            else
-                FlushSink();
-            PruneOldReports();
+            string? path = WriteReportFile(BuildReport(source, effectiveException, isTerminating, now, additionalMessage), now, filePrefix);
+            string loggedPath = path is null ? "<not written>" : AppLog.RedactSensitivePaths(path);
+            AppLog.Error(LogCategory, $"{source}: unhandled {effectiveException.GetType().FullName} (terminating={isTerminating}); crash report: {loggedPath}", effectiveException);
+            FlushSink();
+            PruneOldReports(filePrefix);
             return path;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -103,34 +135,45 @@ internal sealed class CrashReporter
         }
     }
 
-    internal string BuildReport(string source, Exception exception, bool isTerminating, DateTimeOffset timestampUtc)
+    internal string BuildReport(string source, Exception exception, bool isTerminating, DateTimeOffset timestampUtc, string? additionalMessage = null)
     {
         var sb = new StringBuilder(4096);
         sb.Append(CultureInfo.InvariantCulture,
-            $"Stavefall crash report\n======================\nTimestamp (UTC): {timestampUtc.UtcDateTime:O}\nSource: {source}\nIs terminating: {(isTerminating ? "true" : "false")}\nApp version: {AppVersionInfo.InformationalVersion}\nAssembly version: {typeof(CrashReporter).Assembly.GetName().Version?.ToString() ?? "<unknown>"}\nFile version: {AppVersionInfo.FileVersion}\nOS: {RuntimeInformation.OSDescription}\nOS architecture: {RuntimeInformation.OSArchitecture}\nProcess architecture: {RuntimeInformation.ProcessArchitecture}\nRuntime: {RuntimeInformation.FrameworkDescription}\nRuntime identifier: {RuntimeInformation.RuntimeIdentifier}\nProcess: {SafeProcessName()} (PID {Environment.ProcessId})\nUptime: {timestampUtc - _startedAtUtc:c}\nThread: {Environment.CurrentManagedThreadId} ({Thread.CurrentThread.Name ?? "unnamed"})\nCulture: {CultureInfo.CurrentCulture.Name} / UI {CultureInfo.CurrentUICulture.Name}\nMemory: {FormatMemory()}\n\nException chain\n---------------\n");
+            $"Stavefall crash report\n======================\nTimestamp (UTC): {timestampUtc.UtcDateTime:O}\nSource: {source}\nIs terminating: {(isTerminating ? "true" : "false")}\nApp version: {AppVersionInfo.InformationalVersion}\nAssembly version: {typeof(CrashReporter).Assembly.GetName().Version?.ToString() ?? "<unknown>"}\nFile version: {AppVersionInfo.FileVersion}\nOS: {RuntimeInformation.OSDescription}\nOS architecture: {RuntimeInformation.OSArchitecture}\nProcess architecture: {RuntimeInformation.ProcessArchitecture}\nRuntime: {RuntimeInformation.FrameworkDescription}\nRuntime identifier: {RuntimeInformation.RuntimeIdentifier}\nProcess: {SafeProcessName()} (PID {Environment.ProcessId})\nUptime: {timestampUtc - _startedAtUtc:c}\nThread: {Environment.CurrentManagedThreadId} ({Thread.CurrentThread.Name ?? "unnamed"})\nCulture: {CultureInfo.CurrentCulture.Name} / UI {CultureInfo.CurrentUICulture.Name}\nMemory: {FormatMemory()}\n");
+        if (!string.IsNullOrWhiteSpace(additionalMessage))
+        {
+            sb.Append("Additional message: ").AppendLine(AppLog.RedactSensitivePaths(additionalMessage));
+        }
+        sb.Append("\nException chain\n---------------\n");
         AppendExceptionChain(sb, exception, 0, "0");
-        sb.Append("\nFull exception\n--------------\n").AppendLine(exception.ToString());
+        sb.Append("\nFull exception\n--------------\n").AppendLine(AppLog.RedactSensitivePaths(exception.ToString()));
         return sb.ToString();
     }
 
     internal static DateTime? TakeNewestUnseenCrash(string? logDirectory)
     {
         if (string.IsNullOrWhiteSpace(logDirectory) || !Directory.Exists(logDirectory))
+        {
             return null;
+        }
         try
         {
             FileInfo? newest = new DirectoryInfo(logDirectory).GetFiles(CrashFilePrefix + "*")
                 .Where(static f => f.Name != SeenMarkerFileName)
                 .MaxBy(static f => f.LastWriteTimeUtc);
             if (newest is null)
+            {
                 return null;
+            }
             string marker = Path.Combine(logDirectory, SeenMarkerFileName);
             if (File.Exists(marker)
-                && long.TryParse(File.ReadAllText(marker).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long seenTicks)
+                && long.TryParse(AtomicFileHelper.ReadAllTextShared(marker).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long seenTicks)
                 && newest.LastWriteTimeUtc.Ticks <= seenTicks)
+            {
                 return null;
+            }
 
-            File.WriteAllText(marker, newest.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+            AtomicFileHelper.WriteAllTextAtomic(marker, newest.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
             return newest.LastWriteTimeUtc;
         }
         catch (Exception ex) when (RollingFileLogSink.IsRecoverableIoFailure(ex))
@@ -156,21 +199,31 @@ internal sealed class CrashReporter
     private static void AppendExceptionChain(StringBuilder sb, Exception exception, int depth, string label)
     {
         string indent = new(' ', Math.Min(depth, 16) * 2);
-        sb.AppendLine(CultureInfo.InvariantCulture, $"{indent}[{label}] {exception.GetType().FullName} (HResult 0x{exception.HResult:X8}): {exception.Message}");
+        string redactedMsg = AppLog.RedactSensitivePaths(exception.Message);
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{indent}[{label}] {exception.GetType().FullName} (HResult 0x{exception.HResult:X8}): {redactedMsg}");
         if (!string.IsNullOrEmpty(exception.StackTrace))
         {
-            foreach (string frame in exception.StackTrace.Split('\n'))
+            string redactedStack = AppLog.RedactSensitivePaths(exception.StackTrace);
+            foreach (string frame in redactedStack.Split('\n'))
+            {
                 sb.Append(indent).Append("    ").AppendLine(frame.TrimEnd('\r'));
+            }
         }
         if (depth >= 16)
+        {
             return;
+        }
         if (exception is AggregateException aggregate)
         {
             for (int i = 0; i < aggregate.InnerExceptions.Count; i++)
+            {
                 AppendExceptionChain(sb, aggregate.InnerExceptions[i], depth + 1, $"{label}.{i.ToString(CultureInfo.InvariantCulture)}");
+            }
         }
         else if (exception.InnerException is not null)
+        {
             AppendExceptionChain(sb, exception.InnerException, depth + 1, label + ".0");
+        }
     }
 
     private static string SafeProcessName()
@@ -186,12 +239,12 @@ internal sealed class CrashReporter
         }
     }
 
-    private string? WriteReportFile(string report, DateTimeOffset now)
+    private string? WriteReportFile(string report, DateTimeOffset now, string filePrefix)
     {
         try
         {
             Directory.CreateDirectory(LogDirectory);
-            string stem = string.Create(CultureInfo.InvariantCulture, $"{CrashFilePrefix}{now.UtcDateTime:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
+            string stem = string.Create(CultureInfo.InvariantCulture, $"{filePrefix}{now.UtcDateTime:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}");
             for (int attempt = 0; attempt < 100; attempt++)
             {
                 string path = Path.Combine(LogDirectory, attempt == 0 ? stem + ".log" : string.Create(CultureInfo.InvariantCulture, $"{stem}-{attempt}.log"));
@@ -214,11 +267,11 @@ internal sealed class CrashReporter
         return null;
     }
 
-    private void PruneOldReports()
+    private void PruneOldReports(string filePrefix)
     {
         try
         {
-            foreach (FileInfo report in new DirectoryInfo(LogDirectory).GetFiles(CrashFilePrefix + "*.log")
+            foreach (FileInfo report in new DirectoryInfo(LogDirectory).GetFiles(filePrefix + "*.log")
                 .OrderByDescending(static f => f.LastWriteTimeUtc)
                 .ThenByDescending(static f => f.Name, StringComparer.OrdinalIgnoreCase)
                 .Skip(MaxRetainedCrashFiles))
@@ -237,24 +290,46 @@ internal sealed class CrashReporter
         }
     }
 
-    private void FlushAll()
+    private void FlushPersistenceOnce()
     {
         Action? flush = Volatile.Read(ref _persistenceFlushCallback);
-        if (flush is not null && Interlocked.CompareExchange(ref _persistenceFlushGate, 1, 0) == 0)
+        if (flush is null || Interlocked.CompareExchange(ref _persistenceFlushGate, 1, 0) != 0)
         {
-            try
+            return;
+        }
+        Exception? flushError = null;
+        try
+        {
+            // Dedicated background thread avoids thread-pool starvation during terminating crashes.
+            var flushThread = new Thread(() =>
             {
-                Task flushTask = Task.Run(flush);
-                _ = flushTask.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-                if (!flushTask.Wait(PersistenceFlushTimeout))
-                    AppLog.Warn(LogCategory, "Persisted state flush timed out during crash handling.");
+                try
+                {
+                    flush();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    flushError = ex;
+                }
+            })
+            {
+                Name = "Stavefall.CrashPersistenceFlush",
+                IsBackground = true
+            };
+            flushThread.Start();
+            if (!flushThread.Join(PersistenceFlushTimeout))
+            {
+                AppLog.Warn(LogCategory, "Persisted state flush timed out during crash handling.");
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
+            else if (flushError is not null)
             {
-                AppLog.Warn(LogCategory, "Persisted state flush failed during crash handling.", ex);
+                AppLog.Warn(LogCategory, "Persisted state flush failed during crash handling.", flushError);
             }
         }
-        FlushSink();
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Warn(LogCategory, "Persisted state flush failed during crash handling.", ex);
+        }
     }
 
     private void FlushSink() => _ = (_sink as RollingFileLogSink)?.Flush(SinkFlushTimeout);

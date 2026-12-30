@@ -23,6 +23,7 @@ internal static class StarterSongs
     /// <summary>
     /// Adds the starter songs when the library is empty and they have not been offered before, then records that they
     /// were offered when all starter pieces succeed (or the library already had songs) so failed launches can retry.
+    /// Streams embedded resources directly into <see cref="LibraryService"/> without creating temporary files.
     /// Returns the number of songs added.
     /// </summary>
     public static int AddOnFirstLaunch(LibraryService library, SettingsStore settingsStore)
@@ -42,50 +43,8 @@ internal static class StarterSongs
         }
         else
         {
-            bool succeeded = true;
-            string folder = Directory.CreateTempSubdirectory("stavefall-starter-").FullName;
-            try
-            {
-                var paths = new List<string>(ResourceNames.Count);
-                foreach (string name in ResourceNames)
-                {
-                    // The file name becomes the song title ("01. Mary Had a Little Lamb").
-                    string path = Path.Combine(folder, name[ResourcePrefix.Length..]);
-                    using (Stream source = typeof(StarterSongs).Assembly.GetManifestResourceStream(name)!)
-                    using (FileStream target = File.Create(path))
-                    {
-                        source.CopyTo(target);
-                    }
-
-                    paths.Add(path);
-                }
-
-                foreach (SongImportResult result in library.ImportFiles(paths))
-                {
-                    if (result.IsSuccess)
-                    {
-                        added++;
-                    }
-                    else
-                    {
-                        AppLog.Warn(LogCategory, $"Starter song not added: {result.ErrorMessage}");
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                succeeded = false;
-                AppLog.Warn(LogCategory, "Could not add the starter songs.", ex);
-            }
-            finally
-            {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Warn(LogCategory, $"Could not remove '{folder}'.", ex); }
-            }
-
+            (int count, bool succeeded) = ImportEmbeddedStreams(library);
+            added = count;
             shouldMarkOffered = succeeded && added == ResourceNames.Count;
         }
 
@@ -95,5 +54,127 @@ internal static class StarterSongs
         }
 
         return added;
+    }
+
+    /// <summary>
+    /// Asynchronously adds the starter songs directly from embedded resource streams when the library is empty and
+    /// they have not been offered before, avoiding temporary files and UI-thread blocking.
+    /// </summary>
+    public static async Task<int> AddOnFirstLaunchAsync(
+        LibraryService library,
+        SettingsStore settingsStore,
+        bool? starterSongsAlreadyOffered = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(settingsStore);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        bool alreadyOffered = starterSongsAlreadyOffered ?? (await settingsStore.LoadAsync(cancellationToken).ConfigureAwait(false)).StarterSongsOffered;
+        if (alreadyOffered)
+        {
+            return 0;
+        }
+
+        int added = 0;
+        bool shouldMarkOffered;
+        if ((await library.GetAllAsync(cancellationToken).ConfigureAwait(false)).Count > 0)
+        {
+            shouldMarkOffered = true;
+        }
+        else
+        {
+            (int count, bool succeeded) = await ImportEmbeddedStreamsAsync(library, cancellationToken).ConfigureAwait(false);
+            added = count;
+            shouldMarkOffered = succeeded && added == ResourceNames.Count;
+        }
+
+        if (shouldMarkOffered)
+        {
+            _ = await settingsStore.UpdateAsync(static s => s with { StarterSongsOffered = true }, cancellationToken).ConfigureAwait(false);
+        }
+
+        return added;
+    }
+
+    private static (int Added, bool Succeeded) ImportEmbeddedStreams(LibraryService library)
+    {
+        var streams = new List<Stream>(ResourceNames.Count);
+        var sources = new List<SongStreamSource>(ResourceNames.Count);
+        try
+        {
+            OpenEmbeddedSources(streams, sources);
+            return CountSuccesses(library.ImportStreams(sources));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogCategory, "Could not add the starter songs.", ex);
+            return (0, false);
+        }
+        finally
+        {
+            DisposeStreams(streams);
+        }
+    }
+
+    private static async Task<(int Added, bool Succeeded)> ImportEmbeddedStreamsAsync(LibraryService library, CancellationToken cancellationToken)
+    {
+        var streams = new List<Stream>(ResourceNames.Count);
+        var sources = new List<SongStreamSource>(ResourceNames.Count);
+        try
+        {
+            OpenEmbeddedSources(streams, sources);
+            IReadOnlyList<SongImportResult> results = await library.ImportStreamsAsync(sources, cancellationToken).ConfigureAwait(false);
+            return CountSuccesses(results);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn(LogCategory, "Could not add the starter songs.", ex);
+            return (0, false);
+        }
+        finally
+        {
+            DisposeStreams(streams);
+        }
+    }
+
+    private static void OpenEmbeddedSources(List<Stream> streams, List<SongStreamSource> sources)
+    {
+        foreach (string name in ResourceNames)
+        {
+            Stream? source = typeof(StarterSongs).Assembly.GetManifestResourceStream(name);
+            if (source is null)
+            {
+                continue;
+            }
+            streams.Add(source);
+            // The file name becomes the song title ("01. Mary Had a Little Lamb").
+            sources.Add(new SongStreamSource(name[ResourcePrefix.Length..], source));
+        }
+    }
+
+    private static (int Added, bool Succeeded) CountSuccesses(IReadOnlyList<SongImportResult> results)
+    {
+        int added = 0;
+        for (int i = 0; i < results.Count; i++)
+        {
+            if (results[i].IsSuccess)
+            {
+                added++;
+            }
+            else
+            {
+                AppLog.Warn(LogCategory, $"Starter song not added: {results[i].ErrorMessage}");
+            }
+        }
+        return (added, true);
+    }
+
+    private static void DisposeStreams(List<Stream> streams)
+    {
+        for (int i = 0; i < streams.Count; i++)
+        {
+            streams[i].Dispose();
+        }
     }
 }

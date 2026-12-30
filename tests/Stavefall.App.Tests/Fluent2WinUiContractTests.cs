@@ -13,6 +13,7 @@ namespace Stavefall.Core.Tests;
 /// Verifies WinUI 3 + Microsoft Fluent 2 XAML architecture contracts, accessibility annotations,
 /// converter humanization, and complete retirement of Avalonia from <c>src/</c>.
 /// </summary>
+[Collection("WinMmSerialHardware")]
 public sealed class Fluent2WinUiContractTests
 {
     private static readonly XNamespace XamlNs = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
@@ -87,17 +88,23 @@ public sealed class Fluent2WinUiContractTests
     public void AllAppXamlViews_DeclareNonEmptyAutomationNamesOnInteractiveInputs_AndNoHardcodedBannerHexes()
     {
         string appRoot = Path.Combine(TestRepoPaths.GetRepoRoot(), "src", "Stavefall.App");
-        string[] xamlFiles =
-        [
-            Path.Combine(appRoot, "MainWindow.xaml"),
-            Path.Combine(appRoot, "Views", "LibraryView.xaml"),
-            Path.Combine(appRoot, "Views", "PracticeView.xaml"),
-            Path.Combine(appRoot, "Views", "ProgressView.xaml"),
-            Path.Combine(appRoot, "Views", "SettingsView.xaml"),
-            Path.Combine(appRoot, "Views", "CalibrationDialog.xaml"),
-            Path.Combine(appRoot, "Views", "PostRunSummaryView.xaml"),
-            Path.Combine(appRoot, "Views", "ShortcutsHelpOverlay.xaml")
-        ];
+        var xamlFiles = new List<string> { Path.Combine(appRoot, "MainWindow.xaml") };
+        foreach (string subDir in new[] { "Views", "Controls" })
+        {
+            string fullSubDir = Path.Combine(appRoot, subDir);
+            if (Directory.Exists(fullSubDir))
+            {
+                xamlFiles.AddRange(Directory.GetFiles(fullSubDir, "*.xaml", SearchOption.AllDirectories)
+                    .OrderBy(p => p, StringComparer.OrdinalIgnoreCase));
+            }
+        }
+
+        Assert.Contains(
+            xamlFiles,
+            p => p.EndsWith($"{Path.DirectorySeparatorChar}AutoFingeringDialog.xaml", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(
+            xamlFiles,
+            p => p.EndsWith($"{Path.DirectorySeparatorChar}SettingsCard.xaml", StringComparison.OrdinalIgnoreCase));
 
         HashSet<string> mustHaveAutomationName = new(StringComparer.Ordinal)
         {
@@ -140,10 +147,10 @@ public sealed class Fluent2WinUiContractTests
         Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", File.ReadAllText(Path.Combine(appRoot, "Views", "CalibrationDialog.xaml")), StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", File.ReadAllText(Path.Combine(appRoot, "Views", "PostRunSummaryView.xaml")), StringComparison.Ordinal);
 
-        // Fluent 2 ThemeShadow must be defined and applied to modal dialogs.
+        // Fluent 2 ThemeShadow must be defined and applied via per-overlay local instances (sibling receiver).
         string controlsXaml = File.ReadAllText(Path.Combine(appRoot, "Styles", "Fluent2Controls.xaml"));
         Assert.Contains("<ThemeShadow", controlsXaml, StringComparison.Ordinal);
-        Assert.Contains("Shadow=\"{StaticResource FluentDialogShadow}\"", File.ReadAllText(Path.Combine(appRoot, "Views", "CalibrationDialog.xaml")), StringComparison.Ordinal);
+        Assert.Contains("Shadow=\"{StaticResource LocalDialogShadow}\"", File.ReadAllText(Path.Combine(appRoot, "Views", "CalibrationDialog.xaml")), StringComparison.Ordinal);
 
         // Wave 2 Settings/Summary XAML contracts.
         string settingsXaml = File.ReadAllText(Path.Combine(appRoot, "Views", "SettingsView.xaml"));

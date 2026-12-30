@@ -264,7 +264,53 @@ internal static class SongTimelineBuilder
     }
 
     internal static TimeSignatureChange[] BuildTimeSignatures(List<RawMetaEvent> rawEvents, int ppqn, TempoChange[] tempoChanges)
-        => BuildMetaTimeline(rawEvents, true, 4, 4, new TimeSignatureChange(0L, 0.0, 4, 4), ppqn, tempoChanges, static (ev, ms) => new TimeSignatureChange(ev.Tick, ms, (int)ev.ArgA, ev.ArgB));
+    {
+        var defaultZero = new TimeSignatureChange(0L, 0.0, 4, 4);
+        int unique = rawEvents.Count == 0 ? 0 : SortAndFilterMeta(rawEvents, false, 4, 4);
+        if (unique == 0)
+        {
+            return [defaultZero];
+        }
+
+        // Only suppress redundant same-meter 0x58 events when they land on an exact bar boundary of the running meter.
+        // Non-barline same-meter events (e.g., 1-beat anacrusis/pickup followed by 4/4 barline reset) MUST be preserved.
+        int eff = 0;
+        long activeNum = 4, anchorTick = 0;
+        int activeDen = 4;
+        for (int i = 0; i < unique; i++)
+        {
+            RawMetaEvent ev = rawEvents[i];
+            if (ev.Tick > 0 && ev.ArgA == activeNum && ev.ArgB == activeDen)
+            {
+                long fullBarTicks = Math.Max(1L, activeNum * ppqn * 4L / Math.Max(1, activeDen));
+                if ((ev.Tick - anchorTick) % fullBarTicks == 0)
+                {
+                    continue;
+                }
+            }
+            (activeNum, activeDen, anchorTick) = (ev.ArgA, ev.ArgB, ev.Tick);
+            rawEvents[eff++] = ev;
+        }
+
+        if (eff == 0)
+        {
+            return [defaultZero];
+        }
+        bool needsZero = rawEvents[0].Tick > 0;
+        var result = new TimeSignatureChange[eff + (needsZero ? 1 : 0)];
+        int outIdx = 0, cursor = 0;
+        double ppqnMsFactor = ppqn * 1000.0;
+        if (needsZero)
+        {
+            result[outIdx++] = defaultZero;
+        }
+        for (int i = 0; i < eff; i++)
+        {
+            RawMetaEvent ev = rawEvents[i];
+            result[outIdx++] = new TimeSignatureChange(ev.Tick, AdvanceTempoCursorMs(tempoChanges, ref cursor, ev.Tick, ppqnMsFactor), (int)ev.ArgA, ev.ArgB);
+        }
+        return result;
+    }
 
     internal static KeySignatureChange[] BuildKeySignatures(List<RawMetaEvent> rawEvents, int ppqn, TempoChange[] tempoChanges)
         => BuildMetaTimeline(rawEvents, false, 0, 0, new KeySignatureChange(0L, 0.0, 0, false), ppqn, tempoChanges, static (ev, ms) => new KeySignatureChange(ev.Tick, ms, (sbyte)ev.ArgA, ev.ArgB != 0));
@@ -293,7 +339,7 @@ internal static class SongTimelineBuilder
 
     internal static bool TryBuildBarMarkers(long maxNoteEndTick, int ppqn, TempoChange[] tempoChanges, TimeSignatureChange[] timeSignatures, out BarMarker[] barMarkers)
     {
-        long coverageEnd = Math.Max(1L, maxNoteEndTick), tick = 0;
+        long coverageEnd = Math.Max(1L, maxNoteEndTick), tick = 0, segStartTick = 0, segBarIndex = 0;
         var bars = new List<BarMarker>((int)Math.Min(MaxBarCount, Math.Max(4L, coverageEnd / Math.Max(1L, 4L * ppqn) + 2)));
         double startMs = 0.0, ppqnMsFactor = ppqn * 1000.0;
         int barNum = 1, tsIdx = 0, tempoCursor = 0;
@@ -305,16 +351,24 @@ internal static class SongTimelineBuilder
                 barMarkers = [];
                 return false;
             }
+            int prevTsIdx = tsIdx;
             while (tsIdx + 1 < timeSignatures.Length && timeSignatures[tsIdx + 1].Tick <= tick)
             {
                 tsIdx++;
             }
+            if (tsIdx != prevTsIdx)
+            {
+                segStartTick = tick;
+                segBarIndex = 0;
+            }
             TimeSignatureChange ts = timeSignatures[tsIdx];
-            long tpb = Math.Max(1L, (long)ts.Numerator * ppqn * 4 / ts.Denominator);
-            long endTick = tsIdx + 1 < timeSignatures.Length && timeSignatures[tsIdx + 1].Tick > tick ? Math.Min(tick + tpb, timeSignatures[tsIdx + 1].Tick) : tick + tpb;
+            long nextBarTick = segStartTick + (long)Math.Round((segBarIndex + 1L) * (double)ts.Numerator * ppqn * 4.0 / Math.Max(1, ts.Denominator), MidpointRounding.AwayFromZero);
+            nextBarTick = Math.Max(tick + 1L, nextBarTick);
+            long endTick = tsIdx + 1 < timeSignatures.Length && timeSignatures[tsIdx + 1].Tick > tick ? Math.Min(nextBarTick, timeSignatures[tsIdx + 1].Tick) : nextBarTick;
             double endMs = AdvanceTempoCursorMs(tempoChanges, ref tempoCursor, endTick, ppqnMsFactor);
             bars.Add(new BarMarker(barNum++, tick, endTick - tick, startMs, endMs, ts.Numerator, ts.Denominator));
             (tick, startMs) = (endTick, endMs);
+            segBarIndex++;
         }
         barMarkers = bars.ToArray();
         return true;
@@ -340,30 +394,105 @@ internal static class SongTimelineBuilder
     }
 
     internal static HandAssignment? TryParseExplicitHandName(string? name)
-        => name?.Trim() is not { Length: > 0 } t ? null
-            : t.Equals("RH", StringComparison.OrdinalIgnoreCase) || t.Equals("R.H.", StringComparison.OrdinalIgnoreCase) || t.Contains("Right Hand", StringComparison.OrdinalIgnoreCase) ? HandAssignment.Right
-            : t.Equals("LH", StringComparison.OrdinalIgnoreCase) || t.Equals("L.H.", StringComparison.OrdinalIgnoreCase) || t.Contains("Left Hand", StringComparison.OrdinalIgnoreCase) ? HandAssignment.Left : null;
+    {
+        if (name?.Trim() is not { Length: > 0 } t)
+        {
+            return null;
+        }
+        bool isRight = t.Equals("RH", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("R.H.", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("Right", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("Treble", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("Upper", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("Right Hand", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("Piano Right", StringComparison.OrdinalIgnoreCase)
+            || ContainsTokenIgnoreCase(t, "RH")
+            || ContainsTokenIgnoreCase(t, "Treble");
+        bool isLeft = t.Equals("LH", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("L.H.", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("Left", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("Bass", StringComparison.OrdinalIgnoreCase)
+            || t.Equals("Lower", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("Left Hand", StringComparison.OrdinalIgnoreCase)
+            || t.Contains("Piano Left", StringComparison.OrdinalIgnoreCase)
+            || ContainsTokenIgnoreCase(t, "LH")
+            || ContainsTokenIgnoreCase(t, "Bass");
+        return isRight == isLeft ? null : isRight ? HandAssignment.Right : HandAssignment.Left;
+    }
+
+    private static bool ContainsTokenIgnoreCase(string text, string token)
+    {
+        int start = 0;
+        while ((start = text.IndexOf(token, start, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            bool leftOk = start == 0 || !char.IsLetterOrDigit(text[start - 1]);
+            int end = start + token.Length;
+            bool rightOk = end >= text.Length || !char.IsLetterOrDigit(text[end]);
+            if (leftOk && rightOk)
+            {
+                return true;
+            }
+            start = end;
+        }
+        return false;
+    }
+
+    internal static string SanitizeDisplayText(string? raw, int maxLength = 256)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+        ReadOnlySpan<char> src = raw.AsSpan().Trim();
+        int cap = Math.Min(src.Length, maxLength);
+        Span<char> buf = cap <= 256 ? stackalloc char[cap] : new char[cap];
+        int len = 0;
+        bool prevSpace = false;
+        for (int i = 0; i < src.Length && len < cap; i++)
+        {
+            char c = src[i];
+            if (c is '\r' or '\n' or '\t' or '\0' || char.IsControl(c))
+            {
+                if (!prevSpace && len > 0)
+                {
+                    buf[len++] = ' ';
+                    prevSpace = true;
+                }
+                continue;
+            }
+            buf[len++] = c;
+            prevSpace = c == ' ';
+        }
+        return new string(buf[..len]).Trim();
+    }
 
     internal static string ResolveTitle(string? explicitTitle, string? fallbackDisplayName, SongTrack[] tracks)
     {
-        if (!string.IsNullOrWhiteSpace(explicitTitle))
+        string cleanedExplicit = SanitizeDisplayText(explicitTitle);
+        if (cleanedExplicit.Length > 0)
         {
-            return explicitTitle.Trim();
+            return cleanedExplicit;
         }
-        if (!string.IsNullOrWhiteSpace(fallbackDisplayName))
+        string cleanedFallback = SanitizeDisplayText(fallbackDisplayName);
+        if (cleanedFallback.Length > 0)
         {
-            return fallbackDisplayName.Trim();
+            return cleanedFallback;
         }
         for (int i = 0; i < tracks.Length; i++)
         {
-            if (!string.IsNullOrWhiteSpace(tracks[i].Name) && !tracks[i].Name.StartsWith("Track ", StringComparison.Ordinal))
+            string cleanedTrack = SanitizeDisplayText(tracks[i].Name);
+            if (cleanedTrack.Length > 0 && !cleanedTrack.StartsWith("Track ", StringComparison.Ordinal))
             {
-                return tracks[i].Name;
+                return cleanedTrack;
             }
         }
         return "Untitled Song";
     }
 
     internal static string FormatBytes(long bytes)
-        => bytes >= 1024 * 1024 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024.0):0.##} MiB") : string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.##} KiB");
+        => bytes >= 1024L * 1024L
+            ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (1024.0 * 1024.0):0.##} MiB")
+            : bytes >= 1024L
+                ? string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.##} KiB")
+                : string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0L, bytes)} B");
 }

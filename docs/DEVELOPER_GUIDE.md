@@ -27,7 +27,7 @@ When invoking `dotnet` manually on such a host, prepend `%LOCALAPPDATA%\Microsof
 - `<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`, `<GenerateDocumentationFile>true</GenerateDocumentationFile>` (all public APIs in `src/` require XML doc comments).
 - `<AnalysisMode>Recommended</AnalysisMode>`, `<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>`, and `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`.
 - `<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>` for deterministic NuGet restores (during single-RID `--self-contained true` publishes, `NuGetLockFilePath` automatically redirects into `obj/` so RID-specific runtime/Crossgen2 packs do not overwrite committed solution `packages.lock.json` files).
-- Release version metadata: `<Version>1.0.0</Version>`, `<AssemblyVersion>1.0.0.0</AssemblyVersion>`, `<FileVersion>1.0.0.0</FileVersion>`, `<InformationalVersion>1.0.0</InformationalVersion>`, `<Product>Stavefall</Product>`.
+- Release version metadata: `<Version>`, `<AssemblyVersion>`, `<FileVersion>`, `<InformationalVersion>`, and `<Product>Stavefall</Product>` are centrally pinned in `Directory.Build.props` (for example `1.4.0` for the v1.4.0 release).
 
 Code formatting and analyzer rules are configured in root `.editorconfig` and verified by `dotnet format Stavefall.sln --verify-no-changes`.
 
@@ -198,7 +198,7 @@ To try the package locally before submitting, run `.\scripts\build-msix.ps1 -Sig
 MSIX packaging details & gates:
 - **SDK tool fallback:** `scripts/build-msix.ps1` discovers `makeappx.exe`, `makepri.exe`, and `signtool.exe` under `Windows Kits\10\bin`, automatically falling back to the NuGet `microsoft.windows.sdk.buildtools` package cache when the full Windows SDK is not installed globally.
 - **Size gates:** Unpacked layout `<= 280 MiB` (`293,601,280` bytes) per architecture, single `.msix` `< 200 MiB` (`209,715,200` bytes), and dual `.msixbundle` `< 350 MiB` (`367,001,600` bytes).
-- **Version & data:** The package version is `<Version>` from `Directory.Build.props` plus `.0` (`1.0.0.0`); the Store reserves the fourth field. Packaged apps write `%LOCALAPPDATA%\Stavefall` into the package's private `LocalCache`; uninstalling removes it (stated in `docs/privacy.md`).
+- **Version & data:** The package version is `<Version>` from `Directory.Build.props` plus `.0` (for example `1.4.0.0`); the Store reserves the fourth field. Packaged apps write `%LOCALAPPDATA%\Stavefall` into the package's private `LocalCache`; uninstalling removes it (stated in `docs/privacy.md`).
 - **Visual assets & CI:** Icons, MSIX tiles, and Store promotional art are generated from `branding/*.svg` by `python branding/generate-assets.py` (uses Inkscape with `rsvg-convert` fallback, plus Pillow, `pycairo`, and `numpy`); the outputs are committed. CI builds an unsigned bundle with the placeholder identity on every push (`msix` job) so packaging breaks are caught early.
 
 ---
@@ -208,7 +208,7 @@ MSIX packaging details & gates:
 ```text
 Stavefall\
 ├── Stavefall.sln                      # Includes src/, Core.Tests, App.Tests, E2E.Tests, Benchmarks
-├── Directory.Build.props              # net10.0 default, Analyzers, LockFile, Version 1.0.0, TreatWarningsAsErrors
+├── Directory.Build.props              # net10.0 default, Analyzers, LockFile, release Version, TreatWarningsAsErrors
 ├── global.json                        # Pins .NET 10 SDK (10.0.404, rollForward: latestFeature)
 ├── .editorconfig                      # Formatting + Roslyn analyzer configuration
 ├── .gitignore                         # Excludes bin/, obj/, dist/, TestResults/, *.log, root /*.mid
@@ -228,14 +228,18 @@ Stavefall\
 │   ├── ARCHITECTURE.md
 │   ├── DEVELOPER_GUIDE.md
 │   ├── STORE_LISTING.md
+│   ├── STORE_LISTING_LOCALIZED.md
+│   ├── INVARIANTS_AND_PROOFS.md
 │   ├── RELEASE_CHECKLIST.md
 │   ├── index.md
 │   ├── privacy.md
 │   └── support.md
 ├── scripts\
 │   ├── build-msix.ps1                 # Single-PRI MakePri + MakeAppx MSIX & .msixbundle packager
+│   ├── build-store-import.py          # 8-language Partner Center Store CSV builder & validator
 │   ├── make_starter_songs.py          # Deterministic generator for the 48 graded starter .mid pieces
-│   └── verify-arm64.ps1               # Optional QEMU Windows 11 ARM64 VM smoke runner
+│   ├── verify-arm64.ps1               # Optional QEMU Windows 11 ARM64 VM smoke runner
+│   └── verify-branding-assets.py      # Branding, ICO, MSIX, and Store art assertion suite
 ├── samples\                           # Self-generated non-copyrighted test/demo MIDI files
 │   ├── c_major_scale.mid
 │   ├── simple_two_hands.mid
@@ -246,6 +250,7 @@ Stavefall\
 │   ├── Stavefall.Core\                # Pure managed IL, UI-free, P/Invoke-free domain, importers, engine, notation, storage
 │   │   ├── Diagnostics\               # AppLog, ILogSink
 │   │   ├── Engine\                    # PracticeEngine, PracticeOutputScheduler, PracticeRenderSnapshot, NoteGrader, HandSplitter, SectionLoop, SpeedTrainer, MetronomeScheduler
+│   │   ├── Fingering\                 # PianoPlayerAutoFingerer, PianoPlayerHandOptimizer (Viterbi DP), AutoFingeringModels
 │   │   ├── Midi\                      # IMidiInput, IMidiOutput, MidiFileImporter, MidiImportLimits, MidiInputEvent, MidiInputQueue, LatencyCalibrator
 │   │   ├── Models\                    # SongModel, SongNote, SongTrack, BarMarker, Tempo/Time/Key changes, enums, PracticeRunResult
 │   │   ├── Notation\                  # MusicXmlImporter, SheetMusicQuantizer, QuantizedScore, QuantizedMeasure, QuantizationGrid
@@ -261,18 +266,18 @@ Stavefall\
 │       │   ├── Fonts\Bravura.otf      # Bundled SMuFL music font (SIL OFL 1.1)
 │       │   └── StarterSongs\          # 48 embedded graded starter .mid files (01..48) + README.md
 │       ├── Audio\                     # BuiltInPianoSynth, BuiltInPianoMidiOutput, AudioMixer, WasapiAudioOutput, MetronomeAudioService
-│       ├── Controls\                  # SkiaCanvasHost (SKSwapChainPanel/SKXamlCanvas), FallingNotesControl, SheetMusicControl, TopTimelineControl, AccuracyChartControl, CanvasAutomationPeers, SkiaRenderCache, CanvasTheme, FluentSkiaTypography, SheetGlyphSet, WinUiSkiaControls, WrapPanel
+│       ├── Controls\                  # SkiaCanvasHost (SKSwapChainPanel/SKXamlCanvas), FallingNotesControl, SheetMusicControl, TopTimelineControl, AccuracyChartControl, CanvasAutomationPeers, SettingsCard, SkiaRenderCache, CanvasTheme, FluentSkiaTypography, SheetGlyphSet, WinUiSkiaControls, WrapPanel
 │       ├── Converters\                # FluentConverters
 │       ├── Diagnostics\               # AppDiagnostics, RollingFileLogSink, AppLogTraceListener, CrashReporter, AppVersionInfo
 │       ├── Input\                     # AppInputTypes, KeyboardInputRouter
 │       ├── Localization\              # LocalizationService, Strings
-│       ├── Midi\                      # WinRtMidiBackend (Windows.Devices.Midi BLE + multi-client)
-│       ├── Platform\                  # PackagedStoragePaths, WinUiDispatcher, WinUiThemeService, Win32WindowSubclass, WinUiInputPaneHelper, WinUiKeyMapper
-│       ├── Resources\                 # Strings.resx, Strings.ar-SA.resx
+│       ├── Midi\                      # WinRtMidiBackend (Windows.Devices.Midi WinRT MIDI 1.0 BLE + multi-client)
+│       ├── Platform\                  # PackagedStoragePaths, UiDialogGate, WinUiDispatcher, WinUiThemeService, Win32WindowSubclass, WinUiInputPaneHelper, WinUiKeyMapper
+│       ├── Resources\                 # Strings.resx + 7 satellite locales (zh-CN, ja-JP, ko-KR, es-ES, fr-FR, de-DE, ar-SA)
 │       ├── Styles\                    # Fluent2Tokens.xaml, Fluent2Controls.xaml
 │       ├── Theming\                   # ContrastColors
-│       ├── ViewModels\                # MainViewModel, LibraryViewModel, PracticeViewModel, ProgressViewModel, SettingsViewModel, CalibrationViewModel, PostRunSummaryViewModel
-│       ├── Views\                     # PracticeView, LibraryView, ProgressView, SettingsView, CalibrationDialog, PostRunSummaryView, ShortcutsHelpOverlay (.xaml/.xaml.cs)
+│       ├── ViewModels\                # MainViewModel, LibraryViewModel, PracticeViewModel, ProgressViewModel, SettingsViewModel, CalibrationViewModel, PostRunSummaryViewModel, AutoFingeringDialogViewModel
+│       ├── Views\                     # PracticeView, LibraryView, ProgressView, SettingsView, AutoFingeringDialog, CalibrationDialog, PostRunSummaryView, ShortcutsHelpOverlay (.xaml/.xaml.cs)
 │       ├── MainWindow.xaml / MainWindow.xaml.cs # Main Fluent 2 window, MicaBackdrop, NavigationView, CompositionTarget.Rendering loop
 │       ├── App.xaml / App.xaml.cs     # Application root, file-activation/CLI handling, Application.UnhandledException hook
 │       ├── Program.cs                 # Entry point, AppDiagnostics, Skia cache limits, DispatcherQueueSynchronizationContext
@@ -332,7 +337,7 @@ Follow these steps to add a new mode (for example, `PracticeMode.TempoRamp` or `
 
 4. **Expose the mode in the UI** (`src/Stavefall.App`):
    - Add the new value to `PracticeViewModel.AvailableModes` (`src/Stavefall.App/ViewModels/PracticeViewModel.cs`) and update `SyncFromSnapshot` (for example `IsGradedMode` / `AccuracyText` behavior).
-   - Add localized labels in `Strings.resx`, `Strings.ar-SA.resx`, `LocalizationService.cs`, and `FluentConverters.cs` (`PracticeModeDisplayConverter`).
+   - Add localized labels in all 8 `.resx` catalogs (`Strings.resx`, `Strings.zh-CN.resx`, `Strings.ja-JP.resx`, `Strings.ko-KR.resx`, `Strings.es-ES.resx`, `Strings.fr-FR.resx`, `Strings.de-DE.resx`, `Strings.ar-SA.resx`), `LocalizationService.cs`, and `FluentConverters.cs` (`PracticeModeDisplayConverter`).
    - If needed, add mode-specific visual cues or HUD elements in `PracticeView.xaml`, `FallingNotesControl.cs`, or `SheetMusicControl.cs`.
    - Update `ProgressRunItemViewModel` / `PostRunSummaryViewModel` only if special formatting is required.
 

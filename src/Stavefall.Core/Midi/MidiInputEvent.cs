@@ -5,6 +5,10 @@ public readonly record struct MidiInputEvent(long TimestampTicks, byte Status, b
 {
     /// <summary>MIDI controller number for the damper/sustain pedal (CC 64).</summary>
     public const byte SustainControllerNumber = 64;
+    /// <summary>MIDI controller number for the sostenuto pedal (CC 66).</summary>
+    public const byte SostenutoControllerNumber = 66;
+    /// <summary>MIDI controller number for the soft / una corda pedal (CC 67).</summary>
+    public const byte SoftPedalControllerNumber = 67;
     /// <summary>MIDI controller number for All Sound Off (CC 120).</summary>
     public const byte AllSoundOffControllerNumber = 120;
     /// <summary>MIDI controller number for All Notes Off (CC 123).</summary>
@@ -38,6 +42,10 @@ public readonly record struct MidiInputEvent(long TimestampTicks, byte Status, b
     public bool IsSustainEngagedOrHalfPedal => IsSustain && (Data2 & 0x7F) > 0;
     /// <summary>Gets the 7-bit sustain controller value (0–127) when <see cref="IsSustain"/> is <see langword="true"/>.</summary>
     public byte SustainValue => IsSustain ? (byte)(Data2 & 0x7F) : (byte)0;
+    /// <summary>Gets a value indicating whether this event is a sostenuto pedal event (CC 66).</summary>
+    public bool IsSostenuto => Kind == MidiEventKind.ControlChange && (Data1 & 0x7F) == SostenutoControllerNumber;
+    /// <summary>Gets a value indicating whether this event is a soft / una corda pedal event (CC 67).</summary>
+    public bool IsSoftPedal => Kind == MidiEventKind.ControlChange && (Data1 & 0x7F) == SoftPedalControllerNumber;
     /// <summary>Gets a value indicating whether this event is All Sound Off (CC 120).</summary>
     public bool IsAllSoundOff => Kind == MidiEventKind.ControlChange && (Data1 & 0x7F) == AllSoundOffControllerNumber;
     /// <summary>Gets a value indicating whether this event is All Notes Off (CC 123).</summary>

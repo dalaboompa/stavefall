@@ -12,7 +12,7 @@
   </Window.SystemBackdrop>
 
   <Grid x:Name="WindowCaptureHost" FlowDirection="LeftToRight">
-    <Grid x:Name="RootLayoutGrid" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}" AllowDrop="True" DragOver="OnRootDragOver" Drop="OnRootDrop" PreviewKeyDown="OnRootPreviewKeyDown" KeyUp="OnRootKeyUp" ActualThemeChanged="OnRootActualThemeChanged">
+    <Grid x:Name="RootLayoutGrid" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay, FallbackValue=LeftToRight}" AllowDrop="True" DragOver="OnRootDragOver" Drop="OnRootDrop" PreviewKeyDown="OnRootPreviewKeyDown" PreviewKeyUp="OnRootKeyUp" ActualThemeChanged="OnRootActualThemeChanged">
       <Grid.RowDefinitions>
         <RowDefinition x:Name="TitleBarRow" Height="48" />
         <RowDefinition Height="*" />
@@ -24,37 +24,37 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <Grid x:Name="AppTitleBar" Grid.Column="0" Padding="14,0,12,0" Background="Transparent">
-          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <Grid x:Name="AppTitleBar" Grid.Column="0" Padding="16,0,12,0" Background="Transparent">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Image x:Name="AppTitleBarIcon" Width="20" Height="20" Stretch="Uniform" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
               <Image.Source>
                 <BitmapImage UriSource="ms-appx:///Assets/stavefall-256.png" DecodePixelWidth="48" />
               </Image.Source>
             </Image>
-            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AppBrandName, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="13" VerticalAlignment="Center" />
+            <TextBlock Text="{x:Bind loc:LocalizationService.Instance.AppBrandName, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" VerticalAlignment="Center" />
           </StackPanel>
         </Grid>
 
-        <StackPanel x:Name="TitleBarActionsPanel" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,140,0" IsHitTestVisible="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}">
-          <Button x:Name="InputBadgeBorder" Height="32" MinHeight="32" Padding="10,0" VerticalAlignment="Center" CornerRadius="{StaticResource FluentControlRadius}" Background="{ThemeResource FluentCardBackgroundBrush}" BorderBrush="{ThemeResource FluentCardStrokeBrush}" BorderThickness="1" AutomationProperties.AutomationId="InputStatusButton" AutomationProperties.Name="MIDI and keyboard piano settings" ToolTipService.ToolTip="{Binding InputBadgeToolTip}">
+        <StackPanel x:Name="TitleBarActionsPanel" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,140,0" IsHitTestVisible="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}">
+          <Button x:Name="InputBadgeBorder" Height="Auto" MinHeight="32" Padding="12,4" VerticalAlignment="Center" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource FluentCardBackgroundBrush}" BorderBrush="{ThemeResource FluentCardStrokeBrush}" BorderThickness="1" IsEnabled="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}" AutomationProperties.AutomationId="InputStatusButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yInputStatusButton, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{Binding InputBadgeToolTip}">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <FontIcon Glyph="&#xE8D6;" FontSize="13" Foreground="{ThemeResource FluentSuccessTextBrush}" Visibility="{Binding IsMidiInputConnected, Converter={StaticResource BoolToVisibility}}" />
-              <FontIcon Glyph="&#xE765;" FontSize="13" Foreground="{ThemeResource FluentAccentBrush}" Visibility="{Binding IsMidiInputConnected, Converter={StaticResource InverseBoolToVisibility}}" />
-              <TextBlock x:Name="InputBadgeTextBlock" Text="{Binding InputBadgeText}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <FontIcon Glyph="&#xE70D;" FontSize="10" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" />
+              <FontIcon Glyph="&#xE8D6;" FontSize="13" Foreground="{ThemeResource FluentSuccessTextBrush}" Visibility="{Binding IsMidiInputConnected, Converter={StaticResource BoolToVisibility}}" AutomationProperties.AccessibilityView="Raw" />
+              <FontIcon Glyph="&#xE765;" FontSize="13" Foreground="{ThemeResource FluentAccentBrush}" Visibility="{Binding IsMidiInputConnected, Converter={StaticResource InverseBoolToVisibility}}" AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock x:Name="InputBadgeTextBlock" Text="{Binding InputBadgeText}" Style="{StaticResource FluentCaptionTextStyle}" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <FontIcon Glyph="&#xE70D;" FontSize="10" Foreground="{ThemeResource FluentTextSecondaryBrush}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
             </StackPanel>
 
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel Width="300" Spacing="12" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}">
-                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.InputFlyoutHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <StackPanel Width="300" Spacing="12" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay, FallbackValue=LeftToRight}">
+                  <TextBlock Text="{x:Bind loc:LocalizationService.Instance.InputFlyoutHeader, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" AutomationProperties.HeadingLevel="Level2" />
                   <StackPanel Spacing="4">
-                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.MidiInputKeyboardLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                    <ComboBox x:Name="HeaderInputDeviceComboBox" Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch" ItemsSource="{Binding InputDeviceOptions}" SelectedItem="{Binding SelectedInputDevice, Mode=TwoWay}" AutomationProperties.AutomationId="HeaderInputDeviceComboBox" AutomationProperties.Name="MIDI input device" ToolTipService.ToolTip="Select MIDI input keyboard" />
+                    <TextBlock x:Name="HeaderInputDeviceLabel" Text="{x:Bind loc:LocalizationService.Instance.MidiInputKeyboardLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                    <ComboBox x:Name="HeaderInputDeviceComboBox" Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch" ItemsSource="{Binding InputDeviceOptions}" SelectedItem="{Binding SelectedInputDevice, Mode=TwoWay}" AutomationProperties.AutomationId="HeaderInputDeviceComboBox" AutomationProperties.LabeledBy="{x:Bind HeaderInputDeviceLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yMidiInputDevice, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipSelectMidiInput, Mode=OneWay, FallbackValue=''}" />
                   </StackPanel>
                   <StackPanel Spacing="4">
-                    <TextBlock Text="{x:Bind loc:LocalizationService.Instance.PlaybackAudioOutputLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
-                    <ComboBox x:Name="HeaderOutputModeComboBox" Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode, Mode=TwoWay}" AutomationProperties.AutomationId="HeaderOutputModeComboBox" AutomationProperties.Name="MIDI playback output mode" ToolTipService.ToolTip="Select MIDI playback audio output">
+                    <TextBlock x:Name="HeaderOutputModeLabel" Text="{x:Bind loc:LocalizationService.Instance.PlaybackAudioOutputLabel, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" />
+                    <ComboBox x:Name="HeaderOutputModeComboBox" Style="{StaticResource FluentComboBoxStyle}" HorizontalAlignment="Stretch" ItemsSource="{Binding OutputModes}" SelectedItem="{Binding SelectedOutputMode, Mode=TwoWay}" AutomationProperties.AutomationId="HeaderOutputModeComboBox" AutomationProperties.LabeledBy="{x:Bind HeaderOutputModeLabel, Mode=OneTime}" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPlaybackOutputMode, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipSelectAudioOutput, Mode=OneWay, FallbackValue=''}">
                       <ComboBox.ItemTemplate>
                         <DataTemplate>
                           <TextBlock Text="{Binding Converter={StaticResource OutputModeDisplay}}" />
@@ -63,16 +63,16 @@
                     </ComboBox>
                   </StackPanel>
                   <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
-                  <StackPanel Spacing="6">
-                    <ToggleButton x:Name="PcPianoToggleButton" Style="{StaticResource FluentToggleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" IsChecked="{Binding IsKeyboardPianoEnabled, Mode=OneWay}" Command="{Binding ToggleKeyboardPianoCommand}" AutomationProperties.AutomationId="PcPianoToggleButton" AutomationProperties.Name="Toggle computer keyboard piano" ToolTipService.ToolTip="Play piano notes on your PC keyboard">
+                  <StackPanel Spacing="8">
+                    <ToggleButton x:Name="PcPianoToggleButton" Style="{StaticResource FluentToggleButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" IsChecked="{Binding IsKeyboardPianoEnabled, Mode=TwoWay}" AutomationProperties.AutomationId="PcPianoToggleButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.A11yPcPianoToggle, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipPcPiano, Mode=OneWay, FallbackValue=''}">
                       <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE765;" FontSize="14" />
+                        <FontIcon Glyph="&#xE765;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
                         <TextBlock Text="{Binding KeyboardPianoButtonText}" VerticalAlignment="Center" />
                       </StackPanel>
                     </ToggleButton>
-                    <TextBlock Visibility="{Binding IsKeyboardPianoEnabled, Converter={StaticResource BoolToVisibility}}" Text="{Binding OctaveStatusText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Visibility="{Binding IsKeyboardPianoEnabled, Converter={StaticResource BoolToVisibility}}" Text="{Binding OctaveStatusText}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
                   </StackPanel>
-                  <Button Visibility="{Binding IsPortBusy, Converter={StaticResource BoolToVisibility}}" Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Stretch" Command="{Binding RetryMidiConnectionCommand}" AutomationProperties.AutomationId="HeaderRetryMidiButton" AutomationProperties.Name="Retry MIDI port connection" Content="{x:Bind loc:LocalizationService.Instance.RetryMidiConnection, Mode=OneWay}" />
+                  <Button Visibility="{Binding IsMidiErrorOrBusy, Converter={StaticResource BoolToVisibility}}" Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Stretch" Command="{Binding RetryMidiConnectionCommand}" AutomationProperties.AutomationId="HeaderRetryMidiButton" Content="{x:Bind loc:LocalizationService.Instance.RetryMidiConnection, Mode=OneWay, FallbackValue=''}" />
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
@@ -80,25 +80,25 @@
         </StackPanel>
       </Grid>
 
-      <NavigationView x:Name="RootNavView" Grid.Row="1" IsHitTestVisible="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" PaneDisplayMode="Left" IsPaneOpen="False" OpenPaneLength="216" CompactPaneLength="48" IsPaneToggleButtonVisible="True" SelectionChanged="OnNavSelectionChanged" ItemInvoked="OnNavItemInvoked">
+      <NavigationView x:Name="RootNavView" Grid.Row="1" IsEnabled="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}" IsHitTestVisible="{Binding IsAnyModalOpen, Converter={StaticResource BoolNegation}}" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" PaneDisplayMode="Left" IsPaneOpen="False" OpenPaneLength="216" CompactPaneLength="48" IsPaneToggleButtonVisible="True" AutomationProperties.AutomationId="RootNavView" SelectionChanged="OnNavSelectionChanged" ItemInvoked="OnNavItemInvoked">
         <NavigationView.MenuItems>
-          <NavigationViewItem x:Name="NavLibraryItem" Content="{x:Bind loc:LocalizationService.Instance.NavLibrary, Mode=OneWay}" Tag="Library" AutomationProperties.AutomationId="NavLibraryButton" AutomationProperties.Name="Library" ToolTipService.ToolTip="Song Library">
-            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon>
+          <NavigationViewItem x:Name="NavLibraryItem" Content="{x:Bind loc:LocalizationService.Instance.NavLibrary, Mode=OneWay, FallbackValue=''}" Tag="Library" AccessKey="L" AutomationProperties.AutomationId="NavLibraryButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.NavLibrary, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipNavLibrary, Mode=OneWay, FallbackValue=''}">
+            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" AutomationProperties.AccessibilityView="Raw" /></NavigationViewItem.Icon>
           </NavigationViewItem>
-          <NavigationViewItem x:Name="NavPracticeItem" Content="{x:Bind loc:LocalizationService.Instance.NavPractice, Mode=OneWay}" Tag="Practice" AutomationProperties.AutomationId="NavPracticeButton" AutomationProperties.Name="Practice" ToolTipService.ToolTip="Practice Studio">
-            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D6;" /></NavigationViewItem.Icon>
+          <NavigationViewItem x:Name="NavPracticeItem" Content="{x:Bind loc:LocalizationService.Instance.NavPractice, Mode=OneWay, FallbackValue=''}" Tag="Practice" AccessKey="P" AutomationProperties.AutomationId="NavPracticeButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.NavPractice, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipNavPractice, Mode=OneWay, FallbackValue=''}">
+            <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D6;" AutomationProperties.AccessibilityView="Raw" /></NavigationViewItem.Icon>
           </NavigationViewItem>
-          <NavigationViewItem x:Name="NavProgressItem" Content="{x:Bind loc:LocalizationService.Instance.NavProgress, Mode=OneWay}" Tag="Progress" AutomationProperties.AutomationId="NavProgressButton" AutomationProperties.Name="Progress" ToolTipService.ToolTip="Practice Progress">
-            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
+          <NavigationViewItem x:Name="NavProgressItem" Content="{x:Bind loc:LocalizationService.Instance.NavProgress, Mode=OneWay, FallbackValue=''}" Tag="Progress" AccessKey="G" AutomationProperties.AutomationId="NavProgressButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.NavProgress, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipNavProgress, Mode=OneWay, FallbackValue=''}">
+            <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D2;" AutomationProperties.AccessibilityView="Raw" /></NavigationViewItem.Icon>
           </NavigationViewItem>
         </NavigationView.MenuItems>
 
         <NavigationView.FooterMenuItems>
-          <NavigationViewItem x:Name="NavHelpItem" Content="{x:Bind loc:LocalizationService.Instance.NavShortcuts, Mode=OneWay}" Tag="Help" SelectsOnInvoked="False" AutomationProperties.AutomationId="NavHelpButton" AutomationProperties.Name="Keyboard shortcuts help" ToolTipService.ToolTip="Keyboard Shortcuts &amp; Gestures (F1)">
-            <NavigationViewItem.Icon><FontIcon Glyph="&#xE765;" /></NavigationViewItem.Icon>
+          <NavigationViewItem x:Name="NavHelpItem" Content="{x:Bind loc:LocalizationService.Instance.NavShortcuts, Mode=OneWay, FallbackValue=''}" Tag="Help" AccessKey="H" SelectsOnInvoked="False" AutomationProperties.AutomationId="NavHelpButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.NavShortcuts, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipNavHelp, Mode=OneWay, FallbackValue=''}">
+            <NavigationViewItem.Icon><FontIcon Glyph="&#xE765;" AutomationProperties.AccessibilityView="Raw" /></NavigationViewItem.Icon>
           </NavigationViewItem>
-          <NavigationViewItem x:Name="NavSettingsItem" Content="{x:Bind loc:LocalizationService.Instance.NavSettings, Mode=OneWay}" Tag="Settings" AutomationProperties.AutomationId="NavSettingsButton" AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
-            <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+          <NavigationViewItem x:Name="NavSettingsItem" Content="{x:Bind loc:LocalizationService.Instance.NavSettings, Mode=OneWay, FallbackValue=''}" Tag="Settings" AccessKey="S" AutomationProperties.AutomationId="NavSettingsButton" AutomationProperties.Name="{x:Bind loc:LocalizationService.Instance.NavSettings, Mode=OneWay, FallbackValue=''}" ToolTipService.ToolTip="{x:Bind loc:LocalizationService.Instance.TooltipNavSettings, Mode=OneWay, FallbackValue=''}">
+            <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" AutomationProperties.AccessibilityView="Raw" /></NavigationViewItem.Icon>
           </NavigationViewItem>
         </NavigationView.FooterMenuItems>
 
@@ -110,9 +110,11 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Spacing="4">
-              <InfoBar Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiInputBusyTitle, Mode=OneWay}" Message="{Binding PortBusyMessage}" Visibility="{Binding IsPortBusy, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding IsPortBusy, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" IsClosable="False" />
-              <InfoBar Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiOutputNoticeTitle, Mode=OneWay}" Message="{Binding OutputWarningText}" Visibility="{Binding HasOutputWarning, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasOutputWarning, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" IsClosable="False" />
-              <InfoBar x:Name="StatusNoticeInfoBar" Margin="16,12,16,0" Severity="Informational" Title="{x:Bind loc:LocalizationService.Instance.NoticeTitle, Mode=OneWay}" Message="{Binding StatusNoticeMessage}" Visibility="{Binding HasStatusNotice, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasStatusNotice, Mode=TwoWay}" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnStatusNoticeCloseClick" />
+              <InfoBar x:Name="MidiInputBusyInfoBar" Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiInputBusyTitle, Mode=OneWay, FallbackValue=''}" Message="{Binding PortBusyMessage}" Visibility="{Binding IsPortBusy, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding IsPortBusy, Mode=OneWay}" AutomationProperties.AutomationId="MidiInputBusyInfoBar" AutomationProperties.LiveSetting="Polite" IsClosable="False" />
+              <InfoBar x:Name="MidiOutputNoticeInfoBar" Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiOutputNoticeTitle, Mode=OneWay, FallbackValue=''}" Message="{Binding OutputWarningText}" Visibility="{Binding HasOutputWarning, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasOutputWarning, Mode=TwoWay}" AutomationProperties.AutomationId="MidiOutputNoticeInfoBar" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnOutputWarningCloseClick" />
+              <InfoBar x:Name="AudioFallbackInfoBar" Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.MidiOutputNoticeTitle, Mode=OneWay, FallbackValue=''}" Message="{Binding AudioFallbackNotice}" Visibility="{Binding IsAudioFallbackNoticeOpen, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding IsAudioFallbackNoticeOpen, Mode=TwoWay}" AutomationProperties.AutomationId="AudioFallbackInfoBar" AutomationProperties.LiveSetting="Polite" IsClosable="True" />
+              <InfoBar x:Name="StorageRecoveryInfoBar" Margin="16,12,16,0" Severity="Warning" Title="{x:Bind loc:LocalizationService.Instance.NoticeTitle, Mode=OneWay, FallbackValue=''}" Message="{Binding StorageRecoveryNotice}" Visibility="{Binding IsStorageRecoveryNoticeOpen, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding IsStorageRecoveryNoticeOpen, Mode=TwoWay}" AutomationProperties.AutomationId="StorageRecoveryInfoBar" AutomationProperties.LiveSetting="Polite" IsClosable="True" />
+              <InfoBar x:Name="StatusNoticeInfoBar" Margin="16,12,16,0" Severity="Informational" Title="{x:Bind loc:LocalizationService.Instance.NoticeTitle, Mode=OneWay, FallbackValue=''}" Message="{Binding StatusNoticeMessage}" Visibility="{Binding HasStatusNotice, Converter={StaticResource BoolToVisibility}}" IsOpen="{Binding HasStatusNotice, Mode=TwoWay}" AutomationProperties.AutomationId="StatusNoticeInfoBar" AutomationProperties.LiveSetting="Polite" IsClosable="True" CloseButtonClick="OnStatusNoticeCloseClick" />
             </StackPanel>
 
             <Grid Grid.Row="1">
@@ -125,9 +127,9 @@
         </Border>
       </NavigationView>
 
-      <views:PostRunSummaryView x:Name="PostRunSummaryOverlay" Grid.Row="0" Grid.RowSpan="2" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}" DataContext="{Binding PostRunSummary}" Visibility="{Binding DataContext.IsPostRunSummaryOpen, ElementName=RootLayoutGrid, Converter={StaticResource BoolToVisibility}}" />
-      <views:CalibrationDialog x:Name="CalibrationOverlay" Grid.Row="0" Grid.RowSpan="2" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}" DataContext="{Binding Calibration}" Visibility="{Binding DataContext.IsCalibrationOpen, ElementName=RootLayoutGrid, Converter={StaticResource BoolToVisibility}}" />
-      <views:ShortcutsHelpOverlay x:Name="HelpOverlay" Grid.Row="0" Grid.RowSpan="2" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay}" Visibility="{Binding IsHelpOverlayOpen, Converter={StaticResource BoolToVisibility}}" />
+      <views:PostRunSummaryView x:Name="PostRunSummaryOverlay" Grid.Row="1" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay, FallbackValue=LeftToRight}" DataContext="{Binding PostRunSummary}" Visibility="{Binding DataContext.IsPostRunSummaryOpen, ElementName=RootLayoutGrid, Converter={StaticResource BoolToVisibility}}" />
+      <views:CalibrationDialog x:Name="CalibrationOverlay" Grid.Row="1" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay, FallbackValue=LeftToRight}" DataContext="{Binding Calibration}" Visibility="{Binding DataContext.IsCalibrationOpen, ElementName=RootLayoutGrid, Converter={StaticResource BoolToVisibility}}" />
+      <views:ShortcutsHelpOverlay x:Name="HelpOverlay" Grid.Row="1" FlowDirection="{x:Bind loc:LocalizationService.Instance.CurrentFlowDirection, Mode=OneWay, FallbackValue=LeftToRight}" Visibility="{Binding IsHelpOverlayOpen, Converter={StaticResource BoolToVisibility}}" />
     </Grid>
   </Grid>
 </Window>

@@ -1,10 +1,11 @@
+using System.Globalization;
+using System.IO;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
 
 namespace Stavefall.App.Views;
 
@@ -83,15 +84,25 @@ internal static class ViewLayoutHelpers
 
     internal static FileSavePicker CreateSavePicker(Window window, string suggestedFileName, string typeLabel, string extension)
     {
-        var picker = new FileSavePicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, SuggestedFileName = suggestedFileName };
+        ArgumentNullException.ThrowIfNull(window);
+        var picker = new FileSavePicker(window.AppWindow.Id)
+        {
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            SuggestedFileName = suggestedFileName,
+            DefaultFileExtension = extension
+        };
         picker.FileTypeChoices.Add(typeLabel, [extension]);
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(window));
         return picker;
     }
 
-    internal static FileOpenPicker CreateOpenPicker(Window? window, PickerLocationId location, string? commitText, params string[] extensions)
+    internal static FileOpenPicker CreateOpenPicker(Window window, PickerLocationId location, string? commitText, params string[] extensions)
     {
-        var picker = new FileOpenPicker { ViewMode = PickerViewMode.List, SuggestedStartLocation = location };
+        ArgumentNullException.ThrowIfNull(window);
+        var picker = new FileOpenPicker(window.AppWindow.Id)
+        {
+            ViewMode = PickerViewMode.List,
+            SuggestedStartLocation = location
+        };
         if (!string.IsNullOrEmpty(commitText))
         {
             picker.CommitButtonText = commitText;
@@ -100,10 +111,42 @@ internal static class ViewLayoutHelpers
         {
             picker.FileTypeFilter.Add(extensions[i]);
         }
-        if (window is not null)
-        {
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(window));
-        }
         return picker;
+    }
+
+    internal static T WriteFileAtomically<T>(string destinationPath, Func<string, T> writeToTempFile)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        ArgumentNullException.ThrowIfNull(writeToTempFile);
+
+        string directory = Path.GetDirectoryName(destinationPath) ?? string.Empty;
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        string tempPath = Path.Combine(
+            directory,
+            string.Create(CultureInfo.InvariantCulture, $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp"));
+        try
+        {
+            T result = writeToTempFile(tempPath);
+            File.Move(tempPath, destinationPath, overwrite: true);
+            return result;
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+            throw;
+        }
     }
 }

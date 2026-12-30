@@ -318,7 +318,7 @@ public sealed class M1MidiReliabilityTests : IDisposable
         Assert.False(manager.InputQueue.IsSustainPressed);
         Assert.Equal("No MIDI piano connected.", manager.StatusMessage);
 
-        // 2. Test MIM_ERROR off-callback error transition
+        // 2. Test MIM_ERROR resilience to single transient glitch byte + off-callback error transition after consecutive threshold
         IntPtr simHandle2 = (IntPtr)0x7002;
         winMmInput.SetSimulatedOpenStateForTest(simHandle2, new MidiDeviceInfo(0, "FP-10", true));
         var errorTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -330,7 +330,15 @@ public sealed class M1MidiReliabilityTests : IDisposable
             }
         };
 
-        winMmInput.SimulateNativeCallbackForTest(simHandle2, WinMmInterop.MIM_ERROR, UIntPtr.Zero, UIntPtr.Zero);
+        // Single transient MIM_ERROR must NOT tear down the port (AUD-P0-05).
+        winMmInput.SimulateNativeCallbackForTest(simHandle2, WinMmInterop.MIM_ERROR, (UIntPtr)0x000000F1u, UIntPtr.Zero);
+        Assert.Equal(MidiConnectionState.Connected, winMmInput.State);
+
+        // Sustained consecutive MIM_ERROR burst reaching ConsecutiveErrorThreshold triggers off-callback Error transition.
+        for (int i = 1; i < WinMmMidiInput.ConsecutiveErrorThreshold; i++)
+        {
+            winMmInput.SimulateNativeCallbackForTest(simHandle2, WinMmInterop.MIM_ERROR, UIntPtr.Zero, UIntPtr.Zero);
+        }
         Task completedErr = await Task.WhenAny(errorTcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
         Assert.Same(errorTcs.Task, completedErr);
         Assert.Equal(MidiConnectionState.Error, winMmInput.State);

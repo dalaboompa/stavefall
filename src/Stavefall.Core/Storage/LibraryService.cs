@@ -12,11 +12,22 @@ using Stavefall.Core.Notation;
 
 namespace Stavefall.Core.Storage;
 
+/// <summary>Describes an in-memory or embedded song stream imported directly into <see cref="LibraryService"/> without creating temporary files.</summary>
+/// <param name="FileName">Logical file name (including a supported extension such as <c>.mid</c> or <c>.musicxml</c>).</param>
+/// <param name="Content">Readable stream containing the song payload.</param>
+public readonly record struct SongStreamSource(string FileName, Stream Content);
+
 /// <summary>Manages local song library storage, copying validated MIDI and MusicXML files and persisting metadata in <c>library.json</c>.</summary>
 public sealed class LibraryService
 {
     private const string IndexFileName = "library.json", FingeringsDirectoryName = "Fingerings", LogCategory = "Library";
-    private const int CompactSidecarVersion = 2, MaxDenseSidecarLength = 262_144;
+    private const int CompactSidecarVersion = 2, MaxDenseSidecarLength = 262_144, MaxSanitizedBaseLength = 80, MaxSafeFileNameLength = 200;
+    private static readonly string[] WindowsReservedDeviceNames =
+    [
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    ];
     private readonly string _libraryDirectory, _indexFilePath;
     private readonly MidiFileImporter _importer;
     private readonly MusicXmlImporter _musicXmlImporter;
@@ -40,6 +51,10 @@ public sealed class LibraryService
 
     /// <summary>Gets the directory where copied MIDI files and <c>library.json</c> are stored.</summary>
     public string LibraryDirectory => _libraryDirectory;
+    /// <summary>Gets the most recent corrupt-file recovery notice recorded for <c>library.json</c>, if any.</summary>
+    public StorageRecoveryNotice? LastRecoveryNotice => _coordinator.LastRecoveryNotice;
+    /// <summary>Clears <see cref="LastRecoveryNotice"/> after the UI has acknowledged it.</summary>
+    public void ClearRecoveryNotice() => _coordinator.LastRecoveryNotice = null;
     /// <summary>Returns all entries currently persisted in <c>library.json</c>.</summary>
     public IReadOnlyList<LibraryEntry> GetAll() => _coordinator.ExecuteSync(this, static s => s.GetAllCore());
     /// <summary>Asynchronously returns all entries currently persisted in <c>library.json</c>.</summary>
@@ -55,17 +70,58 @@ public sealed class LibraryService
     /// <summary>Asynchronously waits until all previously queued background library index operations complete.</summary>
     public Task FlushAsync(CancellationToken cancellationToken = default) => _coordinator.FlushAsync(cancellationToken);
 
-    /// <summary>Resolves the full file path of a stored MIDI file inside <see cref="LibraryDirectory"/>.</summary>
+    /// <summary>Resolves the full file path of a stored song file inside <see cref="LibraryDirectory"/>.</summary>
     public string GetSongFilePath(LibraryEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         string safe = !string.IsNullOrWhiteSpace(entry.FileName) ? Path.GetFileName(entry.FileName) : throw new ArgumentException("Library entry file name cannot be empty.", nameof(entry));
-        return !string.IsNullOrWhiteSpace(safe) && safe is not ("." or "..") ? Path.Combine(_libraryDirectory, safe) : throw new ArgumentException("Library entry file name is invalid.", nameof(entry));
+        return IsSafeLibraryFileName(safe) ? Path.Combine(_libraryDirectory, safe) : throw new ArgumentException("Library entry file name is invalid.", nameof(entry));
     }
 
     /// <summary>Resolves the full path to the per-song fingering sidecar JSON file for <paramref name="entryId"/>.</summary>
     public string GetSongFingeringsFilePath(string entryId)
         => TryGetSongFingeringsFilePath(entryId, out string? path) ? path : throw new ArgumentException("Library entry identifier is invalid.", nameof(entryId));
+
+    /// <summary>Returns <see langword="true"/> when <paramref name="extension"/> is an allowlisted MIDI or MusicXML extension.</summary>
+    public static bool IsSupportedSongExtension(string? extension)
+        => !string.IsNullOrEmpty(extension)
+            && (extension.Equals(".mid", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".midi", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".musicxml", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".xml", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".mxl", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Validates that <paramref name="fileName"/> is a bare, safe library song file name with an allowlisted extension
+    /// (rejecting path separators, drive/ADS colons, traversal segments, <c>library.json</c>, and Windows reserved device names).
+    /// </summary>
+    public static bool IsSafeLibraryFileName(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > MaxSafeFileNameLength)
+        {
+            return false;
+        }
+        if (char.IsWhiteSpace(fileName[0]) || char.IsWhiteSpace(fileName[^1]) || fileName[^1] == '.')
+        {
+            return false;
+        }
+        if (fileName is "." or ".."
+            || fileName.Contains('/', StringComparison.Ordinal)
+            || fileName.Contains('\\', StringComparison.Ordinal)
+            || fileName.Contains(':', StringComparison.Ordinal)
+            || fileName.Contains('\0', StringComparison.Ordinal)
+            || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || string.Equals(fileName, IndexFileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        if (!IsSupportedSongExtension(Path.GetExtension(fileName))
+            || string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(fileName)))
+        {
+            return false;
+        }
+        return !IsWindowsReservedDeviceName(fileName);
+    }
 
     /// <summary>Returns <see langword="true"/> when <paramref name="filePath"/> has a MusicXML file extension (<c>.musicxml</c>, <c>.mxl</c>, or <c>.xml</c>).</summary>
     public static bool IsMusicXmlFile(string? filePath)
@@ -74,7 +130,18 @@ public sealed class LibraryService
 
     /// <summary>Parses a song file using <see cref="MusicXmlImporter"/> for MusicXML files or <see cref="MidiFileImporter"/> for MIDI files.</summary>
     public SongImportResult ParseSongFile(string sourceFilePath)
-        => IsMusicXmlFile(sourceFilePath) ? _musicXmlImporter.ImportFile(sourceFilePath) : _importer.Import(sourceFilePath);
+    {
+        if (string.IsNullOrWhiteSpace(sourceFilePath))
+        {
+            return SongImportResult.Failure("Song file path cannot be empty.");
+        }
+        string ext = Path.GetExtension(sourceFilePath);
+        if (!IsSupportedSongExtension(ext))
+        {
+            return SongImportResult.Failure($"Unsupported file format '{(string.IsNullOrEmpty(ext) ? "(none)" : ext)}'. Supported formats: MIDI (.mid, .midi) and MusicXML (.musicxml, .xml, .mxl).");
+        }
+        return IsMusicXmlFile(sourceFilePath) ? _musicXmlImporter.ImportFile(sourceFilePath) : _importer.Import(sourceFilePath);
+    }
 
     /// <summary>Invalidates any cached index state so the next read re-loads from disk.</summary>
     public void InvalidateCache() => _coordinator.IndexCache = _coordinator.LastKnownGood = null;
@@ -86,14 +153,14 @@ public sealed class LibraryService
         return parsed.IsSuccess && parsed.Song is not null ? _coordinator.ExecuteSync(() => CommitBatchCore([sourceFilePath], [parsed])[0]) : parsed;
     }
 
-    /// <summary>Validates and imports a batch of MIDI files sequentially into the library with a single index write.</summary>
+    /// <summary>Validates and imports a batch of MIDI or MusicXML files sequentially into the library with a single index write.</summary>
     public IReadOnlyList<SongImportResult> ImportFiles(IReadOnlyList<string> sourceFilePaths)
     {
         ArgumentNullException.ThrowIfNull(sourceFilePaths);
         return sourceFilePaths.Count == 0 ? [] : _coordinator.ExecuteSync(() => CommitBatchCore(sourceFilePaths, ParseBatchSequential(sourceFilePaths, CancellationToken.None)));
     }
 
-    /// <summary>Asynchronously validates and imports a batch of MIDI files sequentially into the library.</summary>
+    /// <summary>Asynchronously validates and imports a batch of MIDI or MusicXML files sequentially into the library.</summary>
     public async Task<IReadOnlyList<SongImportResult>> ImportFilesAsync(IReadOnlyList<string> sourceFilePaths, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sourceFilePaths);
@@ -104,6 +171,31 @@ public sealed class LibraryService
         cancellationToken.ThrowIfCancellationRequested();
         SongImportResult[] parsed = await Task.Run(() => ParseBatchSequential(sourceFilePaths, cancellationToken), cancellationToken).ConfigureAwait(false);
         return await _coordinator.EnqueueAsync(() => CommitBatchCore(sourceFilePaths, parsed), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Validates and imports a batch of song streams directly into the library with a single index write and no temporary files.</summary>
+    public IReadOnlyList<SongImportResult> ImportStreams(IReadOnlyList<SongStreamSource> sources)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Count == 0)
+        {
+            return [];
+        }
+        (byte[]? Bytes, string FileName, SongImportResult Parsed)[] prepared = PrepareStreamBatch(sources, CancellationToken.None);
+        return _coordinator.ExecuteSync(() => CommitStreamBatchCore(prepared));
+    }
+
+    /// <summary>Asynchronously validates and imports a batch of song streams directly into the library with a single index write and no temporary files.</summary>
+    public async Task<IReadOnlyList<SongImportResult>> ImportStreamsAsync(IReadOnlyList<SongStreamSource> sources, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Count == 0)
+        {
+            return [];
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        (byte[]? Bytes, string FileName, SongImportResult Parsed)[] prepared = await Task.Run(() => PrepareStreamBatch(sources, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await _coordinator.EnqueueAsync(() => CommitStreamBatchCore(prepared), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Removes an entry from the library index and optionally deletes its copied MIDI file.</summary>
@@ -235,14 +327,17 @@ public sealed class LibraryService
                 continue;
             }
             int playableTracks = song.Tracks.Count(static t => t.NoteCount > 0);
-            string entryId = Guid.NewGuid().ToString("N"), destName = ResolveUniqueFileName(sourceFilePaths[i]), destPath = Path.Combine(_libraryDirectory, destName);
+            string entryId = Guid.NewGuid().ToString("N");
+            (string safeBase, string ext) = PrepareUniqueFileNameParts(sourceFilePaths[i]);
+            string destName, destPath;
             try
             {
-                File.Copy(sourceFilePaths[i], destPath, overwrite: false);
+                destName = AtomicFileHelper.CopyFileToUniqueAtomic(sourceFilePaths[i], _libraryDirectory, attempt => FormatUniqueCandidate(safeBase, ext, attempt));
+                destPath = Path.Combine(_libraryDirectory, destName);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                finalResults[i] = SongImportResult.Failure($"Could not copy the MIDI file into the library: {ex.Message}");
+                finalResults[i] = SongImportResult.Failure($"Could not copy the song file into the library: {ex.Message}");
                 continue;
             }
             copied.Add((i, destPath));
@@ -254,12 +349,138 @@ public sealed class LibraryService
             }, parsed.WarningMessage);
         }
 
-        if (copied.Count > 0 && !TrySaveAndCache(working, "Could not update library.json after copying imported MIDI file(s).", out Exception? saveEx))
+        if (copied.Count > 0 && !TrySaveAndCache(working, "Could not update library.json after copying imported song file(s).", out Exception? saveEx))
         {
             for (int i = 0; i < copied.Count; i++)
             {
                 AtomicFileHelper.TryDeleteFileBestEffort(copied[i].DestPath);
                 finalResults[copied[i].Index] = SongImportResult.Failure($"Could not update the library index: {saveEx!.Message}");
+            }
+        }
+        return finalResults;
+    }
+
+    private (byte[]? Bytes, string FileName, SongImportResult Parsed)[] PrepareStreamBatch(IReadOnlyList<SongStreamSource> sources, CancellationToken ct)
+    {
+        var prepared = new (byte[]? Bytes, string FileName, SongImportResult Parsed)[sources.Count];
+        for (int i = 0; i < sources.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            SongStreamSource src = sources[i];
+            string fileName = src.FileName ?? string.Empty;
+            string ext = Path.GetExtension(fileName);
+            if (!IsSupportedSongExtension(ext))
+            {
+                prepared[i] = (null, fileName, SongImportResult.Failure($"Unsupported file format '{(string.IsNullOrEmpty(ext) ? "(none)" : ext)}'. Supported formats: MIDI (.mid, .midi) and MusicXML (.musicxml, .xml, .mxl)."));
+                continue;
+            }
+            if (src.Content is null || !src.Content.CanRead)
+            {
+                prepared[i] = (null, fileName, SongImportResult.Failure("Song stream is null or unreadable."));
+                continue;
+            }
+            long maxBytes = IsMusicXmlFile(fileName) ? _musicXmlImporter.Limits.MaxFileSizeBytes : _importer.Limits.MaxFileSizeBytes;
+            byte[]? rented = null;
+            try
+            {
+                if (!SongTimelineBuilder.TryReadBoundedPooled(src.Content, maxBytes, out rented, out int len, out long observed))
+                {
+                    prepared[i] = (null, fileName, SongImportResult.Failure(observed == 0 ? "The song stream is empty (0 bytes)." : $"Song stream exceeds the maximum allowed size ({maxBytes:N0} bytes)."));
+                    continue;
+                }
+                byte[] payload = rented!.AsSpan(0, len).ToArray();
+                using var ms = new MemoryStream(payload, writable: false);
+                SongImportResult parsed = IsMusicXmlFile(fileName)
+                    ? _musicXmlImporter.ImportStream(ms, fileName)
+                    : _importer.Import(ms, Path.GetFileNameWithoutExtension(fileName), fileName);
+                prepared[i] = (parsed.IsSuccess && parsed.Song is not null ? payload : null, fileName, parsed);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                prepared[i] = (null, fileName, SongImportResult.Failure($"Could not read song stream: {ex.Message}"));
+            }
+            finally
+            {
+                if (rented is not null)
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                }
+            }
+        }
+        return prepared;
+    }
+
+    private SongImportResult[] CommitStreamBatchCore((byte[]? Bytes, string FileName, SongImportResult Parsed)[] prepared)
+    {
+        var finalResults = new SongImportResult[prepared.Length];
+        bool anySuccess = false;
+        for (int i = 0; i < prepared.Length; i++)
+        {
+            if (prepared[i].Parsed.IsSuccess && prepared[i].Parsed.Song is not null && prepared[i].Bytes is not null)
+            {
+                anySuccess = true;
+            }
+            else
+            {
+                finalResults[i] = prepared[i].Parsed;
+            }
+        }
+        if (!anySuccess)
+        {
+            return finalResults;
+        }
+        if (!TryLoadIndex(out LibraryIndexState state))
+        {
+            for (int i = 0; i < finalResults.Length; i++)
+            {
+                finalResults[i] ??= SongImportResult.Failure("The library index file is currently locked by another process. Please try again.");
+            }
+            return finalResults;
+        }
+
+        Directory.CreateDirectory(_libraryDirectory);
+        var working = new List<LibraryEntry>(state.Entries);
+        var written = new List<(int Index, string DestPath)>(prepared.Length);
+        DateTime importedUtc = DateTime.UtcNow;
+
+        for (int i = 0; i < prepared.Length; i++)
+        {
+            SongImportResult parsed = prepared[i].Parsed;
+            byte[]? payload = prepared[i].Bytes;
+            if (!parsed.IsSuccess || parsed.Song is not { } song || payload is null)
+            {
+                continue;
+            }
+            int playableTracks = song.Tracks.Count(static t => t.NoteCount > 0);
+            string entryId = Guid.NewGuid().ToString("N");
+            (string safeBase, string ext) = PrepareUniqueFileNameParts(prepared[i].FileName);
+            string destName, destPath;
+            try
+            {
+                using var ms = new MemoryStream(payload, writable: false);
+                destName = AtomicFileHelper.WriteStreamToUniqueAtomic(ms, _libraryDirectory, attempt => FormatUniqueCandidate(safeBase, ext, attempt));
+                destPath = Path.Combine(_libraryDirectory, destName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                finalResults[i] = SongImportResult.Failure($"Could not write the song file into the library: {ex.Message}");
+                continue;
+            }
+            written.Add((i, destPath));
+            working.Add(new LibraryEntry(entryId, song.Title, destName, song.DurationMs, playableTracks > 0 ? playableTracks : song.Tracks.Count, song.Notes.Count, importedUtc));
+            finalResults[i] = SongImportResult.Success(song with
+            {
+                Id = entryId,
+                FilePath = destPath
+            }, parsed.WarningMessage);
+        }
+
+        if (written.Count > 0 && !TrySaveAndCache(working, "Could not update library.json after writing imported song stream(s).", out Exception? saveEx))
+        {
+            for (int i = 0; i < written.Count; i++)
+            {
+                AtomicFileHelper.TryDeleteFileBestEffort(written[i].DestPath);
+                finalResults[written[i].Index] = SongImportResult.Failure($"Could not update the library index: {saveEx!.Message}");
             }
         }
         return finalResults;
@@ -499,7 +720,8 @@ public sealed class LibraryService
         {
             throw new JsonException("Expected JSON object for fingering sidecar.");
         }
-        if (peek.Read() && peek.TokenType == JsonTokenType.PropertyName && peek.ValueTextEquals("v"u8))
+        if (peek.Read() && peek.TokenType == JsonTokenType.PropertyName
+            && (peek.ValueTextEquals("v"u8) || peek.ValueTextEquals("n"u8) || peek.ValueTextEquals("d"u8)))
         {
             CompactFingeringSidecar? compact = JsonSerializer.Deserialize(utf8, StavefallJsonContext.Default.CompactFingeringSidecar);
             if (compact is null || compact.V != CompactSidecarVersion || compact.D is null || compact.N < 0 || compact.N > MaxDenseSidecarLength || compact.D.Length != compact.N)
@@ -585,7 +807,7 @@ public sealed class LibraryService
             return false;
         }
         string trimmed = entryId.Trim();
-        if (trimmed is "." or ".." || trimmed.Contains('/', StringComparison.Ordinal) || trimmed.Contains('\\', StringComparison.Ordinal) || trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (trimmed is "." or ".." || trimmed.Contains('/', StringComparison.Ordinal) || trimmed.Contains('\\', StringComparison.Ordinal) || trimmed.Contains(':', StringComparison.Ordinal) || trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || IsWindowsReservedDeviceName(trimmed))
         {
             sidecarPath = null;
             return false;
@@ -639,8 +861,8 @@ public sealed class LibraryService
         return new LibraryIndexState(entries, new ReadOnlyCollection<LibraryEntry>(entries), byId, stamp);
     }
 
-    private static bool IsValidEntry([NotNullWhen(true)] LibraryEntry? entry)
-        => entry is not null && !string.IsNullOrWhiteSpace(entry.Id) && !string.IsNullOrWhiteSpace(entry.FileName)
+    internal static bool IsValidEntry([NotNullWhen(true)] LibraryEntry? entry)
+        => entry is not null && !string.IsNullOrWhiteSpace(entry.Id) && IsSafeLibraryFileName(entry.FileName)
             && double.IsFinite(entry.DurationMs) && entry.DurationMs >= 0.0 && entry.TrackCount >= 0 && entry.NoteCount >= 0
             && (!entry.BestScore.HasValue || (double.IsFinite(entry.BestScore.Value) && entry.BestScore.Value is >= 0.0 and <= 100.0))
             && (!entry.SplitPoint.HasValue || entry.SplitPoint.Value is >= 0 and <= 127)
@@ -648,26 +870,20 @@ public sealed class LibraryService
             && (!entry.AutoFingeringDepth.HasValue || entry.AutoFingeringDepth.Value == 0 || entry.AutoFingeringDepth.Value is >= AutoFingeringOptions.MinManualDepth and <= AutoFingeringOptions.MaxManualDepth)
             && (!entry.AutoFingeringNoteCount.HasValue || entry.AutoFingeringNoteCount.Value >= 0)
             && (!entry.AutoFingeringHandScope.HasValue || Enum.IsDefined(entry.AutoFingeringHandScope.Value))
-            && (entry.TrackHandOverrides is null || entry.TrackHandOverrides.All(static kvp => kvp.Key >= 0 && Enum.IsDefined(kvp.Value)))
-            && Path.GetFileName(entry.FileName) is { Length: > 0 } safe && safe is not ("." or "..") && !string.IsNullOrWhiteSpace(safe);
+            && (entry.TrackHandOverrides is null || entry.TrackHandOverrides.All(static kvp => kvp.Key >= 0 && Enum.IsDefined(kvp.Value)));
 
-    private string ResolveUniqueFileName(string sourceFilePath)
+    private static (string SafeBase, string Extension) PrepareUniqueFileNameParts(string sourceFilePath)
     {
         string ext = Path.GetExtension(sourceFilePath);
-        if (string.IsNullOrWhiteSpace(ext))
+        if (!IsSupportedSongExtension(ext))
         {
             ext = ".mid";
         }
-        string safeBase = SanitizeFileNamePart(Path.GetFileNameWithoutExtension(sourceFilePath));
-        for (int s = 1; ; s++)
-        {
-            string candidate = s == 1 ? $"{safeBase}{ext}" : string.Create(CultureInfo.InvariantCulture, $"{safeBase} ({s}){ext}");
-            if (!File.Exists(Path.Combine(_libraryDirectory, candidate)))
-            {
-                return candidate;
-            }
-        }
+        return (SanitizeFileNamePart(Path.GetFileNameWithoutExtension(sourceFilePath)), ext);
     }
+
+    private static string FormatUniqueCandidate(string safeBase, string ext, int attempt)
+        => attempt == 1 ? $"{safeBase}{ext}" : string.Create(CultureInfo.InvariantCulture, $"{safeBase} ({attempt}){ext}");
 
     private static string SanitizeFileNamePart(string rawName)
     {
@@ -678,13 +894,40 @@ public sealed class LibraryService
         char[] invalid = Path.GetInvalidFileNameChars(), buf = rawName.Trim().ToCharArray();
         for (int i = 0; i < buf.Length; i++)
         {
-            if (Array.IndexOf(invalid, buf[i]) >= 0)
+            if (buf[i] == ':' || Array.IndexOf(invalid, buf[i]) >= 0)
             {
                 buf[i] = '_';
             }
         }
         string sanitized = new string(buf).Trim(' ', '.');
-        return string.IsNullOrEmpty(sanitized) ? "untitled" : sanitized;
+        if (sanitized.Length > MaxSanitizedBaseLength)
+        {
+            sanitized = sanitized[..MaxSanitizedBaseLength].TrimEnd(' ', '.');
+        }
+        if (string.IsNullOrEmpty(sanitized))
+        {
+            return "untitled";
+        }
+        return IsWindowsReservedDeviceName(sanitized) ? "_" + sanitized : sanitized;
+    }
+
+    internal static bool IsWindowsReservedDeviceName(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+        int dot = name.IndexOf('.', StringComparison.Ordinal);
+        ReadOnlySpan<char> stem = dot >= 0 ? name.AsSpan(0, dot) : name.AsSpan();
+        stem = stem.TrimEnd(' ');
+        for (int i = 0; i < WindowsReservedDeviceNames.Length; i++)
+        {
+            if (stem.Equals(WindowsReservedDeviceNames[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private sealed record LibraryIndexState(List<LibraryEntry> Entries, ReadOnlyCollection<LibraryEntry> ReadOnlyEntries, Dictionary<string, int> IndexById, FileStamp Stamp);

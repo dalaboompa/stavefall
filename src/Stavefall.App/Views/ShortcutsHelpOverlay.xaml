@@ -5,8 +5,13 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:loc="using:Stavefall.App.Localization">
 
-  <Grid Background="{ThemeResource FluentSmokeOverlayBrush}">
-    <Border x:Name="HelpOverlayCard" TabFocusNavigation="Cycle" Style="{StaticResource FluentDialogBorderStyle}" Shadow="{StaticResource FluentDialogShadow}" Translation="0,0,32" MaxWidth="620" MaxHeight="680" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
+  <UserControl.Resources>
+    <ThemeShadow x:Key="LocalDialogShadow" />
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid x:Name="SmokeBackdropGrid" Background="{ThemeResource FluentSmokeOverlayBrush}" />
+    <Border x:Name="HelpOverlayCard" TabFocusNavigation="Cycle" Style="{StaticResource FluentDialogBorderStyle}" Shadow="{StaticResource LocalDialogShadow}" Translation="0,0,128" MaxWidth="640" MaxHeight="680" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="*" />
@@ -16,12 +21,12 @@
         <ScrollViewer x:Name="HelpOverlayScrollViewer" Grid.Row="0" VerticalScrollBarVisibility="Auto">
           <StackPanel Padding="24,20" Spacing="16">
             <StackPanel Spacing="4">
-              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" />
-              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpSubtitle, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpTitle, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentSubtitleTextStyle}" AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpSubtitle, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Spacing="8">
-              <TextBlock Text="Practice Transport &amp; Controls" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpSectionPractice, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.HeadingLevel="Level2" />
               <Grid ColumnSpacing="12" RowSpacing="8">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
@@ -37,30 +42,59 @@
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Space" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="0" Grid.Column="1" Text="Play / Pause song" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + R" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="Restart from beginning or loop start bar" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="[  /  ]" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="Set section loop start / end at current bar" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="-  /  +" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="Decrease / increase tempo by 5%" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + W" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="4" Grid.Column="1" Text="Toggle Wait Mode vs. Play Along" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + H" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="5" Grid.Column="1" Text="Cycle active hand (Both → Right → Left)" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="F1  /  Esc" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="6" Grid.Column="1" Text="Toggle this help sheet / close active dialog" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="7" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Ctrl + Shift + F" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="7" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutAutoFingering, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="0" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeySpace, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutPlayPause, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="1" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyRestart, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutRestart, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="2" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyLoop, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutLoop, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="3" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyTempo, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutTempo, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="4" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyToggleWait, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutToggleWait, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="5" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyCycleHand, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="5" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutCycleHand, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="6" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyAutoFingering, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="6" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutAutoFingering, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="7" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyZoom, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="7" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutZoom, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
             </StackPanel>
 
             <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
 
             <StackPanel Spacing="8">
-              <TextBlock Text="PC Keyboard Piano (when enabled)" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
-              <TextBlock Text="Uses physical key positions so AZERTY, QWERTZ, and QWERTY layouts all play the same two-octave layout:" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpSectionNavigation, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.HeadingLevel="Level2" />
+              <Grid ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyNavigate, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutNavigate, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="1" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyHelp, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutHelp, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="2" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyEscape, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutEscape, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="3" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyModalScroll, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutModalScroll, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="4" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpKeyCalibrationTap, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpShortcutCalibrationTap, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              </Grid>
+            </StackPanel>
+
+            <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
+
+            <StackPanel Spacing="8">
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpSectionPcPiano, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.HeadingLevel="Level2" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoLayoutNote, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" Foreground="{ThemeResource FluentTextSecondaryBrush}" TextWrapping="Wrap" />
               <Grid ColumnSpacing="12" RowSpacing="8">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
@@ -72,30 +106,30 @@
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Z X C V B N M" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="0" Grid.Column="1" Text="Lower octave white keys (S D G H J for black keys)" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="Q W E R T Y U I O P" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="Upper octave white keys (2 3 5 6 7 9 0 for black keys)" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="PageUp / PageDown" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="Shift PC piano range up / down one octave" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="\" FontFamily="{StaticResource FluentMonoFontFamily}" FontSize="12" /></Border>
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="Hold virtual sustain pedal (CC 64)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="0" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoLowerKeys, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoLowerDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="1" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoUpperKeys, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoUpperDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="2" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoOctaveKeys, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoOctaveDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Border Grid.Row="3" Grid.Column="0" FlowDirection="LeftToRight" Style="{StaticResource FluentKeycapBorderStyle}"><TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoSustainKeys, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentCaptionTextStyle}" FontFamily="{StaticResource FluentMonoFontFamily}" /></Border>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind loc:LocalizationService.Instance.HelpPcPianoSustainDesc, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
               </Grid>
             </StackPanel>
 
             <Border Style="{StaticResource FluentDividerHorizontalStyle}" />
 
-            <StackPanel Spacing="6">
-              <TextBlock Text="Touch, Pen &amp; Mouse Gestures" Style="{StaticResource BodyStrongTextBlockStyle}" Foreground="{ThemeResource FluentAccentBrush}" />
-              <TextBlock Text="• Timeline: Click/drag to seek; Shift+drag, right-drag, or touch/pen press-and-hold (0.4 s) to loop bars." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-              <TextBlock Text="• Sheet Music: Drag or Shift+wheel to pan; pinch or Ctrl+wheel to zoom." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-              <TextBlock Text="• Piano Keyboard: Multi-touch, pen, or mouse click/glissando plays live notes." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+            <StackPanel Spacing="8">
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpSectionGestures, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyStrongTextStyle}" Foreground="{ThemeResource FluentAccentBrush}" AutomationProperties.HeadingLevel="Level2" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpGestureTimeline, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpGestureSheetMusic, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind loc:LocalizationService.Instance.HelpGestureKeyboard, Mode=OneWay, FallbackValue=''}" Style="{StaticResource FluentBodyTextStyle}" TextWrapping="Wrap" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
 
         <Border Grid.Row="1" Style="{StaticResource FluentDialogFooterStyle}">
-          <Button x:Name="CloseHelpOverlayButton" Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Right" AutomationProperties.AutomationId="CloseHelpOverlayButton" AutomationProperties.Name="Close shortcuts help overlay" Command="{Binding CloseHelpOverlayCommand}" Content="{x:Bind loc:LocalizationService.Instance.HelpClose, Mode=OneWay}" />
+          <Button x:Name="CloseHelpOverlayButton" Style="{StaticResource FluentAccentTouchButtonStyle}" HorizontalAlignment="Right" AutomationProperties.AutomationId="CloseHelpOverlayButton" Command="{Binding CloseHelpOverlayCommand}" Content="{x:Bind loc:LocalizationService.Instance.HelpClose, Mode=OneWay, FallbackValue=''}" />
         </Border>
       </Grid>
     </Border>

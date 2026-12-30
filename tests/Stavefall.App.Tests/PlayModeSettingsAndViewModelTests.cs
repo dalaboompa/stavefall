@@ -134,7 +134,7 @@ public sealed class PlayModeSettingsAndViewModelTests : IDisposable
         Assert.Contains("PlayModeStartReadinessDisplay", settingsRaw, StringComparison.Ordinal);
 
         string settingsCs = File.ReadAllText(settingsCsPath);
-        Assert.Contains("ApplyResponsiveCard(PlayModeReadinessCtrlCol, PlayModeReadinessActionsPanel, compact)", settingsCs, StringComparison.Ordinal);
+        Assert.Contains("ApplyResponsiveCard(PlayModeReadinessCtrlCol, PlayModeReadinessActionsPanel, readinessCompact)", settingsCs, StringComparison.Ordinal);
         Assert.Contains("RefreshComboBoxItemTemplate(PlayModeStartReadinessComboBox)", settingsCs, StringComparison.Ordinal);
 
         string tokensRaw = File.ReadAllText(tokensXamlPath);

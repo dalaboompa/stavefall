@@ -83,7 +83,7 @@ public sealed class DiagnosticsRegressionTests : IDisposable
     }
 
     [Fact]
-    public void BUG10_RollingFileLogSink_HighVolumeInfoWrites_AndImmediateWarnErrorDurability()
+    public void BUG10_RollingFileLogSink_HighVolumeInfoWrites_NonBlockingWarnError_AndBoundedFlushDurability()
     {
         string logDir = Path.Combine(_scratchDir, "bug10_logging");
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 3, 0, 0, TimeSpan.Zero));
@@ -91,27 +91,26 @@ public sealed class DiagnosticsRegressionTests : IDisposable
         using var sink = new RollingFileLogSink(logDir, maxFileBytes: 1024 * 1024, maxRetainedFiles: 3, timeProvider: time);
 
         sink.Write("INFO", "Perf", "BufferedInfoProbe");
-        string beforeFlush = sink.CurrentFilePath is not null && File.Exists(sink.CurrentFilePath)
-            ? ReadSharedLog(sink.CurrentFilePath)
-            : string.Empty;
-        Assert.DoesNotContain("BufferedInfoProbe", beforeFlush);
 
-        sink.Write("WARN", "Perf", "ImmediateWarnMarker");
+        var sw = Stopwatch.StartNew();
+        sink.Write("WARN", "Perf", "NonBlockingWarnMarker");
+        sink.Write("ERROR", "Perf", "NonBlockingErrorMarker");
+        sw.Stop();
+        Assert.True(sw.ElapsedMilliseconds < 250, $"Write() must remain non-blocking on WARN/ERROR (took {sw.ElapsedMilliseconds} ms).");
+
+        Assert.True(sink.Flush(TimeSpan.FromSeconds(2)));
         Assert.NotNull(sink.CurrentFilePath);
-        string afterWarn = ReadSharedLog(sink.CurrentFilePath!);
-        Assert.Contains("ImmediateWarnMarker", afterWarn);
-        Assert.Contains("BufferedInfoProbe", afterWarn);
-
-        sink.Write("ERROR", "Perf", "ImmediateErrorMarker");
-        string afterError = ReadSharedLog(sink.CurrentFilePath!);
-        Assert.Contains("ImmediateErrorMarker", afterError);
+        string afterFlush = ReadSharedLog(sink.CurrentFilePath!);
+        Assert.Contains("BufferedInfoProbe", afterFlush);
+        Assert.Contains("NonBlockingWarnMarker", afterFlush);
+        Assert.Contains("NonBlockingErrorMarker", afterFlush);
 
         for (int i = 0; i < 500; i++)
         {
             sink.Write("INFO", "Perf", $"InfoEntry-{i:D4}");
         }
 
-        sink.Flush();
+        Assert.True(sink.Flush(TimeSpan.FromSeconds(2)));
 
         Assert.Equal(0, sink.DroppedEntries);
         string finalText = ReadSharedLog(sink.CurrentFilePath!);

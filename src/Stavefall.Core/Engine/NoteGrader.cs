@@ -290,7 +290,7 @@ public sealed class NoteGrader
         return false;
     }
 
-    internal void RecordWaitModeHit(int noteIndex, double noteStartTimeMs)
+    internal void RecordWaitModeHit(int noteIndex, double noteStartTimeMs, bool isAbsorbedUnison = false)
     {
         if ((uint)noteIndex >= (uint)_noteCount)
         {
@@ -298,8 +298,34 @@ public sealed class NoteGrader
         }
         _noteGrades[noteIndex] = NoteGrade.Perfect;
         _perfectCount++;
-        _maxCombo = Math.Max(_maxCombo, ++_combo);
-        AppendEvent(noteIndex, 0, noteStartTimeMs, true, false);
+        if (!isAbsorbedUnison)
+        {
+            _maxCombo = Math.Max(_maxCombo, ++_combo);
+        }
+        AppendEvent(noteIndex, 0, noteStartTimeMs, true, isAbsorbedUnison);
+    }
+
+    internal void ExpireSinglePendingAsMiss(int noteIndex, int barNumber, double startTimeMs, PracticeRenderSnapshot? snapshot)
+    {
+        if ((uint)noteIndex < (uint)_noteCount && _noteGrades[noteIndex] == NoteGrade.Pending)
+        {
+            RecordMiss(noteIndex, barNumber, startTimeMs, snapshot);
+        }
+    }
+
+    internal int CopyBarMistakesTo(int[] destination)
+    {
+        int len = Math.Min(destination.Length, _barMistakeCounts.Length);
+        if (_hasBarMistakes && len > 0)
+        {
+            Array.Copy(_barMistakeCounts, destination, len);
+            return len;
+        }
+        if (len > 0)
+        {
+            Array.Clear(destination, 0, len);
+        }
+        return 0;
     }
 
     internal void RevertWaitModeHit(int noteIndex)

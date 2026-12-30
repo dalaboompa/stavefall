@@ -16,14 +16,20 @@ public static class DataExport
     /// <summary>Maximum permitted uncompressed payload size when validating a backup archive (250 MiB).</summary>
     public const long MaxRestoreUncompressedBytes = 250L * 1024 * 1024;
     private const int MaxRestoreEntries = 10_000;
+    private const long MaxSettingsJsonBytes = 1L * 1024 * 1024;
+    private const long MaxLibraryJsonBytes = 16L * 1024 * 1024;
+    private const long MaxRunsJsonBytes = 32L * 1024 * 1024;
 
     /// <summary>The note placed in every backup that explains how to restore it.</summary>
     public const string RestoreNote =
         "Stavefall backup\r\n================\r\n\r\n" +
         "This archive holds your Stavefall song library (Library), practice history (History) and settings (settings.json).\r\n\r\n" +
         "To restore it inside the app, open Settings > Data & About > Restore Backup and choose this archive.\r\n" +
-        "To restore it manually, close Stavefall, then copy the contents of this archive into %LOCALAPPDATA%\\Stavefall,\r\n" +
-        "replacing the files there. Start Stavefall again.\r\n";
+        "To restore it manually, close Stavefall, then copy the contents of this archive into your Stavefall data folder,\r\n" +
+        "replacing the files there:\r\n" +
+        "- Portable / unpackaged install: %LOCALAPPDATA%\\Stavefall\r\n" +
+        "- Microsoft Store (MSIX) install: %LOCALAPPDATA%\\Packages\\<PackageFamilyName>\\LocalCache\\Local\\Stavefall\r\n" +
+        "Start Stavefall again.\r\n";
 
     /// <summary>Validates a Stavefall backup archive and atomically restores settings, song library, and practice history into <paramref name="dataRootDirectory"/>.</summary>
     public static RestoreResult RestoreDataBackup(string zipPath, string dataRootDirectory, bool overwriteExisting = true)
@@ -47,6 +53,7 @@ public static class DataExport
             bool hasSettings = false, hasLibraryIndex = false, hasHistoryRuns = false;
             var stagedFiles = new List<(string RelativePath, string StagedPath)>();
             var restoredLibraryRelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenEntryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             using (var stream = new FileStream(fullZipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false))
@@ -63,6 +70,10 @@ public static class DataExport
                     {
                         continue;
                     }
+                    if (!seenEntryPaths.Add(normalized))
+                    {
+                        throw new InvalidDataException($"Backup archive contains duplicate entry '{entry.FullName}'.");
+                    }
                     if (!IsAllowedBackupEntry(normalized))
                     {
                         throw new InvalidDataException($"Archive contains unexpected entry '{entry.FullName}' and is not a valid Stavefall backup.");
@@ -74,29 +85,37 @@ public static class DataExport
                     if (string.Equals(normalized, "README.txt", StringComparison.OrdinalIgnoreCase))
                     {
                         using Stream rs = entry.Open();
-                        CopyBounded(rs, null, copyBuffer, ref actualTotal);
+                        CopyBounded(rs, null, copyBuffer, MaxSettingsJsonBytes, ref actualTotal);
                         continue;
                     }
 
-                    bool isCritical = false;
+                    long maxEntryBytes = MaxRestoreUncompressedBytes;
                     if (string.Equals(normalized, "settings.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        hasSettings = isCritical = true;
+                        hasSettings = true;
                         normalized = "settings.json";
+                        maxEntryBytes = MaxSettingsJsonBytes;
                     }
                     else if (string.Equals(normalized, "Library/library.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        hasLibraryIndex = isCritical = true;
+                        hasLibraryIndex = true;
                         normalized = "Library/library.json";
+                        maxEntryBytes = MaxLibraryJsonBytes;
                     }
                     else if (string.Equals(normalized, "History/runs.json", StringComparison.OrdinalIgnoreCase))
                     {
-                        hasHistoryRuns = isCritical = true;
+                        hasHistoryRuns = true;
                         normalized = "History/runs.json";
+                        maxEntryBytes = MaxRunsJsonBytes;
                     }
                     else if (IsTemporaryOrCorruptName(Path.GetFileName(normalized)))
                     {
                         continue;
+                    }
+
+                    if (entry.Length > maxEntryBytes)
+                    {
+                        throw new InvalidDataException($"Backup entry '{normalized}' exceeds the maximum allowed size ({maxEntryBytes:N0} bytes).");
                     }
 
                     string stagedTarget = ResolveSafeChildPath(stagingRoot, normalized);
@@ -104,11 +123,8 @@ public static class DataExport
                     using (Stream entryStream = entry.Open())
                     using (var fs = new FileStream(stagedTarget, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 65536))
                     {
-                        CopyBounded(entryStream, fs, copyBuffer, ref actualTotal);
-                        if (isCritical)
-                        {
-                            fs.Flush(flushToDisk: true);
-                        }
+                        CopyBounded(entryStream, fs, copyBuffer, maxEntryBytes, ref actualTotal);
+                        fs.Flush(flushToDisk: true);
                     }
 
                     stagedFiles.Add((normalized, stagedTarget));
@@ -123,57 +139,140 @@ public static class DataExport
             {
                 throw new InvalidDataException("Backup archive does not contain any Stavefall settings, library, or practice history data.");
             }
-            if (hasSettings && JsonSerializer.Deserialize(File.ReadAllText(ResolveSafeChildPath(stagingRoot, "settings.json")), StavefallJsonContext.Default.AppSettings) is null)
+            if (hasSettings)
             {
-                throw new InvalidDataException("Backup contains an invalid settings.json payload.");
-            }
-            int songsCount = hasLibraryIndex
-                ? (JsonSerializer.Deserialize(File.ReadAllText(ResolveSafeChildPath(stagingRoot, "Library/library.json")), StavefallJsonContext.Default.ListLibraryEntry) ?? throw new InvalidDataException("Backup contains an invalid Library/library.json payload.")).Count
-                : 0;
-            int runsCount = hasHistoryRuns
-                ? (JsonSerializer.Deserialize(File.ReadAllText(ResolveSafeChildPath(stagingRoot, "History/runs.json")), StavefallJsonContext.Default.ListPracticeRunResult) ?? throw new InvalidDataException("Backup contains an invalid History/runs.json payload.")).Count
-                : 0;
-
-            int skipped = 0;
-            foreach ((string rel, string staged) in stagedFiles)
-            {
-                if (rel.StartsWith("Library/", StringComparison.OrdinalIgnoreCase) && !string.Equals(rel, "Library/library.json", StringComparison.OrdinalIgnoreCase))
+                using var fs = new FileStream(ResolveSafeChildPath(stagingRoot, "settings.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (JsonSerializer.Deserialize(fs, StavefallJsonContext.Default.AppSettings) is null)
                 {
-                    _ = MoveStagedFile(staged, ResolveSafeChildPath(fullRoot, rel), overwriteExisting, ref skipped);
+                    throw new InvalidDataException("Backup contains an invalid settings.json payload.");
                 }
             }
-
-            bool CommitRoot(bool present, string rel)
+            int songsCount = 0;
+            if (hasLibraryIndex)
             {
-                if (!present)
+                using var fs = new FileStream(ResolveSafeChildPath(stagingRoot, "Library/library.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                List<LibraryEntry> parsedEntries = JsonSerializer.Deserialize(fs, StavefallJsonContext.Default.ListLibraryEntry)
+                    ?? throw new InvalidDataException("Backup contains an invalid Library/library.json payload.");
+                for (int i = 0; i < parsedEntries.Count; i++)
                 {
-                    return false;
+                    if (!LibraryService.IsValidEntry(parsedEntries[i]))
+                    {
+                        throw new InvalidDataException("Backup contains an invalid entry in Library/library.json.");
+                    }
                 }
-                string dest = ResolveSafeChildPath(fullRoot, rel);
-                if (!MoveStagedFile(ResolveSafeChildPath(stagingRoot, rel), dest, overwriteExisting, ref skipped))
+                songsCount = parsedEntries.Count;
+            }
+            int runsCount = 0;
+            if (hasHistoryRuns)
+            {
+                using var fs = new FileStream(ResolveSafeChildPath(stagingRoot, "History/runs.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                List<PracticeRunResult> parsedRuns = JsonSerializer.Deserialize(fs, StavefallJsonContext.Default.ListPracticeRunResult)
+                    ?? throw new InvalidDataException("Backup contains an invalid History/runs.json payload.");
+                for (int i = 0; i < parsedRuns.Count; i++)
                 {
-                    return false;
+                    if (!RunHistoryStore.IsValidRun(parsedRuns[i]))
+                    {
+                        throw new InvalidDataException("Backup contains an invalid entry in History/runs.json.");
+                    }
                 }
-                StoragePathCoordinator.InvalidateIfPresent(dest);
-                return true;
+                runsCount = parsedRuns.Count;
             }
 
-            bool libCommitted = CommitRoot(hasLibraryIndex, "Library/library.json");
-            if (libCommitted && overwriteExisting)
-            {
-                CleanupOrphanLibraryAssets(ResolveSafeChildPath(fullRoot, "Library"), restoredLibraryRelPaths);
-            }
-            bool runsCommitted = CommitRoot(hasHistoryRuns, "History/runs.json");
-            bool settingsRestored = CommitRoot(hasSettings, "settings.json");
-
-            string? warning = skipped > 0 ? string.Create(CultureInfo.InvariantCulture, $"Skipped {skipped} existing file(s) because overwrite was disabled.") : null;
-            return new RestoreResult(libCommitted ? songsCount : 0, runsCommitted ? runsCount : 0, settingsRestored, warning);
+            string settingsDest = ResolveSafeChildPath(fullRoot, "settings.json");
+            string libraryDest = ResolveSafeChildPath(fullRoot, "Library/library.json");
+            string runsDest = ResolveSafeChildPath(fullRoot, "History/runs.json");
+            return StoragePathCoordinator.ExecuteMultiSync([settingsDest, libraryDest, runsDest], () =>
+                CommitStagedRestoreCore(
+                    fullRoot, stagingRoot, stagedFiles, restoredLibraryRelPaths,
+                    hasSettings, hasLibraryIndex, hasHistoryRuns, songsCount, runsCount, overwriteExisting));
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(copyBuffer);
             TryDeleteDirectoryBestEffort(stagingRoot);
         }
+    }
+
+    private static RestoreResult CommitStagedRestoreCore(
+        string fullRoot, string stagingRoot, List<(string RelativePath, string StagedPath)> stagedFiles,
+        HashSet<string> restoredLibraryRelPaths, bool hasSettings, bool hasLibraryIndex, bool hasHistoryRuns,
+        int songsCount, int runsCount, bool overwriteExisting)
+    {
+        int skipped = 0;
+        foreach ((string rel, string staged) in stagedFiles)
+        {
+            if (rel.StartsWith("Library/", StringComparison.OrdinalIgnoreCase) && !string.Equals(rel, "Library/library.json", StringComparison.OrdinalIgnoreCase))
+            {
+                _ = MoveStagedFile(staged, ResolveSafeChildPath(fullRoot, rel), overwriteExisting, ref skipped);
+            }
+        }
+
+        string rollbackRoot = Path.Combine(stagingRoot, ".rollback");
+        var committedCritical = new List<(string DestPath, string? BackupPath)>(3);
+
+        bool CommitRoot(bool present, string rel)
+        {
+            if (!present)
+            {
+                return false;
+            }
+            string dest = ResolveSafeChildPath(fullRoot, rel);
+            if (!overwriteExisting && File.Exists(dest))
+            {
+                skipped++;
+                return false;
+            }
+            string? backupPath = null;
+            if (File.Exists(dest))
+            {
+                backupPath = ResolveSafeChildPath(rollbackRoot, rel);
+                AtomicFileHelper.CopyFileAtomic(dest, backupPath);
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            AtomicFileHelper.ReplaceWithRetry(ResolveSafeChildPath(stagingRoot, rel), dest);
+            committedCritical.Add((dest, backupPath));
+            StoragePathCoordinator.InvalidateIfPresent(dest);
+            return true;
+        }
+
+        bool libCommitted, runsCommitted, settingsRestored;
+        try
+        {
+            libCommitted = CommitRoot(hasLibraryIndex, "Library/library.json");
+            runsCommitted = CommitRoot(hasHistoryRuns, "History/runs.json");
+            settingsRestored = CommitRoot(hasSettings, "settings.json");
+        }
+        catch
+        {
+            for (int i = committedCritical.Count - 1; i >= 0; i--)
+            {
+                (string destPath, string? backupPath) = committedCritical[i];
+                try
+                {
+                    if (backupPath is not null && File.Exists(backupPath))
+                    {
+                        AtomicFileHelper.CopyFileAtomic(backupPath, destPath);
+                    }
+                    else
+                    {
+                        AtomicFileHelper.TryDeleteFileBestEffort(destPath);
+                    }
+                    StoragePathCoordinator.InvalidateIfPresent(destPath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+            throw;
+        }
+
+        if (libCommitted && overwriteExisting)
+        {
+            CleanupOrphanLibraryAssets(ResolveSafeChildPath(fullRoot, "Library"), restoredLibraryRelPaths);
+        }
+
+        string? warning = skipped > 0 ? string.Create(CultureInfo.InvariantCulture, $"Skipped {skipped} existing file(s) because overwrite was disabled.") : null;
+        return new RestoreResult(libCommitted ? songsCount : 0, runsCommitted ? runsCount : 0, settingsRestored, warning);
     }
 
     /// <summary>Writes a zip backup of the settings file and the library and history folders to <paramref name="destination"/>.</summary>
@@ -272,10 +371,10 @@ public static class DataExport
         pos += text.Length;
     }
 
-    // Quotes every title and neutralizes leading formula characters (=, +, -, @, tab, CR, LF) so titles stay plain text in spreadsheets.
+    // Quotes every title, neutralizes formula triggers (even after leading whitespace/BOM), and flattens embedded CR/LF/NUL so titles stay single-line plain text in spreadsheets.
     private static void AppendQuoted(TextWriter writer, string? value, Span<char> buf, ref int pos)
     {
-        bool flushDirect = value is { Length: > 150 };
+        bool flushDirect = value is { Length: > 120 };
         if (flushDirect)
         {
             writer.Write(buf[..pos]);
@@ -288,7 +387,8 @@ public static class DataExport
         }
         if (!string.IsNullOrEmpty(value))
         {
-            if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' or '\n')
+            ReadOnlySpan<char> span = value.AsSpan();
+            if (NeedsSpreadsheetFormulaPrefix(span))
             {
                 if (flushDirect)
                 {
@@ -299,32 +399,33 @@ public static class DataExport
                     buf[pos++] = '\'';
                 }
             }
-            ReadOnlySpan<char> span = value.AsSpan();
-            int q;
-            while ((q = span.IndexOf('"')) >= 0)
+            for (int i = 0; i < span.Length; i++)
             {
-                if (flushDirect)
+                char ch = span[i];
+                if (ch is '\r' or '\n' or '\0')
                 {
-                    writer.Write(span[..q]);
-                    writer.Write("\"\"");
+                    ch = ' ';
+                }
+                if (ch == '"')
+                {
+                    if (flushDirect)
+                    {
+                        writer.Write("\"\"");
+                    }
+                    else
+                    {
+                        buf[pos++] = '"';
+                        buf[pos++] = '"';
+                    }
+                }
+                else if (flushDirect)
+                {
+                    writer.Write(ch);
                 }
                 else
                 {
-                    span[..q].CopyTo(buf[pos..]);
-                    pos += q;
-                    buf[pos++] = '"';
-                    buf[pos++] = '"';
+                    buf[pos++] = ch;
                 }
-                span = span[(q + 1)..];
-            }
-            if (flushDirect)
-            {
-                writer.Write(span);
-            }
-            else
-            {
-                span.CopyTo(buf[pos..]);
-                pos += span.Length;
             }
         }
         if (flushDirect)
@@ -337,6 +438,24 @@ public static class DataExport
         }
     }
 
+    private static bool NeedsSpreadsheetFormulaPrefix(ReadOnlySpan<char> span)
+    {
+        if (span.IsEmpty)
+        {
+            return false;
+        }
+        if (span[0] is '\t' or '\r' or '\n')
+        {
+            return true;
+        }
+        int i = 0;
+        while (i < span.Length && (char.IsWhiteSpace(span[i]) || span[i] == '\uFEFF'))
+        {
+            i++;
+        }
+        return i < span.Length && span[i] is '=' or '+' or '-' or '@';
+    }
+
     private static int AddDirectory(ZipArchive zip, string directory, string entryPrefix)
     {
         if (!Directory.Exists(directory))
@@ -346,9 +465,11 @@ public static class DataExport
         int count = 0;
         foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            if (!IsTemporaryOrCorruptName(Path.GetFileName(file)))
+            string fileName = Path.GetFileName(file);
+            string entryName = entryPrefix + "/" + Path.GetRelativePath(directory, file).Replace('\\', '/');
+            if (!IsTemporaryOrCorruptName(fileName) && IsAllowedBackupEntry(entryName))
             {
-                AddFile(zip, file, entryPrefix + "/" + Path.GetRelativePath(directory, file).Replace('\\', '/'));
+                AddFile(zip, file, entryName);
                 count++;
             }
         }
@@ -398,14 +519,14 @@ public static class DataExport
         string fileName = Path.GetFileName(normalized);
         if (normalized.StartsWith("Library/Fingerings/", StringComparison.OrdinalIgnoreCase))
         {
-            return fileName.EndsWith(".fingerings.json", StringComparison.OrdinalIgnoreCase) || IsTemporaryOrCorruptName(fileName);
+            return (fileName.EndsWith(".fingerings.json", StringComparison.OrdinalIgnoreCase) && !LibraryService.IsWindowsReservedDeviceName(fileName))
+                || IsTemporaryOrCorruptName(fileName);
         }
-        return normalized.StartsWith("Library/", StringComparison.OrdinalIgnoreCase) && (IsAllowedSongExtension(Path.GetExtension(fileName)) || IsTemporaryOrCorruptName(fileName));
+        return normalized.StartsWith("Library/", StringComparison.OrdinalIgnoreCase)
+            && (LibraryService.IsSafeLibraryFileName(fileName) || IsTemporaryOrCorruptName(fileName));
     }
 
-    private static bool IsAllowedSongExtension(string ext)
-        => ext.Equals(".mid", StringComparison.OrdinalIgnoreCase) || ext.Equals(".midi", StringComparison.OrdinalIgnoreCase)
-            || ext.Equals(".musicxml", StringComparison.OrdinalIgnoreCase) || ext.Equals(".mxl", StringComparison.OrdinalIgnoreCase) || ext.Equals(".xml", StringComparison.OrdinalIgnoreCase);
+    private static bool IsAllowedSongExtension(string ext) => LibraryService.IsSupportedSongExtension(ext);
 
     private static bool IsTemporaryOrCorruptName(string fileName)
         => fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || fileName.Contains(".corrupt.", StringComparison.OrdinalIgnoreCase) || fileName.StartsWith('.');
@@ -418,11 +539,16 @@ public static class DataExport
         return combined.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) ? combined : throw new InvalidDataException($"Backup entry '{relativeNormalizedPath}' escapes the target directory.");
     }
 
-    private static void CopyBounded(Stream source, Stream? destination, byte[] buffer, ref long totalBytes)
+    private static void CopyBounded(Stream source, Stream? destination, byte[] buffer, long maxEntryBytes, ref long totalBytes)
     {
+        long entryBytes = 0;
         int read;
         while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
         {
+            if ((entryBytes += read) > maxEntryBytes)
+            {
+                throw new InvalidDataException($"Backup archive entry exceeds the maximum allowed size ({maxEntryBytes:N0} bytes).");
+            }
             if ((totalBytes += read) > MaxRestoreUncompressedBytes)
             {
                 throw new InvalidDataException("Backup archive exceeds the maximum allowed uncompressed size (250 MiB).");

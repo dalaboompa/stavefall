@@ -107,10 +107,7 @@
     <value>بيانو الحاسوب: إيقاف</value>
   </data>
   <data name="PcPianoOctaveFormat" xml:space="preserve">
-    <value>أوكتاف بيانو الحاسوب: C{0}–E{1} (PgUp/PgDn، \ = دواسة)</value>
-  </data>
-  <data name="NoMidiInput" xml:space="preserve">
-    <value>لا يوجد إدخال MIDI</value>
+    <value>أوكتاف بيانو الحاسوب: &#x2066;C{0}–E{1}&#x2069; (&#x2066;PgUp/PgDn&#x2069;، &#x2066;\&#x2069; = دواسة)</value>
   </data>
   <data name="NoMidiInputDetected" xml:space="preserve">
     <value>لم يتم اكتشاف إدخال MIDI</value>
@@ -176,7 +173,7 @@
     <value>مكتبتك فارغة</value>
   </data>
   <data name="Library_EmptySubtitle" xml:space="preserve">
-    <value>اسحب ملفات .mid أو .midi أو .musicxml أو .mxl وأفلتها في أي مكان داخل النافذة، أو استورد ملفاً لبدء التدريب.</value>
+    <value>اسحب ملفات &#x2066;.mid&#x2069; أو &#x2066;.midi&#x2069; أو &#x2066;.musicxml&#x2069; أو &#x2066;.mxl&#x2069; أو &#x2066;.xml&#x2069; وأفلتها في أي مكان داخل النافذة، أو استورد ملفاً لبدء التدريب.</value>
   </data>
   <data name="Library_EmptyImportButton" xml:space="preserve">
     <value>استيراد ملف مقطوعة</value>
@@ -335,7 +332,7 @@
     <value>التوقيت والتقييم</value>
   </data>
   <data name="Settings_LatencyOffset" xml:space="preserve">
-    <value>تعويض تأخير الصوت / MIDI (مللي ثانية)</value>
+    <value>تعويض تأخير الصوت و&#x2066;MIDI&#x2069; (مللي ثانية)</value>
   </data>
   <data name="Settings_LatencyOffsetDesc" xml:space="preserve">
     <value>عوض تأخير مخرج الصوت أو USB-MIDI باستخدام معايرة النقر المتزامن.</value>
@@ -431,7 +428,7 @@
     <value>استعادة نسخة احتياطية؟</value>
   </data>
   <data name="Settings_RestoreConfirmBody" xml:space="preserve">
-    <value>ستؤدي استعادة النسخة الاحتياطية إلى استبدال مكتبة المقطوعات وسجل التدريب والإعدادات الحالية. هل تريد المتابعة لاختيار ملف .zip؟</value>
+    <value>ستؤدي استعادة النسخة الاحتياطية إلى استبدال مكتبة المقطوعات وسجل التدريب والإعدادات الحالية. هل تريد المتابعة لاختيار ملف &#x2066;.zip&#x2069;؟</value>
   </data>
   <data name="Settings_RestoreConfirmPrimary" xml:space="preserve">
     <value>اختيار نسخة احتياطية</value>
@@ -569,10 +566,10 @@
     <value>الاستماع</value>
   </data>
   <data name="ProgressScopeFullSong" xml:space="preserve">
-    <value>الأغنية كاملة</value>
+    <value>المقطوعة كاملة</value>
   </data>
   <data name="ProgressFilterAllSongs" xml:space="preserve">
-    <value>كل الأغاني</value>
+    <value>كل المقطوعات</value>
   </data>
   <data name="ProgressChartBestFormat" xml:space="preserve">
     <value>الأفضل {0}%</value>
@@ -596,13 +593,13 @@
     <value>الهدف %</value>
   </data>
   <data name="Practice_SpeedTrainerDefaultStatus" xml:space="preserve">
-    <value>التالي +5% عند ≥90%</value>
+    <value>التالي &#x2066;+5%&#x2069; عند &#x2066;≥90%&#x2069;</value>
   </data>
   <data name="Practice_SpeedTrainerLastFormat" xml:space="preserve">
-    <value>نظيف: {0} | الأخير: {1}%</value>
+    <value>متقنة: {0} | الأخير: {1}%</value>
   </data>
   <data name="Practice_SpeedTrainerGoalFormat" xml:space="preserve">
-    <value>نظيف: {0} | الهدف ≥{1}%</value>
+    <value>متقنة: {0} | الهدف &#x2066;≥{1}%&#x2069;</value>
   </data>
   <data name="PracticeHand_Both" xml:space="preserve">
     <value>كلتا اليدين</value>
@@ -656,7 +653,7 @@
     <value>سرعة التكبير العمودي للنغمات الهابطة.</value>
   </data>
   <data name="Settings_NoteNamesOnKeysDesc" xml:space="preserve">
-    <value>عرض أسماء النغمات (C4, D4, E4) على مفاتيح البيانو والنغمات الهابطة والنوتة.</value>
+    <value>عرض أسماء النغمات (&#x2066;C4, D4, E4&#x2069;) على مفاتيح البيانو والنغمات الهابطة والنوتة.</value>
   </data>
   <data name="Settings_DefaultSplitPointDesc" xml:space="preserve">
     <value>النغمة الافتراضية الفاصلة بين اليد اليسرى واليمنى لاستيراد ملفات MIDI أحادية المسار.</value>
@@ -665,13 +662,13 @@
     <value>يُستخدم للنغمات الهابطة وأسماء النغمات وتمييز لوحة المفاتيح لليد اليمنى.</value>
   </data>
   <data name="Settings_RightHandColorError" xml:space="preserve">
-    <value>أدخل رمز لون سداسي عشري صالح من 6 خانات مثل #2563EB.</value>
+    <value>أدخل رمز لون سداسي عشري صالح من 6 خانات مثل &#x2066;#2563EB&#x2069;.</value>
   </data>
   <data name="Settings_LeftHandColorDesc" xml:space="preserve">
     <value>يُستخدم للنغمات الهابطة وأسماء النغمات وتمييز لوحة المفاتيح لليد اليسرى.</value>
   </data>
   <data name="Settings_LeftHandColorError" xml:space="preserve">
-    <value>أدخل رمز لون سداسي عشري صالح من 6 خانات مثل #16A34A.</value>
+    <value>أدخل رمز لون سداسي عشري صالح من 6 خانات مثل &#x2066;#16A34A&#x2069;.</value>
   </data>
   <data name="Settings_ContrastThemeTitle" xml:space="preserve">
     <value>سمة التباين في Windows مفعّلة</value>
@@ -701,7 +698,7 @@
     <value>لا توجد جلسات مقيّمة مسجلة لهذه المقطوعة بعد.</value>
   </data>
   <data name="Progress_RunDetailsFormat" xml:space="preserve">
-    <value>م:{0}  ج:{1}  ق:{2}  ف:{3}  |  خطأ: {4}  |  أقصى: {5}x</value>
+    <value>م:{0}  ج:{1}  مق:{2}  ف:{3}  |  خطأ: {4}  |  أقصى: &#x2066;{5}x&#x2069;</value>
   </data>
   <data name="Summary_PracticeCompleteFallback" xml:space="preserve">
     <value>اكتمل التدريب</value>
@@ -839,7 +836,7 @@
     <value>تلقائي (موصى به)</value>
   </data>
   <data name="AutoFingering_DepthNotesFormat" xml:space="preserve">
-    <value>{0} نغمة</value>
+    <value>{0} نغمات</value>
   </data>
   <data name="AutoFingering_RangeLabel" xml:space="preserve">
     <value>نطاق الموازير</value>
@@ -899,7 +896,7 @@
     <value>إنشاء ترقيم أصابع البيانو بالإعدادات الافتراضية المحفوظة</value>
   </data>
   <data name="Practice_AutoFingeringToolTip" xml:space="preserve">
-    <value>إنشاء ترقيم الأصابع (1–5) بالإعدادات الافتراضية المحفوظة (Ctrl+Shift+F للخيارات)</value>
+    <value>إنشاء ترقيم الأصابع (1–5) بالإعدادات الافتراضية المحفوظة (&#x2066;Ctrl+Shift+F&#x2069; للخيارات)</value>
   </data>
   <data name="Practice_AutoFingeringConfigure" xml:space="preserve">
     <value>تكوين ترقيم الأصابع التلقائي...</value>
@@ -921,12 +918,6 @@
   </data>
   <data name="Practice_Undo" xml:space="preserve">
     <value>تراجع</value>
-  </data>
-  <data name="Practice_FingeringGeneratedFormat" xml:space="preserve">
-    <value>تم إنشاء ترقيم الأصابع لـ {0} نغمة (حجم اليد {1}).</value>
-  </data>
-  <data name="Practice_FingeringGeneratedAnchoredFormat" xml:space="preserve">
-    <value>تم إنشاء ترقيم الأصابع لـ {0} نغمة ({1} نقطة ارتكاز، حجم اليد {2}).</value>
   </data>
   <data name="Practice_FingeringCleared" xml:space="preserve">
     <value>تم مسح ترقيم الأصابع لهذه المقطوعة.</value>
@@ -966,12 +957,6 @@
   </data>
   <data name="Library_FingeringsStatusOriginal" xml:space="preserve">
     <value>أصلي (MusicXML)</value>
-  </data>
-  <data name="Library_FingeringsStatusAutoFormat" xml:space="preserve">
-    <value>تلقائي (اليد {0})</value>
-  </data>
-  <data name="Library_FingeringsGeneratedFormat" xml:space="preserve">
-    <value>تم إنشاء ترقيم الأصابع لـ {0} نغمة (حجم اليد {1}).</value>
   </data>
   <data name="Library_FingeringsCleared" xml:space="preserve">
     <value>تم مسح ترقيم الأصابع التلقائي لهذه المقطوعة.</value>
@@ -1058,10 +1043,10 @@
     <value>{0} (مخفي)</value>
   </data>
   <data name="Practice_AutoFingeringToolTipWithDefaultsFormat" xml:space="preserve">
-    <value>تطبيق سريع لترقيم الأصابع التلقائي ({0}) · Ctrl+Shift+F للخيارات</value>
+    <value>تطبيق سريع لترقيم الأصابع التلقائي ({0}) · &#x2066;Ctrl+Shift+F&#x2069; للخيارات</value>
   </data>
   <data name="Practice_AutoFingeringToolTipActiveFormat" xml:space="preserve">
-    <value>المطبّق: {0}. انقر لإعادة تطبيق الإعدادات المحفوظة ({1}) أو اضغط Ctrl+Shift+F للخيارات.</value>
+    <value>المطبّق: {0}. انقر لإعادة تطبيق الإعدادات المحفوظة ({1}) أو اضغط &#x2066;Ctrl+Shift+F&#x2069; للخيارات.</value>
   </data>
   <data name="Practice_AutoFingeringAutomationAppliedFormat" xml:space="preserve">
     <value>ترقيم الأصابع التلقائي، المطبّق: {0}. فعّل لإعادة تطبيق الإعدادات المحفوظة ({1}).</value>
@@ -1110,5 +1095,800 @@
   </data>
   <data name="Help_ShortcutAutoFingering" xml:space="preserve">
     <value>فتح خيارات ترقيم الأصابع التلقائي للمقطوعة الحالية</value>
+  </data>
+  <data name="Help_SectionPractice" xml:space="preserve">
+    <value>التحكم في التشغيل والتدريب</value>
+  </data>
+  <data name="Help_SectionNavigation" xml:space="preserve">
+    <value>التنقل ومربعات الحوار</value>
+  </data>
+  <data name="Help_SectionPcPiano" xml:space="preserve">
+    <value>بيانو لوحة مفاتيح الحاسوب (عند التفعيل)</value>
+  </data>
+  <data name="Help_PcPianoLayoutNote" xml:space="preserve">
+    <value>يستخدم المواضع الفعلية للمفاتيح بحيث توفر تخطيطات &#x2066;AZERTY&#x2069; و&#x2066;QWERTZ&#x2069; و&#x2066;QWERTY&#x2069; نفس التخطيط لأوكتافين:</value>
+  </data>
+  <data name="Help_SectionGestures" xml:space="preserve">
+    <value>إيماءات اللمس والقلم والفأرة</value>
+  </data>
+  <data name="Help_KeySpace" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="Help_ShortcutPlayPause" xml:space="preserve">
+    <value>تشغيل / إيقاف مؤقت للمقطوعة (ويُستخدم للنقر مع الإيقاع أثناء المعايرة)</value>
+  </data>
+  <data name="Help_KeyRestart" xml:space="preserve">
+    <value>Ctrl+R / R</value>
+  </data>
+  <data name="Help_ShortcutRestart" xml:space="preserve">
+    <value>إعادة التشغيل من البداية أو من مازورة بداية التكرار (استخدم &#x2066;Ctrl+R&#x2069; مع بيانو الحاسوب)</value>
+  </data>
+  <data name="Help_KeyLoop" xml:space="preserve">
+    <value>[ / ]</value>
+  </data>
+  <data name="Help_ShortcutLoop" xml:space="preserve">
+    <value>تحديد بداية (&#x2066;A&#x2069;) / نهاية (&#x2066;B&#x2069;) تكرار المقطع عند المازورة الحالية</value>
+  </data>
+  <data name="Help_ShortcutLoopClear" xml:space="preserve">
+    <value>مسح تكرار المقطع النشط</value>
+  </data>
+  <data name="Help_KeyTempo" xml:space="preserve">
+    <value>- / + / =</value>
+  </data>
+  <data name="Help_ShortcutTempo" xml:space="preserve">
+    <value>خفض / رفع الإيقاع بنسبة &#x2066;5%&#x2069; (&#x2066;25%–150%&#x2069;)</value>
+  </data>
+  <data name="Help_KeyToggleWait" xml:space="preserve">
+    <value>Ctrl+W / W</value>
+  </data>
+  <data name="Help_ShortcutToggleWait" xml:space="preserve">
+    <value>التبديل بين وضع الانتظار والعزف المتزامن (استخدم &#x2066;Ctrl+W&#x2069; مع بيانو الحاسوب)</value>
+  </data>
+  <data name="Help_KeyCycleHand" xml:space="preserve">
+    <value>Ctrl+H / H</value>
+  </data>
+  <data name="Help_ShortcutCycleHand" xml:space="preserve">
+    <value>تبديل اليد النشطة (كلتا اليدين ← اليمنى ← اليسرى)</value>
+  </data>
+  <data name="Help_KeyAutoFingering" xml:space="preserve">
+    <value>Ctrl+Shift+F</value>
+  </data>
+  <data name="Help_ShortcutShowFingerings" xml:space="preserve">
+    <value>إظهار أو إخفاء ترقيم الأصابع (1–5) على النوتة الموسيقية والنغمات الهابطة</value>
+  </data>
+  <data name="Help_KeyZoom" xml:space="preserve">
+    <value>Ctrl++ / Ctrl+-</value>
+  </data>
+  <data name="Help_ShortcutZoom" xml:space="preserve">
+    <value>تكبير / تصغير النوتة الموسيقية (أو بالقرص / &#x2066;Ctrl+Wheel&#x2069;)</value>
+  </data>
+  <data name="Help_KeyNavigate" xml:space="preserve">
+    <value>Ctrl+1..4</value>
+  </data>
+  <data name="Help_ShortcutNavigate" xml:space="preserve">
+    <value>التنقل بين المكتبة والتدريب والتقدم والإعدادات</value>
+  </data>
+  <data name="Help_KeyHelp" xml:space="preserve">
+    <value>F1 / ?</value>
+  </data>
+  <data name="Help_ShortcutHelp" xml:space="preserve">
+    <value>فتح أو إغلاق دليل الاختصارات هذا</value>
+  </data>
+  <data name="Help_KeyEscape" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="Help_ShortcutEscape" xml:space="preserve">
+    <value>إغلاق مربع الحوار النشط أو مسح البحث في المكتبة</value>
+  </data>
+  <data name="Help_KeyModalScroll" xml:space="preserve">
+    <value>PgUp / PgDn / Home / End</value>
+  </data>
+  <data name="Help_ShortcutModalScroll" xml:space="preserve">
+    <value>تمرير مربع الحوار النشط (وأيضاً بمفاتيح السهمين لأعلى ولأسفل)</value>
+  </data>
+  <data name="Help_KeyCalibrationTap" xml:space="preserve">
+    <value>Space / Enter</value>
+  </data>
+  <data name="Help_ShortcutCalibrationTap" xml:space="preserve">
+    <value>النقر مع النبضة أثناء معايرة التأخير</value>
+  </data>
+  <data name="Help_PcPianoLowerKeys" xml:space="preserve">
+    <value>Z X C V B N M , . /</value>
+  </data>
+  <data name="Help_PcPianoLowerDesc" xml:space="preserve">
+    <value>المفاتيح البيضاء للأوكتاف السفلي (&#x2066;S D G H J L ;&#x2069; للمفاتيح السوداء)</value>
+  </data>
+  <data name="Help_PcPianoUpperKeys" xml:space="preserve">
+    <value>Q W E R T Y U I O P</value>
+  </data>
+  <data name="Help_PcPianoUpperDesc" xml:space="preserve">
+    <value>المفاتيح البيضاء للأوكتاف العلوي (&#x2066;2 3 5 6 7 9 0&#x2069; للمفاتيح السوداء)</value>
+  </data>
+  <data name="Help_PcPianoOctaveKeys" xml:space="preserve">
+    <value>PageUp / PageDown</value>
+  </data>
+  <data name="Help_PcPianoOctaveDesc" xml:space="preserve">
+    <value>رفع / خفض نطاق بيانو الحاسوب أوكتافاً واحداً</value>
+  </data>
+  <data name="Help_PcPianoSustainKeys" xml:space="preserve">
+    <value>\ / # / Right Shift</value>
+  </data>
+  <data name="Help_PcPianoSustainDesc" xml:space="preserve">
+    <value>اضغط باستمرار لتفعيل دواسة الإطالة الافتراضية (&#x2066;CC 64&#x2069;)</value>
+  </data>
+  <data name="Help_GestureTimeline" xml:space="preserve">
+    <value>• الشريط الزمني: انقر أو اسحب للانتقال؛ استخدم &#x2066;Shift+Drag&#x2069; أو السحب بالزر الأيمن أو الضغط المطوّل باللمس/القلم (&#x2066;0.4 s&#x2069;) لتكرار الموازير.</value>
+  </data>
+  <data name="Help_GestureSheetMusic" xml:space="preserve">
+    <value>• النوتة الموسيقية: اسحب أو استخدم &#x2066;Shift+Wheel&#x2069; للتحريك؛ استخدم القرْص أو &#x2066;Ctrl+Wheel&#x2069; للتكبير والتصغير.</value>
+  </data>
+  <data name="Help_GestureKeyboard" xml:space="preserve">
+    <value>• لوحة مفاتيح البيانو: يدعم اللمس المتعدد أو القلم أو النقر والسحب بالفأرة لعزف النغمات مباشرة.</value>
+  </data>
+  <data name="Calibration_ReadyPhase" xml:space="preserve">
+    <value>جاهز للمعايرة</value>
+  </data>
+  <data name="Calibration_IntroBeatSummaryFormat" xml:space="preserve">
+    <value>{0} نبضات تمهيدية + {1} نبضات مستهدفة</value>
+  </data>
+  <data name="Calibration_IntroInstructionsFormat" xml:space="preserve">
+    <value>اضغط على بدء المعايرة، واستمع إلى النبضات التمهيدية ({0})، ثم انقر مع النبضات المستهدفة ({1}).</value>
+  </data>
+  <data name="Calibration_ActiveInstructions" xml:space="preserve">
+    <value>انقر على أي مفتاح بيانو أو مفتاح المسافة أو Enter أو زر النقر بتزامن مع الإيقاع.</value>
+  </data>
+  <data name="Calibration_StartButton" xml:space="preserve">
+    <value>بدء المعايرة</value>
+  </data>
+  <data name="Calibration_RestartButton" xml:space="preserve">
+    <value>إعادة البدء</value>
+  </data>
+  <data name="Calibration_TryAgainButton" xml:space="preserve">
+    <value>المحاولة مجدداً</value>
+  </data>
+  <data name="Calibration_LeadInPhase" xml:space="preserve">
+    <value>تمهيد — استمع إلى الإيقاع</value>
+  </data>
+  <data name="Calibration_LeadInBeatFormat" xml:space="preserve">
+    <value>نبضة تمهيدية {0} / {1}</value>
+  </data>
+  <data name="Calibration_ListeningPhase" xml:space="preserve">
+    <value>انقر مع كل نبضة!</value>
+  </data>
+  <data name="Calibration_TargetBeatFormat" xml:space="preserve">
+    <value>نبضة مستهدفة {0} / {1}</value>
+  </data>
+  <data name="Calibration_MatchedTapsFormat" xml:space="preserve">
+    <value>النقرات المطابقة: {0} / {1} (الحد الأدنى {2})</value>
+  </data>
+  <data name="Calibration_CompletePhase" xml:space="preserve">
+    <value>اكتملت المعايرة</value>
+  </data>
+  <data name="Calibration_FailedPhase" xml:space="preserve">
+    <value>تحتاج المعايرة إلى محاولة أخرى</value>
+  </data>
+  <data name="Calibration_OffsetMsFormat" xml:space="preserve">
+    <value>&#x2066;{0} ms&#x2069;</value>
+  </data>
+  <data name="Calibration_SuccessWithOutliersFormat" xml:space="preserve">
+    <value>تم اعتماد {0} من أصل {1} نقرة (مع استبعاد {2} قيم شاذة). انقر على «حفظ وتطبيق» لاستخدام هذا التعويض.</value>
+  </data>
+  <data name="Calibration_SuccessConsistentFormat" xml:space="preserve">
+    <value>تم اعتماد {0} نقرات متسقة. انقر على «حفظ وتطبيق» لاستخدام هذا التعويض.</value>
+  </data>
+  <data name="Calibration_ErrorNotStarted" xml:space="preserve">
+    <value>لم تبدأ المعايرة بعد.</value>
+  </data>
+  <data name="Calibration_ErrorNotEnoughTapsFormat" xml:space="preserve">
+    <value>لم تُسجَّل نقرات كافية ({0} من أصل {1} مطلوبة).</value>
+  </data>
+  <data name="Calibration_ErrorInconsistentTapsFormat" xml:space="preserve">
+    <value>كانت النقرات المسجلة غير منتظمة بما يكفي ({0} نقرات متسقة، المطلوب {1}).</value>
+  </data>
+  <data name="Calibration_ErrorGeneric" xml:space="preserve">
+    <value>لم تُسجَّل نقرات متسقة كافية.</value>
+  </data>
+  <data name="Dialog_RemoveSong_Title" xml:space="preserve">
+    <value>إزالة المقطوعة من المكتبة؟</value>
+  </data>
+  <data name="Dialog_RemoveSong_BodyFormat" xml:space="preserve">
+    <value>هل تريد إزالة «{0}» نهائياً من مكتبتك، بما في ذلك الملف المستورد وإعدادات اليدين وترقيم الأصابع التلقائي المحفوظ؟ سيتم الاحتفاظ بسجل التدريب.</value>
+  </data>
+  <data name="Dialog_RemoveSong_Primary" xml:space="preserve">
+    <value>إزالة المقطوعة</value>
+  </data>
+  <data name="Dialog_RemoveSong_Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Title" xml:space="preserve">
+    <value>استعادة جميع الإعدادات إلى القيم الافتراضية؟</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Body" xml:space="preserve">
+    <value>سيؤدي هذا إلى إعادة تعيين خيارات MIDI والصوت، وتعويض التأخير المعاير، ونوافذ التوقيت، وألوان اليدين، والسمة، واللغة، وإعدادات ترقيم الأصابع التلقائي الافتراضية. لن تُحذف مكتبة المقطوعات أو سجل التدريب.</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Primary" xml:space="preserve">
+    <value>استعادة الافتراضيات</value>
+  </data>
+  <data name="Dialog_ResetDefaults_Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Canvas_WaitingForChord" xml:space="preserve">
+    <value>في انتظار الوتر</value>
+  </data>
+  <data name="Canvas_WaitingForChordRemainingFormat" xml:space="preserve">
+    <value>في انتظار الوتر، متبقٍ {0} نغمة.</value>
+  </data>
+  <data name="Canvas_Sustain" xml:space="preserve">
+    <value>إطالة</value>
+  </data>
+  <data name="Canvas_SustainActive" xml:space="preserve">
+    <value>إطالة مفعّلة (&#x2066;CC64&#x2069;)</value>
+  </data>
+  <data name="Canvas_SustainOff" xml:space="preserve">
+    <value>الإطالة متوقفة</value>
+  </data>
+  <data name="Canvas_WrongNoteFormat" xml:space="preserve">
+    <value>خطأ: &#x2066;{0}&#x2069;</value>
+  </data>
+  <data name="Canvas_CountIn" xml:space="preserve">
+    <value>عد تمهيدي</value>
+  </data>
+  <data name="Canvas_CountInFormat" xml:space="preserve">
+    <value>عد تمهيدي: {0} / {1}</value>
+  </data>
+  <data name="Canvas_CountInAnnouncementFormat" xml:space="preserve">
+    <value>النبضة التمهيدية {0} من {1}.</value>
+  </data>
+  <data name="Canvas_NoSongFallingNotes" xml:space="preserve">
+    <value>اختر مقطوعة من المكتبة لبدء التدريب</value>
+  </data>
+  <data name="Canvas_NoSongSheetMusic" xml:space="preserve">
+    <value>اختر مقطوعة من المكتبة لعرض النوتة الموسيقية</value>
+  </data>
+  <data name="Canvas_NoPracticeRuns" xml:space="preserve">
+    <value>لا توجد جلسات تدريب بعد.</value>
+  </data>
+  <data name="Canvas_FallingNotesName" xml:space="preserve">
+    <value>لوحة النغمات الهابطة والبيانو</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyName" xml:space="preserve">
+    <value>لوحة مفاتيح بيانو تفاعلية من 88 مفتاحاً</value>
+  </data>
+  <data name="Canvas_SheetMusicName" xml:space="preserve">
+    <value>المدرّج الكبير للنوتة الموسيقية</value>
+  </data>
+  <data name="Canvas_TimelineName" xml:space="preserve">
+    <value>الشريط الزمني للمقطوعة</value>
+  </data>
+  <data name="Canvas_AccuracyChartName" xml:space="preserve">
+    <value>مخطط منحنى الدقة</value>
+  </data>
+  <data name="Canvas_NoSongLoadedSuffix" xml:space="preserve">
+    <value>{0} — لا توجد مقطوعة محملة</value>
+  </data>
+  <data name="Canvas_NoScoreLoadedSuffix" xml:space="preserve">
+    <value>{0} — لا توجد نوتة محملة</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyNoSongSuffix" xml:space="preserve">
+    <value>{0} — لوحة المفاتيح فقط، لا توجد مقطوعة محملة</value>
+  </data>
+  <data name="Canvas_FallingNotesStateFormat" xml:space="preserve">
+    <value>{0} — {1}، {2}، {3}، مازورة {4}، إيقاع {5}%</value>
+  </data>
+  <data name="Canvas_KeyboardOnlyTag" xml:space="preserve">
+    <value>لوحة المفاتيح فقط</value>
+  </data>
+  <data name="Canvas_SheetMusicStateFormat" xml:space="preserve">
+    <value>{0} — {1}، {2}، ميزان &#x2066;{3}/{4}&#x2069;، مازورة {5} من {6}، {7}، {8}</value>
+  </data>
+  <data name="Canvas_TimelineStateFormat" xml:space="preserve">
+    <value>{0} — {1} من {2}، مازورة {3} من {4}، إيقاع {5}%</value>
+  </data>
+  <data name="Canvas_TimelineLoopSuffixFormat" xml:space="preserve">
+    <value>، تكرار الموازير {0} إلى {1}</value>
+  </data>
+  <data name="Canvas_AccuracyChartEmptyFormat" xml:space="preserve">
+    <value>{0} — لا توجد جلسات مقيّمة مسجلة بعد</value>
+  </data>
+  <data name="Canvas_AccuracyChartSummaryFormat" xml:space="preserve">
+    <value>{0} — {1}، الأحدث {2}%، المتوسط {3}%، الأفضل {4}%</value>
+  </data>
+  <data name="Canvas_AccuracyChartLatestRunFormat" xml:space="preserve">
+    <value>آخر جلسة مسجلة: {0}.</value>
+  </data>
+  <data name="Canvas_HelpFallingNotes" xml:space="preserve">
+    <value>انقر أو اسحب على مفاتيح البيانو لعزف النغمات.</value>
+  </data>
+  <data name="Canvas_HelpFallingNotesSustain" xml:space="preserve">
+    <value>دواسة الإطالة مفعّلة. انقر أو اسحب على مفاتيح البيانو لعزف النغمات.</value>
+  </data>
+  <data name="Canvas_HelpSheetMusic" xml:space="preserve">
+    <value>اسحب أو استخدم &#x2066;Shift+Wheel&#x2069; للتحريك؛ استخدم القرْص أو &#x2066;Ctrl+Wheel&#x2069; للتكبير.</value>
+  </data>
+  <data name="Canvas_HelpTimeline" xml:space="preserve">
+    <value>انقر أو اسحب للانتقال؛ استخدم &#x2066;Shift+Drag&#x2069; أو السحب بالزر الأيمن أو الضغط المطوّل لتعيين تكرار الموازير.</value>
+  </data>
+  <data name="Canvas_HelpTimelineEmpty" xml:space="preserve">
+    <value>حمّل مقطوعة للانتقال أو تكرار الموازير على الشريط الزمني.</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChart" xml:space="preserve">
+    <value>يعرض نسب دقة التدريب بترتيب زمني.</value>
+  </data>
+  <data name="Canvas_HelpAccuracyChartEmpty" xml:space="preserve">
+    <value>أكمل جلسة تدريب مقيّمة لعرض مخطط منحنى الدقة.</value>
+  </data>
+  <data name="Canvas_KeyMajor" xml:space="preserve">
+    <value>كبير</value>
+  </data>
+  <data name="Canvas_KeyMinor" xml:space="preserve">
+    <value>صغير</value>
+  </data>
+  <data name="Canvas_KeySharpsFormat" xml:space="preserve">
+    <value>{0} علامات رفع</value>
+  </data>
+  <data name="Canvas_KeyFlatsFormat" xml:space="preserve">
+    <value>{0} علامات خفض</value>
+  </data>
+  <data name="Canvas_HandBoth" xml:space="preserve">
+    <value>كلتا اليدين</value>
+  </data>
+  <data name="Canvas_HandRight" xml:space="preserve">
+    <value>اليد اليمنى</value>
+  </data>
+  <data name="Canvas_HandLeft" xml:space="preserve">
+    <value>اليد اليسرى</value>
+  </data>
+  <data name="Progress_Hotspots_Header" xml:space="preserve">
+    <value>الموازير الأكثر خطأً</value>
+  </data>
+  <data name="Progress_Hotspots_Subtitle" xml:space="preserve">
+    <value>الموازير التي تضم أكبر عدد من النغمات الفائتة أو الخاطئة عبر الجلسات المطابقة.</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeFormat" xml:space="preserve">
+    <value>مازورة {0}: {1} أخطاء</value>
+  </data>
+  <data name="Progress_Hotspots_BarMistakeSingleFormat" xml:space="preserve">
+    <value>مازورة {0}: خطأ واحد</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBar" xml:space="preserve">
+    <value>تدرّب على المازورة</value>
+  </data>
+  <data name="Progress_Hotspots_PracticeBarTooltipFormat" xml:space="preserve">
+    <value>فتح التدريب مع تكرار المازورة {0}</value>
+  </data>
+  <data name="Progress_Hotspots_Empty" xml:space="preserve">
+    <value>لا توجد موازير أخطاء مسجلة لعامل التصفية الحالي.</value>
+  </data>
+  <data name="Progress_Filter_AllModes" xml:space="preserve">
+    <value>كل الأوضاع</value>
+  </data>
+  <data name="Progress_Filter_PlayAlong" xml:space="preserve">
+    <value>العزف المتزامن</value>
+  </data>
+  <data name="Progress_Filter_WaitMode" xml:space="preserve">
+    <value>وضع الانتظار</value>
+  </data>
+  <data name="Progress_Filter_FullSong" xml:space="preserve">
+    <value>المقطوعة كاملة</value>
+  </data>
+  <data name="Progress_Filter_AllScopes" xml:space="preserve">
+    <value>كل النطاقات</value>
+  </data>
+  <data name="Progress_Filter_LoopOnly" xml:space="preserve">
+    <value>التكرارات فقط</value>
+  </data>
+  <data name="Progress_Filter_ModeAutomationName" xml:space="preserve">
+    <value>تصفية التقدم حسب وضع التدريب</value>
+  </data>
+  <data name="Progress_Filter_ScopeAutomationName" xml:space="preserve">
+    <value>تصفية التقدم حسب نطاق المقطوعة</value>
+  </data>
+  <data name="Audio_FallbackNotice" xml:space="preserve">
+    <value>تم تبديل مخرج الصوت إلى الوضع الاحتياطي لأن جهاز الصوت النشط قد تغير أو لم يعد متاحاً.</value>
+  </data>
+  <data name="Audio_StandbyNotice" xml:space="preserve">
+    <value>لم يتم اكتشاف جهاز إخراج صوت نشط في Windows. سيستأنف البيانو المدمج الصوت تلقائياً عند إعادة توصيل السماعات.</value>
+  </data>
+  <data name="Storage_RecoveryNotice" xml:space="preserve">
+    <value>اكتشف ستيففول ملف بيانات تالفاً، فحفظ نسخة احتياطية معزولة واستعاد الحالة بأمان.</value>
+  </data>
+  <data name="Storage_SaveErrorNotice" xml:space="preserve">
+    <value>تعذّر حفظ الإعدادات على القرص. تبقى التغييرات نشطة لهذه الجلسة؛ تحقّق من أذونات المجلد أو مساحة القرص.</value>
+  </data>
+  <data name="Crash_UnexpectedNotice" xml:space="preserve">
+    <value>أُغلق ستيففول بشكل غير متوقع في {0}. تم حفظ مكتبتك وإعداداتك وسجل تدريبك بأمان. إذا تكرر الأمر، يُرجى الإبلاغ عنه وإرفاق أحدث ملف عطل من الإعدادات &gt; البيانات وحول التطبيق &gt; فتح السجلات.</value>
+  </data>
+  <data name="Midi_NotConnectedOption" xml:space="preserve">
+    <value>غير متصل</value>
+  </data>
+  <data name="Midi_NoInputStatus" xml:space="preserve">
+    <value>لا يوجد بيانو MIDI متصل.</value>
+  </data>
+  <data name="Midi_ScanFailedFormat" xml:space="preserve">
+    <value>فشل فحص أجهزة MIDI ({0}). استخدم إعادة المحاولة لإعادة الفحص.</value>
+  </data>
+  <data name="Midi_BackendCaptionFormat" xml:space="preserve">
+    <value>&#x2066;{0}&#x2069; · واجهة &#x2066;MIDI&#x2069;: &#x2066;{1}&#x2069;</value>
+  </data>
+  <data name="Practice_EmptyCta" xml:space="preserve">
+    <value>فتح المكتبة</value>
+  </data>
+  <data name="Progress_EmptyCta" xml:space="preserve">
+    <value>ابدأ التدريب</value>
+  </data>
+  <data name="Settings_PianoVolume" xml:space="preserve">
+    <value>مستوى صوت البيانو المدمج</value>
+  </data>
+  <data name="Settings_MetronomeVolume" xml:space="preserve">
+    <value>مستوى صوت المسرع</value>
+  </data>
+  <data name="Settings_PianoVolumeDesc" xml:space="preserve">
+    <value>اضبط مستوى صوت مولّد البيانو المدمج.</value>
+  </data>
+  <data name="Settings_MetronomeVolumeDesc" xml:space="preserve">
+    <value>اضبط مستوى صوت نقرات المسرع ونبضات العدّ التمهيدي.</value>
+  </data>
+  <data name="Settings_VolumeDescription" xml:space="preserve">
+    <value>اضبط مستوى صوت مولّد البيانو المدمج ونقرات المسرع.</value>
+  </data>
+  <data name="Settings_SystemDefaultLanguage" xml:space="preserve">
+    <value>افتراضي النظام</value>
+  </data>
+  <data name="Settings_EaseOfAccessLink" xml:space="preserve">
+    <value>فتح إعدادات حجم النص في Windows</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Color_Blue" xml:space="preserve">
+    <value>أزرق</value>
+  </data>
+  <data name="Color_Sky" xml:space="preserve">
+    <value>سماوي</value>
+  </data>
+  <data name="Color_Violet" xml:space="preserve">
+    <value>بنفسجي</value>
+  </data>
+  <data name="Color_Rose" xml:space="preserve">
+    <value>وردي</value>
+  </data>
+  <data name="Color_Green" xml:space="preserve">
+    <value>أخضر</value>
+  </data>
+  <data name="Color_Teal" xml:space="preserve">
+    <value>أخضر مائل للأزرق</value>
+  </data>
+  <data name="Color_Orange" xml:space="preserve">
+    <value>برتقالي</value>
+  </data>
+  <data name="Color_Crimson" xml:space="preserve">
+    <value>قرمزي</value>
+  </data>
+  <data name="Library_DragDropCaption" xml:space="preserve">
+    <value>استيراد &#x2066;MIDI&#x2069; أو &#x2066;MusicXML&#x2069; إلى المكتبة</value>
+  </data>
+  <data name="Library_ImportPickerCommit" xml:space="preserve">
+    <value>استيراد</value>
+  </data>
+  <data name="Library_ImportErrorPickerFormat" xml:space="preserve">
+    <value>تعذّر فتح منتقي ملفات المقطوعات: {0}</value>
+  </data>
+  <data name="Library_ImportErrorDropFormat" xml:space="preserve">
+    <value>تعذّر استيراد الملفات المُسقطة: {0}</value>
+  </data>
+  <data name="Library_ImportErrorSelected" xml:space="preserve">
+    <value>تعذّر استيراد ملفات المقطوعات المحددة.</value>
+  </data>
+  <data name="Library_ImportErrorFileNotFoundFormat" xml:space="preserve">
+    <value>تعذّر فتح الملف «{0}»: الملف غير موجود.</value>
+  </data>
+  <data name="Library_ImportSuccessOne" xml:space="preserve">
+    <value>تم استيراد مقطوعة واحدة إلى مكتبتك.</value>
+  </data>
+  <data name="Library_ImportSuccessManyFormat" xml:space="preserve">
+    <value>تم استيراد {0} مقطوعات إلى مكتبتك.</value>
+  </data>
+  <data name="Progress_HistoryLoadFailedFormat" xml:space="preserve">
+    <value>تعذّر تحميل سجل التدريب ({0}). استخدم «تحديث» للمحاولة مجدداً.</value>
+  </data>
+  <data name="Main_HistoryUpdateFailedFormat" xml:space="preserve">
+    <value>تعذّر تحديث سجل التدريب بعد الجلسة ({0}).</value>
+  </data>
+  <data name="Library_LoadErrorSelected" xml:space="preserve">
+    <value>تعذّر تحميل ملف المقطوعة المحدد.</value>
+  </data>
+  <data name="Library_TrackDefaultNameFormat" xml:space="preserve">
+    <value>المسار {0}</value>
+  </data>
+  <data name="Library_LoadingStatus" xml:space="preserve">
+    <value>جارٍ تحميل المقطوعات...</value>
+  </data>
+  <data name="Progress_LoadingStatus" xml:space="preserve">
+    <value>جارٍ تحميل سجل التدريب...</value>
+  </data>
+  <data name="Progress_ExportCsvFileType" xml:space="preserve">
+    <value>ملف &#x2066;CSV&#x2069;</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessSingleFormat" xml:space="preserve">
+    <value>تم تصدير جلسة تدريب واحدة إلى {0}.</value>
+  </data>
+  <data name="Progress_ExportCsvSuccessFormat" xml:space="preserve">
+    <value>تم تصدير {0} جلسات تدريب إلى {1}.</value>
+  </data>
+  <data name="Progress_ExportCsvErrorFormat" xml:space="preserve">
+    <value>تعذّر تصدير سجل التدريب بصيغة &#x2066;CSV&#x2069;: {0}</value>
+  </data>
+  <data name="Settings_BackupZipFileType" xml:space="preserve">
+    <value>أرشيف &#x2066;ZIP&#x2069;</value>
+  </data>
+  <data name="Settings_BackupSuccessFormat" xml:space="preserve">
+    <value>تم حفظ النسخة الاحتياطية ({0} ملفات) في {1}.</value>
+  </data>
+  <data name="Settings_BackupErrorFormat" xml:space="preserve">
+    <value>تعذّر تصدير أرشيف النسخة الاحتياطية: {0}</value>
+  </data>
+  <data name="Settings_RestoreErrorFormat" xml:space="preserve">
+    <value>تعذّرت استعادة أرشيف النسخة الاحتياطية: {0}</value>
+  </data>
+  <data name="Settings_LogsNotCreated" xml:space="preserve">
+    <value>لم يتم إنشاء مجلد سجلات التشخيص بعد.</value>
+  </data>
+  <data name="Settings_LogsOpenErrorFormat" xml:space="preserve">
+    <value>تعذّر فتح مجلد السجلات: {0}</value>
+  </data>
+  <data name="Settings_LinkOpenErrorFormat" xml:space="preserve">
+    <value>تعذّر فتح الرابط: {0}</value>
+  </data>
+  <data name="Tooltip_SelectMidiInput" xml:space="preserve">
+    <value>اختر لوحة مفاتيح إدخال MIDI</value>
+  </data>
+  <data name="Tooltip_SelectAudioOutput" xml:space="preserve">
+    <value>اختر مخرج صوت تشغيل MIDI</value>
+  </data>
+  <data name="Tooltip_PcPiano" xml:space="preserve">
+    <value>اعزف نغمات البيانو باستخدام لوحة مفاتيح الحاسوب</value>
+  </data>
+  <data name="Tooltip_NavLibrary" xml:space="preserve">
+    <value>مكتبة المقطوعات</value>
+  </data>
+  <data name="Tooltip_NavPractice" xml:space="preserve">
+    <value>استوديو التدريب</value>
+  </data>
+  <data name="Tooltip_NavProgress" xml:space="preserve">
+    <value>تقدم التدريب</value>
+  </data>
+  <data name="Tooltip_NavHelp" xml:space="preserve">
+    <value>اختصارات لوحة المفاتيح والإيماءات (&#x2066;F1&#x2069;)</value>
+  </data>
+  <data name="Tooltip_NavSettings" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Tooltip_RemoveSong" xml:space="preserve">
+    <value>إزالة المقطوعة المحددة من مكتبتك</value>
+  </data>
+  <data name="Tooltip_PracticeSong" xml:space="preserve">
+    <value>التدريب على هذه المقطوعة</value>
+  </data>
+  <data name="Tooltip_PracticeMode" xml:space="preserve">
+    <value>وضع تقييم التدريب</value>
+  </data>
+  <data name="Tooltip_PracticeHand" xml:space="preserve">
+    <value>اليد النشطة للتدريب</value>
+  </data>
+  <data name="Tooltip_ViewMode" xml:space="preserve">
+    <value>النغمات الهابطة أو النوتة الموسيقية أو العرض المقسم</value>
+  </data>
+  <data name="Tooltip_LoopStartBar" xml:space="preserve">
+    <value>مازورة بداية التكرار</value>
+  </data>
+  <data name="Tooltip_LoopEndBar" xml:space="preserve">
+    <value>مازورة نهاية التكرار</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerStart" xml:space="preserve">
+    <value>الإيقاع الابتدائي لمدرب السرعة (%)</value>
+  </data>
+  <data name="Tooltip_SpeedTrainerGoal" xml:space="preserve">
+    <value>هدف الدقة للجولة المتقنة (%)</value>
+  </data>
+  <data name="Tooltip_QuantizationGrid" xml:space="preserve">
+    <value>شبكة تقريب النوتة الموسيقية</value>
+  </data>
+  <data name="Tooltip_SplitViewDivider" xml:space="preserve">
+    <value>اسحب لتغيير حجم لوحتي النوتة الموسيقية والنغمات الهابطة</value>
+  </data>
+  <data name="A11y_InputStatusButton" xml:space="preserve">
+    <value>إعدادات MIDI وبيانو لوحة المفاتيح</value>
+  </data>
+  <data name="A11y_MidiInputDevice" xml:space="preserve">
+    <value>جهاز إدخال MIDI</value>
+  </data>
+  <data name="A11y_PlaybackOutputMode" xml:space="preserve">
+    <value>وضع مخرج تشغيل MIDI</value>
+  </data>
+  <data name="A11y_MidiOutputPort" xml:space="preserve">
+    <value>منفذ مخرج MIDI</value>
+  </data>
+  <data name="A11y_MidiThruToggle" xml:space="preserve">
+    <value>مراقبة صوت MIDI المباشر</value>
+  </data>
+  <data name="A11y_PcPianoToggle" xml:space="preserve">
+    <value>تبديل بيانو لوحة مفاتيح الحاسوب</value>
+  </data>
+  <data name="A11y_SongLibraryList" xml:space="preserve">
+    <value>قائمة مكتبة المقطوعات</value>
+  </data>
+  <data name="A11y_SongPitchSplit" xml:space="preserve">
+    <value>نقطة تقسيم النغمات للمقطوعة</value>
+  </data>
+  <data name="A11y_TrackHandAssignment" xml:space="preserve">
+    <value>تعيين اليد للمسار</value>
+  </data>
+  <data name="A11y_MetronomeBeatPulse" xml:space="preserve">
+    <value>مؤشر نبضة المسرع</value>
+  </data>
+  <data name="A11y_PlayPauseSong" xml:space="preserve">
+    <value>تشغيل أو إيقاف المقطوعة مؤقتاً</value>
+  </data>
+  <data name="A11y_PracticeMode" xml:space="preserve">
+    <value>وضع التدريب</value>
+  </data>
+  <data name="A11y_PracticeHand" xml:space="preserve">
+    <value>يد التدريب</value>
+  </data>
+  <data name="A11y_ViewMode" xml:space="preserve">
+    <value>وضع العرض المرئي</value>
+  </data>
+  <data name="A11y_TempoDecrease" xml:space="preserve">
+    <value>خفض الإيقاع بنسبة 5 بالمئة</value>
+  </data>
+  <data name="A11y_TempoSlider" xml:space="preserve">
+    <value>نسبة الإيقاع المئوية</value>
+  </data>
+  <data name="A11y_TempoIncrease" xml:space="preserve">
+    <value>رفع الإيقاع بنسبة 5 بالمئة</value>
+  </data>
+  <data name="A11y_MoreOptionsToggle" xml:space="preserve">
+    <value>إظهار المزيد من خيارات التدريب</value>
+  </data>
+  <data name="A11y_LoopStartBar" xml:space="preserve">
+    <value>مازورة بداية التكرار</value>
+  </data>
+  <data name="A11y_LoopEndBar" xml:space="preserve">
+    <value>مازورة نهاية التكرار</value>
+  </data>
+  <data name="A11y_SpeedTrainerStart" xml:space="preserve">
+    <value>النسبة المئوية للإيقاع الابتدائي لمدرب السرعة</value>
+  </data>
+  <data name="A11y_SpeedTrainerGoal" xml:space="preserve">
+    <value>النسبة المئوية لحد دقة الجولة المتقنة لمدرب السرعة</value>
+  </data>
+  <data name="A11y_QuantizationGrid" xml:space="preserve">
+    <value>شبكة تقريب النوتة الموسيقية</value>
+  </data>
+  <data name="A11y_FallSpeedSlider" xml:space="preserve">
+    <value>تكبير سرعة هبوط النغمات</value>
+  </data>
+  <data name="A11y_SplitViewDivider" xml:space="preserve">
+    <value>تغيير حجم لوحتي النوتة الموسيقية والنغمات الهابطة</value>
+  </data>
+  <data name="A11y_ProgressSongFilter" xml:space="preserve">
+    <value>تصفية التقدم حسب المقطوعة</value>
+  </data>
+  <data name="A11y_LatencyOffsetMs" xml:space="preserve">
+    <value>تعويض التأخير بالمللي ثانية</value>
+  </data>
+  <data name="A11y_PerfectWindowMs" xml:space="preserve">
+    <value>نافذة توقيت ممتاز بالمللي ثانية</value>
+  </data>
+  <data name="A11y_GoodWindowMs" xml:space="preserve">
+    <value>نافذة توقيت جيد بالمللي ثانية</value>
+  </data>
+  <data name="A11y_OkWindowMs" xml:space="preserve">
+    <value>نافذة توقيت مقبول بالمللي ثانية</value>
+  </data>
+  <data name="A11y_PlayModeStartReadiness" xml:space="preserve">
+    <value>جاهزية بدء وضع العزف المتزامن</value>
+  </data>
+  <data name="A11y_PlayModeCountdownSeconds" xml:space="preserve">
+    <value>ثواني العد التنازلي للاستعداد</value>
+  </data>
+  <data name="A11y_AppTheme" xml:space="preserve">
+    <value>سمة التطبيق</value>
+  </data>
+  <data name="A11y_InterfaceTextSize" xml:space="preserve">
+    <value>حجم نص الواجهة</value>
+  </data>
+  <data name="A11y_DisplayLanguage" xml:space="preserve">
+    <value>لغة العرض</value>
+  </data>
+  <data name="A11y_DefaultFallSpeed" xml:space="preserve">
+    <value>سرعة هبوط النغمات الافتراضية</value>
+  </data>
+  <data name="A11y_ShowNoteNamesToggle" xml:space="preserve">
+    <value>إظهار أسماء النغمات على المفاتيح والنغمات الهابطة</value>
+  </data>
+  <data name="A11y_DefaultSplitPoint" xml:space="preserve">
+    <value>نقطة تقسيم النغمات الافتراضية للمسار الواحد</value>
+  </data>
+  <data name="A11y_RightHandHexColor" xml:space="preserve">
+    <value>رمز اللون السداسي لليد اليمنى</value>
+  </data>
+  <data name="A11y_LeftHandHexColor" xml:space="preserve">
+    <value>رمز اللون السداسي لليد اليسرى</value>
+  </data>
+  <data name="A11y_PianoVolumeSlider" xml:space="preserve">
+    <value>النسبة المئوية لمستوى صوت البيانو المدمج</value>
+  </data>
+  <data name="A11y_MetronomeVolumeSlider" xml:space="preserve">
+    <value>النسبة المئوية لمستوى صوت المسرع</value>
+  </data>
+  <data name="A11y_CalibrationTempo" xml:space="preserve">
+    <value>إيقاع المعايرة بالنبضات في الدقيقة</value>
+  </data>
+  <data name="A11y_CalibrationBeatProgress" xml:space="preserve">
+    <value>تقدم النبضة</value>
+  </data>
+  <data name="A11y_ThirdPartyNotices" xml:space="preserve">
+    <value>إشعارات الطرف الثالث وتراخيص المصدر المفتوح</value>
+  </data>
+  <data name="Count_Notes_One" xml:space="preserve">
+    <value>نغمة واحدة</value>
+  </data>
+  <data name="Count_Notes_Two" xml:space="preserve">
+    <value>نغمتان</value>
+  </data>
+  <data name="Count_Notes_Few" xml:space="preserve">
+    <value>{0} نغمات</value>
+  </data>
+  <data name="Count_Notes_Many" xml:space="preserve">
+    <value>{0} نغمة</value>
+  </data>
+  <data name="Count_Tracks_One" xml:space="preserve">
+    <value>مسار واحد</value>
+  </data>
+  <data name="Count_Tracks_Two" xml:space="preserve">
+    <value>مساران</value>
+  </data>
+  <data name="Count_Tracks_Few" xml:space="preserve">
+    <value>{0} مسارات</value>
+  </data>
+  <data name="Count_Tracks_Many" xml:space="preserve">
+    <value>{0} مساراً</value>
+  </data>
+  <data name="Count_Mistakes_One" xml:space="preserve">
+    <value>خطأ واحد</value>
+  </data>
+  <data name="Count_Mistakes_Two" xml:space="preserve">
+    <value>خطآن</value>
+  </data>
+  <data name="Count_Mistakes_Few" xml:space="preserve">
+    <value>{0} أخطاء</value>
+  </data>
+  <data name="Count_Mistakes_Many" xml:space="preserve">
+    <value>{0} خطأً</value>
+  </data>
+  <data name="Count_Songs_One" xml:space="preserve">
+    <value>مقطوعة واحدة</value>
+  </data>
+  <data name="Count_Songs_Two" xml:space="preserve">
+    <value>مقطوعتان</value>
+  </data>
+  <data name="Count_Songs_Few" xml:space="preserve">
+    <value>{0} مقطوعات</value>
+  </data>
+  <data name="Count_Songs_Many" xml:space="preserve">
+    <value>{0} مقطوعة</value>
+  </data>
+  <data name="Count_Runs_One" xml:space="preserve">
+    <value>جلسة واحدة</value>
+  </data>
+  <data name="Count_Runs_Two" xml:space="preserve">
+    <value>جلستان</value>
+  </data>
+  <data name="Count_Runs_Few" xml:space="preserve">
+    <value>{0} جلسات</value>
+  </data>
+  <data name="Count_Runs_Many" xml:space="preserve">
+    <value>{0} جلسة</value>
   </data>
 </root>

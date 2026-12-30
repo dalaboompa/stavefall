@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Stavefall.App.Audio;
 using Stavefall.App.Input;
+using Stavefall.App.Localization;
 using Stavefall.Core.Midi;
 using Stavefall.Core.Timing;
 using Stavefall.Midi.Devices;
@@ -24,6 +25,9 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     private readonly List<MidiInputEvent> _drainBuffer = new(64);
 
     private int _lastBeatIndex = -1, _lastMatchedTapCount = -1, _lastBeatCounterBeat = -1, _activeClickNote = -1;
+    private int _lastLeadInBeats = LatencyCalibrator.DefaultLeadInBeats;
+    private int _lastTargetBeats = LatencyCalibrator.DefaultTargetBeats;
+    private int _lastMinRequiredTaps = LatencyCalibrator.DefaultMinRequiredTaps;
     private CalibrationState _lastPhaseState = CalibrationState.Idle;
     private long _clickOffTicks;
     private bool _completionHandled;
@@ -39,6 +43,7 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         _onClose = onClose ?? throw new ArgumentNullException(nameof(onClose));
         _requestWake = requestWake ?? throw new ArgumentNullException(nameof(requestWake));
         _calibrator = new LatencyCalibrator(_clock);
+        ResetUiState(isStart: false);
     }
 
     /// <summary>Gets the total number of audible/visual beat cues fired during the current or last run.</summary>
@@ -55,39 +60,107 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
     public bool IsResultFailure => IsCompleted && !IsResultSuccess;
 
     /// <summary>Gets the current calibration state.</summary>
-    [ObservableProperty] private CalibrationState _state = CalibrationState.Idle;
+    [ObservableProperty]
+    public partial CalibrationState State { get; set; } = CalibrationState.Idle;
     /// <summary>Gets a value indicating whether calibration is idle and ready to start.</summary>
-    [ObservableProperty] private bool _isIdle = true;
+    [ObservableProperty]
+    public partial bool IsIdle { get; set; } = true;
     /// <summary>Gets a value indicating whether calibration is currently counting lead-in or listening for taps.</summary>
-    [ObservableProperty] private bool _isActive;
+    [ObservableProperty]
+    public partial bool IsActive
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the current calibration session has completed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsResultFailure))] private bool _isCompleted;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResultFailure))]
+    public partial bool IsCompleted
+    {
+        get; set;
+    }
     /// <summary>Gets or sets the calibration tempo in beats per minute (30–240).</summary>
-    [ObservableProperty] private decimal? _bpm = (decimal)LatencyCalibrator.DefaultBpm;
+    [ObservableProperty]
+    public partial decimal? Bpm { get; set; } = (decimal)LatencyCalibrator.DefaultBpm;
     /// <summary>Gets the human-readable phase header text.</summary>
-    [ObservableProperty] private string _phaseText = "Ready to Calibrate";
+    [ObservableProperty]
+    public partial string PhaseText { get; set; } = string.Empty;
     /// <summary>Gets the formatted beat counter label.</summary>
-    [ObservableProperty] private string _beatCounterText = "4 lead-in beats + 8 target beats";
+    [ObservableProperty]
+    public partial string BeatCounterText { get; set; } = string.Empty;
     /// <summary>Gets the formatted matched tap counter label.</summary>
-    [ObservableProperty] private string _matchedTapsText = "Matched taps: 0 / 8 (min 4)";
+    [ObservableProperty]
+    public partial string MatchedTapsText { get; set; } = string.Empty;
     /// <summary>Gets the normalized progress within the active beat (0.0–1.0).</summary>
-    [ObservableProperty] private double _beatProgress;
+    [ObservableProperty]
+    public partial double BeatProgress
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the visual beat pulse indicator is currently lit.</summary>
-    [ObservableProperty] private bool _isBeatFlashing;
+    [ObservableProperty]
+    public partial bool IsBeatFlashing
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the current beat cue is a downbeat.</summary>
-    [ObservableProperty] private bool _isDownbeat;
+    [ObservableProperty]
+    public partial bool IsDownbeat
+    {
+        get; set;
+    }
     /// <summary>Gets the measured latency offset in milliseconds.</summary>
-    [ObservableProperty] private double _resultOffsetMs;
+    [ObservableProperty]
+    public partial double ResultOffsetMs
+    {
+        get; set;
+    }
     /// <summary>Gets the formatted measured offset string.</summary>
-    [ObservableProperty] private string _resultOffsetText = $"{0.0.ToString("F1", CultureInfo.CurrentCulture)} ms";
+    [ObservableProperty]
+    public partial string ResultOffsetText { get; set; } = string.Empty;
     /// <summary>Gets the detailed summary or failure explanation for the completed calibration run.</summary>
-    [ObservableProperty] private string _resultDetailsText = "Press Start, listen to the 4 lead-in beats, then tap along with the 8 target beats.";
+    [ObservableProperty]
+    public partial string ResultDetailsText { get; set; } = string.Empty;
     /// <summary>Gets a value indicating whether the last completed calibration succeeded.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsResultFailure))] private bool _isResultSuccess;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResultFailure))]
+    public partial bool IsResultSuccess
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether the Save &amp; Apply action is enabled.</summary>
-    [ObservableProperty] private bool _canSave;
+    [ObservableProperty]
+    public partial bool CanSave
+    {
+        get; set;
+    }
     /// <summary>Gets the Start/Retry button text.</summary>
-    [ObservableProperty] private string _startButtonText = "Start Calibration";
+    [ObservableProperty]
+    public partial string StartButtonText { get; set; } = string.Empty;
+
+    /// <summary>Refreshes all localized calibration labels after a runtime display language change.</summary>
+    public void RefreshLocalizedStrings()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (IsCompleted && MeasuredResult is { } res)
+        {
+            ApplyCompletedResult(res, _lastMinRequiredTaps);
+            MatchedTapsText = FormatMatchedTaps(Math.Max(0, _lastMatchedTapCount), _lastTargetBeats, _lastMinRequiredTaps);
+            return;
+        }
+        if (IsActive)
+        {
+            StartButtonText = LocalizationService.GetString("Calibration_RestartButton");
+            ResultDetailsText = LocalizationService.GetString("Calibration_ActiveInstructions");
+            ResultOffsetText = FormatOffsetMs(0.0);
+            UpdateActivePhaseLabels(State, Math.Max(0, _lastBeatCounterBeat), _lastLeadInBeats, _lastTargetBeats);
+            MatchedTapsText = FormatMatchedTaps(Math.Max(0, _lastMatchedTapCount), _lastTargetBeats, _lastMinRequiredTaps);
+            return;
+        }
+        ApplyIdleLabels();
+    }
 
     /// <summary>Prepares the dialog for a new calibration session when opened.</summary>
     public void OpenSession()
@@ -95,6 +168,7 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         _isOpen = true;
         ResetSession();
     }
+
     /// <summary>Marks the dialog closed and resets any active calibration state.</summary>
     public void CloseSession()
     {
@@ -114,6 +188,9 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         lock (_calibratorLock)
         {
             _calibrator.Start(bpm, leadInBeats, targetBeats, minRequiredTaps);
+            _lastLeadInBeats = _calibrator.LeadInBeats;
+            _lastTargetBeats = _calibrator.TargetBeats;
+            _lastMinRequiredTaps = _calibrator.MinRequiredTaps;
             _lastBeatIndex = -1;
             _completionHandled = false;
         }
@@ -143,6 +220,9 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
             minRequired = _calibrator.MinRequiredTaps;
             targetBeats = _calibrator.TargetBeats;
             leadInBeats = _calibrator.LeadInBeats;
+            _lastMinRequiredTaps = minRequired;
+            _lastTargetBeats = targetBeats;
+            _lastLeadInBeats = leadInBeats;
             _deviceManager.InputQueue.DrainTo(_drainBuffer);
             try
             {
@@ -194,25 +274,16 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         {
             _lastPhaseState = progress.State;
             _lastBeatCounterBeat = progress.CurrentBeatIndex;
-            if (progress.State == CalibrationState.LeadIn)
-            {
-                PhaseText = "Lead-In — Listen to the Tempo";
-                BeatCounterText = $"Lead-In Beat {Math.Clamp(progress.CurrentBeatIndex + 1, 1, Math.Max(1, leadInBeats))} / {leadInBeats}";
-            }
-            else if (progress.State == CalibrationState.Listening)
-            {
-                PhaseText = "Tap Along to Every Beat!";
-                BeatCounterText = $"Target Beat {Math.Clamp(progress.CurrentBeatIndex - leadInBeats + 1, 1, Math.Max(1, targetBeats))} / {targetBeats}";
-            }
+            UpdateActivePhaseLabels(progress.State, progress.CurrentBeatIndex, leadInBeats, targetBeats);
         }
         if (progress.MatchedTapCount != _lastMatchedTapCount)
         {
             _lastMatchedTapCount = progress.MatchedTapCount;
-            MatchedTapsText = $"Matched taps: {progress.MatchedTapCount} / {targetBeats} (min {minRequired})";
+            MatchedTapsText = FormatMatchedTaps(progress.MatchedTapCount, targetBeats, minRequired);
         }
         if (completedResult is not null)
         {
-            ApplyCompletedResult(completedResult);
+            ApplyCompletedResult(completedResult, minRequired);
         }
     }
 
@@ -255,6 +326,9 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         lock (_calibratorLock)
         {
             _calibrator.Reset();
+            _lastLeadInBeats = LatencyCalibrator.DefaultLeadInBeats;
+            _lastTargetBeats = LatencyCalibrator.DefaultTargetBeats;
+            _lastMinRequiredTaps = LatencyCalibrator.DefaultMinRequiredTaps;
             _lastBeatIndex = -1;
             _completionHandled = false;
         }
@@ -290,18 +364,55 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
         MeasuredResult = null;
         IsResultSuccess = CanSave = false;
         ResultOffsetMs = 0.0;
-        ResultOffsetText = $"{0.0.ToString("F1", CultureInfo.CurrentCulture)} ms";
-        ResultDetailsText = isStart ? "Tap any piano key, Spacebar, or the Tap button in time with the beat." : "Press Start, listen to the 4 lead-in beats, then tap along with the 8 target beats.";
-        StartButtonText = isStart ? "Restart" : "Start Calibration";
-        if (!isStart)
+        ResultOffsetText = FormatOffsetMs(0.0);
+        if (isStart)
+        {
+            ResultDetailsText = LocalizationService.GetString("Calibration_ActiveInstructions");
+            StartButtonText = LocalizationService.GetString("Calibration_RestartButton");
+        }
+        else
         {
             State = CalibrationState.Idle;
             IsIdle = true;
             IsActive = IsCompleted = IsBeatFlashing = IsDownbeat = false;
             BeatProgress = 0.0;
-            PhaseText = "Ready to Calibrate";
-            BeatCounterText = "4 lead-in beats + 8 target beats";
-            MatchedTapsText = "Matched taps: 0 / 8 (min 4)";
+            ApplyIdleLabels();
+        }
+    }
+
+    private void ApplyIdleLabels()
+    {
+        PhaseText = LocalizationService.GetString("Calibration_ReadyPhase");
+        BeatCounterText = LocalizationService.Format(
+            "Calibration_IntroBeatSummaryFormat",
+            LatencyCalibrator.DefaultLeadInBeats.ToString(CultureInfo.CurrentCulture),
+            LatencyCalibrator.DefaultTargetBeats.ToString(CultureInfo.CurrentCulture));
+        MatchedTapsText = FormatMatchedTaps(0, LatencyCalibrator.DefaultTargetBeats, LatencyCalibrator.DefaultMinRequiredTaps);
+        ResultOffsetText = FormatOffsetMs(0.0);
+        ResultDetailsText = LocalizationService.Format(
+            "Calibration_IntroInstructionsFormat",
+            LatencyCalibrator.DefaultLeadInBeats.ToString(CultureInfo.CurrentCulture),
+            LatencyCalibrator.DefaultTargetBeats.ToString(CultureInfo.CurrentCulture));
+        StartButtonText = LocalizationService.GetString("Calibration_StartButton");
+    }
+
+    private void UpdateActivePhaseLabels(CalibrationState state, int beatIndex, int leadInBeats, int targetBeats)
+    {
+        if (state == CalibrationState.LeadIn)
+        {
+            PhaseText = LocalizationService.GetString("Calibration_LeadInPhase");
+            BeatCounterText = LocalizationService.Format(
+                "Calibration_LeadInBeatFormat",
+                Math.Clamp(beatIndex + 1, 1, Math.Max(1, leadInBeats)).ToString(CultureInfo.CurrentCulture),
+                leadInBeats.ToString(CultureInfo.CurrentCulture));
+        }
+        else if (state == CalibrationState.Listening)
+        {
+            PhaseText = LocalizationService.GetString("Calibration_ListeningPhase");
+            BeatCounterText = LocalizationService.Format(
+                "Calibration_TargetBeatFormat",
+                Math.Clamp(beatIndex - leadInBeats + 1, 1, Math.Max(1, targetBeats)).ToString(CultureInfo.CurrentCulture),
+                targetBeats.ToString(CultureInfo.CurrentCulture));
         }
     }
 
@@ -330,33 +441,73 @@ public sealed partial class CalibrationViewModel : ObservableObject, IDisposable
             if (matchedCount != _lastMatchedTapCount)
             {
                 _lastMatchedTapCount = matchedCount;
-                MatchedTapsText = $"Matched taps: {matchedCount} / {targetBeats} (min {minRequired})";
+                MatchedTapsText = FormatMatchedTaps(matchedCount, targetBeats, minRequired);
             }
             _requestWake();
         }
     }
 
-    private void ApplyCompletedResult(LatencyCalibrationResult res)
+    private void ApplyCompletedResult(LatencyCalibrationResult res, int minRequired)
     {
         MeasuredResult = res;
         IsResultSuccess = CanSave = res.IsSuccess;
         ResultOffsetMs = res.OffsetMs;
-        StartButtonText = "Try Again";
+        StartButtonText = LocalizationService.GetString("Calibration_TryAgainButton");
         if (res.IsSuccess)
         {
-            PhaseText = "Calibration Complete";
-            ResultOffsetText = $"{(res.OffsetMs > 0.0 ? "+" : string.Empty)}{res.OffsetMs.ToString("F1", CultureInfo.CurrentCulture)} ms";
+            PhaseText = LocalizationService.GetString("Calibration_CompletePhase");
+            string signed = $"{(res.OffsetMs > 0.0 ? "+" : string.Empty)}{res.OffsetMs.ToString("F1", CultureInfo.CurrentCulture)}";
+            ResultOffsetText = LocalizationService.Format("Calibration_OffsetMsFormat", signed);
             ResultDetailsText = res.RejectedOutlierCount > 0
-                ? string.Create(CultureInfo.CurrentCulture, $"Kept {res.KeptTapCount} of {res.MatchedTapCount} taps ({res.RejectedOutlierCount} outlier(s) filtered). Click Save & Apply to use this offset.")
-                : string.Create(CultureInfo.CurrentCulture, $"Kept {res.KeptTapCount} consistent taps. Click Save & Apply to use this offset.");
+                ? LocalizationService.Format(
+                    "Calibration_SuccessWithOutliersFormat",
+                    res.KeptTapCount.ToString(CultureInfo.CurrentCulture),
+                    res.MatchedTapCount.ToString(CultureInfo.CurrentCulture),
+                    res.RejectedOutlierCount.ToString(CultureInfo.CurrentCulture))
+                : LocalizationService.Format(
+                    "Calibration_SuccessConsistentFormat",
+                    res.KeptTapCount.ToString(CultureInfo.CurrentCulture));
         }
         else
         {
-            PhaseText = "Calibration Needs Another Try";
+            PhaseText = LocalizationService.GetString("Calibration_FailedPhase");
             ResultOffsetText = "—";
-            ResultDetailsText = res.FailureReason ?? "Insufficient consistent taps recorded.";
+            ResultDetailsText = LocalizeFailureReason(res, minRequired);
         }
     }
+
+    private static string LocalizeFailureReason(LatencyCalibrationResult res, int minRequired)
+    {
+        if (res.FailureReason is not null && res.FailureReason.Contains("not been started", StringComparison.OrdinalIgnoreCase))
+        {
+            return LocalizationService.GetString("Calibration_ErrorNotStarted");
+        }
+        if (res.MatchedTapCount < minRequired)
+        {
+            return LocalizationService.Format(
+                "Calibration_ErrorNotEnoughTapsFormat",
+                res.MatchedTapCount.ToString(CultureInfo.CurrentCulture),
+                minRequired.ToString(CultureInfo.CurrentCulture));
+        }
+        if (res.KeptTapCount < minRequired)
+        {
+            return LocalizationService.Format(
+                "Calibration_ErrorInconsistentTapsFormat",
+                res.KeptTapCount.ToString(CultureInfo.CurrentCulture),
+                minRequired.ToString(CultureInfo.CurrentCulture));
+        }
+        return LocalizationService.GetString("Calibration_ErrorGeneric");
+    }
+
+    private static string FormatMatchedTaps(int matched, int targetBeats, int minRequired) =>
+        LocalizationService.Format(
+            "Calibration_MatchedTapsFormat",
+            matched.ToString(CultureInfo.CurrentCulture),
+            targetBeats.ToString(CultureInfo.CurrentCulture),
+            minRequired.ToString(CultureInfo.CurrentCulture));
+
+    private static string FormatOffsetMs(double value) =>
+        LocalizationService.Format("Calibration_OffsetMsFormat", value.ToString("F1", CultureInfo.CurrentCulture));
 
     private void EmitBeatClick(bool isDownbeat)
     {

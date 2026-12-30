@@ -10,16 +10,18 @@ namespace Stavefall.App.Midi;
 
 /// <summary>
 /// WinRT (<c>Windows.Devices.Midi</c>) implementation of <see cref="IMidiDeviceBackend"/>
-/// providing Bluetooth Low Energy (BLE) MIDI discovery, multi-client port sharing, and
-/// <see cref="DeviceWatcher"/> hotplug notifications.
+/// providing cached non-blocking <see cref="DeviceWatcher"/> discovery, Bluetooth Low Energy (BLE)
+/// MIDI support, multi-client port sharing, timeout handle disposal, and epoch-guarded output sends.
 /// </summary>
 public sealed class WinRtMidiBackend : IMidiDeviceBackend
 {
     private const string LogCategory = "WinRtMidiBackend";
     private const string ProtocolIdProperty = "System.Devices.Aep.ProtocolId";
+    private const string ContainerIdProperty = "System.Devices.ContainerId";
+    private const string DeviceInstanceIdProperty = "System.Devices.DeviceInstanceId";
     private const string BleProtocolGuid = "{bb7bb05e-5972-42b5-94fc-76eaa7084d49}";
     private static readonly TimeSpan WinRtOpTimeout = TimeSpan.FromSeconds(3);
-    private static readonly string[] AdditionalDeviceProperties = [ProtocolIdProperty];
+    private static readonly string[] AdditionalDeviceProperties = [ProtocolIdProperty, ContainerIdProperty, DeviceInstanceIdProperty];
 
     private readonly Lock _watcherLock = new();
     private WinRtDeviceWatcher? _inWatcher, _outWatcher;
@@ -104,14 +106,32 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             StopWatchersLocked();
     }
 
+    internal static IMidiInputPort CreateTestableInputPortForTest(
+        string portId, Func<CancellationToken, Task<IDisposable?>> openFactory, TimeSpan? opTimeout = null) =>
+        new TestableWinRtInputPort(portId, openFactory, opTimeout ?? WinRtOpTimeout);
+
+    internal static IMidiOutputPort CreateTestableOutputPortForTest(
+        string portId, Func<CancellationToken, Task<IMidiOutPort?>> openFactory, TimeSpan? opTimeout = null) =>
+        new WinRtMidiOutputPort(portId, openFactory, opTimeout ?? WinRtOpTimeout);
+
     private MidiPortDescriptor[] EnumeratePortsSafe(bool isInput)
     {
         if (_disposed || !OperatingSystem.IsWindows())
             return [];
+
+        // AUD-P0-04: serve cached DeviceWatcher snapshot in O(1) without ever blocking the caller on FindAllAsync().
+        WinRtDeviceWatcher? watcher;
+        lock (_watcherLock)
+            watcher = isInput ? _inWatcher : _outWatcher;
+        if (watcher is not null)
+            return watcher.GetCachedPorts();
+
         try
         {
             string selector = isInput ? MidiInPort.GetDeviceSelector() : MidiOutPort.GetDeviceSelector();
-            DeviceInformationCollection? devices = Task.Run(() => DeviceInformation.FindAllAsync(selector, AdditionalDeviceProperties).AsTask())
+            using var timeoutCts = new CancellationTokenSource(WinRtOpTimeout);
+            CancellationToken timeoutToken = timeoutCts.Token;
+            DeviceInformationCollection? devices = Task.Run(() => DeviceInformation.FindAllAsync(selector, AdditionalDeviceProperties).AsTask(timeoutToken))
                 .WaitAsync(WinRtOpTimeout).GetAwaiter().GetResult();
             if (devices is null || devices.Count == 0)
                 return [];
@@ -122,13 +142,11 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
                 DeviceInformation dev = devices[i];
                 if (string.IsNullOrWhiteSpace(dev.Id))
                     continue;
-                string name = string.IsNullOrWhiteSpace(dev.Name) ? $"WinRT MIDI {(isInput ? "Input" : "Output")} {i}" : dev.Name.Trim();
-                string? protocolId = dev.Properties.TryGetValue(ProtocolIdProperty, out object? protoObj) ? protoObj?.ToString() : null;
-                list.Add(new MidiPortDescriptor(dev.Id, name, IsBleMidiDevice(dev.Id, name, protocolId), MidiBackendKind.WinRt, SupportsMultiClient: true));
+                list.Add(BuildDescriptor(dev, isInput, i));
             }
             return list.Count == 0 ? [] : list.ToArray();
         }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException or TimeoutException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException or TimeoutException or OperationCanceledException or PlatformNotSupportedException)
         {
             if (!_loggedEnumerationWarning)
             {
@@ -144,6 +162,13 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
         }
     }
 
+    private static MidiPortDescriptor BuildDescriptor(DeviceInformation dev, bool isInput, int fallbackIndex)
+    {
+        string name = string.IsNullOrWhiteSpace(dev.Name) ? $"WinRT MIDI {(isInput ? "Input" : "Output")} {fallbackIndex}" : dev.Name.Trim();
+        string? protocolId = dev.Properties.TryGetValue(ProtocolIdProperty, out object? protoObj) ? protoObj?.ToString() : null;
+        return new MidiPortDescriptor(dev.Id, name, IsBleMidiDevice(dev.Id, name, protocolId), MidiBackendKind.WinRt, SupportsMultiClient: true);
+    }
+
     private void TryStartWatchers()
     {
         lock (_watcherLock)
@@ -152,8 +177,8 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
                 return;
             try
             {
-                _inWatcher = new WinRtDeviceWatcher(MidiInPort.GetDeviceSelector(), OnWatcherChanged);
-                _outWatcher = new WinRtDeviceWatcher(MidiOutPort.GetDeviceSelector(), OnWatcherChanged);
+                _inWatcher = new WinRtDeviceWatcher(MidiInPort.GetDeviceSelector(), isInput: true, OnWatcherChanged);
+                _outWatcher = new WinRtDeviceWatcher(MidiOutPort.GetDeviceSelector(), isInput: false, OnWatcherChanged);
             }
             catch (Exception ex)
             {
@@ -179,25 +204,37 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
     private sealed class WinRtDeviceWatcher : IDisposable
     {
         private readonly DeviceWatcher _watcher;
+        private readonly bool _isInput;
         private readonly Action _onChanged;
-        private bool _enumerationDone;
+        private readonly Lock _cacheLock = new();
+        private readonly Dictionary<string, MidiPortDescriptor> _portsById = new(StringComparer.OrdinalIgnoreCase);
+        private MidiPortDescriptor[] _snapshot = [];
+        private volatile bool _enumerationDone;
+        private volatile bool _disposed;
+        private int _hasPendingInitialDevices;
 
-        public WinRtDeviceWatcher(string selector, Action onChanged)
+        public WinRtDeviceWatcher(string selector, bool isInput, Action onChanged)
         {
+            _isInput = isInput;
             _onChanged = onChanged;
-            _watcher = DeviceInformation.CreateWatcher(selector);
+            _watcher = DeviceInformation.CreateWatcher(selector, AdditionalDeviceProperties);
             _watcher.Added += OnAdded;
-            _watcher.Removed += OnUpdatedOrRemoved;
-            _watcher.Updated += OnUpdatedOrRemoved;
+            _watcher.Removed += OnRemoved;
+            _watcher.Updated += OnUpdated;
             _watcher.EnumerationCompleted += OnEnumerationCompleted;
             _watcher.Start();
         }
 
+        public MidiPortDescriptor[] GetCachedPorts() => Volatile.Read(ref _snapshot);
+
         public void Dispose()
         {
+            if (_disposed)
+                return;
+            _disposed = true;
             _watcher.Added -= OnAdded;
-            _watcher.Removed -= OnUpdatedOrRemoved;
-            _watcher.Updated -= OnUpdatedOrRemoved;
+            _watcher.Removed -= OnRemoved;
+            _watcher.Updated -= OnUpdated;
             _watcher.EnumerationCompleted -= OnEnumerationCompleted;
             try
             {
@@ -210,27 +247,96 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             }
         }
 
-        private void OnEnumerationCompleted(DeviceWatcher sender, object args) => _enumerationDone = true;
-        private void OnAdded(DeviceWatcher sender, DeviceInformation args)
+        private void OnEnumerationCompleted(DeviceWatcher sender, object args)
         {
-            if (_enumerationDone)
+            if (_disposed)
+                return;
+            _enumerationDone = true;
+            if (Interlocked.Exchange(ref _hasPendingInitialDevices, 0) != 0)
                 _onChanged();
         }
-        private void OnUpdatedOrRemoved(DeviceWatcher sender, DeviceInformationUpdate args)
+
+        private void OnAdded(DeviceWatcher sender, DeviceInformation args)
         {
+            if (_disposed || string.IsNullOrWhiteSpace(args.Id))
+                return;
+            lock (_cacheLock)
+            {
+                _portsById[args.Id] = BuildDescriptor(args, _isInput, _portsById.Count);
+                RebuildSnapshotLocked();
+            }
             if (_enumerationDone)
                 _onChanged();
+            else
+                Volatile.Write(ref _hasPendingInitialDevices, 1);
+        }
+
+        private void OnUpdated(DeviceWatcher sender, DeviceInformationUpdate args)
+        {
+            if (_disposed || string.IsNullOrWhiteSpace(args.Id))
+                return;
+            bool changed = false;
+            lock (_cacheLock)
+            {
+                if (_portsById.TryGetValue(args.Id, out MidiPortDescriptor? existing)
+                    && args.Properties.TryGetValue(ProtocolIdProperty, out object? protoObj))
+                {
+                    bool nextBle = IsBleMidiDevice(existing.Id, existing.Name, protoObj?.ToString());
+                    if (nextBle != existing.IsBle)
+                    {
+                        _portsById[args.Id] = existing with
+                        {
+                            IsBle = nextBle
+                        };
+                        RebuildSnapshotLocked();
+                        changed = true;
+                    }
+                }
+            }
+            if (_enumerationDone && changed)
+                _onChanged();
+        }
+
+        private void OnRemoved(DeviceWatcher sender, DeviceInformationUpdate args)
+        {
+            if (_disposed || string.IsNullOrWhiteSpace(args.Id))
+                return;
+            bool removed;
+            lock (_cacheLock)
+            {
+                removed = _portsById.Remove(args.Id);
+                if (removed)
+                    RebuildSnapshotLocked();
+            }
+            if (_enumerationDone && removed)
+                _onChanged();
+        }
+
+        private void RebuildSnapshotLocked()
+        {
+            if (_portsById.Count == 0)
+            {
+                Volatile.Write(ref _snapshot, []);
+                return;
+            }
+            var arr = new MidiPortDescriptor[_portsById.Count];
+            int idx = 0;
+            foreach (MidiPortDescriptor desc in _portsById.Values)
+                arr[idx++] = desc;
+            Volatile.Write(ref _snapshot, arr);
         }
     }
 
-    private abstract class WinRtPortBase<TPort>(string portId, string directionLabel) : IDisposable where TPort : class, IDisposable
+    private abstract class WinRtPortBase<TPort>(string portId, string directionLabel, TimeSpan? opTimeout = null) : IDisposable where TPort : class, IDisposable
     {
         private const int HResultAccessDenied = unchecked((int)0x80070005), HResultSharingViolation = unchecked((int)0x80070020);
+        private readonly TimeSpan _opTimeout = opTimeout ?? WinRtOpTimeout;
         protected readonly Lock Sync = new();
         protected readonly string PortId = portId;
         protected TPort? ActivePort;
+        protected long OpenEpoch;
         protected MidiConnectionState PortState = MidiConnectionState.Disconnected;
-        protected bool Disposed;
+        protected volatile bool Disposed;
 
         public event Action<MidiConnectionState, string?>? StateChanged;
         public MidiConnectionState State
@@ -242,7 +348,7 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             }
         }
 
-        protected abstract Task<TPort?> OpenNativeAsync();
+        protected abstract Task<TPort?> OpenNativeAsync(CancellationToken cancellationToken);
         protected virtual void AttachPortLocked(TPort port)
         {
         }
@@ -267,11 +373,18 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
                 PortState = MidiConnectionState.Connecting;
             }
 
+            using var timeoutCts = new CancellationTokenSource(_opTimeout);
+            CancellationToken timeoutToken = timeoutCts.Token;
+            Task<TPort?> openTask = Task.Run(() => OpenNativeAsync(timeoutToken));
             try
             {
-                TPort? port = Task.Run(OpenNativeAsync).WaitAsync(WinRtOpTimeout).GetAwaiter().GetResult();
+                TPort? port = openTask.WaitAsync(_opTimeout).GetAwaiter().GetResult();
                 if (port is null)
-                    return FailOpen(MidiConnectionState.PortBusy, $"WinRT MIDI {directionLabel} port could not be opened (unavailable or busy).", out errorMessage);
+                {
+                    // AUD-P0-04 / AM-09: FromIdAsync()==null occurs for vendor/WinMM driver quirks too;
+                    // map to Error (not PortBusy) so AggregatedMidiEndpointBase cleanly falls back to WinMM.
+                    return FailOpen(MidiConnectionState.Error, $"WinRT MIDI {directionLabel} port could not be opened (unavailable or busy).", out errorMessage);
+                }
 
                 bool disposedDuringOpen;
                 lock (Sync)
@@ -279,6 +392,7 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
                     disposedDuringOpen = Disposed;
                     if (!disposedDuringOpen)
                     {
+                        OpenEpoch++;
                         ActivePort = port;
                         PortState = MidiConnectionState.Connected;
                         AttachPortLocked(port);
@@ -294,6 +408,17 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
                 errorMessage = null;
                 StateChanged?.Invoke(MidiConnectionState.Connected, null);
                 return true;
+            }
+            catch (TimeoutException)
+            {
+                timeoutCts.Cancel();
+                AttachLateDisposeContinuation(openTask);
+                return FailOpen(MidiConnectionState.Error, $"Timed out opening WinRT MIDI {directionLabel} port.", out errorMessage);
+            }
+            catch (OperationCanceledException)
+            {
+                AttachLateDisposeContinuation(openTask);
+                return FailOpen(MidiConnectionState.Error, $"Timed out opening WinRT MIDI {directionLabel} port.", out errorMessage);
             }
             catch (COMException ex) when (ex.HResult is HResultAccessDenied or HResultSharingViolation)
             {
@@ -312,6 +437,7 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             bool wasActive;
             lock (Sync)
             {
+                OpenEpoch++;
                 (toDispose, ActivePort) = (ActivePort, null);
                 wasActive = PortState != MidiConnectionState.Disconnected;
                 PortState = MidiConnectionState.Disconnected;
@@ -334,6 +460,7 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
                 Disposed = true;
             }
             Close();
+            GC.SuppressFinalize(this);
         }
 
         private bool FailOpen(MidiConnectionState state, string msg, out string? errorMessage)
@@ -344,12 +471,38 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             StateChanged?.Invoke(state, msg);
             return false;
         }
+
+        private static void AttachLateDisposeContinuation(Task<TPort?> openTask)
+        {
+            _ = openTask.ContinueWith(
+                static t =>
+                {
+                    if (t.IsCompletedSuccessfully)
+                    {
+                        try
+                        {
+                            t.Result?.Dispose();
+                        }
+                        catch (Exception ex)
+                        {
+                            AppLog.Warn(LogCategory, "Failed to dispose late-opened WinRT MIDI port after timeout.", ex);
+                        }
+                    }
+                    else if (t.IsFaulted)
+                    {
+                        _ = t.Exception;
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
     }
 
     private sealed class WinRtMidiInputPort(string portId, IPracticeClock clock) : WinRtPortBase<MidiInPort>(portId, "input"), IMidiInputPort
     {
         public event Action<MidiInputEvent>? MessageReceived;
-        protected override Task<MidiInPort?> OpenNativeAsync() => MidiInPort.FromIdAsync(PortId).AsTask();
+        protected override Task<MidiInPort?> OpenNativeAsync(CancellationToken cancellationToken) => MidiInPort.FromIdAsync(PortId).AsTask(cancellationToken);
         protected override void AttachPortLocked(MidiInPort port) => port.MessageReceived += OnWinRtMessageReceived;
         protected override void DetachPort(MidiInPort port) => port.MessageReceived -= OnWinRtMessageReceived;
 
@@ -360,11 +513,31 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
         }
     }
 
-    private sealed class WinRtMidiOutputPort(string portId) : WinRtPortBase<IMidiOutPort>(portId, "output"), IMidiOutputPort
+    private sealed class TestableWinRtInputPort(string portId, Func<CancellationToken, Task<IDisposable?>> openFactory, TimeSpan opTimeout)
+        : WinRtPortBase<IDisposable>(portId, "input", opTimeout), IMidiInputPort
+    {
+        public event Action<MidiInputEvent>? MessageReceived
+        {
+            add
+            {
+            }
+            remove
+            {
+            }
+        }
+
+        protected override Task<IDisposable?> OpenNativeAsync(CancellationToken cancellationToken) => openFactory(cancellationToken);
+    }
+
+    private sealed class WinRtMidiOutputPort(
+        string portId, Func<CancellationToken, Task<IMidiOutPort?>>? openFactory = null, TimeSpan? opTimeout = null)
+        : WinRtPortBase<IMidiOutPort>(portId, "output", opTimeout), IMidiOutputPort
     {
         private ushort _dirtyChannelsMask;
 
-        protected override Task<IMidiOutPort?> OpenNativeAsync() => MidiOutPort.FromIdAsync(PortId).AsTask();
+        protected override Task<IMidiOutPort?> OpenNativeAsync(CancellationToken cancellationToken) =>
+            openFactory is not null ? openFactory(cancellationToken) : MidiOutPort.FromIdAsync(PortId).AsTask(cancellationToken);
+
         protected override void AttachPortLocked(IMidiOutPort port) => _dirtyChannelsMask = 0;
 
         protected override void OnBeforeClose()
@@ -395,12 +568,13 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
         public void SendAllNotesOff()
         {
             IMidiOutPort? port;
+            long epoch;
             ushort mask;
             lock (Sync)
             {
                 if (Disposed || ActivePort is null || _dirtyChannelsMask == 0)
                     return;
-                (port, mask, _dirtyChannelsMask) = (ActivePort, _dirtyChannelsMask, 0);
+                (port, epoch, mask, _dirtyChannelsMask) = (ActivePort, OpenEpoch, _dirtyChannelsMask, 0);
             }
 
             try
@@ -417,18 +591,19 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             }
             catch (Exception ex)
             {
-                HandleSendFailure(ex);
+                HandleSendFailure(port, epoch, ex);
             }
         }
 
         private void SendMessageCore(byte channel, IMidiMessage message, bool markDirty)
         {
             IMidiOutPort? port;
+            long epoch;
             lock (Sync)
             {
                 if (Disposed || ActivePort is null)
                     return;
-                port = ActivePort;
+                (port, epoch) = (ActivePort, OpenEpoch);
                 if (markDirty)
                     _dirtyChannelsMask |= (ushort)(1 << channel);
             }
@@ -438,19 +613,25 @@ public sealed class WinRtMidiBackend : IMidiDeviceBackend
             }
             catch (Exception ex)
             {
-                HandleSendFailure(ex);
+                HandleSendFailure(port, epoch, ex);
             }
         }
 
-        private void HandleSendFailure(Exception ex)
+        private void HandleSendFailure(IMidiOutPort failedPort, long failedEpoch, Exception ex)
         {
-            IMidiOutPort? toDispose;
+            IMidiOutPort? toDispose = null;
+            bool shouldNotify = false;
             lock (Sync)
             {
+                if (Disposed || OpenEpoch != failedEpoch || !ReferenceEquals(ActivePort, failedPort))
+                    return;
+                OpenEpoch++;
                 (toDispose, ActivePort, _dirtyChannelsMask, PortState) = (ActivePort, null, 0, MidiConnectionState.Error);
+                shouldNotify = true;
             }
             toDispose?.Dispose();
-            RaiseStateChanged(MidiConnectionState.Error, $"WinRT MIDI output failed: {ex.Message}");
+            if (shouldNotify)
+                RaiseStateChanged(MidiConnectionState.Error, $"WinRT MIDI output failed: {ex.Message}");
         }
     }
 }

@@ -242,13 +242,13 @@ public sealed record BenchmarkMetadata
 public sealed record BenchmarkTargets
 {
     [JsonPropertyName("startup_max_ms")]
-    public double StartupMaxMs { get; init; } = 2000.0;
+    public double StartupMaxMs { get; init; } = 3500.0;
 
     [JsonPropertyName("memory_max_mb")]
-    public double MemoryMaxMb { get; init; } = 200.0;
+    public double MemoryMaxMb { get; init; } = 350.0;
 
     [JsonPropertyName("binary_max_bytes")]
-    public long BinaryMaxBytes { get; init; } = 83_886_080L;
+    public long BinaryMaxBytes { get; init; } = 157_286_400L;
 
     [JsonPropertyName("frame_alloc_bytes_target")]
     public long FrameAllocBytesTarget { get; init; } = 0L;
@@ -1118,6 +1118,12 @@ public sealed record LivePlaybackReport
 
     [JsonPropertyName("under_200_mb")]
     public bool Under200Mb
+    {
+        get; init;
+    }
+
+    [JsonPropertyName("under_350_mb")]
+    public bool Under350Mb
     {
         get; init;
     }

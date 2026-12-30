@@ -90,7 +90,21 @@ public sealed record QuantizedBeamGroup(int GroupId, int MaxBeamCount, StemDirec
 public sealed record QuantizedChordEvent(
     bool IsRest, bool IsWholeMeasureRest, int StartSlot, int SlotLength, double StartTimeMs, double EndTimeMs,
     NoteDurationKind DurationKind, bool IsDotted, bool IsTiedFromPrevious, bool IsTiedToNext,
-    StemDirection StemDirection, int MinStaffStep, int MaxStaffStep, int BeamGroupId, IReadOnlyList<QuantizedNotehead> Noteheads);
+    StemDirection StemDirection, int MinStaffStep, int MaxStaffStep, int BeamGroupId, IReadOnlyList<QuantizedNotehead> Noteheads)
+{
+    /// <summary>Gets the actual note count of an enclosing tuplet (for example, <c>3</c> for a triplet), or <c>0</c> for normal binary rhythm.</summary>
+    public int TupletActual
+    {
+        get; init;
+    }
+    /// <summary>Gets the normal note count replaced by an enclosing tuplet (for example, <c>2</c> for an eighth-note triplet in the time of two eighths), or <c>0</c> for normal binary rhythm.</summary>
+    public int TupletNormal
+    {
+        get; init;
+    }
+    /// <summary>Gets the per-staff tuplet group identifier, or <c>-1</c> when this event is not part of a tuplet.</summary>
+    public int TupletGroupId { get; init; } = -1;
+}
 
 /// <summary>Represents a single quantized measure containing Treble and Bass events, beams, meter, and key metadata.</summary>
 public sealed record QuantizedMeasure(

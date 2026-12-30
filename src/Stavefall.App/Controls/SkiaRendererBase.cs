@@ -1,5 +1,6 @@
 using System.Globalization;
 using SkiaSharp;
+using Stavefall.App.Localization;
 using Stavefall.App.Theming;
 using Stavefall.Core.Engine;
 
@@ -17,6 +18,8 @@ public abstract class SkiaRendererBase : IDisposable
     private protected bool _resourcesReady;
     private protected CanvasTheme _theme = CanvasTheme.Light;
     private protected ContrastColors? _contrast;
+    private protected CultureInfo? _cachedUiCulture;
+    private protected int _cachedUiScaleVersion = -1;
 
     private protected SkiaRendererBase(Action? onInvalidate) => _onInvalidate = onInvalidate;
 
@@ -71,6 +74,19 @@ public abstract class SkiaRendererBase : IDisposable
             InvalidateVisual();
         }
         return changed;
+    }
+
+    private protected bool NeedsTypographyOrLanguageRefreshLocked(out bool uiScaleChanged, out bool cultureChanged)
+    {
+        uiScaleChanged = _cachedUiScaleVersion != FluentSkiaTypography.UiScaleVersion;
+        cultureChanged = !ReferenceEquals(_cachedUiCulture, LocalizationService.Instance.CurrentUiCulture);
+        return uiScaleChanged || cultureChanged;
+    }
+
+    private protected void MarkTypographyAndLanguageSyncedLocked()
+    {
+        _cachedUiScaleVersion = FluentSkiaTypography.UiScaleVersion;
+        _cachedUiCulture = LocalizationService.Instance.CurrentUiCulture;
     }
 
     private protected void InvalidateVisual() => _onInvalidate?.Invoke();
@@ -150,14 +166,32 @@ public abstract class PracticeSkiaRendererBase : SkiaRendererBase
     {
         _bannerFont = bannerFont;
         _fingeringFont = fingeringFont;
-        for (int f = 1; f <= 5; f++)
+        RebuildSharedPracticeBlobsLocked(noSongMessage, rebuildFingerings: true);
+    }
+
+    private protected void RebuildSharedPracticeBlobsLocked(string noSongMessage, bool rebuildFingerings)
+    {
+        if (rebuildFingerings && _fingeringFont is not null)
         {
-            _fingeringBlobs[f] = SkiaRenderCache.CreateTextBlob(f.ToString(CultureInfo.InvariantCulture), fingeringFont, 8);
+            SkiaRenderCache.DisposeBlobArray(_fingeringBlobs, clearInPlace: true);
+            for (int f = 1; f <= 5; f++)
+            {
+                _fingeringBlobs[f] = SkiaRenderCache.CreateTextBlob(f.ToString(CultureInfo.InvariantCulture), _fingeringFont, 8);
+            }
         }
-        _noSongBlob = SkiaRenderCache.CreateTextBlob(noSongMessage, bannerFont);
-        _waitingBlob = SkiaRenderCache.CreateTextBlob("Waiting for chord", bannerFont);
-        _waitStartChordBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted keys to start", bannerFont);
-        _waitStartGenericBlob = SkiaRenderCache.CreateTextBlob("Press the highlighted key to start", bannerFont);
+        SkiaRenderCache.DisposeBlobArray(_readyCountdownBlobs, clearInPlace: true);
+        SkiaRenderCache.DisposeBlobArray(_waitStartKeyBlobs, clearInPlace: true);
+        SkiaRenderCache.DisposeBlob(ref _noSongBlob);
+        SkiaRenderCache.DisposeBlob(ref _waitingBlob);
+        SkiaRenderCache.DisposeBlob(ref _waitStartChordBlob);
+        SkiaRenderCache.DisposeBlob(ref _waitStartGenericBlob);
+        if (_bannerFont is not null)
+        {
+            _noSongBlob = SkiaRenderCache.CreateTextBlob(noSongMessage, _bannerFont);
+            _waitingBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.Instance.CanvasWaitingForChord, _bannerFont);
+            _waitStartChordBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.GetString("Practice_WaitingForChordStart"), _bannerFont);
+            _waitStartGenericBlob = SkiaRenderCache.CreateTextBlob(LocalizationService.GetString("Practice_WaitingForFirstKey"), _bannerFont);
+        }
     }
 
     private protected void DisposeSharedPracticeBlobs()
@@ -179,7 +213,7 @@ public abstract class PracticeSkiaRendererBase : SkiaRendererBase
         ref SkiaRenderCache.CachedTextBlob blob = ref _readyCountdownBlobs[sec];
         if (blob.Blob is null && _bannerFont is not null)
         {
-            blob = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.ReadyCountdownStrings[sec], _bannerFont);
+            blob = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.FormatReadyCountdown(sec), _bannerFont);
         }
         return blob;
     }
@@ -191,7 +225,7 @@ public abstract class PracticeSkiaRendererBase : SkiaRendererBase
             ref SkiaRenderCache.CachedTextBlob entry = ref _waitStartKeyBlobs[snapshot.WaitStartKeyPitch];
             if (entry.Blob is null && _bannerFont is not null)
             {
-                entry = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.WaitStartKeyStrings[snapshot.WaitStartKeyPitch], _bannerFont);
+                entry = SkiaRenderCache.CreateTextBlob(SkiaRenderCache.FormatWaitStartKey(snapshot.WaitStartKeyPitch), _bannerFont);
             }
             return entry;
         }

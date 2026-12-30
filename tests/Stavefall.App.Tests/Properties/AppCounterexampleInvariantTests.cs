@@ -314,6 +314,10 @@ public sealed class AppCounterexampleInvariantTests
 
         // 2. Must honor HorizontalAlignment (Right/Center) in ArrangeRow instead of unconditionally hardcoding x = 0.0.
         Assert.Contains("HorizontalAlignment", src, StringComparison.Ordinal);
+
+        // 3. Must guard sub-pixel WinUI UseLayoutRounding drift between MeasureOverride and ArrangeOverride.
+        Assert.Contains("LayoutRoundingEpsilon", src, StringComparison.Ordinal);
+        Assert.Contains("Math.Ceiling", src, StringComparison.Ordinal);
     }
 
     private static double ComputeGoertzelMagnitude(float[] interleavedStereo, int frames, int sampleRate, double targetHz)

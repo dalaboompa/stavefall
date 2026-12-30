@@ -33,25 +33,73 @@ internal static class WinMmInterop
         public uint dwSupport;
     }
 
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiInGetNumDevs();
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] internal static extern uint midiInGetDevCapsW(UIntPtr uDeviceID, out MIDIINCAPSW lpMidiInCaps, uint cbMidiInCaps);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiInOpen(out IntPtr lphMidiIn, uint uDeviceID, MidiInProc dwCallback, IntPtr dwCallbackInstance, uint dwFlags);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiInStart(IntPtr hMidiIn);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiInStop(IntPtr hMidiIn);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiInReset(IntPtr hMidiIn);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiInClose(IntPtr hMidiIn);
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] internal static extern uint midiInGetErrorTextW(uint mmrError, [Out] char[] lpText, uint cchText);
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInGetNumDevs();
 
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiOutGetNumDevs();
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] internal static extern uint midiOutGetDevCapsW(UIntPtr uDeviceID, out MIDIOUTCAPSW lpMidiOutCaps, uint cbMidiOutCaps);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiOutOpen(out IntPtr lphMidiOut, uint uDeviceID, IntPtr dwCallback, IntPtr dwInstance, uint fdwOpen);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiOutShortMsg(IntPtr hMidiOut, uint dwMsg);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiOutReset(IntPtr hMidiOut);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint midiOutClose(IntPtr hMidiOut);
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)] internal static extern uint midiOutGetErrorTextW(uint mmrError, [Out] char[] lpText, uint cchText);
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInGetDevCapsW(UIntPtr uDeviceID, out MIDIINCAPSW lpMidiInCaps, uint cbMidiInCaps);
 
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint timeBeginPeriod(uint uPeriod);
-    [DllImport("winmm.dll", ExactSpelling = true)] internal static extern uint timeEndPeriod(uint uPeriod);
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInOpen(out IntPtr lphMidiIn, uint uDeviceID, MidiInProc dwCallback, IntPtr dwCallbackInstance, uint dwFlags);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInStart(IntPtr hMidiIn);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInStop(IntPtr hMidiIn);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInReset(IntPtr hMidiIn);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInClose(IntPtr hMidiIn);
+
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiInGetErrorTextW(uint mmrError, [Out] char[] lpText, uint cchText);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutGetNumDevs();
+
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutGetDevCapsW(UIntPtr uDeviceID, out MIDIOUTCAPSW lpMidiOutCaps, uint cbMidiOutCaps);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutOpen(out IntPtr lphMidiOut, uint uDeviceID, IntPtr dwCallback, IntPtr dwInstance, uint fdwOpen);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutShortMsg(IntPtr hMidiOut, uint dwMsg);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutReset(IntPtr hMidiOut);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutClose(IntPtr hMidiOut);
+
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint midiOutGetErrorTextW(uint mmrError, [Out] char[] lpText, uint cchText);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint timeBeginPeriod(uint uPeriod);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    internal static extern uint timeEndPeriod(uint uPeriod);
 
     internal static string GetMidiInErrorText(uint mmrError) => GetErrorText(mmrError, isInput: true);
     internal static string GetMidiOutErrorText(uint mmrError) => GetErrorText(mmrError, isInput: false);
@@ -73,7 +121,7 @@ internal static class WinMmInterop
 internal static class WinMmDeviceListHelper
 {
     [ThreadStatic] private static List<MidiDeviceInfo>? t_scratch;
-    [ThreadStatic] private static Dictionary<DeviceIdentityKey, int>? t_ordinalCounts;
+    [ThreadStatic] private static Dictionary<string, int>? t_ordinalCounts;
 
     internal static MidiDeviceInfo? FindByIndex(IReadOnlyList<MidiDeviceInfo> devices, int deviceIndex)
     {
@@ -88,7 +136,7 @@ internal static class WinMmDeviceListHelper
         if (count == 0)
             return [];
         List<MidiDeviceInfo> scratch = t_scratch ??= new List<MidiDeviceInfo>(16);
-        Dictionary<DeviceIdentityKey, int> counts = t_ordinalCounts ??= new Dictionary<DeviceIdentityKey, int>(16);
+        Dictionary<string, int> counts = t_ordinalCounts ??= new Dictionary<string, int>(16, StringComparer.OrdinalIgnoreCase);
         scratch.Clear();
         counts.Clear();
         try
@@ -114,9 +162,8 @@ internal static class WinMmDeviceListHelper
 
                 string trimmed = rawName?.Trim() ?? string.Empty;
                 string name = trimmed.Length > 0 ? trimmed : $"MIDI {(isInput ? "Input" : "Output")} {i}";
-                var key = new DeviceIdentityKey(name, mid, pid, ver);
-                int ordinal = counts.TryGetValue(key, out int existing) ? existing : 0;
-                counts[key] = ordinal + 1;
+                int ordinal = counts.TryGetValue(name, out int existing) ? existing : 0;
+                counts[name] = ordinal + 1;
                 scratch.Add(new MidiDeviceInfo((int)i, name, MidiDeviceInfo.MatchesRolandOrFp10(name), mid, pid, ver, ordinal));
             }
             if (scratch.Count == 0)
@@ -142,7 +189,7 @@ internal static class WinMmDeviceListHelper
         if (raw.Count == 0)
             return cachedPrevious is { Count: 0 } ? cachedPrevious : raw;
 
-        Dictionary<DeviceIdentityKey, int> counts = t_ordinalCounts ??= new Dictionary<DeviceIdentityKey, int>(16);
+        Dictionary<string, int> counts = t_ordinalCounts ??= new Dictionary<string, int>(16, StringComparer.OrdinalIgnoreCase);
         counts.Clear();
         try
         {
@@ -151,7 +198,7 @@ internal static class WinMmDeviceListHelper
             for (int i = 0; i < raw.Count; i++)
             {
                 MidiDeviceInfo d = raw[i];
-                var key = new DeviceIdentityKey(d.Name, d.ManufacturerId, d.ProductId, d.DriverVersion);
+                string key = d.Name ?? string.Empty;
                 int ordinal = counts.TryGetValue(key, out int existing) ? existing : 0;
                 counts[key] = ordinal + 1;
                 if (d.DuplicateOrdinal != ordinal && normalized is null)
@@ -191,14 +238,4 @@ internal static class WinMmDeviceListHelper
     private static bool DeviceExactEqual(MidiDeviceInfo a, MidiDeviceInfo b, int expectedBOrdinal) =>
         a.DeviceIndex == b.DeviceIndex && string.Equals(a.Name, b.Name, StringComparison.Ordinal)
         && a.ManufacturerId == b.ManufacturerId && a.ProductId == b.ProductId && a.DriverVersion == b.DriverVersion && a.DuplicateOrdinal == expectedBOrdinal;
-
-    private readonly struct DeviceIdentityKey(string name, ushort mid, ushort pid, uint ver) : IEquatable<DeviceIdentityKey>
-    {
-        private readonly string _name = name;
-        private readonly ushort _mid = mid, _pid = pid;
-        private readonly uint _ver = ver;
-        public bool Equals(DeviceIdentityKey other) => _mid == other._mid && _pid == other._pid && _ver == other._ver && string.Equals(_name, other._name, StringComparison.OrdinalIgnoreCase);
-        public override bool Equals(object? obj) => obj is DeviceIdentityKey other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(_name ?? string.Empty), _mid, _pid, _ver);
-    }
 }

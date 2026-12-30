@@ -88,17 +88,35 @@ public sealed class StoreScreenshots
         ("26-auto-fingering.png", 1920, 1080)
     ];
 
-    [Fact]
+    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+    private sealed class EnvVarRequiredFactAttribute : FactAttribute
+    {
+        private readonly string _envVarName;
+
+        public EnvVarRequiredFactAttribute(string envVarName)
+        {
+            _envVarName = envVarName;
+        }
+
+        public override string? Skip
+        {
+            get => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(_envVarName))
+                ? $"Opt-in visual generator: set environment variable '{_envVarName}' to execute."
+                : base.Skip;
+            set => base.Skip = value;
+        }
+    }
+
+    [EnvVarRequiredFact(OutputDirVariable)]
     [Trait("Category", "StoreScreenshots")]
     public void GenerateStoreScreenshots()
     {
         string? outputDir = Environment.GetEnvironmentVariable(OutputDirVariable);
-        if (string.IsNullOrWhiteSpace(outputDir))
-        {
-            return;
-        }
+        Assert.False(
+            string.IsNullOrWhiteSpace(outputDir),
+            $"Environment variable '{OutputDirVariable}' must be set to execute {nameof(GenerateStoreScreenshots)}.");
 
-        string fullOutputDir = Path.GetFullPath(outputDir);
+        string fullOutputDir = Path.GetFullPath(outputDir!);
         Directory.CreateDirectory(fullOutputDir);
 
         using var sandbox = new IsolatedTempDir("winui_store_shots");
@@ -187,17 +205,16 @@ public sealed class StoreScreenshots
         }
     }
 
-    [Fact]
+    [EnvVarRequiredFact(LocalizedShowcaseDirVariable)]
     [Trait("Category", "LocalizedStoreShowcase")]
     public void GenerateLocalizedStoreShowcase()
     {
         string? outputDir = Environment.GetEnvironmentVariable(LocalizedShowcaseDirVariable);
-        if (string.IsNullOrWhiteSpace(outputDir))
-        {
-            return;
-        }
+        Assert.False(
+            string.IsNullOrWhiteSpace(outputDir),
+            $"Environment variable '{LocalizedShowcaseDirVariable}' must be set to execute {nameof(GenerateLocalizedStoreShowcase)}.");
 
-        string fullOutputDir = Path.GetFullPath(outputDir);
+        string fullOutputDir = Path.GetFullPath(outputDir!);
         Directory.CreateDirectory(fullOutputDir);
 
         using var sandbox = new IsolatedTempDir("winui_localized_showcase");

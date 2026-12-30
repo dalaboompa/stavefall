@@ -17,6 +17,7 @@ public sealed class BuiltInPianoMidiOutput : IMidiOutput, IMidiOutputStatusNotif
     private readonly MidiDeviceInfo _deviceInfo = new(0, BuiltInDeviceName, false);
     private readonly IReadOnlyList<MidiDeviceInfo> _devices;
     private MidiConnectionState _state = MidiConnectionState.Disconnected;
+    private int _stateInt;
     private MidiDeviceInfo? _currentDevice;
     private volatile bool _disposed;
 
@@ -76,11 +77,14 @@ public sealed class BuiltInPianoMidiOutput : IMidiOutput, IMidiOutputStatusNotif
             if (deviceIndex != 0)
             {
                 (_state, _currentDevice, errorMessage) = (nextState = MidiConnectionState.Error, null, $"Built-in piano device index {deviceIndex} is invalid.");
+                Volatile.Write(ref _stateInt, (int)nextState);
             }
             else
             {
                 _audioOutput?.Start();
+                _audioOutput?.NotifyAudioActivity();
                 (_state, _currentDevice, errorMessage) = (nextState = MidiConnectionState.Connected, _deviceInfo, null);
+                Volatile.Write(ref _stateInt, (int)nextState);
             }
         }
         StateChanged?.Invoke(nextState, errorMessage);
@@ -127,6 +131,7 @@ public sealed class BuiltInPianoMidiOutput : IMidiOutput, IMidiOutputStatusNotif
             _synth.SendAllNotesOff();
             notify = _state != MidiConnectionState.Disconnected || _currentDevice is not null;
             (_state, _currentDevice) = (MidiConnectionState.Disconnected, null);
+            Volatile.Write(ref _stateInt, (int)MidiConnectionState.Disconnected);
         }
         if (notify)
             StateChanged?.Invoke(MidiConnectionState.Disconnected, null);
@@ -146,9 +151,5 @@ public sealed class BuiltInPianoMidiOutput : IMidiOutput, IMidiOutputStatusNotif
             _audioOutput?.Dispose();
     }
 
-    private bool IsConnected()
-    {
-        lock (_sync)
-            return !_disposed && _state == MidiConnectionState.Connected;
-    }
+    private bool IsConnected() => !_disposed && Volatile.Read(ref _stateInt) == (int)MidiConnectionState.Connected;
 }

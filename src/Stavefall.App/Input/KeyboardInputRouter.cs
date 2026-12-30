@@ -68,7 +68,8 @@ public static class KeyboardInputRouter
         AppKey key, AppKeyModifiers modifiers, bool isHelpOverlayOpen, bool isTextInputFocused,
         bool isKeyboardPianoEnabled, bool isPracticeActive, bool isCalibrationOpen, bool isPostRunSummaryOpen,
         AppPhysicalKey physicalKey = AppPhysicalKey.None, bool isInteractiveControlFocused = false,
-        bool isCalibrationActive = false, bool isCalibrationCancelOrSaveFocused = false)
+        bool isCalibrationActive = false, bool isCalibrationCancelOrSaveFocused = false,
+        bool isSliderFocused = false)
     {
         bool hasCtrl = (modifiers & AppKeyModifiers.Control) != 0, hasAlt = (modifiers & AppKeyModifiers.Alt) != 0, hasShift = (modifiers & AppKeyModifiers.Shift) != 0;
         bool isQuestionMark = key == AppKey.OemQuestion && hasShift && !hasCtrl && !hasAlt;
@@ -116,7 +117,7 @@ public static class KeyboardInputRouter
                 : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);
         }
 
-        return RoutePracticeKeyDown(key, physicalKey, hasCtrl, hasAlt, hasShift, isQuestionMark, isF1, isKeyboardPianoEnabled, isInteractiveControlFocused);
+        return RoutePracticeKeyDown(key, physicalKey, hasCtrl, hasAlt, hasShift, isQuestionMark, isF1, isKeyboardPianoEnabled, isInteractiveControlFocused, isSliderFocused);
     }
 
     /// <summary>Routes a key-down event into either a practice shortcut, a PC piano key, or unhandled pass-through.</summary>
@@ -166,7 +167,7 @@ public static class KeyboardInputRouter
 
     private static KeyboardRouteResult RoutePracticeKeyDown(
         AppKey key, AppPhysicalKey physicalKey, bool hasCtrl, bool hasAlt, bool hasShift, bool isQuestionMark, bool isF1,
-        bool isKeyboardPianoEnabled, bool isInteractiveControlFocused)
+        bool isKeyboardPianoEnabled, bool isInteractiveControlFocused, bool isSliderFocused)
     {
         if (isF1 || isQuestionMark)
             return new KeyboardRouteResult(KeyboardShortcutAction.ToggleHelpOverlay);
@@ -197,7 +198,11 @@ public static class KeyboardInputRouter
         if (IsSustainKey(key, physicalKey))
             return new KeyboardRouteResult(KeyboardShortcutAction.SustainHold);
         if (key is AppKey.PageUp or AppKey.PageDown)
-            return new KeyboardRouteResult(key == AppKey.PageUp ? KeyboardShortcutAction.OctaveUp : KeyboardShortcutAction.OctaveDown);
+        {
+            return isSliderFocused
+                ? new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false)
+                : new KeyboardRouteResult(key == AppKey.PageUp ? KeyboardShortcutAction.OctaveUp : KeyboardShortcutAction.OctaveDown);
+        }
         return !hasShift && TryMapPianoKey(key, physicalKey) is { } pianoKey
             ? new KeyboardRouteResult(KeyboardShortcutAction.PianoKey, pianoKey)
             : new KeyboardRouteResult(KeyboardShortcutAction.None, Handled: false);

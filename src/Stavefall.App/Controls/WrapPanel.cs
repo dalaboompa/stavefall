@@ -15,6 +15,7 @@ public sealed partial class WrapPanel : Panel
     public static readonly DependencyProperty VerticalSpacingProperty = DependencyProperty.Register(
         nameof(VerticalSpacing), typeof(double), typeof(WrapPanel), new PropertyMetadata(6.0, OnLayoutPropertyChanged));
 
+    private const double LayoutRoundingEpsilon = 0.75;
     private readonly List<UIElement> _rowScratch = new(16);
 
     /// <summary>Gets or sets the horizontal gap between items on the same row.</summary>
@@ -61,7 +62,7 @@ public sealed partial class WrapPanel : Panel
             Size desired = child.DesiredSize;
             double nextWidth = hasItems ? lineWidth + hSpace + desired.Width : desired.Width;
 
-            if (hasItems && nextWidth > maxWidth)
+            if (hasItems && nextWidth - maxWidth > LayoutRoundingEpsilon)
             {
                 totalWidth = Math.Max(totalWidth, lineWidth);
                 totalHeight += lineHeight + vSpace;
@@ -82,7 +83,7 @@ public sealed partial class WrapPanel : Panel
             totalHeight += lineHeight;
         }
 
-        return new Size(Math.Min(totalWidth, maxWidth), totalHeight);
+        return new Size(Math.Min(Math.Ceiling(totalWidth), maxWidth), Math.Ceiling(totalHeight));
     }
 
     /// <inheritdoc />
@@ -105,7 +106,7 @@ public sealed partial class WrapPanel : Panel
                 Size desired = child.DesiredSize;
                 double nextWidth = _rowScratch.Count > 0 ? lineWidth + hSpace + desired.Width : desired.Width;
 
-                if (_rowScratch.Count > 0 && nextWidth > maxWidth)
+                if (_rowScratch.Count > 0 && nextWidth - maxWidth > LayoutRoundingEpsilon)
                 {
                     ArrangeRow(y, lineWidth, lineHeight, containerWidth, hSpace);
                     y += lineHeight + vSpace;

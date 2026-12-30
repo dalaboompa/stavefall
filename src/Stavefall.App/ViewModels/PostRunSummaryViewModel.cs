@@ -37,49 +37,116 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
     public ObservableCollection<BarMistakeItemViewModel> TopMistakeBars { get; } = [];
 
     /// <summary>Gets the song identifier of the completed run.</summary>
-    [ObservableProperty] private string _songId = string.Empty;
+    [ObservableProperty]
+    public partial string SongId { get; set; } = string.Empty;
     /// <summary>Gets the song title of the completed run.</summary>
-    [ObservableProperty] private string _songTitle = "Practice Complete";
+    [ObservableProperty]
+    public partial string SongTitle { get; set; } = "Practice Complete";
     /// <summary>Gets the formatted subtitle describing mode, hand, section, and tempo.</summary>
-    [ObservableProperty] private string _subtitleText = string.Empty;
+    [ObservableProperty]
+    public partial string SubtitleText { get; set; } = string.Empty;
     /// <summary>Gets the numeric accuracy percentage of the completed run.</summary>
-    [ObservableProperty] private double _accuracyPercent;
+    [ObservableProperty]
+    public partial double AccuracyPercent
+    {
+        get; set;
+    }
     /// <summary>Gets the formatted accuracy percentage string.</summary>
-    [ObservableProperty] private string _accuracyText = "0.0%";
+    [ObservableProperty]
+    public partial string AccuracyText { get; set; } = "0.0%";
     /// <summary>Gets a value indicating whether accuracy is 90% or higher.</summary>
-    [ObservableProperty] private bool _isHighAccuracy;
+    [ObservableProperty]
+    public partial bool IsHighAccuracy
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether accuracy is between 75% and 90%.</summary>
-    [ObservableProperty] private bool _isMidAccuracy;
+    [ObservableProperty]
+    public partial bool IsMidAccuracy
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether accuracy is below 75%.</summary>
-    [ObservableProperty] private bool _isLowAccuracy = true;
+    [ObservableProperty]
+    public partial bool IsLowAccuracy { get; set; } = true;
     /// <summary>Gets the total number of expected notes graded.</summary>
-    [ObservableProperty] private int _totalExpectedNotes;
+    [ObservableProperty]
+    public partial int TotalExpectedNotes
+    {
+        get; set;
+    }
     /// <summary>Gets the count of Perfect hits.</summary>
-    [ObservableProperty] private int _perfectCount;
+    [ObservableProperty]
+    public partial int PerfectCount
+    {
+        get; set;
+    }
     /// <summary>Gets the count of Good hits.</summary>
-    [ObservableProperty] private int _goodCount;
+    [ObservableProperty]
+    public partial int GoodCount
+    {
+        get; set;
+    }
     /// <summary>Gets the count of OK hits.</summary>
-    [ObservableProperty] private int _okCount;
+    [ObservableProperty]
+    public partial int OkCount
+    {
+        get; set;
+    }
     /// <summary>Gets the count of missed notes.</summary>
-    [ObservableProperty] private int _missCount;
+    [ObservableProperty]
+    public partial int MissCount
+    {
+        get; set;
+    }
     /// <summary>Gets the count of wrong or extra notes played.</summary>
-    [ObservableProperty] private int _wrongNoteCount;
+    [ObservableProperty]
+    public partial int WrongNoteCount
+    {
+        get; set;
+    }
     /// <summary>Gets the maximum combo achieved during the run.</summary>
-    [ObservableProperty] private int _maxCombo;
+    [ObservableProperty]
+    public partial int MaxCombo
+    {
+        get; set;
+    }
     /// <summary>Gets the formatted maximum combo string.</summary>
-    [ObservableProperty] private string _maxComboText = "0x";
+    [ObservableProperty]
+    public partial string MaxComboText { get; set; } = "0x";
     /// <summary>Gets a value indicating whether any bar mistakes were recorded.</summary>
-    [ObservableProperty] private bool _hasMistakeBars;
-    /// <summary>Gets the 1-based bar number with the lowest accuracy (or <see langword="null"/> when 0 notes or 100% score).</summary>
-    [ObservableProperty] private int? _worstBarNumber;
+    [ObservableProperty]
+    public partial bool HasMistakeBars
+    {
+        get; set;
+    }
+    /// <summary>Gets the 1-based bar number with the most mistakes (or lowest accuracy when no mistakes exist; <see langword="null"/> when 0 notes or 100% score).</summary>
+    [ObservableProperty]
+    public partial int? WorstBarNumber
+    {
+        get; set;
+    }
     /// <summary>Gets the inclusive MIDI start tick of <see cref="WorstBarNumber"/>.</summary>
-    [ObservableProperty] private long _worstBarStartTick;
+    [ObservableProperty]
+    public partial long WorstBarStartTick
+    {
+        get; set;
+    }
     /// <summary>Gets the exclusive MIDI end tick of <see cref="WorstBarNumber"/>.</summary>
-    [ObservableProperty] private long _worstBarEndTick;
+    [ObservableProperty]
+    public partial long WorstBarEndTick
+    {
+        get; set;
+    }
     /// <summary>Gets a value indicating whether looping the worst bar is available.</summary>
-    [ObservableProperty] private bool _canLoopWorstBar;
+    [ObservableProperty]
+    public partial bool CanLoopWorstBar
+    {
+        get; set;
+    }
     /// <summary>Gets the tooltip describing the worst bar to loop.</summary>
-    [ObservableProperty] private string _loopWorstBarTooltip = "Loop this bar";
+    [ObservableProperty]
+    public partial string LoopWorstBarTooltip { get; set; } = "Loop this bar";
 
     /// <summary>Populates all summary metrics and top mistake bars from <paramref name="result"/>.</summary>
     public void LoadResult(PracticeRunResult result) => LoadResult(result, null, default);
@@ -130,6 +197,7 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
     private void ComputeWorstBar(PracticeRunResult result, SongModel? song, ReadOnlySpan<NoteGrade> noteGrades)
     {
         bool hasAnyMistake = result.MissCount > 0 || result.WrongNoteCount > 0 || (result.BarMistakeCounts is not null && result.BarMistakeCounts.Values.Any(static c => c > 0));
+        // AUD-P2-07: keep "Loop this bar" consistent with #1 in "Bars to Practice Next" (highest mistake count, tie-breaking by lowest bar accuracy).
         int? worstBar = result.TotalExpectedNotes <= 0 || (result.AccuracyPercent >= 100.0 - 1e-9 && !hasAnyMistake)
             ? null
             : FindLowestAccuracyBar(result, song, noteGrades) ?? (result.GetTopMistakeBars(1) is [{ } top] ? top.BarNumber : null);
@@ -165,10 +233,23 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
 
     private static int? FindLowestAccuracyBar(PracticeRunResult result, SongModel? song, ReadOnlySpan<NoteGrade> noteGrades)
     {
+        int maxMistakes = 0;
+        if (result.BarMistakeCounts is not null)
+        {
+            foreach (KeyValuePair<int, int> kvp in result.BarMistakeCounts)
+            {
+                if (kvp.Key > 0 && kvp.Value > maxMistakes)
+                {
+                    maxMistakes = kvp.Value;
+                }
+            }
+        }
+
         if (song is null || song.Bars.Count == 0 || noteGrades.Length < song.Notes.Count)
         {
-            return null;
+            return maxMistakes > 0 && result.GetTopMistakeBars(1) is [{ } top] ? top.BarNumber : null;
         }
+
         int barCount = song.Bars.Count;
         Span<int> expected = barCount <= 256 ? stackalloc int[barCount] : new int[barCount];
         Span<double> weighted = barCount <= 256 ? stackalloc double[barCount] : new double[barCount];
@@ -211,6 +292,7 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
         }
 
         int? bestWorstBar = null;
+        int bestMistakeCount = -1;
         double lowestAcc = double.PositiveInfinity;
         for (int b = 0; b < barCount; b++)
         {
@@ -221,10 +303,15 @@ public sealed partial class PostRunSummaryViewModel : ObservableObject
             {
                 continue;
             }
+            if (maxMistakes > 0 && mistakeCount < maxMistakes)
+            {
+                continue;
+            }
             double denom = barExpected + Math.Max(0, mistakeCount - misses[b]);
             double acc = denom > 0.0 ? Math.Clamp(weighted[b] * 100.0 / denom, 0.0, 100.0) : 0.0;
-            if (acc < 100.0 - 1e-9 && acc < lowestAcc - 1e-9)
+            if (mistakeCount > bestMistakeCount || (mistakeCount == bestMistakeCount && acc < 100.0 - 1e-9 && acc < lowestAcc - 1e-9))
             {
+                bestMistakeCount = mistakeCount;
                 lowestAcc = acc;
                 bestWorstBar = barNum;
             }

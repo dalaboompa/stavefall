@@ -156,6 +156,7 @@ public sealed class WinMmWaveClickPlayer : IMetronomeClickPlayer
     }
 
     [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode, SetLastError = false)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PlaySoundW(IntPtr pszSound, IntPtr hmod, uint fdwSound);
 }

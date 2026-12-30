@@ -37,7 +37,8 @@ public sealed class MidiDeviceManager : IDisposable
     private readonly IReadOnlyList<TimeSpan> _hotplugRetryDelays;
     private readonly IReadOnlyList<IMidiDeviceBackend>? _backends;
     private readonly bool _ownsDevices, _ownsBackends;
-    private readonly Lock _operationLock = new(), _sync = new();
+    private readonly OperationGate _operationGate = new();
+    private readonly Lock _sync = new();
     private readonly EndpointSlot _inSlot = new(), _outSlot = new();
 
     private AppSettings _settings;
@@ -109,6 +110,8 @@ public sealed class MidiDeviceManager : IDisposable
     public event Action? DevicesChanged;
     /// <summary>Raised whenever connection status, warning text, or active devices change.</summary>
     public event Action? StatusChanged;
+    /// <summary>Raised when active outputs (including software synths) should immediately silence notes and release sustain (CC 64 = 0).</summary>
+    public event Action? OutputSilenceRequested;
 
     /// <summary>Gets the underlying MIDI input implementation.</summary>
     public IMidiInput Input => _input;
@@ -180,52 +183,67 @@ public sealed class MidiDeviceManager : IDisposable
     /// <summary>Synchronously enumerates MIDI devices and reconciles disconnects, index shifts, and auto-reconnects.</summary>
     public void RefreshDevices() => RefreshDevicesInternal(skipReloadBeforePersist: false);
 
+    /// <summary>Asynchronously enumerates MIDI devices and reconciles state off the caller thread without blocking the UI.</summary>
+    public async Task RefreshDevicesAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsDisposed() || !await _operationGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
+            return;
+        bool devicesChanged, statusChanged, silenceRequested;
+        try
+        {
+            (devicesChanged, statusChanged, silenceRequested) = await Task.Run(
+                () => RefreshDevicesCoreLocked(skipReloadBeforePersist: false),
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (silenceRequested)
+            OutputSilenceRequested?.Invoke();
+        if (devicesChanged)
+            DevicesChanged?.Invoke();
+        if (statusChanged)
+            StatusChanged?.Invoke();
+    }
+
     /// <summary>Changes the active <see cref="MidiOutputMode"/>, persists it to settings, and switches output routing immediately.</summary>
     public void SetOutputMode(MidiOutputMode mode)
     {
-        bool devicesChanged = false, shouldNotifyStatus = false;
-        lock (_operationLock)
+        if (!_operationGate.TryEnter())
+            return;
+        bool devicesChanged, shouldNotifyStatus;
+        try
         {
-            bool needPersist;
-            lock (_sync)
-            {
-                if (_disposed)
-                    return;
-                _outputMode = mode;
-                _outSlot.ManualDisconnect = false;
-                needPersist = _settings.OutputMode != mode;
-            }
-            if (needPersist)
-                UpdateSettings(s => s with { OutputMode = mode });
+            (devicesChanged, shouldNotifyStatus) = SetOutputModeCoreLocked(mode);
+        }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (devicesChanged)
+            DevicesChanged?.Invoke();
+        if (shouldNotifyStatus)
+            StatusChanged?.Invoke();
+    }
 
-            IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), CurrentSnapshot.OutputDevices);
-            if (mode is MidiOutputMode.None or MidiOutputMode.BuiltInPiano)
-            {
-                SilenceAndCloseOutput();
-                lock (_sync)
-                    (_outSlot.Active, _outSlot.LastDiagnostic) = (null, null);
-            }
-            else
-            {
-                if (_output.CurrentDevice is { } cur && IsGsWavetableDevice(cur.Name) != (mode == MidiOutputMode.GsWavetableSynth))
-                {
-                    SilenceAndCloseOutput();
-                    lock (_sync)
-                        _outSlot.Active = null;
-                }
-                bool ignored = false;
-                ReconcileOutput(outputs, skipReloadBeforePersist: false, ref ignored);
-            }
-
-            lock (_sync)
-            {
-                if (_disposed)
-                    return;
-                MidiDeviceStateSnapshot prev = _snapshot;
-                devicesChanged = !WinMmDeviceListHelper.DeviceListsEqual(prev.OutputDevices, outputs);
-                PublishSnapshotLocked(BuildSnapshotLocked(prev.InputDevices, outputs));
-                shouldNotifyStatus = true;
-            }
+    /// <summary>Asynchronously changes the active <see cref="MidiOutputMode"/> off the caller thread.</summary>
+    public async Task SetOutputModeAsync(MidiOutputMode mode, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsDisposed() || !await _operationGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
+            return;
+        bool devicesChanged, shouldNotifyStatus;
+        try
+        {
+            (devicesChanged, shouldNotifyStatus) = await Task.Run(
+                () => SetOutputModeCoreLocked(mode),
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationGate.Exit();
         }
         if (devicesChanged)
             DevicesChanged?.Invoke();
@@ -236,66 +254,124 @@ public sealed class MidiDeviceManager : IDisposable
     /// <summary>Manually selects and opens a specific MIDI input device by its enumerated index.</summary>
     public bool SelectInputDevice(int deviceIndex, out string? errorMessage) => SelectEndpointDevice(isInput: true, deviceIndex, out errorMessage);
 
+    /// <summary>Asynchronously selects and opens a specific MIDI input device off the caller thread.</summary>
+    public Task<(bool Opened, string? ErrorMessage)> SelectInputAsync(int deviceIndex, CancellationToken cancellationToken = default)
+        => SelectEndpointDeviceAsync(isInput: true, deviceIndex, cancellationToken);
+
     /// <summary>Manually selects and opens a specific MIDI output device by its enumerated index.</summary>
     public bool SelectOutputDevice(int deviceIndex, out string? errorMessage) => SelectEndpointDevice(isInput: false, deviceIndex, out errorMessage);
+
+    /// <summary>Asynchronously selects and opens a specific MIDI output device off the caller thread.</summary>
+    public Task<(bool Opened, string? ErrorMessage)> SelectOutputAsync(int deviceIndex, CancellationToken cancellationToken = default)
+        => SelectEndpointDeviceAsync(isInput: false, deviceIndex, cancellationToken);
 
     /// <summary>Explicitly retries opening disconnected or port-busy MIDI input and output devices.</summary>
     public bool RetryConnection()
     {
-        bool inputConnected;
-        lock (_operationLock)
+        if (!_operationGate.TryEnter())
+            return false;
+        bool inputConnected, shouldNotify, silenceRequested;
+        try
         {
-            lock (_sync)
-            {
-                if (_disposed)
-                    return false;
-                _inSlot.ManualDisconnect = _outSlot.ManualDisconnect = false;
-            }
-            ReleaseBusyEndpoint(isInput: true);
-            ReleaseBusyEndpoint(isInput: false);
-
-            MidiDeviceStateSnapshot snap = CurrentSnapshot;
-            IReadOnlyList<MidiDeviceInfo> inputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_input.GetDevices(), snap.InputDevices);
-            IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), snap.OutputDevices);
-            bool ignored = false;
-            ReconcileEndpoint(isInput: true, inputs, skipReloadBeforePersist: false, ref ignored);
-            ReconcileOutput(outputs, skipReloadBeforePersist: false, ref ignored);
-            inputConnected = _input.State == MidiConnectionState.Connected;
-
-            lock (_sync)
-            {
-                if (_disposed)
-                    return inputConnected;
-                _hasPerformedInitialRefresh = true;
-                PublishSnapshotLocked(BuildSnapshotLocked(inputs, outputs));
-            }
+            (inputConnected, shouldNotify, silenceRequested) = RetryConnectionCoreLocked();
         }
-        DevicesChanged?.Invoke();
-        StatusChanged?.Invoke();
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (silenceRequested)
+            OutputSilenceRequested?.Invoke();
+        if (shouldNotify)
+        {
+            DevicesChanged?.Invoke();
+            StatusChanged?.Invoke();
+        }
         return inputConnected;
     }
 
-    /// <summary>Manually disconnects the active MIDI input and suppresses automatic reconnect until retry or selection.</summary>
+    /// <summary>Asynchronously retries opening disconnected or port-busy MIDI devices off the caller thread.</summary>
+    public async Task<bool> RetryConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsDisposed() || !await _operationGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
+            return false;
+        bool inputConnected, shouldNotify, silenceRequested;
+        try
+        {
+            (inputConnected, shouldNotify, silenceRequested) = await Task.Run(
+                RetryConnectionCoreLocked,
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (silenceRequested)
+            OutputSilenceRequested?.Invoke();
+        if (shouldNotify)
+        {
+            DevicesChanged?.Invoke();
+            StatusChanged?.Invoke();
+        }
+        return inputConnected;
+    }
+
+    /// <summary>Manually disconnects the active MIDI input, silences held notes/sustain, and suppresses automatic reconnect until retry or selection.</summary>
     public void DisconnectInput()
     {
-        lock (_operationLock)
+        if (!_operationGate.TryEnter())
+            return;
+        bool notify;
+        try
         {
-            lock (_sync)
-            {
-                if (_disposed)
-                    return;
-                (_inSlot.ManualDisconnect, _inSlot.Active, _inSlot.LastDiagnostic) = (true, null, null);
-            }
-            CloseDevice(isInput: true);
-            ClearInputQueueWithBarrier(resetSustainState: true);
-            lock (_sync)
-            {
-                if (_disposed)
-                    return;
-                PublishSnapshotLocked(BuildSnapshotLocked(_snapshot.InputDevices, _snapshot.OutputDevices));
-            }
+            notify = DisconnectInputCoreLocked();
         }
-        StatusChanged?.Invoke();
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (notify)
+        {
+            OutputSilenceRequested?.Invoke();
+            StatusChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Asynchronously disconnects the active MIDI input off the caller thread.</summary>
+    public async Task DisconnectInputAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsDisposed() || !await _operationGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
+            return;
+        bool notify;
+        try
+        {
+            notify = await Task.Run(DisconnectInputCoreLocked, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (notify)
+        {
+            OutputSilenceRequested?.Invoke();
+            StatusChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Panic helper that clears queued sustain state, sends CC 64 = 0 and All Notes Off to connected MIDI outputs, and notifies listeners.</summary>
+    public void SendAllNotesOffPanic(IMidiOutput? additionalOutput = null)
+    {
+        if (IsDisposed())
+            return;
+        ClearInputQueueWithBarrier(resetSustainState: true);
+        SilenceConnectedOutput();
+        if (additionalOutput is not null && !ReferenceEquals(additionalOutput, _output))
+        {
+            additionalOutput.SendControlChange(0, MidiInputEvent.SustainControllerNumber, 0);
+            additionalOutput.SendAllNotesOff();
+        }
+        OutputSilenceRequested?.Invoke();
     }
 
     /// <inheritdoc />
@@ -324,145 +400,303 @@ public sealed class MidiDeviceManager : IDisposable
         if (_output is IMidiOutputStatusNotifier outputNotifier)
             outputNotifier.StateChanged -= OnOutputStateChanged;
 
-        lock (_operationLock)
+        if (_operationGate.TryEnter())
         {
-            if (_ownsDevices)
+            try
             {
-                _output.SendAllNotesOff();
-                _input.Dispose();
-                _output.Dispose();
+                if (_ownsDevices)
+                {
+                    _output.SendAllNotesOff();
+                    _input.Dispose();
+                    _output.Dispose();
+                }
+                if (_ownsBackends && _backends is not null)
+                {
+                    for (int i = 0; i < _backends.Count; i++)
+                        _backends[i].Dispose();
+                }
             }
-            if (_ownsBackends && _backends is not null)
+            finally
             {
-                for (int i = 0; i < _backends.Count; i++)
-                    _backends[i].Dispose();
+                _operationGate.Exit();
             }
         }
+        _operationGate.Dispose();
     }
 
     private void RefreshDevicesInternal(bool skipReloadBeforePersist)
     {
-        bool devicesChanged = false, statusChanged = false;
-        lock (_operationLock)
+        if (!_operationGate.TryEnter())
+            return;
+        bool devicesChanged, statusChanged, silenceRequested;
+        try
         {
-            if (IsDisposed())
-                return;
-            MidiDeviceStateSnapshot snap = CurrentSnapshot;
-            IReadOnlyList<MidiDeviceInfo> inputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_input.GetDevices(), snap.InputDevices);
-            IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), snap.OutputDevices);
-
-            bool inputShift = false, outputShift = false;
-            ReconcileEndpoint(isInput: true, inputs, skipReloadBeforePersist, ref inputShift);
-            ReconcileOutput(outputs, skipReloadBeforePersist, ref outputShift);
-
-            lock (_sync)
-            {
-                if (_disposed)
-                    return;
-                _hasPerformedInitialRefresh = true;
-                MidiDeviceStateSnapshot prev = _snapshot, next = BuildSnapshotLocked(inputs, outputs);
-                devicesChanged = !WinMmDeviceListHelper.DeviceListsEqual(prev.InputDevices, inputs) || !WinMmDeviceListHelper.DeviceListsEqual(prev.OutputDevices, outputs);
-                PublishSnapshotLocked(next);
-                statusChanged = devicesChanged || inputShift || outputShift || prev.InputState != next.InputState || prev.OutputState != next.OutputState
-                    || prev.OutputMode != next.OutputMode || !Equals(prev.CurrentInputDevice, next.CurrentInputDevice) || !Equals(prev.CurrentOutputDevice, next.CurrentOutputDevice)
-                    || !string.Equals(prev.StatusMessage, next.StatusMessage, StringComparison.Ordinal) || !string.Equals(prev.WarningMessage, next.WarningMessage, StringComparison.Ordinal);
-            }
+            (devicesChanged, statusChanged, silenceRequested) = RefreshDevicesCoreLocked(skipReloadBeforePersist);
         }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (silenceRequested)
+            OutputSilenceRequested?.Invoke();
         if (devicesChanged)
             DevicesChanged?.Invoke();
         if (statusChanged)
             StatusChanged?.Invoke();
     }
 
+    private (bool DevicesChanged, bool StatusChanged, bool SilenceRequested) RefreshDevicesCoreLocked(bool skipReloadBeforePersist)
+    {
+        if (IsDisposed())
+            return (false, false, false);
+        MidiDeviceStateSnapshot snap = CurrentSnapshot;
+        IReadOnlyList<MidiDeviceInfo> inputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_input.GetDevices(), snap.InputDevices);
+        IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), snap.OutputDevices);
+
+        bool inputShift = false, outputShift = false, inputDisconnected = false;
+        ReconcileEndpoint(isInput: true, inputs, skipReloadBeforePersist, ref inputShift, ref inputDisconnected);
+        ReconcileOutput(outputs, skipReloadBeforePersist, ref outputShift);
+
+        lock (_sync)
+        {
+            if (_disposed)
+                return (false, false, false);
+            _hasPerformedInitialRefresh = true;
+            MidiDeviceStateSnapshot prev = _snapshot, next = BuildSnapshotLocked(inputs, outputs);
+            bool devicesChanged = !WinMmDeviceListHelper.DeviceListsEqual(prev.InputDevices, inputs) || !WinMmDeviceListHelper.DeviceListsEqual(prev.OutputDevices, outputs);
+            PublishSnapshotLocked(next);
+            bool statusChanged = devicesChanged || inputShift || outputShift || prev.InputState != next.InputState || prev.OutputState != next.OutputState
+                || prev.OutputMode != next.OutputMode || !Equals(prev.CurrentInputDevice, next.CurrentInputDevice) || !Equals(prev.CurrentOutputDevice, next.CurrentOutputDevice)
+                || !string.Equals(prev.StatusMessage, next.StatusMessage, StringComparison.Ordinal) || !string.Equals(prev.WarningMessage, next.WarningMessage, StringComparison.Ordinal);
+            return (devicesChanged, statusChanged, inputDisconnected);
+        }
+    }
+
+    private (bool DevicesChanged, bool ShouldNotifyStatus) SetOutputModeCoreLocked(MidiOutputMode mode)
+    {
+        bool needPersist;
+        lock (_sync)
+        {
+            if (_disposed)
+                return (false, false);
+            _outputMode = mode;
+            _outSlot.ManualDisconnect = false;
+            needPersist = _settings.OutputMode != mode;
+        }
+        if (needPersist)
+            UpdateSettings(s => s with { OutputMode = mode });
+
+        IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), CurrentSnapshot.OutputDevices);
+        if (mode is MidiOutputMode.None or MidiOutputMode.BuiltInPiano)
+        {
+            SilenceAndCloseOutput();
+            lock (_sync)
+                (_outSlot.Active, _outSlot.LastDiagnostic) = (null, null);
+        }
+        else
+        {
+            if (_output.CurrentDevice is { } cur && IsGsWavetableDevice(cur.Name) != (mode == MidiOutputMode.GsWavetableSynth))
+            {
+                SilenceAndCloseOutput();
+                lock (_sync)
+                    _outSlot.Active = null;
+            }
+            bool ignored = false;
+            ReconcileOutput(outputs, skipReloadBeforePersist: false, ref ignored);
+        }
+
+        lock (_sync)
+        {
+            if (_disposed)
+                return (false, false);
+            MidiDeviceStateSnapshot prev = _snapshot;
+            bool devicesChanged = !WinMmDeviceListHelper.DeviceListsEqual(prev.OutputDevices, outputs);
+            PublishSnapshotLocked(BuildSnapshotLocked(prev.InputDevices, outputs));
+            return (devicesChanged, true);
+        }
+    }
+
+    private (bool InputConnected, bool ShouldNotify, bool SilenceRequested) RetryConnectionCoreLocked()
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+                return (false, false, false);
+            _inSlot.ManualDisconnect = _outSlot.ManualDisconnect = false;
+        }
+        ReleaseBusyEndpoint(isInput: true);
+        ReleaseBusyEndpoint(isInput: false);
+
+        MidiDeviceStateSnapshot snap = CurrentSnapshot;
+        IReadOnlyList<MidiDeviceInfo> inputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_input.GetDevices(), snap.InputDevices);
+        IReadOnlyList<MidiDeviceInfo> outputs = WinMmDeviceListHelper.NormalizeDeviceOrdinals(_output.GetDevices(), snap.OutputDevices);
+        bool ignored = false, inputDisconnected = false;
+        ReconcileEndpoint(isInput: true, inputs, skipReloadBeforePersist: false, ref ignored, ref inputDisconnected);
+        ReconcileOutput(outputs, skipReloadBeforePersist: false, ref ignored);
+        bool inputConnected = _input.State == MidiConnectionState.Connected;
+
+        lock (_sync)
+        {
+            if (_disposed)
+                return (inputConnected, false, false);
+            _hasPerformedInitialRefresh = true;
+            PublishSnapshotLocked(BuildSnapshotLocked(inputs, outputs));
+            return (inputConnected, true, inputDisconnected);
+        }
+    }
+
+    private bool DisconnectInputCoreLocked()
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+                return false;
+            (_inSlot.ManualDisconnect, _inSlot.Active, _inSlot.ActiveHasUniqueHardwareId, _inSlot.LastDiagnostic) = (true, null, false, null);
+        }
+        CloseDevice(isInput: true);
+        ClearInputQueueWithBarrier(resetSustainState: true);
+        SilenceConnectedOutput();
+        lock (_sync)
+        {
+            if (_disposed)
+                return false;
+            PublishSnapshotLocked(BuildSnapshotLocked(_snapshot.InputDevices, _snapshot.OutputDevices));
+            return true;
+        }
+    }
+
     private bool SelectEndpointDevice(bool isInput, int deviceIndex, out string? errorMessage)
     {
-        bool opened, devicesChanged;
-        EndpointSlot slot = isInput ? _inSlot : _outSlot;
-
-        lock (_operationLock)
+        if (!_operationGate.TryEnter())
         {
-            if (IsDisposed())
-            {
-                errorMessage = "Device manager has been disposed.";
-                return false;
-            }
-            IReadOnlyList<MidiDeviceInfo> list = WinMmDeviceListHelper.NormalizeDeviceOrdinals(
-                isInput ? _input.GetDevices() : _output.GetDevices(),
-                isInput ? CurrentSnapshot.InputDevices : CurrentSnapshot.OutputDevices);
-            MidiDeviceInfo? target = WinMmDeviceListHelper.FindByIndex(list, deviceIndex);
-            MidiOutputMode? newModeToPersist = null;
-
-            lock (_sync)
-            {
-                if (_disposed)
-                {
-                    errorMessage = "Device manager has been disposed.";
-                    return false;
-                }
-                slot.ManualDisconnect = false;
-                if (isInput)
-                    slot.Desired = target;
-                else if (target is not null)
-                {
-                    bool isGs = IsGsWavetableDevice(target.Name);
-                    MidiOutputMode newMode = isGs ? MidiOutputMode.GsWavetableSynth : MidiOutputMode.PianoMidiOut;
-                    if (_outputMode != newMode)
-                        (_outputMode, newModeToPersist) = (newMode, newMode);
-                    if (!isGs)
-                        slot.Desired = target;
-                }
-            }
-            if (newModeToPersist is { } modeVal)
-                UpdateSettings(s => s with { OutputMode = modeVal });
-
-            if (isInput)
-            {
-                if (_input.State != MidiConnectionState.Disconnected)
-                    CloseDevice(isInput: true);
-                ClearInputQueueWithBarrier(resetSustainState: true);
-            }
-            else if (_output.State != MidiConnectionState.Disconnected)
-                SilenceAndCloseOutput();
-
-            opened = OpenDevice(isInput, deviceIndex, out errorMessage);
-            MidiDeviceInfo? openedDevice = opened ? (target ?? (isInput ? _input.CurrentDevice : _output.CurrentDevice)) : null;
-            if (openedDevice is not null)
-            {
-                UpdateDeviceInfo(isInput, openedDevice);
-                if (isInput || !IsGsWavetableDevice(openedDevice.Name))
-                {
-                    string devName = openedDevice.Name;
-                    UpdateSettings(s => isInput ? s with { LastInputDeviceName = devName } : s with { LastOutputDeviceName = devName });
-                }
-            }
-
-            lock (_sync)
-            {
-                if (_disposed)
-                    return opened;
-                MidiConnectionState epState = isInput ? _input.State : _output.State;
-                MidiDeviceInfo? epCur = isInput ? _input.CurrentDevice : _output.CurrentDevice;
-                if (opened)
-                {
-                    if (isInput || (openedDevice is not null && !IsGsWavetableDevice(openedDevice.Name)))
-                        slot.Desired = openedDevice;
-                    (slot.Active, slot.LastDiagnostic) = (openedDevice, null);
-                }
-                else
-                {
-                    slot.Active = epState == MidiConnectionState.PortBusy ? target ?? epCur : null;
-                    if (isInput || !string.IsNullOrWhiteSpace(errorMessage))
-                        slot.LastDiagnostic = errorMessage;
-                }
-                MidiDeviceStateSnapshot prev = _snapshot;
-                devicesChanged = !WinMmDeviceListHelper.DeviceListsEqual(isInput ? prev.InputDevices : prev.OutputDevices, list);
-                PublishSnapshotLocked(BuildSnapshotLocked(isInput ? list : prev.InputDevices, isInput ? prev.OutputDevices : list, explicitInputError: isInput ? errorMessage : null));
-            }
+            errorMessage = "Device manager has been disposed.";
+            return false;
         }
+        bool opened, devicesChanged, silenceRequested;
+        try
+        {
+            (opened, errorMessage, devicesChanged, silenceRequested) = SelectEndpointDeviceCoreLocked(isInput, deviceIndex);
+        }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (silenceRequested)
+            OutputSilenceRequested?.Invoke();
         if (devicesChanged)
             DevicesChanged?.Invoke();
         StatusChanged?.Invoke();
         return opened;
+    }
+
+    private async Task<(bool Opened, string? ErrorMessage)> SelectEndpointDeviceAsync(bool isInput, int deviceIndex, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (IsDisposed() || !await _operationGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
+            return (false, "Device manager has been disposed.");
+        bool opened, devicesChanged, silenceRequested;
+        string? errorMessage;
+        try
+        {
+            (opened, errorMessage, devicesChanged, silenceRequested) = await Task.Run(
+                () => SelectEndpointDeviceCoreLocked(isInput, deviceIndex),
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationGate.Exit();
+        }
+        if (silenceRequested)
+            OutputSilenceRequested?.Invoke();
+        if (devicesChanged)
+            DevicesChanged?.Invoke();
+        StatusChanged?.Invoke();
+        return (opened, errorMessage);
+    }
+
+    private (bool Opened, string? ErrorMessage, bool DevicesChanged, bool SilenceRequested) SelectEndpointDeviceCoreLocked(bool isInput, int deviceIndex)
+    {
+        EndpointSlot slot = isInput ? _inSlot : _outSlot;
+        if (IsDisposed())
+            return (false, "Device manager has been disposed.", false, false);
+
+        IReadOnlyList<MidiDeviceInfo> list = WinMmDeviceListHelper.NormalizeDeviceOrdinals(
+            isInput ? _input.GetDevices() : _output.GetDevices(),
+            isInput ? CurrentSnapshot.InputDevices : CurrentSnapshot.OutputDevices);
+        MidiDeviceInfo? target = WinMmDeviceListHelper.FindByIndex(list, deviceIndex);
+        MidiOutputMode? newModeToPersist = null;
+
+        lock (_sync)
+        {
+            if (_disposed)
+                return (false, "Device manager has been disposed.", false, false);
+            slot.ManualDisconnect = false;
+            if (isInput)
+                slot.Desired = target;
+            else if (target is not null)
+            {
+                bool isGs = IsGsWavetableDevice(target.Name);
+                MidiOutputMode newMode = isGs ? MidiOutputMode.GsWavetableSynth : MidiOutputMode.PianoMidiOut;
+                if (_outputMode != newMode)
+                    (_outputMode, newModeToPersist) = (newMode, newMode);
+                if (!isGs)
+                    slot.Desired = target;
+            }
+        }
+        if (newModeToPersist is { } modeVal)
+            UpdateSettings(s => s with { OutputMode = modeVal });
+
+        bool silenceRequested = false;
+        if (isInput)
+        {
+            if (_input.State != MidiConnectionState.Disconnected)
+            {
+                CloseDevice(isInput: true);
+                SilenceConnectedOutput();
+                silenceRequested = true;
+            }
+            ClearInputQueueWithBarrier(resetSustainState: true);
+        }
+        else if (_output.State != MidiConnectionState.Disconnected)
+            SilenceAndCloseOutput();
+
+        bool opened = OpenDevice(isInput, deviceIndex, out string? errorMessage);
+        MidiDeviceInfo? openedDevice = opened ? (target ?? (isInput ? _input.CurrentDevice : _output.CurrentDevice)) : null;
+        if (openedDevice is not null)
+        {
+            UpdateDeviceInfo(isInput, openedDevice);
+            if (isInput || !IsGsWavetableDevice(openedDevice.Name))
+            {
+                string devName = openedDevice.Name;
+                UpdateSettings(s => isInput ? s with { LastInputDeviceName = devName } : s with { LastOutputDeviceName = devName });
+            }
+        }
+
+        bool devicesChanged;
+        lock (_sync)
+        {
+            if (_disposed)
+                return (opened, errorMessage, false, false);
+            MidiConnectionState epState = isInput ? _input.State : _output.State;
+            MidiDeviceInfo? epCur = isInput ? _input.CurrentDevice : _output.CurrentDevice;
+            if (opened)
+            {
+                if (isInput || (openedDevice is not null && !IsGsWavetableDevice(openedDevice.Name)))
+                    slot.Desired = openedDevice;
+                (slot.Active, slot.ActiveHasUniqueHardwareId, slot.LastDiagnostic) = (openedDevice, HasUniqueHardwareId(list, openedDevice), null);
+            }
+            else
+            {
+                slot.Active = epState == MidiConnectionState.PortBusy ? target ?? epCur : null;
+                slot.ActiveHasUniqueHardwareId = false;
+                if (isInput || !string.IsNullOrWhiteSpace(errorMessage))
+                    slot.LastDiagnostic = errorMessage;
+            }
+            MidiDeviceStateSnapshot prev = _snapshot;
+            devicesChanged = !WinMmDeviceListHelper.DeviceListsEqual(isInput ? prev.InputDevices : prev.OutputDevices, list);
+            PublishSnapshotLocked(BuildSnapshotLocked(isInput ? list : prev.InputDevices, isInput ? prev.OutputDevices : list, explicitInputError: isInput ? errorMessage : null));
+        }
+        return (opened, errorMessage, devicesChanged, silenceRequested);
     }
 
     private void ReleaseBusyEndpoint(bool isInput)
@@ -493,7 +727,8 @@ public sealed class MidiDeviceManager : IDisposable
         }
         if (outputMode != MidiOutputMode.GsWavetableSynth)
         {
-            ReconcileEndpoint(isInput: false, outputs, skipReloadBeforePersist, ref indexShifted);
+            bool ignoredDisconnect = false;
+            ReconcileEndpoint(isInput: false, outputs, skipReloadBeforePersist, ref indexShifted, ref ignoredDisconnect);
             return;
         }
 
@@ -544,14 +779,14 @@ public sealed class MidiDeviceManager : IDisposable
         }
     }
 
-    private void ReconcileEndpoint(bool isInput, IReadOnlyList<MidiDeviceInfo> devices, bool skipReloadBeforePersist, ref bool indexShifted)
+    private void ReconcileEndpoint(bool isInput, IReadOnlyList<MidiDeviceInfo> devices, bool skipReloadBeforePersist, ref bool indexShifted, ref bool disconnectedActiveInput)
     {
         EndpointSlot slot = isInput ? _inSlot : _outSlot;
         MidiDeviceInfo? desired, active;
-        bool manualDisconnect;
+        bool manualDisconnect, activeHasUniqueHwId;
         string? savedName;
         lock (_sync)
-            (desired, active, manualDisconnect, savedName) = (slot.Desired, slot.Active, slot.ManualDisconnect, isInput ? _settings.LastInputDeviceName : _settings.LastOutputDeviceName);
+            (desired, active, activeHasUniqueHwId, manualDisconnect, savedName) = (slot.Desired, slot.Active, slot.ActiveHasUniqueHardwareId, slot.ManualDisconnect, isInput ? _settings.LastInputDeviceName : _settings.LastOutputDeviceName);
 
         MidiDeviceInfo? current = isInput ? _input.CurrentDevice : _output.CurrentDevice;
         MidiConnectionState state = isInput ? _input.State : _output.State;
@@ -561,7 +796,7 @@ public sealed class MidiDeviceManager : IDisposable
             MidiDeviceInfo identityRef = active is not null && string.Equals(active.Name, current.Name, StringComparison.OrdinalIgnoreCase) ? active : current;
             if (isInput || !IsGsWavetableDevice(identityRef.Name))
             {
-                if (FindMatchingDevice(devices, identityRef) is { } matched)
+                if (FindMatchingDevice(devices, identityRef, allowUniqueHardwareIdFallback: activeHasUniqueHwId) is { } matched)
                 {
                     if (matched.DeviceIndex != current.DeviceIndex)
                     {
@@ -569,7 +804,7 @@ public sealed class MidiDeviceManager : IDisposable
                         indexShifted = true;
                     }
                     lock (_sync)
-                        (slot.Desired, slot.Active, slot.LastDiagnostic) = (matched, matched, null);
+                        (slot.Desired, slot.Active, slot.ActiveHasUniqueHardwareId, slot.LastDiagnostic) = (matched, matched, HasUniqueHardwareId(devices, matched), null);
                     return;
                 }
                 desired = identityRef;
@@ -580,11 +815,13 @@ public sealed class MidiDeviceManager : IDisposable
             {
                 CloseDevice(isInput: true);
                 ClearInputQueueWithBarrier(resetSustainState: true);
+                SilenceConnectedOutput();
+                disconnectedActiveInput = true;
             }
             else
                 SilenceAndCloseOutput();
             lock (_sync)
-                slot.Active = null;
+                (slot.Active, slot.ActiveHasUniqueHardwareId) = (null, false);
         }
         else if (state == MidiConnectionState.PortBusy)
         {
@@ -618,7 +855,7 @@ public sealed class MidiDeviceManager : IDisposable
                 if (!isStandIn && (!skipReloadBeforePersist || !string.Equals(savedName, preferred.Name, StringComparison.Ordinal)))
                     UpdateSettings(s => isInput ? s with { LastInputDeviceName = preferred.Name } : s with { LastOutputDeviceName = preferred.Name });
                 lock (_sync)
-                    (slot.Desired, slot.Active, slot.LastDiagnostic) = (preferred, preferred, null);
+                    (slot.Desired, slot.Active, slot.ActiveHasUniqueHardwareId, slot.LastDiagnostic) = (preferred, preferred, HasUniqueHardwareId(devices, preferred), null);
             }
             else if (isInput)
             {
@@ -653,9 +890,26 @@ public sealed class MidiDeviceManager : IDisposable
     private void UpdateDeviceInfo(bool isInput, MidiDeviceInfo updated) => ((isInput ? (object)_input : _output) as IMidiDeviceIndexUpdatable)?.UpdateCurrentDeviceInfo(updated);
     private void UpdateSettings(Func<AppSettings, AppSettings> updater)
     {
-        AppSettings updated = _settingsStore.Update(updater);
-        lock (_sync)
-            _settings = updated;
+        try
+        {
+            AppSettings updated = _settingsStore.Update(updater);
+            lock (_sync)
+                _settings = updated;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn("MidiDeviceManager", "Could not persist MIDI device settings; retaining updated state in memory.", ex);
+            lock (_sync)
+                _settings = updater(_settings).Normalize();
+        }
+    }
+    private void SilenceConnectedOutput()
+    {
+        if (_output.State == MidiConnectionState.Connected)
+        {
+            _output.SendControlChange(0, MidiInputEvent.SustainControllerNumber, 0);
+            _output.SendAllNotesOff();
+        }
     }
     private void SilenceAndCloseOutput()
     {
@@ -728,7 +982,11 @@ public sealed class MidiDeviceManager : IDisposable
             return;
         ClearInputQueueWithBarrier(resetSustainState: true);
         if (t_internalDeviceTransitionDepth == 0)
-            PublishAsyncStateChange(() => (_inSlot.Active, _inSlot.LastDiagnostic) = (null, state == MidiConnectionState.Error ? message : null));
+        {
+            SilenceConnectedOutput();
+            OutputSilenceRequested?.Invoke();
+            PublishAsyncStateChange(() => (_inSlot.Active, _inSlot.ActiveHasUniqueHardwareId, _inSlot.LastDiagnostic) = (null, false, state == MidiConnectionState.Error ? message : null));
+        }
     }
 
     private void OnOutputStateChanged(MidiConnectionState state, string? message)
@@ -738,9 +996,9 @@ public sealed class MidiDeviceManager : IDisposable
         PublishAsyncStateChange(() =>
         {
             if (state == MidiConnectionState.Error)
-                (_outSlot.Active, _outSlot.LastDiagnostic) = (null, message);
+                (_outSlot.Active, _outSlot.ActiveHasUniqueHardwareId, _outSlot.LastDiagnostic) = (null, false, message);
             else if (state == MidiConnectionState.Disconnected)
-                _outSlot.Active = null;
+                (_outSlot.Active, _outSlot.ActiveHasUniqueHardwareId) = (null, false);
             else if (state == MidiConnectionState.Connected)
                 _outSlot.LastDiagnostic = null;
         });
@@ -792,8 +1050,8 @@ public sealed class MidiDeviceManager : IDisposable
                     await Task.Delay(stepDelay, token).ConfigureAwait(false);
                 if (token.IsCancellationRequested || IsDisposed() || Interlocked.Read(ref _hotplugGeneration) != generation)
                     return;
+                await RefreshDevicesAsync(token).ConfigureAwait(false);
                 Interlocked.Increment(ref _hotplugExecutedStageCount);
-                RefreshDevices();
                 if (HasSettledAfterHotplugStage())
                     return;
             }
@@ -824,7 +1082,7 @@ public sealed class MidiDeviceManager : IDisposable
                 return true;
             bool inputSettled = _inSlot.ManualDisconnect || _input.State == MidiConnectionState.Connected;
             bool needsPhysicalOutput = _outputMode is MidiOutputMode.PianoMidiOut or MidiOutputMode.GsWavetableSynth;
-            return inputSettled && (!needsPhysicalOutput || _outSlot.ManualDisconnect || _output.State == MidiConnectionState.Connected || _outSlot.Desired is null);
+            return inputSettled && (!needsPhysicalOutput || _outSlot.ManualDisconnect || _output.State == MidiConnectionState.Connected);
         }
     }
 
@@ -923,8 +1181,52 @@ public sealed class MidiDeviceManager : IDisposable
         return SelectPreferredDeviceCore(devices, desired?.Name ?? savedName, excludeGsWavetable, allowGenericFallback: desired is null);
     }
 
-    private static MidiDeviceInfo? FindMatchingDevice(IReadOnlyList<MidiDeviceInfo> devices, MidiDeviceInfo? target) =>
-        target is null ? null : devices.FirstOrDefault(target.MatchesIdentity);
+    private static bool HasUniqueHardwareId(IReadOnlyList<MidiDeviceInfo> devices, MidiDeviceInfo? target)
+    {
+        if (target is null || !target.HasHardwareIds)
+            return false;
+        int matches = 0;
+        for (int i = 0; i < devices.Count; i++)
+        {
+            MidiDeviceInfo d = devices[i];
+            if (d.HasHardwareIds
+                && d.ManufacturerId == target.ManufacturerId
+                && d.ProductId == target.ProductId
+                && d.DriverVersion == target.DriverVersion
+                && string.Equals(d.Name, target.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (++matches > 1)
+                    return false;
+            }
+        }
+        return matches == 1;
+    }
+
+    private static MidiDeviceInfo? FindMatchingDevice(IReadOnlyList<MidiDeviceInfo> devices, MidiDeviceInfo? target, bool allowUniqueHardwareIdFallback = false)
+    {
+        if (target is null)
+            return null;
+        MidiDeviceInfo? exact = devices.FirstOrDefault(target.MatchesIdentity);
+        if (exact is not null || !allowUniqueHardwareIdFallback || !target.HasHardwareIds)
+            return exact;
+
+        MidiDeviceInfo? uniqueHwMatch = null;
+        for (int i = 0; i < devices.Count; i++)
+        {
+            MidiDeviceInfo d = devices[i];
+            if (d.HasHardwareIds
+                && d.ManufacturerId == target.ManufacturerId
+                && d.ProductId == target.ProductId
+                && d.DriverVersion == target.DriverVersion
+                && string.Equals(d.Name, target.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (uniqueHwMatch is not null)
+                    return null;
+                uniqueHwMatch = d;
+            }
+        }
+        return uniqueHwMatch;
+    }
 
     private static MidiDeviceInfo? FindDeviceByName(IReadOnlyList<MidiDeviceInfo> devices, string name) =>
         devices.FirstOrDefault(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -935,10 +1237,80 @@ public sealed class MidiDeviceManager : IDisposable
 
     private static bool IsGsWavetableDevice(string? name) => !string.IsNullOrWhiteSpace(name) && name.Contains("GS Wavetable", StringComparison.OrdinalIgnoreCase);
 
+    private sealed class OperationGate : IDisposable
+    {
+        private readonly SemaphoreSlim _sem = new(1, 1);
+        private int _activeUsers = 1;
+        private int _disposed;
+
+        public bool TryEnter()
+        {
+            if (!TryAcquireUser())
+                return false;
+            try
+            {
+                _sem.Wait();
+                return true;
+            }
+            catch
+            {
+                ReleaseUser();
+                throw;
+            }
+        }
+
+        public async Task<bool> TryEnterAsync(CancellationToken cancellationToken)
+        {
+            if (!TryAcquireUser())
+                return false;
+            try
+            {
+                await _sem.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            catch
+            {
+                ReleaseUser();
+                throw;
+            }
+        }
+
+        public void Exit()
+        {
+            _sem.Release();
+            ReleaseUser();
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0 && Interlocked.Decrement(ref _activeUsers) == 0)
+                _sem.Dispose();
+        }
+
+        private bool TryAcquireUser()
+        {
+            while (true)
+            {
+                int cur = Volatile.Read(ref _activeUsers);
+                if (cur <= 0)
+                    return false;
+                if (Interlocked.CompareExchange(ref _activeUsers, cur + 1, cur) == cur)
+                    return true;
+            }
+        }
+
+        private void ReleaseUser()
+        {
+            if (Interlocked.Decrement(ref _activeUsers) == 0)
+                _sem.Dispose();
+        }
+    }
+
     private sealed class EndpointSlot
     {
         public MidiDeviceInfo? Desired;
         public MidiDeviceInfo? Active;
+        public bool ActiveHasUniqueHardwareId;
         public bool ManualDisconnect;
         public string? LastDiagnostic;
     }
